@@ -1,0 +1,37 @@
+# Architecture
+
+## Overview
+
+A Next.js application (App Router, TypeScript strict). Pages and route handlers live in `src/app/`. Every request passes through `src/proxy.ts`, which sets a Content-Security-Policy with a fresh nonce, and the response gets static security headers from `next.config.ts`.
+
+```mermaid
+flowchart LR
+  Browser -->|request| Proxy["src/proxy.ts<br/>CSP with nonce"]
+  Proxy --> App["src/app<br/>pages and route handlers"]
+  App --> Lib["src/lib<br/>shared code, validated env"]
+  App -->|response + security headers| Browser
+```
+
+## Key decisions
+
+See [DECISIONS.md](DECISIONS.md) for the reasoning behind each choice.
+
+## Add-on modules
+
+The template starts with the core only. Each module below is added when a project's brief needs it, together with tests, docs and the relevant security review.
+
+| Module                | Typical choices (confirm in the brief)                |
+| --------------------- | ----------------------------------------------------- |
+| Authentication        | A proven provider or library, never custom crypto     |
+| Database              | Managed database with an ORM and versioned migrations |
+| Internationalisation  | Externalised strings, locale-aware formatting         |
+| Payments / e-commerce | Hosted provider, webhooks verified by signature       |
+| Forms and email       | Validation, rate limiting, spam protection            |
+| CMS or admin          | Editor access for non-technical people                |
+| Analytics             | Privacy-friendly, no cookies where possible           |
+| AI features           | Prompt-injection defences, cost caps                  |
+| Game loop             | Server-side validation of scores and progress         |
+
+## Data flow
+
+TODO(start): describe where data comes from, where it's stored and how it moves, once the project has any.

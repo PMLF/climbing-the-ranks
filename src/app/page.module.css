@@ -1,0 +1,35 @@
+.main {
+  width: min(100% - var(--space-8), var(--content-width));
+  margin-inline: auto;
+  padding-block: var(--space-16);
+}
+
+.title {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-2xl);
+}
+
+.lead {
+  max-width: 60ch;
+  margin: 0 0 var(--space-8);
+  font-size: var(--text-lg);
+  color: var(--color-text-muted);
+}
+
+.steps {
+  max-width: 60ch;
+  padding-inline-start: var(--space-6);
+}
+
+.steps li + li {
+  margin-top: var(--space-2);
+}
+
+.steps code {
+  padding: 0.1em 0.4em;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
