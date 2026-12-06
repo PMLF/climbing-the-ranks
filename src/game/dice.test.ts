@@ -45,7 +45,7 @@ describe("dice", () => {
 
   it("moves a natural 20 up one step and a natural 1 down one step", () => {
     expect(resolveRoll(20, -20, 16).tier).toBe("setback");
-    expect(resolveRoll(1, 10, 8).tier).toBe("success");
+    expect(resolveRoll(1, 20, 8).tier).toBe("success");
     expect(resolveRoll(20, 10, 8).tier).toBe("triumph");
     expect(resolveRoll(1, -20, 16).tier).toBe("disaster");
   });
