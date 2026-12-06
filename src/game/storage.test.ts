@@ -1,0 +1,94 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { newGame } from "./game";
+import { emptyPoints } from "./player";
+import {
+  MAX_IMPORT_BYTES,
+  clearSave,
+  exportSave,
+  importSave,
+  loadSave,
+  parseRawSave,
+  readRawSave,
+  storeSave,
+  subscribeToSave,
+} from "./storage";
+
+const save = newGame(
+  {
+    name: "Test Player",
+    nationality: "Portugal",
+    position: "CM",
+    backgroundId: "academy",
+    strengthId: "silky",
+    flawId: "shy",
+    points: { ...emptyPoints(), vision: 5 },
+  },
+  "tomar-templarios",
+  3,
+);
+
+afterEach(() => {
+  clearSave();
+  vi.restoreAllMocks();
+});
+
+describe("storage", () => {
+  it("stores, loads and clears a save", () => {
+    expect(loadSave()).toBeNull();
+    expect(storeSave(save)).toBe(true);
+    expect(loadSave()).toEqual(save);
+    clearSave();
+    expect(loadSave()).toBeNull();
+  });
+
+  it("tells listeners when the save changes", () => {
+    const listener = vi.fn();
+    const stop = subscribeToSave(listener);
+    storeSave(save);
+    expect(listener).toHaveBeenCalled();
+    stop();
+    listener.mockClear();
+    storeSave(save);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("keeps the game going for the visit when storage is blocked", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(storeSave(save)).toBe(false);
+    expect(parseRawSave(readRawSave())).toEqual(save);
+  });
+
+  it("does not crash when storage cannot be read", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(() => loadSave()).not.toThrow();
+  });
+
+  it("ignores damaged saved text", () => {
+    expect(parseRawSave("{not json")).toBeNull();
+    expect(parseRawSave(JSON.stringify({ version: 1 }))).toBeNull();
+  });
+});
+
+describe("importing a save", () => {
+  it("accepts an exported save", () => {
+    expect(importSave(exportSave(save))).toEqual({ save });
+  });
+
+  it("refuses text that is not json", () => {
+    expect(importSave("hello")).toHaveProperty("error");
+  });
+
+  it("refuses json that is not a save, or has been tampered with", () => {
+    expect(importSave("{}")).toHaveProperty("error");
+    const tampered = { ...save, player: { ...save.player, morale: 5000 } };
+    expect(importSave(JSON.stringify(tampered))).toHaveProperty("error");
+  });
+
+  it("refuses very large files", () => {
+    expect(importSave("x".repeat(MAX_IMPORT_BYTES + 1))).toHaveProperty("error");
+  });
+});

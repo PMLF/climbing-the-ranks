@@ -20,7 +20,7 @@ A realistic, text-based football career RPG where your decisions and dice rolls 
 
 - Character creation: name, nationality (any country in the world), position (GK, RB, CB, LB, CDM, CM, CAM, LW, RW, ST), background, attribute points, strengths and one flaw. Position affects attributes, rivals for the shirt, match moments and story events. Age 17.
 - First club: take one of **three offers** shaped by your character, or **choose freely** from any of the clubs. Bigger clubs are harder: playing time depends on how good you are compared with the squad.
-- A world of several countries with leagues and clubs of better and worse quality than yours. Portugal, England, Spain and Italy, two divisions each, 10 clubs per division (80 clubs). Offers come from second divisions.
+- A world of several countries with leagues of different strength (stronger and weaker leagues, as in real life) and clubs of better and worse quality than yours. Portugal, England, Spain and Italy, two divisions each, 10 clubs per division (80 clubs). Offers come from second divisions.
 - Club names are realistic, fictional names built on real cities of each country.
 - Fixed starting world: the same clubs, rivalries, finances and club staff in every save. From there each save evolves its own way.
 - **People are created when you meet them.** Nobody gets a profile until your paths cross. A person is made at the start of the game or later in the story, and the list grows as your career does: teammates, coaches, referees at your matches, family, a partner, best friends, your agent, brand people, journalists, rivals. Each has a personality, strengths, flaws and a way of speaking. Club people (staff, teammates, referees, journalists) are generated from a fixed world seed, so the same club has the same coach in every save. Your family, partner, friends and agent come from the save's own seed.
@@ -33,7 +33,7 @@ A realistic, text-based football career RPG where your decisions and dice rolls 
 - **Dice checks:** a d20 roll plus your attributes, form and relationship with the person involved, against the option's difficulty. Four results: disaster, setback, success, triumph. Even a disaster moves the story on rather than ending it.
 - About 40 story events and 2 multi-step story arcs, adapted by each character's personality, plus a shuffled deck of off-pitch life events (family, money, media, health) and quiet weeks, so no week is ever empty.
 - **Calendar close to real life:** a season from August to May, a transfer window in summer and another in January, midweek cup matches and a winter slowdown.
-- **Competitions:** the league (18 matches), a **domestic cup** for all 20 clubs of a country (knockout, single match, so a lower club can beat a bigger one), and a **continental competition** for the clubs that qualify. Qualification is deliberately tight: from each country's first division only the top 2 enter the main continental competition, and places 3 and 4 enter a second one. With four leagues that is eight clubs each, a knockout of three rounds. Clubs are placed in these at the start of the world by strength.
+- **Competitions:** the league (18 matches), a **domestic cup** for all 20 clubs of a country (knockout, single match, so a lower club can beat a bigger one), and a **continental competition** for the clubs that qualify. Qualification is deliberately tight: from each country's first division only the top 2 enter the main continental competition, and places 3 and 4 enter a second one. With four leagues that is eight clubs each, a knockout of three rounds. The qualifiers are chosen when the save is created, as the strongest clubs of each country, so they run from the first season. A club that reaches them in your first season is playable in them too.
 - One season, one transfer window with a possible move, and an end-of-season summary.
 
 ### Keeping it simple (four screens)
@@ -95,7 +95,8 @@ Vercel, private repository. Aim: no running costs. Before any commercial launch,
 - A person is only created when you first interact with them, and club people are the same in every save.
 - A player of any nationality can be created, with fitting names for them and their family.
 - The player panel shows age, attributes, stats, history, team trophies and individual awards, and they update after matches and at season end.
-- A domestic cup and a continental competition run in the season, with a small, balanced set of qualifiers.
+- A domestic cup and a continental competition run in the first season. The qualifiers are fixed when the save is created and are the strongest clubs of each country.
+- The leagues are not equally strong: clubs in stronger countries have higher ratings, as in real life, and results show it.
 - Dates follow a realistic season, with transfer windows in summer and January.
 - Each of the ten positions can be chosen and changes attributes, match moments and some events.
 - After a transfer, people from the old club can reappear and refer to shared history, including after they move or retire.
@@ -126,7 +127,7 @@ Game loop and save system only.
 
 **Risks:** the larger world adds work, so it is built with one league first and then expanded; scenes assembled from profiles can sound alike; fictional city-based club names could resemble real clubs; writing volume and consistency; repetition after several careers; luck feeling unfair; a long career needing much more content than one season. Similar browser games exist. The owner finds [Copero](https://copero.org/) too shallow (skip, skip, pick) and [Debiut](https://halfspace.itch.io/debiut) too complex, almost a manager game, and neither has the story, branching decisions and life outside football we want. Our target sits between them: little to manage, a lot to decide.
 
-**Build order:** first one playable week at one Portuguese club, then the rest of that league, then the cup, the other countries and the continental competition. **Open questions:** none blocking; the name is not checked for trademarks.
+**Build order:** first one playable week at one Portuguese club, then the rest of that league, then the other countries. The cup and continental competitions are part of the first season from the start. **Open questions:** none blocking; the name is not checked for trademarks.
 
 **Requirements list**
 
@@ -159,3 +160,4 @@ Game loop and save system only.
 27. Calendars close to real life, with cup and continental competitions and balanced qualification.
 28. A panel showing the player's age, stats, history, trophies and attributes.
 29. Risk labels are Safe, Balanced and Risky. The ceiling is to become the best in the world, made more or less likely by decisions and rolls.
+30. Cup and continental competitions from the first season; qualifiers chosen at the start of the save from the strongest clubs. Leagues of unequal strength.

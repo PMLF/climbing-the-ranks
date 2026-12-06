@@ -6,6 +6,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- First playable version: character creation, club offers or free choice, weekly loop (training, story scene with a Safe, Balanced or Risky choice and a d20 roll, match), a fixed four-country world with unequal leagues, domestic cups and two continental competitions from season 1, player panel, league table, news and diary, saves with export and import, and a season summary. The season ends there; further seasons come later.
+
 - Project set up as Climbing the Ranks: approved brief, project rules and licence.
 - Updated vulnerable development dependencies; fixed the skip link test on macOS WebKit.
 

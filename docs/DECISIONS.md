@@ -68,3 +68,15 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 ## 016. Small, balanced qualification for cup and continental places
 
 **Why:** With four leagues, only the top 2 of each first division enter the main continental competition and places 3 and 4 the second, so competitions stay balanced and small. Single-match knockouts keep them simple.
+
+## 017. Object-injection lint rule is off for game rules and screens only
+
+**Why:** `src/game` and `src/components` index records by typed ids and attribute names that come from code. Visitor input never becomes a key: imported saves are validated by a schema first. The rule stays on everywhere else.
+
+## 018. Coverage is measured on business logic; screens are covered by browser tests
+
+**Why:** The brief asks for 80% on business logic. Screens (`src/components`) are exercised end to end in `e2e/` with accessibility checks instead of unit tests.
+
+## 019. Zod runs without run-time code generation in the browser
+
+**Why:** The strict CSP forbids `eval`-style code and Firefox reports Zod's feature check as a violation. `z.config({ jitless: true })` in `src/game/state.ts` avoids it without weakening the CSP (AGENTS.md rule 6).

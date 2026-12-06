@@ -14,8 +14,9 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     coverage: {
       provider: "v8",
-      include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/**/*.test.{ts,tsx}", "src/app/**/layout.tsx"],
+      // Business logic is measured here; screens are covered by the browser tests in e2e/.
+      include: ["src/game/**/*.ts", "src/lib/**/*.ts", "src/proxy.ts"],
+      exclude: ["src/**/*.test.{ts,tsx}"],
       reporter: ["text", "lcov"],
       // Starting floor. Raise it as the project grows (default target: 80% on business logic).
       thresholds: { lines: 80, functions: 80, branches: 70, statements: 80 },

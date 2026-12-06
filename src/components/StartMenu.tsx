@@ -1,0 +1,101 @@
+"use client";
+
+import Link from "next/link";
+import { useRef, useState, type ChangeEvent } from "react";
+import { useSave } from "./useSave";
+import { clearSave, exportSave, importSave, storeSave } from "@/game/storage";
+import styles from "./ui.module.css";
+
+export function StartMenu() {
+  const { save } = useSave();
+  const [message, setMessage] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function download() {
+    if (!save) return;
+    const url = URL.createObjectURL(new Blob([exportSave(save)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "climbing-the-ranks-save.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function upload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const result = importSave(await file.text());
+    if ("error" in result) {
+      setMessage(result.error);
+      return;
+    }
+    if (!storeSave(result.save)) {
+      setMessage("Your browser would not let the game save.");
+      return;
+    }
+    setMessage("Save imported.");
+  }
+
+  return (
+    <main id="main" className={styles.page}>
+      <h1 className={styles.title}>Climbing the Ranks</h1>
+      <p className={styles.lead}>
+        A football career at 17: every choice has a risk, every roll can change your life.
+      </p>
+      <div className={styles.stack}>
+        {save ? (
+          <>
+            <Link className={styles.button} href="/play">
+              Continue: {save.player.name}
+            </Link>
+            <p className={styles.muted}>Starting a new career replaces the saved one.</p>
+          </>
+        ) : null}
+        <Link className={save ? styles.buttonSecondary : styles.button} href="/new">
+          New career
+        </Link>
+        <div className={styles.row}>
+          {save ? (
+            <button type="button" className={styles.buttonSecondary} onClick={download}>
+              Export save
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={styles.buttonSecondary}
+            onClick={() => fileRef.current?.click()}
+          >
+            Import save
+          </button>
+          {save ? (
+            <button
+              type="button"
+              className={styles.buttonSecondary}
+              onClick={() => {
+                if (window.confirm("Delete your saved career? This cannot be undone.")) {
+                  clearSave();
+                  setMessage("Save deleted.");
+                }
+              }}
+            >
+              Delete save
+            </button>
+          ) : null}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={upload}
+            className={styles.visuallyHidden}
+            tabIndex={-1}
+            aria-label="Choose a save file"
+          />
+        </div>
+        <p role="status" className={styles.muted}>
+          {message}
+        </p>
+      </div>
+    </main>
+  );
+}

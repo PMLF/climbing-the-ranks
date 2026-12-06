@@ -1,0 +1,261 @@
+import { rollCheck, REWARDS, type Roll } from "./dice";
+import { EVENTS, getEvent, type Effect, type EventOption, type StoryEvent } from "./events";
+import { createPerson, personKey, say, type Role } from "./people";
+import { attributeModifier, flawModifier } from "./player";
+import { createRng, hashSeed } from "./rng";
+import type { Save } from "./state";
+import { isTransferWindow } from "./calendar";
+import { CLUBS, getClub, getCountry, WORLD_SEED } from "./world";
+
+/**
+ * The story engine. Functions that take a `draft` change it directly: callers pass a
+ * copy of the save (see game.ts), never the live object.
+ */
+
+/** Tags that belong to one club's dressing room and are dropped when the player moves. */
+const CLUB_TAGS = [
+  "coach-doubts",
+  "coach-backer",
+  "captain-grudge",
+  "dressing-room-friend",
+  "rival-beaten",
+  "rival-respect",
+  "humiliated",
+];
+
+export function relationshipOf(save: Save, personKeyValue: string | undefined): number {
+  return personKeyValue ? (save.relationships[personKeyValue] ?? 0) : 0;
+}
+
+function meetsRequirements(save: Save, event: StoryEvent): boolean {
+  const need = event.requires;
+  if (!need) return true;
+  if (need.minWeek !== undefined && save.week < need.minWeek) return false;
+  if (need.maxWeek !== undefined && save.week > need.maxWeek) return false;
+  if (need.window && !isTransferWindow(save.week)) return false;
+  if (need.tagsAll?.some((tag) => !save.tags.includes(tag))) return false;
+  if (need.tagsNone?.some((tag) => save.tags.includes(tag))) return false;
+  if (need.positions && !need.positions.includes(save.player.position)) return false;
+  return true;
+}
+
+/** The events that could happen this week. */
+export function eligibleEvents(save: Save): StoryEvent[] {
+  return EVENTS.filter(
+    (event) =>
+      !event.followUp && !save.seenEvents.includes(event.id) && meetsRequirements(save, event),
+  );
+}
+
+/**
+ * Chooses this week's scene: a follow-up that is due comes first, otherwise there is a
+ * chance of a random eligible event, weighted. Returns null for a quiet week.
+ */
+export function pickScene(draft: Save): string | null {
+  const due = draft.scheduled
+    .filter((entry) => entry.week <= draft.week && getEvent(entry.eventId))
+    .sort((a, b) => a.week - b.week)[0];
+  if (due) {
+    draft.scheduled = draft.scheduled.filter((entry) => entry !== due);
+    return due.eventId;
+  }
+  const rng = createRng(hashSeed(draft.seed, "scene", draft.week));
+  if (!rng.chance(0.65)) return null;
+  const candidates = eligibleEvents(draft);
+  if (candidates.length === 0) return null;
+  return rng.weighted(candidates.map((event) => ({ item: event.id, weight: event.weight })));
+}
+
+/** Makes sure everyone in the scene exists, creating anyone the player meets for the first time. */
+export function buildCast(draft: Save, event: StoryEvent): Partial<Record<Role, string>> {
+  const club = getClub(draft.clubId);
+  const cast: Partial<Record<Role, string>> = {};
+  for (const role of event.roles) {
+    const key = personKey(role, draft.clubId);
+    if (!draft.people[key]) {
+      draft.people[key] = createPerson(role, {
+        worldSeed: WORLD_SEED,
+        saveSeed: draft.seed,
+        clubId: draft.clubId,
+        clubCountryName: getCountry(club.country).name,
+        playerNationality: draft.player.nationality,
+      });
+    }
+    cast[role] = key;
+  }
+  return cast;
+}
+
+/** Fills in {player}, {club}, {coach} and {coach:warn} style tokens. */
+export function renderText(
+  template: string,
+  save: Save,
+  cast: Partial<Record<Role, string>>,
+  seedParts: (string | number)[],
+): string {
+  const rng = createRng(hashSeed(save.seed, "text", ...seedParts));
+  return template.replace(/\{[a-z:]+\}/g, (whole) => {
+    const [name = "", intent] = whole.slice(1, -1).split(":");
+    if (name === "player") return save.player.name;
+    if (name === "club") return getClub(save.clubId).name;
+    const key = cast[name as Role];
+    const person = key ? save.people[key] : undefined;
+    if (!person) return whole;
+    if (!intent) return person.name;
+    if (intent === "praise" || intent === "warn" || intent === "demand" || intent === "comfort") {
+      return say(person, intent, rng);
+    }
+    return whole;
+  });
+}
+
+/** Everything that adds to or takes from the roll for this choice. */
+export function rollModifier(
+  save: Save,
+  option: EventOption,
+  cast: Partial<Record<Role, string>>,
+): number {
+  let modifier =
+    attributeModifier(save.player.attributes[option.attribute]) +
+    flawModifier(save.player, option.attribute);
+  if (option.role) {
+    const relation = relationshipOf(save, cast[option.role]);
+    modifier += Math.max(-3, Math.min(3, Math.trunc(relation / 25)));
+  }
+  if (save.player.morale >= 80) modifier += 1;
+  if (save.player.morale <= 30) modifier -= 1;
+  if (option.attribute === "charisma") {
+    if (save.tags.includes("known-face")) modifier += 1;
+    if (save.tags.includes("mocked")) modifier -= 1;
+  }
+  if (option.role === "coach") {
+    if (save.tags.includes("coach-backer")) modifier += 1;
+    if (save.tags.includes("coach-doubts")) modifier -= 1;
+  }
+  return modifier;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+/** Picks the club a transfer leads to. Returns null if there is nowhere to go. */
+export function chooseTransferTarget(save: Save, direction: "up" | "down"): string | null {
+  const current = getClub(save.clubId);
+  const rng = createRng(hashSeed(save.seed, "transfer", save.week));
+  const options = CLUBS.filter((club) => {
+    if (club.id === save.clubId) return false;
+    const gap = club.rating - current.rating;
+    return direction === "up" ? gap >= 3 && gap <= 16 : gap <= -3 && gap >= -16;
+  });
+  if (options.length === 0) return null;
+  return rng.pick(options).id;
+}
+
+/** Applies effects, returning short notes for what the player should be told. */
+export function applyEffects(
+  draft: Save,
+  effects: readonly Effect[],
+  cast: Partial<Record<Role, string>>,
+): string[] {
+  const notes: string[] = [];
+  for (const effect of effects) {
+    switch (effect.type) {
+      case "morale": {
+        draft.player.morale = clamp(draft.player.morale + effect.amount, 0, 100);
+        if (effect.amount !== 0)
+          notes.push(`Morale ${effect.amount > 0 ? "+" : ""}${effect.amount}`);
+        break;
+      }
+      case "reputation": {
+        draft.player.reputation = clamp(draft.player.reputation + effect.amount, 0, 100);
+        if (effect.amount !== 0)
+          notes.push(`Reputation ${effect.amount > 0 ? "+" : ""}${effect.amount}`);
+        break;
+      }
+      case "potential": {
+        draft.player.potential = clamp(draft.player.potential + effect.amount, 40, 99);
+        break;
+      }
+      case "xp": {
+        draft.player.xp[effect.attribute] += effect.amount;
+        break;
+      }
+      case "relationship": {
+        const key = cast[effect.role];
+        const person = key ? draft.people[key] : undefined;
+        if (key && person) {
+          draft.relationships[key] = clamp(
+            (draft.relationships[key] ?? 0) + effect.amount,
+            -100,
+            100,
+          );
+          notes.push(
+            effect.amount > 0
+              ? `${person.name} thinks more of you`
+              : `${person.name} thinks less of you`,
+          );
+        }
+        break;
+      }
+      case "tag": {
+        if (effect.ifTwist) {
+          const key = cast[effect.ifTwist.role];
+          const person = key ? draft.people[key] : undefined;
+          if (person?.twist !== effect.ifTwist.twist) break;
+        }
+        if (effect.remove) draft.tags = draft.tags.filter((tag) => tag !== effect.tag);
+        else if (!draft.tags.includes(effect.tag)) draft.tags.push(effect.tag);
+        break;
+      }
+      case "schedule": {
+        draft.scheduled.push({ eventId: effect.eventId, week: draft.week + effect.inWeeks });
+        break;
+      }
+      case "injury": {
+        draft.injuredUntil = Math.max(draft.injuredUntil, draft.week + effect.weeks - 1);
+        notes.push(`Injured for ${effect.weeks} ${effect.weeks === 1 ? "week" : "weeks"}`);
+        break;
+      }
+      case "transfer": {
+        const target = chooseTransferTarget(draft, effect.direction);
+        if (target) {
+          draft.clubId = target;
+          draft.clubs.push({ clubId: target, fromWeek: draft.week });
+          draft.tags = draft.tags.filter((tag) => !CLUB_TAGS.includes(tag));
+          notes.push(`You join ${getClub(target).name}`);
+        }
+        break;
+      }
+    }
+  }
+  return notes;
+}
+
+export interface ChoiceOutcome {
+  roll: Roll;
+  text: string;
+  notes: string[];
+}
+
+/** Rolls for a chosen option and applies everything that follows. */
+export function resolveChoice(
+  draft: Save,
+  event: StoryEvent,
+  option: EventOption,
+  cast: Partial<Record<Role, string>>,
+): ChoiceOutcome {
+  const rng = createRng(hashSeed(draft.seed, "roll", draft.week));
+  const modifier = rollModifier(draft, option, cast);
+  const roll = rollCheck(rng, modifier, option.risk);
+  const outcome = option.outcomes[roll.tier];
+  const reward = REWARDS[option.risk][roll.tier];
+  const standard: Effect[] = [
+    { type: "morale", amount: reward.morale },
+    { type: "reputation", amount: reward.reputation },
+    { type: "potential", amount: reward.potential },
+  ];
+  const notes = applyEffects(draft, [...standard, ...(outcome.effects ?? [])], cast);
+  const text = renderText(outcome.text, draft, cast, [event.id, option.id]);
+  return { roll, text, notes };
+}

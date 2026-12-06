@@ -9,8 +9,8 @@ describe("HomePage", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("points to the start-here guide", () => {
+  it("offers a new career", () => {
     render(<HomePage />);
-    expect(screen.getByText("docs/START_HERE.md")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "New career" })).toHaveAttribute("href", "/new");
   });
 });

@@ -33,6 +33,12 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // Game rules and screens look up data by typed ids and attribute names defined in code, never by
+    // text a visitor types. Imported saves are checked by a schema first (src/game/state.ts).
+    files: ["src/game/**/*.ts", "src/components/**/*.{ts,tsx}"],
+    rules: { "security/detect-object-injection": "off" },
+  },
+  {
     // Tests may build objects dynamically and use looser patterns.
     files: ["**/*.test.{ts,tsx}", "e2e/**/*.ts"],
     rules: { "security/detect-object-injection": "off" },

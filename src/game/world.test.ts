@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { CLUBS, COUNTRIES, chooseQualifiers, clubsInDivision, getClub } from "./world";
+
+describe("world", () => {
+  it("has four countries with 20 clubs each, 10 per division", () => {
+    expect(CLUBS).toHaveLength(80);
+    for (const country of COUNTRIES) {
+      expect(clubsInDivision(country.id, 1)).toHaveLength(10);
+      expect(clubsInDivision(country.id, 2)).toHaveLength(10);
+    }
+  });
+
+  it("gives every club a unique id and name", () => {
+    expect(new Set(CLUBS.map((club) => club.id)).size).toBe(80);
+    expect(new Set(CLUBS.map((club) => club.name)).size).toBe(80);
+  });
+
+  it("makes leagues of different strength, as in real life", () => {
+    const average = (id: "ENG" | "ESP" | "ITA" | "POR") => {
+      const clubs = clubsInDivision(id, 1);
+      return clubs.reduce((sum, club) => sum + club.rating, 0) / clubs.length;
+    };
+    expect(average("ENG")).toBeGreaterThan(average("ESP"));
+    expect(average("ESP")).toBeGreaterThan(average("ITA"));
+    expect(average("ITA")).toBeGreaterThan(average("POR"));
+  });
+
+  it("makes every second division weaker than its first", () => {
+    for (const country of COUNTRIES) {
+      const best2 = Math.max(...clubsInDivision(country.id, 2).map((club) => club.rating));
+      const worst1 = Math.min(...clubsInDivision(country.id, 1).map((club) => club.rating));
+      expect(best2).toBeLessThan(worst1 + 6);
+    }
+  });
+
+  it("picks the strongest clubs of each country as qualifiers, a few only", () => {
+    const { main, shield } = chooseQualifiers();
+    expect(main).toHaveLength(8);
+    expect(shield).toHaveLength(8);
+    expect(new Set([...main, ...shield]).size).toBe(16);
+    for (const country of COUNTRIES) {
+      const ranked = clubsInDivision(country.id, 1).sort((a, b) => b.rating - a.rating);
+      expect(main).toContain(ranked[0]?.id);
+      expect(main).toContain(ranked[1]?.id);
+      expect(shield).toContain(ranked[2]?.id);
+      expect(main).not.toContain(ranked[2]?.id);
+    }
+    for (const id of [...main, ...shield]) expect(getClub(id).division).toBe(1);
+  });
+
+  it("does not reuse the names of a few very well-known real clubs", () => {
+    const real = [
+      "Manchester United",
+      "Liverpool",
+      "Arsenal",
+      "Chelsea",
+      "Real Madrid",
+      "Barcelona",
+      "Juventus",
+      "Benfica",
+      "Porto",
+      "Sporting",
+    ];
+    for (const club of CLUBS) expect(real).not.toContain(club.name);
+  });
+});
