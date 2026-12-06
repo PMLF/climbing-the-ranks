@@ -1,5 +1,5 @@
 {
-  "name": "project-starter",
+  "name": "climbing-the-ranks",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -48,7 +48,7 @@
     "typescript": "^5",
     "vitest": "^5.1.1"
   },
-  "description": "Minimal, quality-first starter for apps, games and websites (Next.js + TypeScript).",
+  "description": "A story-driven football career RPG.",
   "engines": {
     "node": ">=22"
   },

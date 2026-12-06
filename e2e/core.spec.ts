@@ -18,9 +18,12 @@ for (const { name, path } of pages) {
 
 test("home: skip link is the first focusable element and moves focus to main content", async ({
   page,
+  browserName,
 }) => {
   await page.goto("/");
-  await page.keyboard.press("Tab");
+  // Safari on macOS only moves focus to links with Option+Tab by default.
+  const macWebKit = browserName === "webkit" && process.platform === "darwin";
+  await page.keyboard.press(macWebKit ? "Alt+Tab" : "Tab");
   const skipLink = page.getByRole("link", { name: "Skip to main content" });
   await expect(skipLink).toBeFocused();
   await expect(skipLink).toBeVisible();
