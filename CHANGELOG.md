@@ -6,6 +6,11 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Realistic club names, badges and kits for all 80 clubs; the player picks a country first and gets three offers from it.
+- Training with focus, intensity, energy and injury risk, and visible progress towards each attribute point.
+- Interactive matches: key moments where the player's choices and rolls change the score, rating and stats; the result feeds the league, cups and continental competitions.
+- Profiles for people and clubs mentioned in the story, and a more visual design with colour-coded risks, results and meters.
+
 - First playable version: character creation, club offers or free choice, weekly loop (training, story scene with a Safe, Balanced or Risky choice and a d20 roll, match), a fixed four-country world with unequal leagues, domestic cups and two continental competitions from season 1, player panel, league table, news and diary, saves with export and import, and a season summary. The season ends there; further seasons come later.
 
 - Project set up as Climbing the Ranks: approved brief, project rules and licence.

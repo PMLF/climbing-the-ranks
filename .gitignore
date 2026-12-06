@@ -92,3 +92,7 @@ CLAUDE.local.md
 tmp/
 temp/
 *.tmp
+
+# This project uses npm (package-lock.json). Another lockfile is a mistake.
+pnpm-lock.yaml
+yarn.lock

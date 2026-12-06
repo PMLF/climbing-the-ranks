@@ -93,7 +93,7 @@ describe("a season", () => {
       for (const id of ["continental-main"]) {
         const winner = s.knockouts[id]?.winner ?? "";
         if (winner.includes("lincoln") || winner.includes("exeter")) eng += 1;
-        if (winner.includes("aveiro") || winner.includes("viseu")) por += 1;
+        if (winner.includes("evora") || winner.includes("santarem")) por += 1;
       }
     }
     expect(eng).toBeGreaterThan(por);

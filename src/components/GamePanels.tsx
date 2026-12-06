@@ -1,5 +1,5 @@
 import { seasonLabel } from "@/game/calendar";
-import { headlines, leagueTable, peopleList } from "@/game/game";
+import { headlines, leagueTable } from "@/game/game";
 import {
   ATTRIBUTES,
   ATTRIBUTE_NAMES,
@@ -7,21 +7,17 @@ import {
   FLAWS,
   POSITION_NAMES,
   STRENGTHS,
+  energyLabel,
   overallRating,
 } from "@/game/player";
 import { ROLE_LABELS, type Role } from "@/game/people";
 import type { Save } from "@/game/state";
 import { getClub } from "@/game/world";
+import { Badge } from "./ClubVisuals";
+import { Meter, toneFor } from "./Meter";
 import { Panel } from "./Panel";
+import { Avatar, feelingWord } from "./Profiles";
 import styles from "./ui.module.css";
-
-function feeling(value: number): string {
-  if (value >= 40) return "Close";
-  if (value >= 15) return "Friendly";
-  if (value > -15) return "Neutral";
-  if (value > -40) return "Cool";
-  return "Hostile";
-}
 
 export function MePanel({ save }: { save: Save }) {
   const { player, stats } = save;
@@ -33,71 +29,93 @@ export function MePanel({ save }: { save: Save }) {
   const individual = save.trophies.filter((trophy) => trophy.kind === "individual");
   return (
     <Panel label="Me" title="Your player">
-      <p>
-        <strong>{player.name}</strong>, {player.age}, {player.nationality}.{" "}
-        {POSITION_NAMES[player.position]} · overall {overallRating(player)}
-      </p>
-      <p className={styles.muted}>
+      <div className={styles.profileHead}>
+        <Avatar name={player.name} large />
+        <div>
+          <h3>{player.name}</h3>
+          <p className={styles.muted}>
+            {POSITION_NAMES[player.position]} · age {player.age} · {player.nationality}
+          </p>
+        </div>
+        <span className={`${styles.rating} ${styles.rating_mid}`}>
+          Overall {overallRating(player)}
+        </span>
+      </div>
+      <p className={`${styles.muted} ${styles.small}`}>
         {background} · Strength: {strength} · Flaw: {flaw}
       </p>
-      <h3>Attributes</h3>
-      <div className={styles.tableWrap}>
-        <table className={styles.table}>
-          <caption className={styles.visuallyHidden}>Attributes</caption>
-          <thead>
-            <tr>
-              <th scope="col">Attribute</th>
-              <th scope="col">Value (out of 20)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ATTRIBUTES.map((attribute) => (
-              <tr key={attribute}>
-                <th scope="row">{ATTRIBUTE_NAMES[attribute]}</th>
-                <td>{player.attributes[attribute]}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+
+      <h3 className={styles.sectionTitle}>Attributes</h3>
+      <div className={styles.meterGrid}>
+        {ATTRIBUTES.map((attribute) => (
+          <Meter
+            key={attribute}
+            label={ATTRIBUTE_NAMES[attribute]}
+            value={player.attributes[attribute]}
+            max={20}
+            tone={toneFor((player.attributes[attribute] / 20) * 100)}
+            text={`${player.attributes[attribute]}`}
+          />
+        ))}
       </div>
-      <p>
-        Morale {player.morale}/100 · Reputation {player.reputation}/100 · Form{" "}
-        {player.form > 0 ? "+" : ""}
-        {player.form}
-      </p>
-      <h3>Season {seasonLabel(save.startYear)}</h3>
+
+      <h3 className={styles.sectionTitle}>How you are</h3>
+      <div className={styles.meterGrid}>
+        <Meter
+          label={`Energy (${energyLabel(player.energy)})`}
+          value={player.energy}
+          max={100}
+          tone={toneFor(player.energy)}
+        />
+        <Meter label="Morale" value={player.morale} max={100} tone={toneFor(player.morale)} />
+        <Meter label="Reputation" value={player.reputation} max={100} tone="gold" />
+        <Meter
+          label="Form"
+          value={player.form + 5}
+          max={10}
+          tone={player.form >= 1 ? "good" : player.form <= -1 ? "bad" : "info"}
+          text={player.form > 0 ? `+${player.form}` : `${player.form}`}
+        />
+      </div>
+
+      <h3 className={styles.sectionTitle}>Season {seasonLabel(save.startYear)}</h3>
       <p>
         {stats.appearances} appearances ({stats.starts} starts) · {stats.goals} goals ·{" "}
         {stats.assists} assists · average rating {average}
       </p>
-      <h3>Career</h3>
+
+      <h3 className={styles.sectionTitle}>Career</h3>
       <ul className={styles.list}>
         {save.clubs.map((spell) => (
           <li key={`${spell.clubId}-${spell.fromWeek}`}>
-            {getClub(spell.clubId).name} (from week {spell.fromWeek})
+            <span className={styles.clubCell}>
+              <Badge club={getClub(spell.clubId)} size={22} /> {getClub(spell.clubId).name}
+            </span>{" "}
+            <span className={styles.muted}>(from week {spell.fromWeek})</span>
           </li>
         ))}
       </ul>
-      <h3>Trophies</h3>
+
+      <h3 className={styles.sectionTitle}>Team trophies</h3>
       {team.length === 0 ? (
         <p className={styles.muted}>No team trophies yet.</p>
       ) : (
         <ul className={styles.list}>
           {team.map((t) => (
             <li key={`${t.season}-${t.name}`}>
-              {t.season}: {t.name}
+              🏆 {t.season}: {t.name}
             </li>
           ))}
         </ul>
       )}
-      <h3>Individual awards</h3>
+      <h3 className={styles.sectionTitle}>Individual awards</h3>
       {individual.length === 0 ? (
         <p className={styles.muted}>No individual awards yet.</p>
       ) : (
         <ul className={styles.list}>
           {individual.map((t) => (
             <li key={`${t.season}-${t.name}`}>
-              {t.season}: {t.name}
+              ⭐ {t.season}: {t.name}
             </li>
           ))}
         </ul>
@@ -107,7 +125,7 @@ export function MePanel({ save }: { save: Save }) {
 }
 
 export function PeoplePanel({ save }: { save: Save }) {
-  const people = peopleList(save);
+  const people = Object.values(save.people);
   return (
     <Panel label="People" title="People you know">
       {people.length === 0 ? (
@@ -115,16 +133,29 @@ export function PeoplePanel({ save }: { save: Save }) {
           You have not met anyone yet. People appear as your story unfolds.
         </p>
       ) : (
-        <ul className={styles.list}>
-          {people.map((person) => (
-            <li key={person.key}>
-              <strong>{person.name}</strong>: {ROLE_LABELS[person.role as Role]}
-              {person.club ? `, ${person.club}` : ""} · {feeling(person.feeling)}
-              {person.here ? "" : " (from your past)"}
-            </li>
-          ))}
+        <ul className={styles.stack} style={{ padding: 0, listStyle: "none" }}>
+          {people.map((person) => {
+            const value = save.relationships[person.key] ?? 0;
+            return (
+              <li key={person.key} className={styles.row}>
+                <Avatar name={person.name} />
+                <span>
+                  <strong>{person.name}</strong>
+                  <br />
+                  <span className={`${styles.muted} ${styles.small}`}>
+                    {ROLE_LABELS[person.role as Role]}
+                    {person.clubId ? `, ${getClub(person.clubId).name}` : ""} · {feelingWord(value)}
+                    {person.clubId && person.clubId !== save.clubId ? " (from your past)" : ""}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
+      <p className={`${styles.muted} ${styles.small}`}>
+        Tap a name in the story to see who they are.
+      </p>
     </Panel>
   );
 }
@@ -148,23 +179,38 @@ export function LeaguePanel({ save }: { save: Save }) {
             </tr>
           </thead>
           <tbody>
-            {table.rows.map((row, index) => (
-              <tr key={row.clubId} className={row.isYou ? styles.you : undefined}>
-                <th scope="row">
-                  {index + 1}. {row.club}
-                  {row.isYou ? " (you)" : ""}
-                </th>
-                <td>{row.played}</td>
-                <td>{row.won}</td>
-                <td>{row.drawn}</td>
-                <td>{row.lost}</td>
-                <td>{row.goalsFor - row.goalsAgainst}</td>
-                <td>{row.points}</td>
-              </tr>
-            ))}
+            {table.rows.map((row, index) => {
+              const zone = save.qualifiers.main.includes(row.clubId)
+                ? styles.zone_cont
+                : save.qualifiers.shield.includes(row.clubId)
+                  ? styles.zone_shield
+                  : "";
+              return (
+                <tr key={row.clubId} className={`${row.isYou ? styles.you : ""} ${zone}`}>
+                  <th scope="row">
+                    <span className={styles.clubCell}>
+                      {index + 1}. <Badge club={getClub(row.clubId)} size={20} /> {row.club}
+                      {row.isYou ? " (you)" : ""}
+                    </span>
+                  </th>
+                  <td>{row.played}</td>
+                  <td>{row.won}</td>
+                  <td>{row.drawn}</td>
+                  <td>{row.lost}</td>
+                  <td>{row.goalsFor - row.goalsAgainst}</td>
+                  <td>
+                    <strong>{row.points}</strong>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
+      <p className={`${styles.muted} ${styles.small}`}>
+        Green edge: Continental Cup club. Blue edge: Continental Shield club. Tap a club in the
+        story for its profile.
+      </p>
     </Panel>
   );
 }
@@ -175,7 +221,7 @@ export function NewsPanel({ save }: { save: Save }) {
   const recent = [...save.journal].reverse().slice(0, 8);
   return (
     <Panel label="News" title="News and diary">
-      <h3>Around the world, week {Math.max(week, 0)}</h3>
+      <h3 className={styles.sectionTitle}>Around the world, week {Math.max(week, 0)}</h3>
       {lines.length === 0 ? (
         <p className={styles.muted}>Nothing to report yet.</p>
       ) : (
@@ -185,7 +231,7 @@ export function NewsPanel({ save }: { save: Save }) {
           ))}
         </ul>
       )}
-      <h3>Your diary</h3>
+      <h3 className={styles.sectionTitle}>Your diary</h3>
       {recent.length === 0 ? (
         <p className={styles.muted}>Your story starts here.</p>
       ) : (

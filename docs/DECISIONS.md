@@ -80,3 +80,19 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 ## 019. Zod runs without run-time code generation in the browser
 
 **Why:** The strict CSP forbids `eval`-style code and Firefox reports Zod's feature check as a violation. `z.config({ jitless: true })` in `src/game/state.ts` avoids it without weakening the CSP (AGENTS.md rule 6).
+
+## 020. Matches are played one key moment at a time
+
+**Why:** The player should feel they decide the outcome. The simulation gives the score the match would have had, and the player's choices on a few key moments add or remove goals. The final score replaces the simulated one for the league table and for cup and continental progress (saved as `overrides`).
+
+## 021. Training has focus, intensity and energy
+
+**Why:** Training was a choice with no cost. Intensity now trades faster progress for energy and injury risk, and tired players do worse in rolls and matches.
+
+## 022. Saves from before this version are not loaded
+
+**Why:** Club names and ids changed, so the save version went from 1 to 2. Older saves are ignored instead of breaking.
+
+## 023. Club colours are data, not design tokens
+
+**Why:** Badge and kit colours in `src/game/world.ts` identify clubs and are the one place raw colours are allowed.

@@ -1,0 +1,309 @@
+"use client";
+
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { clubCompetitions, clubStanding, peopleAtClub } from "@/game/game";
+import { ROLE_LABELS, TRAIT_FLAWS, TRAIT_STRENGTHS, say, type Role } from "@/game/people";
+import { createRng, hashSeed } from "@/game/rng";
+import type { PersonRecord, Save } from "@/game/state";
+import type { Segment } from "@/game/story";
+import { CLUBS, clubsInDivision, getClub, getCountry } from "@/game/world";
+import { Badge, Kit } from "./ClubVisuals";
+import { Meter } from "./Meter";
+import styles from "./ui.module.css";
+
+type Target = { kind: "person"; key: string } | { kind: "club"; id: string };
+
+const ProfileContext = createContext<{
+  openPerson: (key: string) => void;
+  openClub: (id: string) => void;
+} | null>(null);
+
+function useProfiles() {
+  const context = useContext(ProfileContext);
+  if (!context) throw new Error("Profiles are not available here");
+  return context;
+}
+
+/** How a person feels about the player, in words. */
+export function feelingWord(value: number): string {
+  if (value >= 40) return "Close";
+  if (value >= 15) return "Friendly";
+  if (value > -15) return "Neutral";
+  if (value > -40) return "Cool";
+  return "Hostile";
+}
+
+function avatarColor(name: string): string {
+  return `hsl(${hashSeed(name) % 360} 45% 32%)`;
+}
+
+export function Avatar({ name, large = false }: { name: string; large?: boolean }) {
+  const initials = name
+    .split(" ")
+    .map((word) => word[0])
+    .slice(0, 2)
+    .join("");
+  return (
+    <span
+      className={large ? styles.avatarLarge : styles.avatar}
+      style={{ ["--avatar" as string]: avatarColor(name) }}
+      aria-hidden="true"
+    >
+      {initials}
+    </span>
+  );
+}
+
+function PersonProfile({ save, person }: { save: Save; person: PersonRecord }) {
+  const { openClub } = useProfiles();
+  const feeling = save.relationships[person.key] ?? 0;
+  const line = say(person, "comfort", createRng(hashSeed(person.key, "profile")));
+  const club = person.clubId ? getClub(person.clubId) : null;
+  return (
+    <>
+      <div className={styles.profileHead}>
+        <Avatar name={person.name} large />
+        <div>
+          <h3>{person.name}</h3>
+          <p className={styles.muted}>{ROLE_LABELS[person.role as Role]}</p>
+        </div>
+      </div>
+      <dl className={styles.facts}>
+        <dt>Age</dt>
+        <dd>{person.age}</dd>
+        <dt>From</dt>
+        <dd>{person.nationality}</dd>
+        {club ? (
+          <>
+            <dt>Club</dt>
+            <dd>
+              <button type="button" className={styles.linkButton} onClick={() => openClub(club.id)}>
+                {club.name}
+              </button>
+            </dd>
+          </>
+        ) : null}
+        <dt>Personality</dt>
+        <dd>
+          {TRAIT_STRENGTHS[person.traitMain]} but {TRAIT_FLAWS[person.traitMain].toLowerCase()}
+        </dd>
+        <dt>Also</dt>
+        <dd>
+          {TRAIT_STRENGTHS[person.traitSecond]}, {TRAIT_FLAWS[person.traitSecond].toLowerCase()}
+        </dd>
+      </dl>
+      <p className={styles.quote}>“{line}”</p>
+      <Meter
+        label={`How ${person.name.split(" ")[0]} feels about you`}
+        value={feeling + 100}
+        max={200}
+        tone={feeling >= 15 ? "good" : feeling <= -15 ? "bad" : "info"}
+        text={feelingWord(feeling)}
+      />
+    </>
+  );
+}
+
+function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
+  const { openPerson } = useProfiles();
+  const club = getClub(clubId);
+  const standing = clubStanding(save, clubId);
+  const rivals = clubsInDivision(club.country, club.division).sort((a, b) => b.rating - a.rating);
+  const strengthRank = rivals.findIndex((entry) => entry.id === clubId) + 1;
+  const best = Math.max(...CLUBS.map((entry) => entry.rating));
+  const known = peopleAtClub(save, clubId);
+  const yours = save.clubId === clubId;
+  const history = save.clubs.filter((spell) => spell.clubId === clubId);
+  return (
+    <>
+      <div className={styles.profileHead}>
+        <Badge club={club} size={72} />
+        <Kit club={club} size={72} />
+        <div>
+          <h3>{club.name}</h3>
+          <p className={styles.muted}>
+            {getCountry(club.country).name}
+            {yours ? " · your club" : ""}
+          </p>
+        </div>
+      </div>
+      <dl className={styles.facts}>
+        <dt>League</dt>
+        <dd>{standing.division}</dd>
+        <dt>Position</dt>
+        <dd>
+          {standing.position} of {standing.clubs}
+          {standing.played > 0 ? ` (${standing.points} pts)` : " (season not started)"}
+        </dd>
+        <dt>Competitions</dt>
+        <dd>{clubCompetitions(save, clubId).join(", ")}</dd>
+        {history.length > 0 && !yours ? (
+          <>
+            <dt>You</dt>
+            <dd>Played here before</dd>
+          </>
+        ) : null}
+      </dl>
+      <p />
+      <Meter
+        label={`Club level (${strengthRank}${strengthRank === 1 ? "st" : strengthRank === 2 ? "nd" : strengthRank === 3 ? "rd" : "th"} strongest in the league)`}
+        value={club.rating}
+        max={best}
+        tone="info"
+        text={`${club.rating}`}
+      />
+      <h4>People you know here</h4>
+      {known.length === 0 ? (
+        <p className={styles.muted}>You have not met anyone here yet.</p>
+      ) : (
+        <ul className={styles.list}>
+          {known.map((person) => (
+            <li key={person.key}>
+              <button
+                type="button"
+                className={styles.linkButton}
+                onClick={() => openPerson(person.key)}
+              >
+                {person.name}
+              </button>{" "}
+              <span className={styles.muted}>({ROLE_LABELS[person.role as Role]})</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/**
+ * Lets any name on the screen open that person's or club's profile. Wrap the game screen in
+ * this, then use `Segments`, `PersonChip` and `ClubChip` for names.
+ */
+export function ProfileProvider({ save, children }: { save: Save; children: ReactNode }) {
+  const [target, setTarget] = useState<Target | null>(null);
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (target && !dialog.open) dialog.showModal();
+    if (!target && dialog.open) dialog.close();
+  }, [target]);
+
+  const person = target?.kind === "person" ? save.people[target.key] : undefined;
+  const title = person
+    ? person.name
+    : target?.kind === "club"
+      ? getClub(target.id).name
+      : "Profile";
+  return (
+    <ProfileContext.Provider
+      value={{
+        openPerson: (key) => setTarget({ kind: "person", key }),
+        openClub: (id) => setTarget({ kind: "club", id }),
+      }}
+    >
+      {children}
+      <dialog
+        ref={ref}
+        className={styles.dialog}
+        aria-label={`Profile: ${title}`}
+        onClose={() => setTarget(null)}
+      >
+        <div className={styles.dialogHead}>
+          <h2>Profile</h2>
+          <button type="button" className={styles.buttonSecondary} onClick={() => setTarget(null)}>
+            Close
+          </button>
+        </div>
+        {person ? <PersonProfile save={save} person={person} /> : null}
+        {target?.kind === "club" ? <ClubProfile save={save} clubId={target.id} /> : null}
+      </dialog>
+    </ProfileContext.Provider>
+  );
+}
+
+/** Text with names turned into buttons that open profiles. */
+export function Segments({ segments }: { segments: Segment[] }) {
+  const { openPerson, openClub } = useProfiles();
+  return (
+    <>
+      {segments.map((segment, index) => {
+        if (segment.type === "person") {
+          return (
+            <button
+              key={index}
+              type="button"
+              className={styles.linkButton}
+              onClick={() => openPerson(segment.key)}
+            >
+              {segment.text}
+            </button>
+          );
+        }
+        if (segment.type === "club") {
+          return (
+            <button
+              key={index}
+              type="button"
+              className={styles.linkButton}
+              onClick={() => openClub(segment.id)}
+            >
+              {segment.text}
+            </button>
+          );
+        }
+        return <span key={index}>{segment.text}</span>;
+      })}
+    </>
+  );
+}
+
+/** A small card for someone in the scene: tap to see who they are. */
+export function PersonChip({ save, personKey }: { save: Save; personKey: string }) {
+  const { openPerson } = useProfiles();
+  const person = save.people[personKey];
+  if (!person) return null;
+  return (
+    <button type="button" className={styles.castCard} onClick={() => openPerson(person.key)}>
+      <Avatar name={person.name} />
+      <span>
+        <span className={styles.castName}>{person.name}</span>
+        <span className={styles.castRole}>
+          {ROLE_LABELS[person.role as Role]} · {feelingWord(save.relationships[person.key] ?? 0)}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** A small card for a club: badge and name, tap for the club profile. */
+export function ClubChip({ clubId, note }: { clubId: string; note?: string }) {
+  const { openClub } = useProfiles();
+  const club = getClub(clubId);
+  return (
+    <button type="button" className={styles.castCard} onClick={() => openClub(club.id)}>
+      <Badge club={club} size={32} />
+      <span>
+        <span className={styles.castName}>{club.name}</span>
+        {note ? <span className={styles.castRole}>{note}</span> : null}
+      </span>
+    </button>
+  );
+}
+
+/** A club name with its badge, tapping opens the profile. */
+export function ClubLink({ clubId }: { clubId: string }) {
+  const { openClub } = useProfiles();
+  const club = getClub(clubId);
+  return (
+    <button
+      type="button"
+      className={`${styles.linkButton} ${styles.clubCell}`}
+      onClick={() => openClub(club.id)}
+    >
+      <Badge club={club} size={22} />
+      {club.name}
+    </button>
+  );
+}

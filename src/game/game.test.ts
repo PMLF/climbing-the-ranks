@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { SEASON_WEEKS } from "./calendar";
+import { matchView } from "./matchplay";
+import { seasonFor } from "./seasonData";
 import {
   currentScene,
   headlines,
   leagueTable,
   newGame,
+  submitMoment,
   nextWeek,
   seasonSummary,
   submitChoice,
@@ -13,7 +16,7 @@ import {
 } from "./game";
 import { EVENTS } from "./events";
 import { createPerson, personKey } from "./people";
-import { POSITIONS, emptyPoints, type CreationChoices, type Position } from "./player";
+import { POSITIONS, emptyPoints, trainWeek, type CreationChoices, type Position } from "./player";
 import { saveSchema, parseSave, type Save } from "./state";
 import { CLUBS, WORLD_SEED, getClub } from "./world";
 
@@ -37,19 +40,24 @@ function playSeason(
   let current = save;
   let guard = 0;
   while (current.phase !== "done" && guard++ < 400) {
-    if (current.phase === "training") current = submitTraining(current, "technique");
+    if (current.phase === "training")
+      current = submitTraining(current, { focus: "technique", intensity: "balanced" });
     else if (current.phase === "scene") {
       const scene = currentScene(current);
       const option =
         scene?.event.options.find((o) => o.risk === pickRisk(current.week)) ??
         scene?.event.options[0];
       current = submitChoice(current, option?.id ?? "");
+    } else if (current.phase === "match") {
+      const view = matchView(current);
+      const option = view?.moment?.moment.options.find((o) => o.risk === pickRisk(current.week));
+      current = submitMoment(current, option?.id ?? view?.moment?.moment.options[0]?.id ?? "");
     } else if (current.phase === "result") current = nextWeek(current);
   }
   return current;
 }
 
-const startClub = "tomar-templarios";
+const startClub = "cd-tomar";
 
 describe("new game", () => {
   it("starts in week 1 at the chosen club with a valid save", () => {
@@ -102,7 +110,8 @@ describe("playing a season", () => {
     let save = newGame(choices(), startClub, 33);
     let guard = 0;
     while (save.phase !== "scene" && guard++ < 60) {
-      if (save.phase === "training") save = submitTraining(save, "rest");
+      if (save.phase === "training")
+        save = submitTraining(save, { focus: "rest", intensity: "balanced" });
       else if (save.phase === "result") save = nextWeek(save);
     }
     expect(save.phase).toBe("scene");
@@ -228,5 +237,131 @@ describe("people", () => {
       Array.from({ length: 30 }, (_, seed) => createPerson("agent", context(seed)).twist),
     );
     expect(twists.size).toBeGreaterThan(1);
+  });
+});
+
+describe("matches", () => {
+  const goalsInPlayerMatches = (save: Save): number => {
+    let total = 0;
+    for (const [id, result] of Object.entries(save.overrides))
+      total += result.home + result.away + 0 * id.length;
+    return total;
+  };
+
+  it("makes the player's decisions change the result and their rating", () => {
+    let differentScores = 0;
+    let differentRatings = 0;
+    for (let seed = 1; seed <= 15; seed++) {
+      const safe = playSeason(newGame(choices("ST"), startClub, seed), () => "safe");
+      const risky = playSeason(newGame(choices("ST"), startClub, seed), () => "risky");
+      if (JSON.stringify(safe.overrides) !== JSON.stringify(risky.overrides)) differentScores += 1;
+      if (safe.stats.ratingTotal !== risky.stats.ratingTotal) differentRatings += 1;
+    }
+    expect(differentScores).toBeGreaterThanOrEqual(12);
+    expect(differentRatings).toBeGreaterThanOrEqual(12);
+  });
+
+  it("puts the player's own results into the world, so the table and cups use them", () => {
+    let checked = false;
+    for (let seed = 1; seed <= 30 && !checked; seed++) {
+      const save = playSeason(newGame(choices("ST"), startClub, seed), () => "balanced");
+      if (Object.keys(save.overrides).length === 0) continue;
+      checked = true;
+      const season = seasonFor(save, 40);
+      for (const [id, result] of Object.entries(save.overrides)) {
+        expect(season.results[id]).toEqual(result);
+      }
+      const table = leagueTable(save);
+      expect(table.rows.find((row) => row.isYou)?.played).toBe(18);
+      expect(table.rows.reduce((sum, row) => sum + row.goalsFor, 0)).toBe(
+        table.rows.reduce((sum, row) => sum + row.goalsAgainst, 0),
+      );
+    }
+    expect(checked).toBe(true);
+  });
+
+  it("keeps scores realistic when the player decides moments", () => {
+    let matches = 0;
+    let goals = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const save = playSeason(newGame(choices("ST"), startClub, 200 + seed), () => "balanced");
+      matches += Object.keys(save.overrides).length;
+      goals += goalsInPlayerMatches(save);
+    }
+    expect(matches).toBeGreaterThan(30);
+    expect(goals / matches).toBeGreaterThan(1.8);
+    expect(goals / matches).toBeLessThan(4.2);
+  });
+
+  it("gives every position at least two different moments with three risk levels", () => {
+    for (const position of POSITIONS) {
+      let found = false;
+      for (let seed = 1; seed <= 40 && !found; seed++) {
+        let save = newGame(choices(position), "fc-evora", seed);
+        let guard = 0;
+        while (save.phase !== "match" && save.phase !== "done" && guard++ < 120) {
+          if (save.phase === "training")
+            save = submitTraining(save, { focus: "rest", intensity: "balanced" });
+          else if (save.phase === "scene")
+            save = submitChoice(save, currentScene(save)?.event.options[0]?.id ?? "");
+          else if (save.phase === "result") save = nextWeek(save);
+        }
+        const view = matchView(save);
+        if (view?.moment) {
+          found = true;
+          expect(view.moment.moment.options.map((o) => o.risk).sort()).toEqual([
+            "balanced",
+            "risky",
+            "safe",
+          ]);
+        }
+      }
+      expect(found).toBe(true);
+    }
+  });
+});
+
+describe("training", () => {
+  it("makes heavy training faster than light training, and tiring", () => {
+    const base = newGame(choices("CM"), startClub, 3).player;
+    const light = trainWeek(base, { focus: "technique", intensity: "light" }, 1);
+    const heavy = trainWeek(base, { focus: "technique", intensity: "heavy" }, 1);
+    expect(heavy.player.xp.technique + heavy.player.attributes.technique * 1000).toBeGreaterThan(
+      light.player.xp.technique + light.player.attributes.technique * 1000,
+    );
+    expect(heavy.player.energy).toBeLessThan(base.energy);
+    expect(light.player.energy).toBeGreaterThanOrEqual(base.energy);
+  });
+
+  it("restores energy on a rest week", () => {
+    const tired = { ...newGame(choices("CM"), startClub, 3).player, energy: 20 };
+    expect(
+      trainWeek(tired, { focus: "rest", intensity: "balanced" }, 1).player.energy,
+    ).toBeGreaterThan(40);
+  });
+
+  it("only injures on training that carries a risk, and more when tired", () => {
+    const base = newGame(choices("CM"), startClub, 3).player;
+    let light = 0;
+    let heavyTired = 0;
+    let heavyFresh = 0;
+    for (let seed = 0; seed < 400; seed++) {
+      if (trainWeek(base, { focus: "pace", intensity: "light" }, seed).injuredWeeks > 0) light += 1;
+      if (
+        trainWeek({ ...base, energy: 20 }, { focus: "pace", intensity: "heavy" }, seed)
+          .injuredWeeks > 0
+      )
+        heavyTired += 1;
+      if (trainWeek(base, { focus: "pace", intensity: "heavy" }, seed).injuredWeeks > 0)
+        heavyFresh += 1;
+    }
+    expect(light).toBe(0);
+    expect(heavyTired).toBeGreaterThan(heavyFresh);
+  });
+
+  it("keeps energy between 0 and 100 across a season", () => {
+    const save = playSeason(newGame(choices("CM"), startClub, 8));
+    expect(save.player.energy).toBeGreaterThanOrEqual(0);
+    expect(save.player.energy).toBeLessThanOrEqual(100);
   });
 });

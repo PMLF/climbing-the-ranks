@@ -25,6 +25,11 @@ export interface Country {
 export interface Club {
   id: string;
   name: string;
+  /** Three letters for the badge, from the place name. */
+  short: string;
+  /** Kit and badge colours, fixed for the club. */
+  colors: { primary: string; secondary: string };
+  pattern: KitPattern;
   country: CountryId;
   division: 1 | 2;
   /** Overall team quality, roughly 40 to 90. */
@@ -66,113 +71,188 @@ export const COUNTRIES: readonly Country[] = [
   },
 ];
 
-/** Club names by country, first division then second, strongest first. */
+/**
+ * Club names by country, first division then second, strongest first. They follow how
+ * clubs are really named in each country (FC, SC, CD, União, Utd, CF, AC, US and so on).
+ */
 const CLUB_NAMES: Record<CountryId, { first: string[]; second: string[] }> = {
   ENG: {
     first: [
-      "Lincoln Athletic",
-      "Exeter Royals",
-      "Chester Borough",
-      "Durham Wanderers",
-      "Winchester Rovers",
-      "Canterbury Albion",
-      "Lancaster Town",
-      "Salisbury Athletic",
+      "Lincoln Utd",
+      "Exeter Rovers",
+      "AFC Chester",
+      "Durham Town",
+      "Winchester Albion",
+      "Canterbury Athletic",
+      "Lancaster Wanderers",
+      "Salisbury Borough",
       "Carlisle Rangers",
-      "Gloucester Harriers",
+      "Gloucester County",
     ],
     second: [
-      "Hereford Borough",
+      "Hereford Utd",
       "Wakefield Athletic",
-      "Stafford Royals",
-      "Bath Wanderers",
+      "Stafford Town",
+      "AFC Bath",
       "Truro Rovers",
-      "Ripon Town",
-      "Wells Albion",
-      "Ely Athletic",
-      "Lichfield Borough",
-      "Worcester Harriers",
+      "Ripon Albion",
+      "Wells Borough",
+      "Ely Utd",
+      "Lichfield Wanderers",
+      "Worcester County",
     ],
   },
   ESP: {
     first: [
-      "Real Segovia",
-      "Unión Salamanca",
-      "Atlético Burgos",
-      "Deportivo Cuenca",
-      "Real Ávila",
-      "Racing Soria",
-      "Huesca Pirineos",
-      "Club León Norte",
-      "Real Cáceres",
-      "Unión Teruel",
+      "Real Segovia CF",
+      "UD Cuenca",
+      "Atlético Ávila",
+      "Deportivo Soria",
+      "Racing Teruel",
+      "SD Cáceres",
+      "CF Ourense",
+      "Real Palencia",
+      "CD Guadalajara",
+      "Unión Zamora",
     ],
     second: [
-      "Deportivo Badajoz",
-      "Atlético Lugo",
-      "Real Ourense",
-      "Racing Jaén",
-      "Unión Almería",
-      "Sporting Castellón",
-      "Club Zamora",
-      "Real Palencia",
-      "Atlético Guadalajara",
-      "Deportivo Toledo",
+      "UD Ponferrada Sur",
+      "CD Aranda",
+      "SD Astorga",
+      "CF Plasencia",
+      "Racing Tudela",
+      "Atlético Calatayud",
+      "Deportivo Monzón",
+      "Real Tomelloso",
+      "CD Linares Norte",
+      "UD Motril",
     ],
   },
   ITA: {
     first: [
-      "Unione Asti",
-      "Atletico Lodi",
+      "AC Asti",
+      "US Lodi",
       "Virtus Pavia",
-      "Calcio Viterbo",
-      "Sporting Rieti",
-      "Pro Pesaro",
-      "Audace Teramo",
-      "Ardita Savona",
-      "Fortitudo Imola",
-      "Olimpia Aosta",
+      "SSC Viterbo",
+      "Rieti Calcio",
+      "FC Pesaro",
+      "Unione Teramo",
+      "AS Savona",
+      "AC Imola",
+      "US Aosta",
     ],
     second: [
       "Virtus Bolzano",
-      "Unione Mantova",
-      "Atletico Benevento",
-      "Calcio Latina",
-      "Pro Lecco",
-      "Audace Pistoia",
-      "Sporting Foggia",
-      "Ardita Cuneo",
-      "Fortitudo Siena",
-      "Olimpia Gorizia",
+      "US Cuneo",
+      "AS Gorizia",
+      "AC Pistoia",
+      "Unione Foligno",
+      "AC Sulmona",
+      "FC Tortona",
+      "SSC Fano",
+      "US Chieti Nord",
+      "AS Cesenatico",
     ],
   },
   POR: {
     first: [
-      "Atlético de Aveiro",
-      "Desportivo de Viseu",
-      "Leiria Vanguarda",
-      "Évora Sport Clube",
-      "União de Santarém",
-      "Académico de Setúbal",
-      "Torres Vedras Atlético",
-      "Barcelos Desportivo",
-      "Covilhã Montanha",
-      "Peniche Marítimo",
+      "FC Évora",
+      "SC Santarém",
+      "União Setúbal",
+      "CD Tomar",
+      "GD Abrantes",
+      "Académico Guarda",
+      "Desportivo Bragança",
+      "SC Peniche",
+      "FC Lagos",
+      "CF Mirandela",
     ],
     second: [
-      "Tomar Templários",
-      "Abrantes Sport",
-      "Beja Planície",
-      "Guarda Serra",
-      "Bragança Nordeste",
-      "Lamego Douro",
-      "Portalegre Desportivo",
-      "Elvas Fronteira",
-      "Lagos Navegadores",
-      "Sines Atlântico",
+      "AD Beja",
+      "UD Portalegre",
+      "CD Elvas",
+      "SC Lamego",
+      "FC Sines",
+      "CD Covilhã",
+      "Atlético Barcelos",
+      "União Viseu",
+      "CD Montijo",
+      "AD Lourinhã",
     ],
   },
 };
+
+/** Words that start or end a club name without being the place: dropped for short names. */
+const NAME_FILLER = new Set([
+  "fc",
+  "cf",
+  "sc",
+  "cd",
+  "ud",
+  "sd",
+  "gd",
+  "ad",
+  "ac",
+  "as",
+  "us",
+  "ssc",
+  "afc",
+  "utd",
+  "real",
+  "atletico",
+  "deportivo",
+  "racing",
+  "union",
+  "unione",
+  "virtus",
+  "desportivo",
+  "academico",
+  "uniao",
+  "town",
+  "rovers",
+  "albion",
+  "athletic",
+  "wanderers",
+  "borough",
+  "rangers",
+  "county",
+  "calcio",
+  "norte",
+  "sur",
+  "nord",
+]);
+
+/** A colour pair for a kit and badge. Both are readable against each other. */
+interface Palette {
+  primary: string;
+  secondary: string;
+}
+
+const PALETTES: readonly Palette[] = [
+  { primary: "#c8102e", secondary: "#ffffff" },
+  { primary: "#0b3d91", secondary: "#ffffff" },
+  { primary: "#1b7f3b", secondary: "#ffffff" },
+  { primary: "#f5c400", secondary: "#111111" },
+  { primary: "#111111", secondary: "#ffffff" },
+  { primary: "#7a1f3d", secondary: "#8ecae6" },
+  { primary: "#f26a1b", secondary: "#111111" },
+  { primary: "#10264d", secondary: "#e0b100" },
+  { primary: "#6cb4ee", secondary: "#ffffff" },
+  { primary: "#5b2a86", secondary: "#ffffff" },
+  { primary: "#ffffff", secondary: "#c8102e" },
+  { primary: "#1b7f3b", secondary: "#f5c400" },
+  { primary: "#c8102e", secondary: "#111111" },
+  { primary: "#0b3d91", secondary: "#c8102e" },
+  { primary: "#0f766e", secondary: "#ffffff" },
+  { primary: "#111111", secondary: "#c8102e" },
+  { primary: "#7f1d1d", secondary: "#f5c400" },
+  { primary: "#ffffff", secondary: "#0b3d91" },
+  { primary: "#f5c400", secondary: "#0b3d91" },
+  { primary: "#64748b", secondary: "#ffffff" },
+];
+
+export const KIT_PATTERNS = ["solid", "stripes", "hoops", "halves", "sash"] as const;
+export type KitPattern = (typeof KIT_PATTERNS)[number];
 
 /** Rating offsets from the division base, strongest club first. */
 const FIRST_OFFSETS = [10, 7, 4, 2, 0, -2, -4, -6, -9, -12];
@@ -189,30 +269,48 @@ function slug(name: string): string {
     .replace(/(^-|-$)/g, "");
 }
 
+/** The three letters on a badge: the first letters of the place in the name. */
+export function shortName(name: string): string {
+  const words = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/\s+/)
+    .filter((word) => !NAME_FILLER.has(word.toLowerCase()));
+  const place = words[0] ?? name;
+  return place.slice(0, 3).toUpperCase();
+}
+
 function buildClubs(): Club[] {
   const clubs: Club[] = [];
   for (const country of COUNTRIES) {
     const names = CLUB_NAMES[country.id];
-    names.first.forEach((name, index) => {
+    const entries = [
+      ...names.first.map((name, index) => ({ name, division: 1 as const, index })),
+      ...names.second.map((name, index) => ({ name, division: 2 as const, index })),
+    ];
+    for (const entry of entries) {
+      const base =
+        entry.division === 1
+          ? country.strength + (FIRST_OFFSETS[entry.index] ?? 0)
+          : country.strength - SECOND_DIVISION_GAP + (SECOND_OFFSETS[entry.index] ?? 0);
       clubs.push({
-        id: slug(name),
-        name,
+        id: slug(entry.name),
+        name: entry.name,
+        short: shortName(entry.name),
+        colors: { primary: "", secondary: "" },
+        pattern: "solid",
         country: country.id,
-        division: 1,
-        rating: country.strength + (FIRST_OFFSETS[index] ?? 0),
+        division: entry.division,
+        rating: base,
       });
-    });
-    names.second.forEach((name, index) => {
-      clubs.push({
-        id: slug(name),
-        name,
-        country: country.id,
-        division: 2,
-        rating: country.strength - SECOND_DIVISION_GAP + (SECOND_OFFSETS[index] ?? 0),
-      });
-    });
+    }
   }
-  return clubs;
+  // Every club gets its own colours and pattern: no two clubs share both.
+  return clubs.map((club, index) => ({
+    ...club,
+    colors: { ...(PALETTES[(index * 3) % PALETTES.length] as Palette) },
+    pattern: KIT_PATTERNS[Math.floor(index / PALETTES.length) % KIT_PATTERNS.length] as KitPattern,
+  }));
 }
 
 export const CLUBS: readonly Club[] = buildClubs();

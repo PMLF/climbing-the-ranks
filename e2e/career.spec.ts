@@ -8,26 +8,48 @@ async function createCareer(page: Page) {
   await page.getByRole("radio", { name: /Tireless engine/ }).check();
   for (let i = 0; i < 12; i++)
     await page.getByRole("button", { name: "Increase Technique" }).click();
-  await page
-    .getByRole("radio", { name: /second division/ })
-    .first()
-    .check();
+  await page.getByRole("radio", { name: /Portugal/ }).check();
+  await page.locator("input[name=club]").first().check({ force: true });
   await page.getByRole("button", { name: "Start my career" }).click();
   await expect(page).toHaveURL(/\/play$/);
 }
 
-test("a new career can be created and the first weeks played", async ({ page }) => {
-  await createCareer(page);
-  await expect(page.getByRole("heading", { level: 1, name: "This week" })).toBeFocused();
-  await page.getByRole("button", { name: "Start the week" }).click();
+async function finishWeek(page: Page) {
+  const next = page.getByRole("button", { name: /Next week|End the season/ });
+  for (let guard = 0; guard < 8 && !(await next.isVisible()); guard++) {
+    const option = page.getByRole("button", { name: /Risky|Balanced|Safe/ }).first();
+    if (await option.isVisible()) await option.click();
+  }
+  await expect(next).toBeVisible();
+}
 
-  // Either a scene with choices or the result of a quiet week.
+test("a new career can be created and the first weeks played, matches included", async ({
+  page,
+}) => {
+  await createCareer(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Plan your training" })).toBeFocused();
   for (let week = 0; week < 6; week++) {
-    const risky = page.getByRole("button", { name: /Risky/ }).first();
-    if (await risky.isVisible()) await risky.click();
-    await expect(page.getByRole("button", { name: /Next week|End the season/ })).toBeVisible();
-    await page.getByRole("button", { name: /Next week|End the season/ }).click();
     await page.getByRole("button", { name: "Start the week" }).click();
+    await finishWeek(page);
+    await page.getByRole("button", { name: /Next week|End the season/ }).click();
+  }
+});
+
+test("the training choice shows what it will do", async ({ page }) => {
+  await createCareer(page);
+  await page.locator("label", { hasText: "Heavy" }).click();
+  await expect(page.getByText(/Injury risk 4%/)).toBeVisible();
+  await page.locator("label", { hasText: "Rest and recovery" }).click();
+  await expect(page.getByText(/Rest: energy/)).toBeVisible();
+});
+
+test("names in the story open profiles", async ({ page }) => {
+  await createCareer(page);
+  await page.getByRole("button", { name: "Start the week" }).click();
+  const person = page.locator("button[class*=castCard]").first();
+  if (await person.isVisible()) {
+    await person.click();
+    await expect(page.getByRole("dialog", { name: /Profile/ })).toContainText("Personality");
   }
 });
 

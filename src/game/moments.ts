@@ -1,0 +1,463 @@
+import type { Risk, Tier } from "./dice";
+import type { Attribute, Position } from "./player";
+
+/**
+ * Key moments of a match. During a match the player faces a few of them and chooses
+ * how to play each one. The choice, the roll and the table below decide what happens,
+ * so what the player does changes the score and their own numbers.
+ *
+ * Text can use {player}, {club}, {opponent}, {coach} and {captain}.
+ */
+
+export type MomentGroup = "GK" | "DEF" | "MID" | "ATT";
+/** What kind of moment it is decides what each result means (see MOMENT_RESULTS). */
+export type MomentKind = "attack" | "build" | "defend";
+
+export const POSITION_GROUP: Record<Position, MomentGroup> = {
+  GK: "GK",
+  RB: "DEF",
+  CB: "DEF",
+  LB: "DEF",
+  CDM: "MID",
+  CM: "MID",
+  CAM: "ATT",
+  LW: "ATT",
+  RW: "ATT",
+  ST: "ATT",
+};
+
+export type MomentResult = "goal" | "assist" | "keep" | "lost" | "clear" | "concede";
+
+/** What happens, and how the player's match rating changes, for each kind, risk and roll. */
+export const MOMENT_RESULTS: Record<
+  MomentKind,
+  Record<Risk, Record<Tier, { result: MomentResult; rating: number }>>
+> = {
+  attack: {
+    safe: {
+      disaster: { result: "lost", rating: -0.5 },
+      setback: { result: "keep", rating: 0 },
+      success: { result: "keep", rating: 0.3 },
+      triumph: { result: "assist", rating: 0.9 },
+    },
+    balanced: {
+      disaster: { result: "concede", rating: -0.9 },
+      setback: { result: "lost", rating: -0.3 },
+      success: { result: "assist", rating: 0.8 },
+      triumph: { result: "goal", rating: 1.3 },
+    },
+    risky: {
+      disaster: { result: "concede", rating: -1.2 },
+      setback: { result: "lost", rating: -0.5 },
+      success: { result: "goal", rating: 1.3 },
+      triumph: { result: "goal", rating: 1.8 },
+    },
+  },
+  build: {
+    safe: {
+      disaster: { result: "lost", rating: -0.4 },
+      setback: { result: "keep", rating: -0.1 },
+      success: { result: "keep", rating: 0.3 },
+      triumph: { result: "keep", rating: 0.6 },
+    },
+    balanced: {
+      disaster: { result: "concede", rating: -0.7 },
+      setback: { result: "lost", rating: -0.3 },
+      success: { result: "keep", rating: 0.6 },
+      triumph: { result: "assist", rating: 1.0 },
+    },
+    risky: {
+      disaster: { result: "concede", rating: -1.1 },
+      setback: { result: "lost", rating: -0.5 },
+      success: { result: "assist", rating: 1.1 },
+      triumph: { result: "goal", rating: 1.6 },
+    },
+  },
+  defend: {
+    safe: {
+      disaster: { result: "concede", rating: -1.0 },
+      setback: { result: "keep", rating: -0.2 },
+      success: { result: "clear", rating: 0.4 },
+      triumph: { result: "clear", rating: 0.7 },
+    },
+    balanced: {
+      disaster: { result: "concede", rating: -1.2 },
+      setback: { result: "keep", rating: -0.3 },
+      success: { result: "clear", rating: 0.7 },
+      triumph: { result: "assist", rating: 1.1 },
+    },
+    risky: {
+      disaster: { result: "concede", rating: -1.6 },
+      setback: { result: "concede", rating: -0.9 },
+      success: { result: "clear", rating: 1.0 },
+      triumph: { result: "assist", rating: 1.5 },
+    },
+  },
+};
+
+export interface MomentOption {
+  id: string;
+  label: string;
+  risk: Risk;
+  attribute: Attribute;
+  /** Texts for disaster, setback, success and triumph. They must fit the result table. */
+  texts: Record<Tier, string>;
+}
+
+export interface Moment {
+  id: string;
+  group: MomentGroup;
+  kind: MomentKind;
+  title: string;
+  text: string;
+  options: [MomentOption, MomentOption, MomentOption];
+}
+
+function option(
+  id: string,
+  risk: Risk,
+  attribute: Attribute,
+  label: string,
+  [disaster, setback, success, triumph]: [string, string, string, string],
+): MomentOption {
+  return { id, label, risk, attribute, texts: { disaster, setback, success, triumph } };
+}
+
+export const MOMENTS: readonly Moment[] = [
+  // Attackers: winger, striker, attacking midfielder.
+  {
+    id: "through-ball",
+    group: "ATT",
+    kind: "attack",
+    title: "Through on goal",
+    text: "A pass splits the {opponent} defence and you are clear, with only the keeper to beat.",
+    options: [
+      option("square", "safe", "vision", "Square it to a team-mate", [
+        "The pass is cut out and {opponent} are away on the break.",
+        "Your team-mate is crowded out and the move fizzles.",
+        "A neat square ball keeps the attack alive.",
+        "You square it perfectly and your team-mate taps it in.",
+      ]),
+      option("place", "balanced", "technique", "Take a touch and place it", [
+        "The touch is heavy, the keeper smothers it and {opponent} break at pace and score.",
+        "The keeper gets a hand to it. Corner.",
+        "The keeper parries it and you pick out a team-mate, who scores from the rebound.",
+        "A calm finish into the corner. The away end erupts.",
+      ]),
+      option("chip", "risky", "composure", "Chip the keeper", [
+        "The chip floats straight to the keeper, who launches it for a counter-attack goal.",
+        "You scoop it over the bar. Groans all round.",
+        "The chip drops under the bar. Brilliant.",
+        "A delicate chip, perfectly weighted. You wheel away to the corner flag.",
+      ]),
+    ],
+  },
+  {
+    id: "cross-in",
+    group: "ATT",
+    kind: "attack",
+    title: "The cross",
+    text: "The cross swings in from the right and you are the one it is aimed at.",
+    options: [
+      option("head-back", "safe", "strength", "Head it back across goal", [
+        "You miss it completely and a defender clears upfield.",
+        "A weak header that a defender gets to first.",
+        "A tidy header that keeps the ball in the box.",
+        "Your header drops perfectly for a team-mate to score.",
+      ]),
+      option("volley", "balanced", "technique", "Meet it on the volley", [
+        "You scuff it and the keeper starts a quick counter that ends in a goal.",
+        "It flies over the crossbar.",
+        "You meet it sweetly and set up a team-mate for the rebound.",
+        "A clean volley into the top corner.",
+      ]),
+      option("overhead", "risky", "pace", "Try an overhead kick", [
+        "You miss the ball and land hard. {opponent} sweep forward and score.",
+        "A wild swing at the air. The crowd laughs.",
+        "It loops in off the post. You cannot believe it.",
+        "An overhead kick that will be played on loop for weeks.",
+      ]),
+    ],
+  },
+  {
+    id: "edge-of-box",
+    group: "ATT",
+    kind: "attack",
+    title: "Space on the edge",
+    text: "The ball falls to you twenty yards out and {coach} is screaming something from the touchline.",
+    options: [
+      option("recycle", "safe", "composure", "Recycle possession", [
+        "A sloppy pass is intercepted and {opponent} counter.",
+        "The pass is cut out, but you get it back.",
+        "You keep the move ticking.",
+        "A quick one-two ends with a team-mate scoring.",
+      ]),
+      option("drive", "balanced", "pace", "Drive at the defence", [
+        "You are dispossessed and {opponent} break away to score.",
+        "You run into traffic and lose the ball.",
+        "You pull the defenders out of shape and lay it off for an easy finish.",
+        "You beat two and thump it past the keeper.",
+      ]),
+      option("shoot", "risky", "technique", "Hit it first time from distance", [
+        "It ricochets off a defender into a {opponent} counter-attack that ends in a goal.",
+        "It sails into the stands.",
+        "It curls into the corner. The keeper had no chance.",
+        "A thunderbolt. The keeper never moved.",
+      ]),
+    ],
+  },
+  // Midfielders: central and defensive.
+  {
+    id: "pass-lane",
+    group: "MID",
+    kind: "build",
+    title: "The pass on",
+    text: "You receive the ball under pressure in the middle of the pitch. {captain} is calling for it.",
+    options: [
+      option("simple", "safe", "composure", "Play the simple pass", [
+        "The pass is intercepted and {opponent} are suddenly in space.",
+        "A scrappy pass, but it finds a shirt.",
+        "A clean pass keeps the move going.",
+        "A crisp pass opens the pitch for the whole team.",
+      ]),
+      option("switch", "balanced", "vision", "Switch play to the far side", [
+        "The switch is overhit and {opponent} counter and score.",
+        "Slightly overhit; it runs out of play.",
+        "A great diagonal that puts the winger in.",
+        "A perfect long pass, and your winger crosses for an easy goal.",
+      ]),
+      option("killer", "risky", "technique", "Try the killer ball through the lines", [
+        "The ball is cut out and {opponent} score within seconds.",
+        "It is a yard too long and runs out of play.",
+        "The pass splits the defence and you set up a goal.",
+        "You thread the pass, race on to the return and score.",
+      ]),
+    ],
+  },
+  {
+    id: "second-ball",
+    group: "MID",
+    kind: "build",
+    title: "Second ball",
+    text: "A clearance drops between you and two {opponent} midfielders. It is yours if you want it.",
+    options: [
+      option("safe-win", "safe", "strength", "Win it and play it back", [
+        "You are outmuscled and the ball breaks to {opponent}, who counter.",
+        "You get a foot in, but the ball runs loose.",
+        "You win it and make a simple pass.",
+        "You win it and set a team-mate through for a quick attack.",
+      ]),
+      option("carry", "balanced", "pace", "Win it and carry it forward", [
+        "You lose it as you turn and {opponent} score from the break.",
+        "You carry it a few yards, then lose it.",
+        "You drive through the midfield and keep the ball.",
+        "You surge forward and pass for a goal.",
+      ]),
+      option("nutmeg", "risky", "technique", "Go for the flashy turn", [
+        "The turn fails and you are left sprawling as {opponent} score.",
+        "You slip and the ball runs out.",
+        "The turn leaves two players behind and your pass leads to a goal.",
+        "You leave three players for dead, then slot it past the keeper yourself.",
+      ]),
+    ],
+  },
+  {
+    id: "late-run",
+    group: "MID",
+    kind: "build",
+    title: "The late run",
+    text: "Your team is attacking and the box is crowded. You see a gap and have to decide whether to run into it.",
+    options: [
+      option("hold", "safe", "composure", "Hold your position", [
+        "The attack breaks down and you are caught out of position as {opponent} counter.",
+        "Nothing comes of it. Safe, but quiet.",
+        "You stay in shape and mop up a loose ball.",
+        "You recycle it expertly and keep the pressure on.",
+      ]),
+      option("arrive", "balanced", "pace", "Arrive late at the edge of the box", [
+        "The ball is cleared and {opponent} break while you are out of place, and score.",
+        "The ball does not come to you and the move breaks down.",
+        "You pick up the cut-back and keep it alive.",
+        "The cut-back falls to you and you lay it off for an easy finish.",
+      ]),
+      option("burst", "risky", "vision", "Make a bold run beyond the strikers", [
+        "You are caught offside, and {opponent} turn it into a goal.",
+        "You are flagged offside and the move dies.",
+        "You arrive perfectly and set up a team-mate for a goal.",
+        "You arrive unmarked and slot it home.",
+      ]),
+    ],
+  },
+  // Defenders: full-backs and centre-backs.
+  {
+    id: "one-on-one-defend",
+    group: "DEF",
+    kind: "defend",
+    title: "Last man",
+    text: "A long ball puts an {opponent} forward through. You are the last defender.",
+    options: [
+      option("jockey", "safe", "composure", "Stay on your feet and jockey him", [
+        "He wrong-foots you and scores.",
+        "He gets a shot off, but the keeper saves.",
+        "You stay with him until he runs out of room.",
+        "You force him wide and take the ball away cleanly.",
+      ]),
+      option("slide", "balanced", "strength", "Commit to a sliding tackle", [
+        "You miss, he rounds the keeper and scores.",
+        "You get a touch, but the ball runs loose for a corner.",
+        "A perfectly timed tackle wins the ball.",
+        "You win the ball and your team breaks away to score.",
+      ]),
+      option("step", "risky", "vision", "Step up to catch him offside", [
+        "He is onside and ends up through on goal. He scores.",
+        "He is level with you and finishes calmly. The flag stays down.",
+        "The flag goes up and your team wins a free-kick.",
+        "The flag goes up, and the quick free-kick starts a goal.",
+      ]),
+    ],
+  },
+  {
+    id: "corner-defend",
+    group: "DEF",
+    kind: "defend",
+    title: "The corner",
+    text: "{opponent} have a corner. {coach} has told you to pick up their biggest header.",
+    options: [
+      option("mark", "safe", "strength", "Stick tight to your man", [
+        "He wins the header and scores. You were a step behind.",
+        "He wins the header, but it goes wide.",
+        "You stay with him and head it clear.",
+        "You win the header outright and the ball is cleared far.",
+      ]),
+      option("attack-ball", "balanced", "strength", "Attack the ball", [
+        "You miss it and it drops for a simple finish.",
+        "You get a touch, but it falls to a dangerous player.",
+        "You win the header and clear the danger.",
+        "You win the header and it starts a quick counter that ends in a goal.",
+      ]),
+      option("zone", "risky", "vision", "Drop off and defend the space", [
+        "The ball drops into the space you left. A goal follows.",
+        "A scramble in the box ends with the ball bundled over the line.",
+        "You read the flick-on and clear it.",
+        "You read it perfectly, intercept and start a break that ends in a goal.",
+      ]),
+    ],
+  },
+  {
+    id: "overlap",
+    group: "DEF",
+    kind: "build",
+    title: "Joining the attack",
+    text: "Your winger is in space and you could overlap, but {opponent} are dangerous on the counter.",
+    options: [
+      option("stay", "safe", "composure", "Stay back and cover", [
+        "A pass goes astray and {opponent} get a sniff.",
+        "A quiet moment. You hold your position.",
+        "You keep the shape and pass it safely.",
+        "You pick a clean pass that helps the move.",
+      ]),
+      option("overlap", "balanced", "pace", "Overlap and offer an option", [
+        "You are caught up the pitch and {opponent} counter into the gap and score.",
+        "You make the run but the pass is not played and the move breaks down.",
+        "You get the ball and put a cross in.",
+        "You overlap and deliver a cross that is headed in.",
+      ]),
+      option("cut-in", "risky", "technique", "Cut inside and shoot", [
+        "You lose the ball and {opponent} race away to score.",
+        "A weak shot that is blocked.",
+        "You cut inside and play a pass that creates a goal.",
+        "You cut inside and score a rare goal.",
+      ]),
+    ],
+  },
+  // Goalkeepers.
+  {
+    id: "one-on-one-gk",
+    group: "GK",
+    kind: "defend",
+    title: "One on one",
+    text: "An {opponent} forward is through and bearing down on you.",
+    options: [
+      option("hold-line", "safe", "composure", "Stay back and make yourself big", [
+        "He slots it past you. You hold the line, but he beats you.",
+        "He shoots, and it hits you but pops loose.",
+        "You stay big and save well.",
+        "You smother his shot and the crowd roars.",
+      ]),
+      option("close", "balanced", "pace", "Rush out and close the angle", [
+        "He lifts it over you and scores.",
+        "You get a hand to it, and it runs wide for a corner.",
+        "You come out fast and block it.",
+        "You block it, and your quick throw starts a counter that ends in a goal.",
+      ]),
+      option("dive", "risky", "strength", "Dive at his feet", [
+        "You miss and he scores into an empty net.",
+        "You bring him down and he scores the penalty.",
+        "You win the ball brilliantly.",
+        "You win the ball and your distribution creates a goal.",
+      ]),
+    ],
+  },
+  {
+    id: "cross-claim",
+    group: "GK",
+    kind: "defend",
+    title: "The high ball",
+    text: "A cross is swung in and {opponent} players are crowding the six-yard box.",
+    options: [
+      option("punch", "safe", "strength", "Punch it clear", [
+        "You punch it straight to an {opponent} player, who scores.",
+        "You miss the punch and it scrapes the post.",
+        "You punch it clear.",
+        "You clear it far upfield.",
+      ]),
+      option("catch", "balanced", "technique", "Come and catch it", [
+        "You flap at it and it drops into the net.",
+        "You claim it but drop it, then recover.",
+        "You catch it cleanly.",
+        "You catch it and throw out quickly for a goal.",
+      ]),
+      option("stay-line", "risky", "vision", "Stay on your line and trust your defence", [
+        "A free header goes in. Nobody was marking.",
+        "A header hits the bar and the rebound goes in.",
+        "You stay, and your defence clears.",
+        "Your defence wins it, and the counter-attack ends in a goal.",
+      ]),
+    ],
+  },
+  {
+    id: "sweeper",
+    group: "GK",
+    kind: "defend",
+    title: "Behind the line",
+    text: "The ball is played over the top and you are far from your line, with a defender trailing.",
+    options: [
+      option("clear", "safe", "composure", "Boot it into touch", [
+        "You mishit it and {opponent} pounce and score.",
+        "You hit it out, but only for a throw-in.",
+        "You clear it safely.",
+        "You clear it perfectly and your side get out.",
+      ]),
+      option("control", "balanced", "technique", "Control it and play out", [
+        "You lose control and {opponent} score into an empty goal.",
+        "A nervous touch, but you recover.",
+        "You control it calmly and pass to a defender.",
+        "You control it and play a pinpoint pass that starts a goal.",
+      ]),
+      option("dribble", "risky", "pace", "Dribble past the forward", [
+        "You are tackled, the forward scores and you are lucky not to be sent off.",
+        "He nicks it away and slots into the empty goal.",
+        "You dribble past him and the crowd cheers.",
+        "You beat him and spray a pass that makes a goal.",
+      ]),
+    ],
+  },
+];
+
+export function momentsFor(group: MomentGroup): Moment[] {
+  return MOMENTS.filter((moment) => moment.group === group);
+}
+
+export function getMoment(id: string): Moment | undefined {
+  return MOMENTS.find((moment) => moment.id === id);
+}

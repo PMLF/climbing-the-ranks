@@ -2,26 +2,43 @@ import { isTransferWindow, SEASON_WEEKS, seasonLabel, weekDate } from "./calenda
 import {
   buildTable,
   fixturesInWeek,
-  getSeason,
   type Fixture,
   type MatchResult,
   type Season,
   type TableRow,
 } from "./competitions";
 import { QUIET_WEEK_LINES, getEvent, type StoryEvent } from "./events";
-import { playerInMatch } from "./match";
+import { selectInvolvement } from "./match";
+import { beginMatch, playMoment } from "./matchplay";
 import {
-  overallRating,
+  INTENSITIES,
+  TRAINING_FOCUS,
   createPlayer,
   trainWeek,
-  TRAINING_FOCUS,
   type CreationChoices,
-  type TrainingFocusId,
+  type TrainingPlan,
 } from "./player";
 import { createRng, hashSeed } from "./rng";
-import { SAVE_VERSION, type MatchReport, type Save, type WeekResult } from "./state";
-import { buildCast, pickScene, relationshipOf, renderText, resolveChoice } from "./story";
-import { chooseQualifiers, clubsInDivision, divisionId, divisionName, getClub } from "./world";
+import { clubFixture, competitionName, roundName, seasonFor } from "./seasonData";
+import { SAVE_VERSION, type MatchReport, type PersonRecord, type Save } from "./state";
+import {
+  buildCast,
+  pickScene,
+  relationshipOf,
+  renderSegments,
+  resolveChoice,
+  type Segment,
+} from "./story";
+import {
+  chooseQualifiers,
+  clubsInDivision,
+  divisionId,
+  divisionName,
+  getClub,
+  type CountryId,
+} from "./world";
+
+export { clubFixture } from "./seasonData";
 
 export const START_YEAR = 2026;
 
@@ -56,6 +73,9 @@ export function newGame(choices: CreationChoices, clubId: string, seed: number):
       ratingTotal: 0,
       rated: 0,
     },
+    pending: null,
+    match: null,
+    overrides: {},
     lastResult: null,
     trophies: [],
     journal: [],
@@ -64,19 +84,6 @@ export function newGame(choices: CreationChoices, clubId: string, seed: number):
 
 function copy(save: Save): Save {
   return structuredClone(save);
-}
-
-function competitionName(season: Season, fixture: Fixture): string {
-  const knockout = season.knockouts[fixture.competition];
-  if (knockout) return knockout.definition.name;
-  const [country, division] = fixture.competition.split("-");
-  return divisionName(country as "ENG", division === "1" ? 1 : 2);
-}
-
-function roundName(season: Season, fixture: Fixture): string {
-  const knockout = season.knockouts[fixture.competition];
-  if (knockout) return knockout.definition.roundNames[fixture.round] ?? "Round";
-  return `Matchday ${fixture.round + 1}`;
 }
 
 export function scoreText(fixture: Fixture, result: MatchResult): string {
@@ -88,21 +95,19 @@ export function scoreText(fixture: Fixture, result: MatchResult): string {
   return `${home} ${result.home}–${result.away} ${away}${pens}`;
 }
 
-/** The player's club fixture in a week, with its result once the week has been played. */
-export function clubFixture(save: Save, week: number): { fixture: Fixture; season: Season } | null {
-  const season = getSeason(save.seed, save.qualifiers, week);
-  const fixture = fixturesInWeek(season, week).find(
-    (entry) => entry.home === save.clubId || entry.away === save.clubId,
-  );
-  return fixture ? { fixture, season } : null;
-}
-
 /** What is on this week: for the screen before the week is played. */
 export function weekPreview(save: Save): {
   date: string;
   season: string;
   transferWindow: boolean;
-  match: { competition: string; round: string; home: string; away: string } | null;
+  match: {
+    competition: string;
+    round: string;
+    home: string;
+    away: string;
+    homeId: string;
+    awayId: string;
+  } | null;
 } {
   const found = clubFixture(save, save.week);
   return {
@@ -115,24 +120,29 @@ export function weekPreview(save: Save): {
           round: roundName(found.season, found.fixture),
           home: getClub(found.fixture.home).name,
           away: getClub(found.fixture.away).name,
+          homeId: found.fixture.home,
+          awayId: found.fixture.away,
         }
       : null,
   };
 }
 
 /** The scene waiting for a choice, ready to show. */
-export function currentScene(save: Save): { event: StoryEvent; text: string } | null {
+export function currentScene(
+  save: Save,
+): { event: StoryEvent; text: string; segments: Segment[] } | null {
   if (!save.scene) return null;
   const event = getEvent(save.scene.eventId);
   if (!event) return null;
-  return { event, text: renderText(event.text, save, save.scene.cast, [event.id, "intro"]) };
+  const segments = renderSegments(event.text, save, save.scene.cast, [event.id, "intro"]);
+  return { event, text: segments.map((segment) => segment.text).join(""), segments };
 }
 
-/** Step 1: choose a training focus. Moves on to the week's scene, or plays the quiet week. */
-export function submitTraining(save: Save, focus: TrainingFocusId): Save {
+/** Step 1: plan the week's training. Moves on to the scene, or plays the quiet week. */
+export function submitTraining(save: Save, plan: TrainingPlan): Save {
   if (save.phase !== "training") return save;
   const draft = copy(save);
-  draft.training = focus;
+  draft.training = plan;
   const eventId = pickScene(draft);
   const event = eventId ? getEvent(eventId) : undefined;
   if (event) {
@@ -141,19 +151,18 @@ export function submitTraining(save: Save, focus: TrainingFocusId): Save {
     draft.phase = "scene";
     return draft;
   }
-  return finishWeek(draft, null);
+  return afterScene(draft, null);
 }
 
-/** Step 2: choose how to respond in the scene. Rolls the dice and plays the week. */
+/** Step 2: choose how to respond in the scene. Rolls the dice, then moves on to the match. */
 export function submitChoice(save: Save, optionId: string): Save {
   if (save.phase !== "scene" || !save.scene) return save;
   const event = getEvent(save.scene.eventId);
   const option = event?.options.find((entry) => entry.id === optionId);
   if (!event || !option) return save;
   const draft = copy(save);
-  const cast = save.scene.cast;
-  const outcome = resolveChoice(draft, event, option, cast);
-  return finishWeek(draft, {
+  const outcome = resolveChoice(draft, event, option, save.scene.cast);
+  return afterScene(draft, {
     sceneTitle: event.title,
     choiceLabel: option.label,
     risk: option.risk,
@@ -163,11 +172,20 @@ export function submitChoice(save: Save, optionId: string): Save {
   });
 }
 
+/** Step 3 (when there is a match and the player plays): a decision in the match. */
+export function submitMoment(save: Save, optionId: string): Save {
+  if (save.phase !== "match" || !save.match) return save;
+  const draft = copy(save);
+  const report = playMoment(draft, optionId);
+  if (!report) return draft;
+  return completeWeek(draft, report);
+}
+
 interface SceneResult {
   sceneTitle: string;
   choiceLabel: string;
   risk: "safe" | "balanced" | "risky";
-  roll: NonNullable<WeekResult["roll"]>;
+  roll: NonNullable<Save["pending"]>["roll"];
   outcomeText: string;
   changes: string[];
 }
@@ -177,96 +195,104 @@ function addJournal(draft: Save, text: string): void {
   if (draft.journal.length > 120) draft.journal.splice(0, draft.journal.length - 120);
 }
 
-/** Trains, plays the week's match and records everything. */
-function finishWeek(draft: Save, scene: SceneResult | null): Save {
-  const focus = (draft.training ?? "rest") as TrainingFocusId;
-  const before = overallRating(draft.player);
-  draft.player = trainWeek(draft.player, focus, hashSeed(draft.seed, "train", draft.week));
-  const label = TRAINING_FOCUS.find((entry) => entry.id === focus)?.label ?? "Training";
-  const after = overallRating(draft.player);
-  const trainingNote = `${label}${after > before ? ": you feel sharper" : ""}`;
-
-  const matches: MatchReport[] = [];
-  const found = clubFixture(draft, draft.week);
-  if (found) {
-    const { fixture, season } = found;
-    const result = season.results[fixture.id] as MatchResult;
-    const home = fixture.home === draft.clubId;
-    const goalsFor = home ? result.home : result.away;
-    const goalsAgainst = home ? result.away : result.home;
-    const club = getClub(draft.clubId);
-    const bonus =
-      (draft.tags.includes("coach-backer") ? 0.15 : 0) -
-      (draft.tags.includes("coach-doubts") ? 0.15 : 0);
-    const involvement = playerInMatch({
-      seed: draft.seed,
-      fixtureId: fixture.id,
-      player: draft.player,
-      clubRating: club.rating,
-      goalsFor,
-      goalsAgainst,
-      injured: draft.injuredUntil >= draft.week,
-      selectionBonus: bonus,
-    });
-    matches.push({
-      competition: competitionName(season, fixture),
-      round: roundName(season, fixture),
-      home: getClub(fixture.home).name,
-      away: getClub(fixture.away).name,
-      score: `${result.home}–${result.away}${result.penalties ? ` (${result.penalties.home}–${result.penalties.away} pens)` : ""}`,
-      involvement: involvement.involvement,
-      minutes: involvement.minutes,
-      rating: involvement.rating,
-      goals: involvement.goals,
-      assists: involvement.assists,
-    });
-    if (involvement.minutes > 0 && involvement.rating !== null) {
-      const stats = draft.stats;
-      stats.appearances += 1;
-      if (involvement.involvement === "started") stats.starts += 1;
-      stats.goals += involvement.goals;
-      stats.assists += involvement.assists;
-      stats.minutes += involvement.minutes;
-      stats.ratingTotal += involvement.rating;
-      stats.rated += 1;
-      draft.recentRatings = [...draft.recentRatings, involvement.rating].slice(-5);
-      const average =
-        draft.recentRatings.reduce((sum, value) => sum + value, 0) / draft.recentRatings.length;
-      draft.player.form = Math.max(-5, Math.min(5, Math.round((average - 6.3) * 2)));
-      draft.player.morale = Math.max(
-        0,
-        Math.min(
-          100,
-          draft.player.morale + (goalsFor > goalsAgainst ? 2 : goalsFor < goalsAgainst ? -2 : 0),
-        ),
-      );
-    }
-    const verb = goalsFor > goalsAgainst ? "Won" : goalsFor < goalsAgainst ? "Lost" : "Drew";
-    addJournal(
-      draft,
-      `${verb} ${goalsFor}–${goalsAgainst} in the ${competitionName(season, fixture)}.`,
+/** Trains, then plays or skips the week's match. */
+function afterScene(draft: Save, scene: SceneResult | null): Save {
+  const plan = draft.training ?? { focus: "rest", intensity: "balanced" };
+  const boost = draft.tags.includes("coach-backer") ? 1.2 : 1;
+  const training = trainWeek(draft.player, plan, hashSeed(draft.seed, "train", draft.week), boost);
+  draft.player = training.player;
+  const changes = [...(scene?.changes ?? [])];
+  if (training.injuredWeeks > 0) {
+    draft.injuredUntil = Math.max(draft.injuredUntil, draft.week + training.injuredWeeks - 1);
+    changes.push(
+      `Injured in training for ${training.injuredWeeks} ${training.injuredWeeks === 1 ? "week" : "weeks"}`,
     );
   }
-  if (scene) addJournal(draft, `${scene.sceneTitle}: ${scene.choiceLabel}.`);
-
-  const quietLine = createRng(hashSeed(draft.seed, "quiet", draft.week)).pick(QUIET_WEEK_LINES);
-  draft.lastResult = {
-    week: draft.week,
-    trainingNote,
+  const focusLabel = TRAINING_FOCUS.find((entry) => entry.id === plan.focus)?.label ?? "Training";
+  const intensityLabel = INTENSITIES.find((entry) => entry.id === plan.intensity)?.label ?? "";
+  draft.pending = {
+    trainingNote:
+      plan.focus === "rest" ? focusLabel : `${focusLabel}, ${intensityLabel.toLowerCase()}`,
+    trainingGains: training.gains,
     sceneTitle: scene?.sceneTitle ?? null,
     choiceLabel: scene?.choiceLabel ?? null,
     risk: scene?.risk ?? null,
     roll: scene?.roll ?? null,
-    outcomeText: scene?.outcomeText ?? quietLine,
-    changes: scene?.changes ?? [],
-    matches,
+    outcomeText: scene?.outcomeText ?? "",
+    changes,
   };
+  draft.scene = null;
+
+  const found = clubFixture(draft, draft.week);
+  if (!found) return completeWeek(draft, null);
+  const { fixture, season } = found;
+  const club = getClub(draft.clubId);
+  const bonus =
+    (draft.tags.includes("coach-backer") ? 0.15 : 0) -
+    (draft.tags.includes("coach-doubts") ? 0.15 : 0);
+  const selection = selectInvolvement({
+    seed: draft.seed,
+    fixtureId: fixture.id,
+    player: draft.player,
+    clubRating: club.rating,
+    injured: draft.injuredUntil >= draft.week,
+    selectionBonus: bonus,
+  });
+  if (selection.involvement === "started" || selection.involvement === "substitute") {
+    const report = beginMatch(draft, fixture, season, selection);
+    return report ? completeWeek(draft, report) : draft;
+  }
+  const result = season.results[fixture.id] as MatchResult;
+  return completeWeek(draft, {
+    competition: competitionName(season, fixture),
+    round: roundName(season, fixture),
+    home: getClub(fixture.home).name,
+    away: getClub(fixture.away).name,
+    homeId: fixture.home,
+    awayId: fixture.away,
+    score: `${result.home}–${result.away}`,
+    involvement: selection.involvement,
+    minutes: 0,
+    rating: null,
+    goals: 0,
+    assists: 0,
+    highlights: [],
+  });
+}
+
+/** Records the week and shows its result. */
+function completeWeek(draft: Save, report: MatchReport | null): Save {
+  const pending = draft.pending;
+  const quietLine = createRng(hashSeed(draft.seed, "quiet", draft.week)).pick(QUIET_WEEK_LINES);
+  draft.lastResult = {
+    week: draft.week,
+    trainingNote: pending?.trainingNote ?? "",
+    trainingGains: pending?.trainingGains ?? [],
+    sceneTitle: pending?.sceneTitle ?? null,
+    choiceLabel: pending?.choiceLabel ?? null,
+    risk: pending?.risk ?? null,
+    roll: pending?.roll ?? null,
+    outcomeText: pending?.outcomeText || quietLine,
+    changes: pending?.changes ?? [],
+    matches: report ? [report] : [],
+  };
+  if (pending?.sceneTitle) addJournal(draft, `${pending.sceneTitle}: ${pending.choiceLabel}.`);
+  if (report) {
+    const mine = report.homeId === draft.clubId;
+    const [homeGoals = 0, awayGoals = 0] = report.score.split(" ")[0]!.split("–").map(Number);
+    const goalsFor = mine ? homeGoals : awayGoals;
+    const goalsAgainst = mine ? awayGoals : homeGoals;
+    const verb = goalsFor > goalsAgainst ? "Won" : goalsFor < goalsAgainst ? "Lost" : "Drew";
+    addJournal(draft, `${verb} ${goalsFor}–${goalsAgainst} in the ${report.competition}.`);
+  }
+  draft.pending = null;
+  draft.match = null;
   draft.scene = null;
   draft.phase = "result";
   return draft;
 }
 
-/** Step 3: carry on to the next week. After week 40 the season ends. */
+/** Step 4: carry on to the next week. After week 40 the season ends. */
 export function nextWeek(save: Save): Save {
   if (save.phase !== "result") return save;
   const draft = copy(save);
@@ -312,7 +338,7 @@ function knockoutOutcome(season: Season, id: string, clubId: string): Competitio
 
 /** How the season went for the player's club. */
 export function seasonSummary(save: Save): SeasonSummary {
-  const season = getSeason(save.seed, save.qualifiers, Math.min(save.week - 1, SEASON_WEEKS));
+  const season = seasonFor(save, Math.min(save.week - 1, SEASON_WEEKS));
   const club = getClub(save.clubId);
   const id = divisionId(club.country, club.division);
   const ids = clubsInDivision(club.country, club.division).map((entry) => entry.id);
@@ -356,25 +382,17 @@ function awardSeasonHonours(draft: Save): void {
 }
 
 /** The league table for the player's division, through the weeks already played. */
-export function leagueTable(save: Save): {
-  name: string;
-  rows: (TableRow & { club: string; isYou: boolean })[];
-} {
-  const club = getClub(save.clubId);
+export function tableFor(
+  save: Save,
+  country: CountryId,
+  division: 1 | 2,
+): { name: string; rows: (TableRow & { club: string; isYou: boolean })[] } {
   const playedThrough = save.phase === "result" ? save.week : save.week - 1;
-  const season = getSeason(
-    save.seed,
-    save.qualifiers,
-    Math.max(0, Math.min(SEASON_WEEKS, playedThrough)),
-  );
-  const ids = clubsInDivision(club.country, club.division).map((entry) => entry.id);
-  const rows = buildTable(
-    ids,
-    season.leagues[divisionId(club.country, club.division)] ?? [],
-    season.results,
-  );
+  const season = seasonFor(save, Math.max(0, Math.min(SEASON_WEEKS, playedThrough)));
+  const ids = clubsInDivision(country, division).map((entry) => entry.id);
+  const rows = buildTable(ids, season.leagues[divisionId(country, division)] ?? [], season.results);
   return {
-    name: divisionName(club.country, club.division),
+    name: divisionName(country, division),
     rows: rows.map((row) => ({
       ...row,
       club: getClub(row.clubId).name,
@@ -383,10 +401,51 @@ export function leagueTable(save: Save): {
   };
 }
 
+export function leagueTable(save: Save): {
+  name: string;
+  rows: (TableRow & { club: string; isYou: boolean })[];
+} {
+  const club = getClub(save.clubId);
+  return tableFor(save, club.country, club.division);
+}
+
+/** Where a club stands in its league right now. */
+export function clubStanding(
+  save: Save,
+  clubId: string,
+): { division: string; position: number; clubs: number; played: number; points: number } {
+  const club = getClub(clubId);
+  const table = tableFor(save, club.country, club.division);
+  const index = table.rows.findIndex((row) => row.clubId === clubId);
+  const row = table.rows[index];
+  return {
+    division: table.name,
+    position: index + 1,
+    clubs: table.rows.length,
+    played: row?.played ?? 0,
+    points: row?.points ?? 0,
+  };
+}
+
+/** The competitions a club is in this season. */
+export function clubCompetitions(save: Save, clubId: string): string[] {
+  const club = getClub(clubId);
+  const list = [divisionName(club.country, club.division)];
+  list.push(seasonFor(save, 0).knockouts[`cup-${club.country}`]?.definition.name ?? "Domestic cup");
+  if (save.qualifiers.main.includes(clubId)) list.push("Continental Cup");
+  if (save.qualifiers.shield.includes(clubId)) list.push("Continental Shield");
+  return list;
+}
+
+/** People the player knows who belong to a club. */
+export function peopleAtClub(save: Save, clubId: string): PersonRecord[] {
+  return Object.values(save.people).filter((person) => person.clubId === clubId);
+}
+
 /** A few notable results from around the world in the week just played. */
 export function headlines(save: Save, week: number): string[] {
   if (week < 1) return [];
-  const season = getSeason(save.seed, save.qualifiers, week);
+  const season = seasonFor(save, week);
   const notable = fixturesInWeek(season, week)
     .filter((fixture) => fixture.home !== save.clubId && fixture.away !== save.clubId)
     .map((fixture) => {

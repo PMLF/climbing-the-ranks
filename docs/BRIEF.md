@@ -28,7 +28,9 @@ A realistic, text-based football career RPG where your decisions and dice rolls 
 - **People are remembered.** After you move, former colleagues keep their history with you, even when they change clubs or retire.
 - **Player record (a panel, not a screen):** age, attributes, stats by season, career history by club, team trophies and individual awards (top scorer, player of the month or season, young player).
 - **Live world:** other leagues produce results, tables, transfers, sackings and news while you play, in simplified form.
-- Weekly loop: training choice, story scene, match with key moments, consequences.
+- Weekly loop: training plan (focus and intensity, with energy and injury risk), story scene, then a match in which the player decides a few key moments, then consequences. The player's choices change the score, so the match is not just a simulation.
+- **Profiles:** names of people and clubs shown in the story and in matches open a profile (who they are, personality, how they feel about you, or the club's badge, kit, level and standing).
+- **Visual identity:** every club has a badge and a kit; colours show risk (Safe, Balanced, Risky), results and meters, always with words as well.
 - **Risk and reward:** most decisions offer a safe, a balanced and a risky option. The obvious option is easiest and pays least; the risky one is hard and can change your career, or hurt it. Each option shows its risk (Safe, Balanced, Risky) before you choose.
 - **Dice checks:** a d20 roll plus your attributes, form and relationship with the person involved, against the option's difficulty. Four results: disaster, setback, success, triumph. Even a disaster moves the story on rather than ending it.
 - About 40 story events and 2 multi-step story arcs, adapted by each character's personality, plus a shuffled deck of off-pitch life events (family, money, media, health) and quiet weeks, so no week is ever empty.
@@ -161,3 +163,10 @@ Game loop and save system only.
 28. A panel showing the player's age, stats, history, trophies and attributes.
 29. Risk labels are Safe, Balanced and Risky. The ceiling is to become the best in the world, made more or less likely by decisions and rolls.
 30. Cup and continental competitions from the first season; qualifiers chosen at the start of the save from the strongest clubs. Leagues of unequal strength.
+31. Realistic club names using each country's prefixes and suffixes (FC, SC, CD, União, Utd, CF, AC, US and so on).
+32. The player picks the country to start in first, then gets three offers from that country's clubs.
+33. Every club has a badge and a kit.
+34. Names of people and clubs in the main area open profiles, so the player always knows who they are dealing with.
+35. A more visual game: colour cues and clear hierarchy.
+36. Training that matters: focus and intensity with visible progress, energy and injury risk.
+37. Matches with decisions: key moments where the player's choices and rolls change the score and their own numbers.

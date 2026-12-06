@@ -1,7 +1,7 @@
 import { rollCheck, REWARDS, type Roll } from "./dice";
 import { EVENTS, getEvent, type Effect, type EventOption, type StoryEvent } from "./events";
 import { createPerson, personKey, say, type Role } from "./people";
-import { attributeModifier, flawModifier } from "./player";
+import { attributeModifier, energyModifier, flawModifier } from "./player";
 import { createRng, hashSeed } from "./rng";
 import type { Save } from "./state";
 import { isTransferWindow } from "./calendar";
@@ -22,6 +22,16 @@ const CLUB_TAGS = [
   "rival-respect",
   "humiliated",
 ];
+
+/** Form, morale and energy: how the player is feeling going into a roll. */
+export function formModifier(save: Save): number {
+  let modifier = energyModifier(save.player.energy);
+  if (save.player.morale >= 80) modifier += 1;
+  if (save.player.morale <= 30) modifier -= 1;
+  if (save.player.form >= 3) modifier += 1;
+  if (save.player.form <= -3) modifier -= 1;
+  return modifier;
+}
 
 export function relationshipOf(save: Save, personKeyValue: string | undefined): number {
   return personKeyValue ? (save.relationships[personKeyValue] ?? 0) : 0;
@@ -66,11 +76,11 @@ export function pickScene(draft: Save): string | null {
   return rng.weighted(candidates.map((event) => ({ item: event.id, weight: event.weight })));
 }
 
-/** Makes sure everyone in the scene exists, creating anyone the player meets for the first time. */
-export function buildCast(draft: Save, event: StoryEvent): Partial<Record<Role, string>> {
+/** Makes sure each person exists, creating anyone the player meets for the first time. */
+export function ensurePeople(draft: Save, roles: readonly Role[]): Partial<Record<Role, string>> {
   const club = getClub(draft.clubId);
   const cast: Partial<Record<Role, string>> = {};
-  for (const role of event.roles) {
+  for (const role of roles) {
     const key = personKey(role, draft.clubId);
     if (!draft.people[key]) {
       draft.people[key] = createPerson(role, {
@@ -86,27 +96,81 @@ export function buildCast(draft: Save, event: StoryEvent): Partial<Record<Role, 
   return cast;
 }
 
-/** Fills in {player}, {club}, {coach} and {coach:warn} style tokens. */
+export function buildCast(draft: Save, event: StoryEvent): Partial<Record<Role, string>> {
+  return ensurePeople(draft, event.roles);
+}
+
+export type Segment =
+  | { type: "text"; text: string }
+  | { type: "person"; key: string; text: string }
+  | { type: "club"; id: string; text: string };
+
+/** Extra things text can mention: the opposing club in a match. */
+export interface TextContext {
+  opponentId?: string;
+}
+
+/**
+ * Fills in {player}, {club}, {opponent}, {coach} and {coach:warn} style tokens. People and
+ * clubs come back as their own segments so the screen can link them to a profile.
+ */
+export function renderSegments(
+  template: string,
+  save: Save,
+  cast: Partial<Record<Role, string>>,
+  seedParts: (string | number)[],
+  context: TextContext = {},
+): Segment[] {
+  const rng = createRng(hashSeed(save.seed, "text", ...seedParts));
+  const segments: Segment[] = [];
+  let last = 0;
+  const text = (value: string) => {
+    if (value) segments.push({ type: "text", text: value });
+  };
+  for (const match of template.matchAll(/\{[a-z:]+\}/g)) {
+    text(template.slice(last, match.index));
+    last = (match.index ?? 0) + match[0].length;
+    const [name = "", intent] = match[0].slice(1, -1).split(":");
+    if (name === "player") {
+      text(save.player.name);
+    } else if (name === "club") {
+      segments.push({ type: "club", id: save.clubId, text: getClub(save.clubId).name });
+    } else if (name === "opponent" && context.opponentId) {
+      segments.push({
+        type: "club",
+        id: context.opponentId,
+        text: getClub(context.opponentId).name,
+      });
+    } else {
+      const key = cast[name as Role];
+      const person = key ? save.people[key] : undefined;
+      if (!person) text(match[0]);
+      else if (!intent) segments.push({ type: "person", key: person.key, text: person.name });
+      else if (
+        intent === "praise" ||
+        intent === "warn" ||
+        intent === "demand" ||
+        intent === "comfort"
+      ) {
+        text(say(person, intent, rng));
+      } else text(match[0]);
+    }
+  }
+  text(template.slice(last));
+  return segments;
+}
+
+/** The same as `renderSegments`, as plain text. */
 export function renderText(
   template: string,
   save: Save,
   cast: Partial<Record<Role, string>>,
   seedParts: (string | number)[],
+  context: TextContext = {},
 ): string {
-  const rng = createRng(hashSeed(save.seed, "text", ...seedParts));
-  return template.replace(/\{[a-z:]+\}/g, (whole) => {
-    const [name = "", intent] = whole.slice(1, -1).split(":");
-    if (name === "player") return save.player.name;
-    if (name === "club") return getClub(save.clubId).name;
-    const key = cast[name as Role];
-    const person = key ? save.people[key] : undefined;
-    if (!person) return whole;
-    if (!intent) return person.name;
-    if (intent === "praise" || intent === "warn" || intent === "demand" || intent === "comfort") {
-      return say(person, intent, rng);
-    }
-    return whole;
-  });
+  return renderSegments(template, save, cast, seedParts, context)
+    .map((segment) => segment.text)
+    .join("");
 }
 
 /** Everything that adds to or takes from the roll for this choice. */
@@ -122,8 +186,7 @@ export function rollModifier(
     const relation = relationshipOf(save, cast[option.role]);
     modifier += Math.max(-3, Math.min(3, Math.trunc(relation / 25)));
   }
-  if (save.player.morale >= 80) modifier += 1;
-  if (save.player.morale <= 30) modifier -= 1;
+  modifier += formModifier(save);
   if (option.attribute === "charisma") {
     if (save.tags.includes("known-face")) modifier += 1;
     if (save.tags.includes("mocked")) modifier -= 1;

@@ -44,11 +44,14 @@ export function simulateMatch(
   return { home: rng.poisson(homeAverage), away: rng.poisson(awayAverage) };
 }
 
-function playFixture(worldSeed: number, fixture: Fixture, knockout: boolean): MatchResult {
+/** Turns a final score into a knockout result: a level score goes to penalties. */
+export function decideKnockout(
+  worldSeed: number,
+  fixture: Fixture,
+  score: { home: number; away: number },
+): MatchResult {
   const home = getClub(fixture.home);
   const away = getClub(fixture.away);
-  const score = simulateMatch(hashSeed(worldSeed, "match", fixture.id), home.rating, away.rating);
-  if (!knockout) return score;
   if (score.home !== score.away) {
     return { ...score, winner: score.home > score.away ? home.id : away.id };
   }
@@ -69,6 +72,18 @@ function playFixture(worldSeed: number, fixture: Fixture, knockout: boolean): Ma
     penalties: { home: homePens, away: awayPens },
     winner: homePens > awayPens ? home.id : away.id,
   };
+}
+
+/** Results the player decided by playing a match, by fixture id. They replace the simulation. */
+export type Overrides = Record<string, MatchResult>;
+
+function playFixture(worldSeed: number, fixture: Fixture, knockout: boolean): MatchResult {
+  const score = simulateMatch(
+    hashSeed(worldSeed, "match", fixture.id),
+    getClub(fixture.home).rating,
+    getClub(fixture.away).rating,
+  );
+  return knockout ? decideKnockout(worldSeed, fixture, score) : score;
 }
 
 /** Double round-robin schedule for one division (the circle method). */
@@ -191,6 +206,7 @@ export function playKnockout(
   definition: KnockoutDefinition,
   throughWeek: number,
   results: Record<string, MatchResult>,
+  overrides: Overrides = {},
 ): KnockoutState {
   let alive = [...definition.entrants];
   const rounds: Fixture[][] = [];
@@ -221,7 +237,7 @@ export function playKnockout(
     }
     const winners: string[] = [];
     for (const fixture of fixtures) {
-      const result = playFixture(worldSeed, fixture, true);
+      const result = overrides[fixture.id] ?? playFixture(worldSeed, fixture, true);
       results[fixture.id] = result;
       winners.push(result.winner as string);
     }
@@ -289,7 +305,12 @@ export interface Season {
  * Plays the whole world up to the end of the given week. It only depends on the seed
  * and the qualifiers, so the same inputs always give the same season.
  */
-export function playSeason(worldSeed: number, qualifiers: Qualifiers, throughWeek: number): Season {
+export function playSeason(
+  worldSeed: number,
+  qualifiers: Qualifiers,
+  throughWeek: number,
+  overrides: Overrides = {},
+): Season {
   const results: Record<string, MatchResult> = {};
   const leagues: Record<string, Fixture[]> = {};
   for (const country of COUNTRIES) {
@@ -303,7 +324,7 @@ export function playSeason(worldSeed: number, qualifiers: Qualifiers, throughWee
       leagues[id] = fixtures;
       for (const fixture of fixtures) {
         if (fixture.week <= throughWeek)
-          results[fixture.id] = playFixture(worldSeed, fixture, false);
+          results[fixture.id] = overrides[fixture.id] ?? playFixture(worldSeed, fixture, false);
       }
     }
   }
@@ -313,7 +334,7 @@ export function playSeason(worldSeed: number, qualifiers: Qualifiers, throughWee
     ...continentalDefinitions(qualifiers),
   ];
   for (const definition of definitions) {
-    knockouts[definition.id] = playKnockout(worldSeed, definition, throughWeek, results);
+    knockouts[definition.id] = playKnockout(worldSeed, definition, throughWeek, results, overrides);
   }
   return { throughWeek, results, leagues, knockouts };
 }
@@ -335,12 +356,21 @@ export function fixturesInWeek(season: Season, week: number): Fixture[] {
 const seasonCache = new Map<string, Season>();
 
 /** The same as `playSeason`, remembering the last few answers. */
-export function getSeason(worldSeed: number, qualifiers: Qualifiers, throughWeek: number): Season {
-  const key = `${worldSeed}:${qualifiers.main.join(",")}:${qualifiers.shield.join(",")}:${throughWeek}`;
+export function getSeason(
+  worldSeed: number,
+  qualifiers: Qualifiers,
+  throughWeek: number,
+  overrides: Overrides = {},
+): Season {
+  const decided = Object.entries(overrides)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, result]) => `${id}=${result.home}-${result.away}`)
+    .join(",");
+  const key = `${worldSeed}:${qualifiers.main.join(",")}:${qualifiers.shield.join(",")}:${throughWeek}:${decided}`;
   const cached = seasonCache.get(key);
   if (cached) return cached;
   if (seasonCache.size > 12) seasonCache.clear();
-  const season = playSeason(worldSeed, qualifiers, throughWeek);
+  const season = playSeason(worldSeed, qualifiers, throughWeek, overrides);
   seasonCache.set(key, season);
   return season;
 }

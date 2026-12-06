@@ -170,6 +170,8 @@ export interface Player {
   morale: number;
   reputation: number;
   form: number;
+  /** Freshness, 0 to 100. Hard training and matches use it; light weeks and rest restore it. */
+  energy: number;
 }
 
 export function emptyPoints(): Attributes {
@@ -233,6 +235,7 @@ export function createPlayer(choices: CreationChoices, saveSeed: number): Player
     morale: 60,
     reputation: 5,
     form: 0,
+    energy: 90,
   };
 }
 
@@ -255,35 +258,123 @@ export function attributeModifier(value: number): number {
   return Math.floor((value - 8) / 2);
 }
 
+export const TRAINING_FOCUS_IDS = [
+  "pace",
+  "technique",
+  "strength",
+  "vision",
+  "composure",
+  "charisma",
+  "rest",
+] as const;
+export const INTENSITY_IDS = ["light", "balanced", "heavy"] as const;
+
 export const TRAINING_FOCUS = [
   { id: "pace", label: "Speed and fitness", attribute: "pace" },
   { id: "technique", label: "Ball work", attribute: "technique" },
   { id: "strength", label: "Strength and duels", attribute: "strength" },
   { id: "vision", label: "Tactical study", attribute: "vision" },
   { id: "composure", label: "Mental coaching", attribute: "composure" },
+  { id: "charisma", label: "Media and leadership", attribute: "charisma" },
   { id: "rest", label: "Rest and recovery", attribute: null },
 ] as const;
 export type TrainingFocusId = (typeof TRAINING_FOCUS)[number]["id"];
 
-function xpNeeded(value: number): number {
+/** How hard to train. Harder is faster, but it costs energy and can cause injuries. */
+export const INTENSITIES = [
+  {
+    id: "light",
+    label: "Light",
+    description: "Gentle sessions. Slow progress, and you recover.",
+    xp: 0.6,
+    energy: 12,
+    injury: 0,
+  },
+  {
+    id: "balanced",
+    label: "Balanced",
+    description: "A normal week.",
+    xp: 1,
+    energy: -3,
+    injury: 0.01,
+  },
+  {
+    id: "heavy",
+    label: "Heavy",
+    description: "Fastest progress, but tiring, with a real risk of injury.",
+    xp: 1.7,
+    energy: -18,
+    injury: 0.04,
+  },
+] as const;
+export type IntensityId = (typeof INTENSITIES)[number]["id"];
+
+export interface TrainingPlan {
+  focus: TrainingFocusId;
+  intensity: IntensityId;
+}
+
+/** What a rest week restores, and what playing a match costs. */
+export const REST_ENERGY = 28;
+export const MATCH_ENERGY = { started: 8, substitute: 3 } as const;
+
+/** Tired players do worse in rolls and matches; fresh ones do a little better. */
+export function energyModifier(energy: number): number {
+  if (energy < 20) return -2;
+  if (energy < 40) return -1;
+  if (energy >= 85) return 1;
+  return 0;
+}
+
+export function energyLabel(energy: number): string {
+  if (energy < 20) return "Exhausted";
+  if (energy < 40) return "Tired";
+  if (energy < 70) return "Fine";
+  return "Fresh";
+}
+
+/** Progress points needed for the next point of an attribute at its current value. */
+export function xpNeeded(value: number): number {
   return 30 + value * 6;
+}
+
+export interface TrainingResult {
+  player: Player;
+  /** Attribute points gained this week, such as "Technique 9 → 10". */
+  gains: string[];
+  /** Weeks out injured because of training, 0 for none. */
+  injuredWeeks: number;
 }
 
 /**
  * One week of training. Progress is faster for young players and for players well
- * below their potential, and slows to a crawl once the potential is reached.
+ * below their potential, and slows once the potential is reached. Intensity trades
+ * speed for energy and injury risk; being tired raises the injury risk.
  */
-export function trainWeek(player: Player, focus: TrainingFocusId, seed: number): Player {
+export function trainWeek(
+  player: Player,
+  plan: TrainingPlan,
+  seed: number,
+  boost = 1,
+): TrainingResult {
   const rng = createRng(seed);
   const next: Player = { ...player, attributes: { ...player.attributes }, xp: { ...player.xp } };
+  const gains: string[] = [];
+  if (plan.focus === "rest") {
+    next.energy = Math.min(100, next.energy + REST_ENERGY);
+    next.morale = Math.min(100, next.morale + 3);
+    return { player: next, gains, injuredWeeks: 0 };
+  }
+  const intensity = INTENSITIES.find((entry) => entry.id === plan.intensity) ?? INTENSITIES[1];
   const gap = (next.potential - overallRating(next)) / 20;
-  const speed = Math.max(0.1, Math.min(1.5, gap)) * (next.age <= 21 ? 1.2 : 1);
-  const trained = TRAINING_FOCUS.find((entry) => entry.id === focus)?.attribute ?? null;
-  const gains = new Map<Attribute, number>();
-  if (trained) gains.set(trained, rng.int(3, 6));
+  const speed =
+    Math.max(0.1, Math.min(1.5, gap)) * (next.age <= 21 ? 1.2 : 1) * intensity.xp * boost;
+  const trained = TRAINING_FOCUS.find((entry) => entry.id === plan.focus)?.attribute ?? null;
+  const amounts = new Map<Attribute, number>();
+  if (trained) amounts.set(trained, rng.int(5, 9));
   const other = rng.pick(ATTRIBUTES);
-  gains.set(other, (gains.get(other) ?? 0) + rng.int(0, 2));
-  for (const [attribute, amount] of gains) {
+  amounts.set(other, (amounts.get(other) ?? 0) + rng.int(0, 2));
+  for (const [attribute, amount] of amounts) {
     next.xp[attribute] += amount * speed;
     while (
       next.xp[attribute] >= xpNeeded(next.attributes[attribute]) &&
@@ -291,8 +382,42 @@ export function trainWeek(player: Player, focus: TrainingFocusId, seed: number):
     ) {
       next.xp[attribute] -= xpNeeded(next.attributes[attribute]);
       next.attributes[attribute] += 1;
+      gains.push(
+        `${ATTRIBUTE_NAMES[attribute]} ${next.attributes[attribute] - 1} → ${next.attributes[attribute]}`,
+      );
     }
   }
-  if (focus === "rest") next.morale = Math.min(100, next.morale + 3);
-  return next;
+  const tiredRisk = next.energy < 30 ? 0.06 : 0;
+  const injured = intensity.injury + tiredRisk > 0 && rng.chance(intensity.injury + tiredRisk);
+  next.energy = Math.max(0, Math.min(100, next.energy + intensity.energy));
+  return { player: next, gains, injuredWeeks: injured ? rng.int(1, 3) : 0 };
+}
+
+export interface TrainingForecast {
+  /** About how many weeks until the trained attribute gains a point, or null when resting. */
+  weeksToNext: number | null;
+  energyChange: number;
+  /** Injury chance this week, as a percentage. */
+  injuryPercent: number;
+}
+
+/** What a training plan is likely to do, for showing before the player commits. */
+export function trainingForecast(player: Player, plan: TrainingPlan): TrainingForecast {
+  if (plan.focus === "rest")
+    return { weeksToNext: null, energyChange: REST_ENERGY, injuryPercent: 0 };
+  const intensity = INTENSITIES.find((entry) => entry.id === plan.intensity) ?? INTENSITIES[1];
+  const attribute = TRAINING_FOCUS.find((entry) => entry.id === plan.focus)?.attribute ?? null;
+  const gap = (player.potential - overallRating(player)) / 20;
+  const speed = Math.max(0.1, Math.min(1.5, gap)) * (player.age <= 21 ? 1.2 : 1) * intensity.xp;
+  let weeksToNext: number | null = null;
+  if (attribute && player.attributes[attribute] < MAX_ATTRIBUTE) {
+    const remaining = xpNeeded(player.attributes[attribute]) - player.xp[attribute];
+    weeksToNext = Math.max(1, Math.ceil(remaining / (7 * speed + 1)));
+  }
+  const tiredRisk = player.energy < 30 ? 0.06 : 0;
+  return {
+    weeksToNext,
+    energyChange: intensity.energy,
+    injuryPercent: Math.round((intensity.injury + tiredRisk) * 100),
+  };
 }

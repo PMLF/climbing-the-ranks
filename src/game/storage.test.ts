@@ -23,7 +23,7 @@ const save = newGame(
     flawId: "shy",
     points: { ...emptyPoints(), vision: 5 },
   },
-  "tomar-templarios",
+  "cd-tomar",
   3,
 );
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLUBS, COUNTRIES, chooseQualifiers, clubsInDivision, getClub } from "./world";
+import { CLUBS, COUNTRIES, shortName, chooseQualifiers, clubsInDivision, getClub } from "./world";
 
 describe("world", () => {
   it("has four countries with 20 clubs each, 10 per division", () => {
@@ -62,5 +62,34 @@ describe("world", () => {
       "Sporting",
     ];
     for (const club of CLUBS) expect(real).not.toContain(club.name);
+  });
+
+  it("gives every club its own kit: no two share colours and pattern", () => {
+    const kits = CLUBS.map(
+      (club) => `${club.colors.primary}-${club.colors.secondary}-${club.pattern}`,
+    );
+    expect(new Set(kits).size).toBe(CLUBS.length);
+  });
+
+  it("gives every club a three-letter badge name", () => {
+    for (const club of CLUBS) expect(club.short).toMatch(/^[A-Z]{3}$/);
+    expect(shortName("FC Évora")).toBe("EVO");
+    expect(shortName("Real Segovia CF")).toBe("SEG");
+    expect(shortName("Lincoln Utd")).toBe("LIN");
+  });
+
+  it("names clubs the way each country does", () => {
+    const names = (country: string) =>
+      CLUBS.filter((club) => club.country === country)
+        .map((club) => club.name)
+        .join(" ");
+    expect(names("ENG")).toMatch(/Utd/);
+    expect(names("ENG")).toMatch(/AFC/);
+    expect(names("ESP")).toMatch(/CF/);
+    expect(names("ESP")).not.toMatch(/\bFC\b/);
+    expect(names("POR")).toMatch(/FC /);
+    expect(names("POR")).toMatch(/União/);
+    expect(names("ITA")).toMatch(/AC /);
+    expect(names("ITA")).toMatch(/US /);
   });
 });

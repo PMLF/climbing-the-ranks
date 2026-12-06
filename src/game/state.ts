@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ATTRIBUTES, POSITIONS, TRAINING_FOCUS } from "./player";
+import { ATTRIBUTES, INTENSITY_IDS, POSITIONS, TRAINING_FOCUS_IDS } from "./player";
 import { ROLES, TRAITS } from "./people";
 
 /**
@@ -7,7 +7,7 @@ import { ROLES, TRAITS } from "./people";
  * the code and checks anything loaded from storage or imported from a file.
  */
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 // Zod's fast path builds code at run time, which the page's Content-Security-Policy
 // forbids (and Firefox reports as a violation). The plain path is fast enough here.
@@ -41,6 +41,7 @@ const playerSchema = z.object({
   morale: z.number().min(0).max(100),
   reputation: z.number().min(0).max(100),
   form: z.number().min(-10).max(10),
+  energy: z.number().min(0).max(100),
 });
 
 const personSchema = z.object({
@@ -56,6 +57,14 @@ const personSchema = z.object({
   twist: z.string().max(40).optional(),
 });
 
+const rollSchema = z.object({
+  die: z.number().int(),
+  modifier: z.number().int(),
+  difficulty: z.number().int(),
+  total: z.number().int(),
+  tier: z.enum(["disaster", "setback", "success", "triumph"]),
+});
+
 const matchReportSchema = z.object({
   competition: z.string().max(80),
   round: z.string().max(40),
@@ -67,25 +76,76 @@ const matchReportSchema = z.object({
   rating: z.number().min(0).max(10).nullable(),
   goals: z.number().int().min(0).max(20),
   assists: z.number().int().min(0).max(20),
+  /** Fixture and clubs, so the screen can show badges. */
+  homeId: z.string().max(80),
+  awayId: z.string().max(80),
+  /** What happened in the match, in order. */
+  highlights: z.array(z.string().max(300)).max(20),
+});
+
+const pendingSchema = z.object({
+  trainingNote: z.string().max(200),
+  trainingGains: z.array(z.string().max(60)).max(12),
+  sceneTitle: z.string().max(100).nullable(),
+  choiceLabel: z.string().max(200).nullable(),
+  risk: z.enum(["safe", "balanced", "risky"]).nullable(),
+  roll: rollSchema.nullable(),
+  outcomeText: z.string().max(1000),
+  changes: z.array(z.string().max(200)).max(20),
+});
+
+const matchResultSchema = z.object({
+  home: z.number().int().min(0).max(30),
+  away: z.number().int().min(0).max(30),
+  penalties: z
+    .object({ home: z.number().int().min(0).max(30), away: z.number().int().min(0).max(30) })
+    .optional(),
+  winner: z.string().max(80).optional(),
+});
+
+const matchStateSchema = z.object({
+  fixtureId: z.string().max(80),
+  competition: z.string().max(80),
+  round: z.string().max(40),
+  homeId: z.string().max(80),
+  awayId: z.string().max(80),
+  playerSide: z.enum(["home", "away"]),
+  involvement: z.enum(["started", "substitute"]),
+  enterMinute: z.number().int().min(0).max(90),
+  knockout: z.boolean(),
+  /** The score the match would have had without the player's decisions. */
+  base: z.object({ home: z.number().int().min(0).max(30), away: z.number().int().min(0).max(30) }),
+  timeline: z
+    .array(
+      z.object({
+        minute: z.number().int().min(0).max(120),
+        kind: z.enum(["goal", "moment", "enter"]),
+        side: z.enum(["home", "away"]).optional(),
+        momentId: z.string().max(60).optional(),
+      }),
+    )
+    .max(40),
+  cursor: z.number().int().min(0).max(40),
+  addedFor: z.number().int().min(0).max(30),
+  addedAgainst: z.number().int().min(0).max(30),
+  goals: z.number().int().min(0).max(30),
+  assists: z.number().int().min(0).max(30),
+  ratingDelta: z.number().min(-20).max(20),
+  log: z
+    .array(
+      z.object({
+        minute: z.number().int().min(0).max(120),
+        text: z.string().max(400),
+        detail: z.string().max(120).optional(),
+        tone: z.enum(["neutral", "good", "bad", "goal", "concede"]),
+      }),
+    )
+    .max(60),
 });
 
 const weekResultSchema = z.object({
   week: z.number().int(),
-  trainingNote: z.string().max(200),
-  sceneTitle: z.string().max(100).nullable(),
-  choiceLabel: z.string().max(200).nullable(),
-  risk: z.enum(["safe", "balanced", "risky"]).nullable(),
-  roll: z
-    .object({
-      die: z.number().int(),
-      modifier: z.number().int(),
-      difficulty: z.number().int(),
-      total: z.number().int(),
-      tier: z.enum(["disaster", "setback", "success", "triumph"]),
-    })
-    .nullable(),
-  outcomeText: z.string().max(1000),
-  changes: z.array(z.string().max(200)).max(20),
+  ...pendingSchema.shape,
   matches: z.array(matchReportSchema).max(4),
 });
 
@@ -105,7 +165,7 @@ export const saveSchema = z.object({
   startYear: z.number().int().min(1990).max(2200),
   /** The week to play next, 1 to 40. 41 means the season is over. */
   week: z.number().int().min(1).max(41),
-  phase: z.enum(["training", "scene", "result", "done"]),
+  phase: z.enum(["training", "scene", "match", "result", "done"]),
   clubId: z.string().max(80),
   /** Clubs the player has been at, oldest first. */
   clubs: z.array(z.object({ clubId: z.string().max(80), fromWeek: z.number().int() })).max(50),
@@ -125,10 +185,21 @@ export const saveSchema = z.object({
       cast: z.partialRecord(z.enum(ROLES), z.string().max(80)),
     })
     .nullable(),
-  training: z.enum(TRAINING_FOCUS.map((t) => t.id) as [string, ...string[]]).nullable(),
+  training: z
+    .object({
+      focus: z.enum(TRAINING_FOCUS_IDS),
+      intensity: z.enum(INTENSITY_IDS),
+    })
+    .nullable(),
   injuredUntil: z.number().int().min(0).max(200),
   recentRatings: z.array(z.number().min(0).max(10)).max(10),
   stats: statsSchema,
+  /** Training and scene results waiting for the week's match to finish. */
+  pending: pendingSchema.nullable(),
+  /** The match being played, one decision at a time. */
+  match: matchStateSchema.nullable(),
+  /** Results of matches the player took part in. They replace the simulated results. */
+  overrides: z.record(z.string().max(80), matchResultSchema),
   lastResult: weekResultSchema.nullable(),
   trophies: z
     .array(
@@ -145,6 +216,8 @@ export const saveSchema = z.object({
 export type Save = z.infer<typeof saveSchema>;
 export type WeekResult = z.infer<typeof weekResultSchema>;
 export type MatchReport = z.infer<typeof matchReportSchema>;
+export type MatchState = z.infer<typeof matchStateSchema>;
+export type Pending = z.infer<typeof pendingSchema>;
 export type PersonRecord = z.infer<typeof personSchema>;
 
 /** Checks something unknown (from storage or a file) and returns a save or null. */

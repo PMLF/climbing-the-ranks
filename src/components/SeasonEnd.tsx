@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { seasonSummary } from "@/game/game";
 import { getClub } from "@/game/world";
+import { Badge, Kit } from "./ClubVisuals";
 import { useSave } from "./useSave";
 import { MePanel } from "./GamePanels";
 import styles from "./ui.module.css";
@@ -37,7 +38,10 @@ export function SeasonEnd() {
   return (
     <main id="main" className={styles.page}>
       <h1 className={styles.title}>Season {summary.season}</h1>
-      <p className={styles.lead}>{getClub(save.clubId).name}</p>
+      <p className={`${styles.lead} ${styles.clubCell}`}>
+        <Badge club={getClub(save.clubId)} size={40} />{" "}
+        <Kit club={getClub(save.clubId)} size={40} /> {getClub(save.clubId).name}
+      </p>
       <section className={styles.card} aria-labelledby="team">
         <h2 id="team">Your club</h2>
         <ul className={styles.list}>

@@ -21,9 +21,36 @@ import {
   type Attributes,
   type Position,
 } from "@/game/player";
-import { getClub } from "@/game/world";
+import { COUNTRIES, getClub, getCountry, type Club, type CountryId } from "@/game/world";
+import { Badge, Kit } from "./ClubVisuals";
 import { storeSave } from "@/game/storage";
 import styles from "./ui.module.css";
+
+function ClubOffer({
+  club,
+  checked,
+  onPick,
+}: {
+  club: Club;
+  checked: boolean;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <label className={styles.offer} style={{ ["--club" as string]: club.colors.primary }}>
+      <input type="radio" name="club" checked={checked} onChange={() => onPick(club.id)} />
+      <Badge club={club} size={48} />
+      <Kit club={club} size={48} />
+      <span>
+        <strong>{club.name}</strong>
+        <br />
+        <span className={styles.muted}>
+          {getCountry(club.country).name}, {club.division === 1 ? "first" : "second"} division,
+          level {club.rating}
+        </span>
+      </span>
+    </label>
+  );
+}
 
 export function NewCareer() {
   const router = useRouter();
@@ -34,14 +61,15 @@ export function NewCareer() {
   const [strengthId, setStrengthId] = useState(STRENGTHS[0]?.id ?? "");
   const [flawId, setFlawId] = useState(FLAWS[0]?.id ?? "");
   const [points, setPoints] = useState<Attributes>(emptyPoints());
+  const [country, setCountry] = useState<CountryId | "">("");
   const [clubId, setClubId] = useState("");
   const [browse, setBrowse] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
 
   const left = POINTS_TO_SPEND - spentPoints(points);
   const offers = useMemo(
-    () => clubOffers(name, nationality, position),
-    [name, nationality, position],
+    () => (country ? clubOffers(name, country, position) : []),
+    [name, country, position],
   );
   const groups = useMemo(() => clubChoices(), []);
 
@@ -53,7 +81,8 @@ export function NewCareer() {
     event.preventDefault();
     const choices = { name, nationality, position, backgroundId, strengthId, flawId, points };
     const found = validateCreation(choices);
-    if (!clubId) found.push("Choose your first club.");
+    if (!country) found.push("Choose the country you want to start in.");
+    else if (!clubId) found.push("Choose your first club.");
     setProblems(found);
     if (found.length > 0) return;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
@@ -205,67 +234,99 @@ export function NewCareer() {
         </fieldset>
 
         <fieldset className={styles.fieldset}>
-          <legend>Your first club</legend>
-          {!browse ? (
-            <>
-              <p className={styles.muted}>Three clubs would take a chance on you.</p>
-              {offers.map((club) => (
-                <label key={club.id} className={styles.choice}>
-                  <input
-                    type="radio"
-                    name="club"
-                    checked={clubId === club.id}
-                    onChange={() => setClubId(club.id)}
-                  />
-                  <span>
-                    {club.name}{" "}
-                    <span className={styles.muted}>
-                      ({getClub(club.id).country}, second division)
-                    </span>
-                  </span>
-                </label>
-              ))}
-              <button
-                type="button"
-                className={styles.buttonSecondary}
-                onClick={() => setBrowse(true)}
-              >
-                Choose from all clubs
-              </button>
-            </>
-          ) : (
-            <>
-              <div className={styles.field}>
-                <label htmlFor="club">Club</label>
-                <select id="club" value={clubId} onChange={(e) => setClubId(e.target.value)}>
-                  <option value="">Choose a club…</option>
-                  {groups.map((group) => (
-                    <optgroup key={group.label} label={group.label}>
-                      {group.clubs.map((club) => (
-                        <option key={club.id} value={club.id}>
-                          {club.name} (rating {club.rating})
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </div>
-              <p className={styles.muted}>
-                A big club is a hard place for a 17-year-old to get minutes.
-              </p>
-              <button
-                type="button"
-                className={styles.buttonSecondary}
-                onClick={() => {
-                  setBrowse(false);
+          <legend>Where do you want to start?</legend>
+          <p className={styles.muted}>
+            Pick a country. Three of its clubs will offer you a place, and the leagues are not
+            equally strong.
+          </p>
+          {COUNTRIES.map((entry) => (
+            <label key={entry.id} className={styles.choice}>
+              <input
+                type="radio"
+                name="country"
+                checked={country === entry.id}
+                onChange={() => {
+                  setCountry(entry.id);
                   setClubId("");
                 }}
-              >
-                Back to the three offers
-              </button>
-            </>
-          )}
+              />
+              <span>
+                {entry.name}{" "}
+                <span className={styles.muted}>
+                  ({entry.firstDivision}, level {entry.strength})
+                </span>
+              </span>
+            </label>
+          ))}
         </fieldset>
+
+        {country ? (
+          <fieldset className={styles.fieldset}>
+            <legend>Your first club</legend>
+            {!browse ? (
+              <>
+                <p className={styles.muted}>
+                  Three {getCountry(country).name} clubs would take a chance on you.
+                </p>
+                <div className={styles.offerGrid}>
+                  {offers.map((club) => (
+                    <ClubOffer
+                      key={club.id}
+                      club={club}
+                      checked={clubId === club.id}
+                      onPick={setClubId}
+                    />
+                  ))}
+                </div>
+                <p>
+                  <button
+                    type="button"
+                    className={styles.buttonSecondary}
+                    onClick={() => setBrowse(true)}
+                  >
+                    Choose from all clubs
+                  </button>
+                </p>
+              </>
+            ) : (
+              <>
+                <div className={styles.field}>
+                  <label htmlFor="club">Club</label>
+                  <select id="club" value={clubId} onChange={(e) => setClubId(e.target.value)}>
+                    <option value="">Choose a club…</option>
+                    {groups.map((group) => (
+                      <optgroup key={group.label} label={group.label}>
+                        {group.clubs.map((club) => (
+                          <option key={club.id} value={club.id}>
+                            {club.name} (level {club.rating})
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </div>
+                {clubId ? (
+                  <div className={styles.offerGrid} style={{ marginTop: "var(--space-3)" }}>
+                    <ClubOffer club={getClub(clubId)} checked onPick={() => undefined} />
+                  </div>
+                ) : null}
+                <p className={styles.muted}>
+                  A big club is a hard place for a 17-year-old to get minutes.
+                </p>
+                <button
+                  type="button"
+                  className={styles.buttonSecondary}
+                  onClick={() => {
+                    setBrowse(false);
+                    setClubId("");
+                  }}
+                >
+                  Back to the three offers
+                </button>
+              </>
+            )}
+          </fieldset>
+        ) : null}
 
         <p>
           <button type="submit" className={styles.button}>
