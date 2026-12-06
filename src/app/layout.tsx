@@ -6,8 +6,9 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
-  title: { default: "Project starter", template: "%s | Project starter" },
-  description: "A minimal, quality-first starting point for apps, games and websites.",
+  title: { default: "Climbing the Ranks", template: "%s | Climbing the Ranks" },
+  description:
+    "A story-driven football career RPG where your decisions and dice rolls shape your life.",
 };
 
 export const viewport: Viewport = {

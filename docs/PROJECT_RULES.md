@@ -2,6 +2,13 @@
 
 Rules that apply to **this project only**. They do not carry over to other projects. Where a rule here conflicts with a default in the template or the shared standards, the rule here wins for this project.
 
-| Rule        | Why         | Date        |
-| ----------- | ----------- | ----------- |
-| TODO(start) | TODO(start) | TODO(start) |
+| Rule                                                                                                                                                | Why                                        | Date       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ---------- |
+| Keep code clean; review for bugs, contradictions, code smells, security and accessibility after each finished feature, and fully before any release | Owner's request                            | 2026-12-05 |
+| No AI calls while playing; no running costs as the aim                                                                                              | Owner doesn't want token or resource costs | 2026-12-05 |
+| All text is written during development; the owner does not write                                                                                    | Owner's request                            | 2026-12-05 |
+| No art: type, colour and simple symbols                                                                                                             | Owner doesn't want to draw                 | 2026-12-05 |
+| Story, branching decisions and dice come first; tactics are not the focus                                                                           | What sets the game apart                   | 2026-12-05 |
+| Realistic tone; each character's personality, strengths and flaws shape speech and narrative                                                        | Owner's request                            | 2026-12-05 |
+| English only for now                                                                                                                                | Owner's request                            | 2026-12-05 |
+| Real countries and cities; fictional clubs and people; no badges, real competition names or likenesses                                              | Avoid third-party rights problems          | 2026-12-05 |

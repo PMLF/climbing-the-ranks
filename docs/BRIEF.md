@@ -1,67 +1,161 @@
-# Project brief
+# Project brief: Climbing the Ranks
 
-> The agreed definition of the project. Get it approved before writing features, and update it whenever scope changes.
-
-Status: draft (TODO(start): change to "approved" with the date and who approved it)
+Status: **approved** by the owner on 2026-12-05, with free club choice added.
 
 ## 1. Pitch and audience
 
-TODO(start): One sentence on what this is and who it's for.
+A realistic, text-based football career RPG where your decisions and dice rolls branch into different futures, and you keep playing to see what happens next. For adults who like football and story-driven games, playing in short sessions, mostly on a phone.
 
-## 2. Goals, success signals and non-goals
+## 2. Goals, success signals, non-goals
 
-- **Goals:** TODO(start)
-- **How we'll know it worked** (measurable): TODO(start)
-- **Non-goals** (what we are deliberately not doing): TODO(start)
+**Goals:** a playable one-season MVP quickly; a world that feels alive; characters who feel like people; saves that unfold differently. What sets it apart from similar games is the story and its dice-driven branching decisions.
+
+**Success signals:** you want to start a second career; two careers feel clearly different; a few testers finish a season unprompted.
+
+**Not in the MVP:** tactics or squad management, manager career, leaderboard, accounts, cloud saves, AI at runtime, art, languages other than English, real clubs or people.
 
 ## 3. Scope
 
-- **MVP (must have):** TODO(start)
-- **Later (nice to have):** TODO(start)
+**MVP**
 
-## 4. Key user journeys
+- Character creation: name, nationality (any country in the world), position (GK, RB, CB, LB, CDM, CM, CAM, LW, RW, ST), background, attribute points, strengths and one flaw. Position affects attributes, rivals for the shirt, match moments and story events. Age 17.
+- First club: take one of **three offers** shaped by your character, or **choose freely** from any of the clubs. Bigger clubs are harder: playing time depends on how good you are compared with the squad.
+- A world of several countries with leagues and clubs of better and worse quality than yours. Portugal, England, Spain and Italy, two divisions each, 10 clubs per division (80 clubs). Offers come from second divisions.
+- Club names are realistic, fictional names built on real cities of each country.
+- Fixed starting world: the same clubs, rivalries, finances and club staff in every save. From there each save evolves its own way.
+- **People are created when you meet them.** Nobody gets a profile until your paths cross. A person is made at the start of the game or later in the story, and the list grows as your career does: teammates, coaches, referees at your matches, family, a partner, best friends, your agent, brand people, journalists, rivals. Each has a personality, strengths, flaws and a way of speaking. Club people (staff, teammates, referees, journalists) are generated from a fixed world seed, so the same club has the same coach in every save. Your family, partner, friends and agent come from the save's own seed.
+- **Relevance follows your life.** Only the people you interact with are developed. Everyone else exists as a name and a rating, enough for match and table simulation.
+- **People are remembered.** After you move, former colleagues keep their history with you, even when they change clubs or retire.
+- **Player record (a panel, not a screen):** age, attributes, stats by season, career history by club, team trophies and individual awards (top scorer, player of the month or season, young player).
+- **Live world:** other leagues produce results, tables, transfers, sackings and news while you play, in simplified form.
+- Weekly loop: training choice, story scene, match with key moments, consequences.
+- **Risk and reward:** most decisions offer a safe, a balanced and a risky option. The obvious option is easiest and pays least; the risky one is hard and can change your career, or hurt it. Each option shows its risk (Safe, Balanced, Risky) before you choose.
+- **Dice checks:** a d20 roll plus your attributes, form and relationship with the person involved, against the option's difficulty. Four results: disaster, setback, success, triumph. Even a disaster moves the story on rather than ending it.
+- About 40 story events and 2 multi-step story arcs, adapted by each character's personality, plus a shuffled deck of off-pitch life events (family, money, media, health) and quiet weeks, so no week is ever empty.
+- **Calendar close to real life:** a season from August to May, a transfer window in summer and another in January, midweek cup matches and a winter slowdown.
+- **Competitions:** the league (18 matches), a **domestic cup** for all 20 clubs of a country (knockout, single match, so a lower club can beat a bigger one), and a **continental competition** for the clubs that qualify. Qualification is deliberately tight: from each country's first division only the top 2 enter the main continental competition, and places 3 and 4 enter a second one. With four leagues that is eight clubs each, a knockout of three rounds. Clubs are placed in these at the start of the world by strength.
+- One season, one transfer window with a possible move, and an end-of-season summary.
 
-TODO(start): 3 to 5 journeys, each as: who, what they want, the steps, the result.
+### Keeping it simple (four screens)
 
-## 5. Acceptance criteria
+1. **Start:** continue, new career, import or export a save.
+2. **New career:** one page with the character, then the club (three offers, or browse all clubs).
+3. **Play:** the only game screen. A single feed shows this week's scene, your options and the result. People, league table and news open as panels over it, not separate pages.
+4. **Season end:** summary and what comes next.
 
-> For every must-have feature, a testable statement of what "works" means. These decide when the project is done. Example: "A visitor can submit the contact form and the owner receives the email within a minute; invalid input shows a clear error."
+### Variety from data, not code
 
-1. TODO(start)
+One small engine does all of the work and the variety lives in content data. Every save differs through:
+
+- **Hidden potential:** a starting potential is rolled and hidden. The goal is to become the best in the world, and your decisions and rolls make it more or less likely along the way, so nothing is fixed.
+- **Per-save secrets:** the public profile of each important person is fixed, but a hidden twist is drawn for each save (the agent is skimming money, the manager is about to be sacked, a rival is playing hurt). It only comes out if conditions are met.
+- **Tags:** outcomes leave tags (rivalry, scandal, injury, favour owed). Later events require or react to tags, so different histories unlock different stories without extra code.
+- **Delayed consequences:** many outcomes schedule an event for weeks later, so a decision comes back.
+- **Weighted draws:** among eligible events, the next one is picked at random, with the save's seed.
+- **Rolls tied to the save:** results come from the seed and the moment, so reloading doesn't reroll a bad result.
+
+**Later:** Brazil, France and Germany (committed, some time after the MVP), more seasons up to a full career and a path to best in the world, more countries and divisions, more content packs, the national team, called up if you are good enough, with competitions similar to real life; more calendars (for example year-round seasons); manager career (age 40, not committed), leaderboard, Portuguese.
+
+## 4. Key journeys
+
+1. New player: create a character, take an offer or pick a club, finish the first week.
+2. Play a week: train, face a decision, roll, play the match, see what changed.
+3. Return later and continue exactly where you left off.
+4. Reach the transfer window and stay or move.
+5. Finish the season, read the summary, start a different career.
+
+## 5. Devices (confirmed)
+
+Mobile first from 320 px to wide desktop, portrait and landscape. Current and previous versions of Chrome, Edge, Safari and Firefox, iOS Safari and Android Chrome. Touch, mouse and keyboard.
 
 ## 6. Content and assets
 
-TODO(start): who provides copy, images, logos and data, and the licence status of each (record in `ASSETS_AND_LICENSES.md`).
+All text is written during development by the AI assistant; the owner reviews it and does not write. Every person met in the game has a profile (personality, strengths, flaws, way of speaking), and scenes are assembled from those profiles, so any club can be fully developed without hand-writing each one. Names fit the person's country. No art: type, colour and simple symbols. Countries and cities are real; clubs and people are fictional, with names checked against real ones. No badges, real competition names or likenesses. Content is structured data, validated automatically (no broken branches or unreachable events).
 
-## 7. Tech stack and add-on modules
+## 7. Tech stack
 
-- **Stack:** Next.js, React and TypeScript (the template default). TODO(start): change only with a reason.
-- **Add-on modules needed:** TODO(start): none, or list (authentication, database, i18n, payments, forms and email, CMS, analytics, AI, game loop...)
+`PMLF/project-starter` template: Next.js, React, TypeScript strict. Game rules are a pure TypeScript module, separate from the interface, with a seeded random generator so any save can be reproduced in tests. Saves stay in the browser, versioned, with export and import. A save holds the seed and what changed, not the whole world, so it stays small. Players can edit exported saves; that is accepted for a single-player game. No game engine or database is needed.
 
-## 8. Data, privacy and security
+## 8. Data, privacy, security
 
-TODO(start): what data is collected, why, where it's stored, who can access it, how long it's kept.
+No accounts, personal data or analytics in the MVP. Imported saves are untrusted and validated. Strict security headers come from the template. A leaderboard would later need server-side score validation and rate limits.
 
 ## 9. Quality targets
 
-Defaults below. Change per project, with a reason.
+Lighthouse (mobile) 95 or higher; 80% or higher test coverage on game rules; WCAG 2.2 AA. Automated season simulations check that every career can be finished.
 
-| Target                             | Default              | This project |
-| ---------------------------------- | -------------------- | ------------ |
-| Lighthouse (sites)                 | 95 or higher         | TODO(start)  |
-| Lighthouse (heavy apps and games)  | 90 or higher         | TODO(start)  |
-| Coverage of business logic         | 80% or higher        | TODO(start)  |
-| Accessibility                      | WCAG 2.2 AA          | TODO(start)  |
-| LCP / INP / CLS (mid-range mobile) | 2.5 s / 200 ms / 0.1 | TODO(start)  |
+## 10. Hosting and cost
 
-## 10. Hosting, domain, cost and ownership
+Vercel, private repository. Aim: no running costs. Before any commercial launch, check whether the hosting plan allows commercial use. A domain is optional and not bought without approval.
 
-TODO(start): hosting (default Vercel for Next.js), domain, estimated monthly cost, who owns the accounts.
+## 11. Acceptance criteria
 
-## 11. Project-specific rules and which standards apply
+- A new player can create a character and reach the first match on a 320 px phone.
+- Every club that can be offered or joined can be played to the end of the season, and the people you meet there have full profiles.
+- A person is only created when you first interact with them, and club people are the same in every save.
+- A player of any nationality can be created, with fitting names for them and their family.
+- The player panel shows age, attributes, stats, history, team trophies and individual awards, and they update after matches and at season end.
+- A domestic cup and a continental competition run in the season, with a small, balanced set of qualifiers.
+- Dates follow a realistic season, with transfer windows in summer and January.
+- Each of the ten positions can be chosen and changes attributes, match moments and some events.
+- After a transfer, people from the old club can reappear and refer to shared history, including after they move or retire.
+- Results, tables, cup rounds, transfers and news change in other countries during the season.
+- Fixed-world facts are identical across two new saves; outside characters differ.
+- Two seeds with different choices produce different events, results and endings, shown by an automated test that plays many seasons and counts distinct stories.
+- Every decision has at least two options with different risk, and the risky option has a higher reward than the safe one on average.
+- Reloading a save does not change a roll that has already happened.
+- The whole game uses four screens; people, table and news are panels.
+- The same choice can succeed or fail on the roll, and each outcome leads to different follow-ups.
+- Characters refer back to earlier decisions, and their traits change how they speak.
+- Closing and reopening the browser keeps the save.
+- A full season runs with no dead ends, and no event repeats within it (quiet weeks and life events fill gaps).
+- The game works fully by keyboard and passes automated accessibility checks.
 
-TODO(start): mark each standard as applies / doesn't apply / adjusted, with a reason. Project rules live in `PROJECT_RULES.md`.
+## 12. Project rules and standards
 
-## 12. Risks and open questions
+- Keep code clean at all times. Review for bugs, contradictions, code smells, security and accessibility after each finished feature, and fully before any release.
+- No AI calls while playing. The owner does not write content. No art. English only. Realistic tone.
+- Decisions and consequences come first; tactics are not the focus.
+- Applies: code quality, responsive, security (tier M), accessibility, performance, design, testing. Not applicable now: payments, authentication, database, i18n, LLM features, leaderboard anti-cheat.
 
-TODO(start)
+## 13. Modules
+
+Game loop and save system only.
+
+## 14. Risks, open questions, requirements
+
+**Risks:** the larger world adds work, so it is built with one league first and then expanded; scenes assembled from profiles can sound alike; fictional city-based club names could resemble real clubs; writing volume and consistency; repetition after several careers; luck feeling unfair; a long career needing much more content than one season. Similar browser games exist. The owner finds [Copero](https://copero.org/) too shallow (skip, skip, pick) and [Debiut](https://halfspace.itch.io/debiut) too complex, almost a manager game, and neither has the story, branching decisions and life outside football we want. Our target sits between them: little to manage, a lot to decide.
+
+**Build order:** first one playable week at one Portuguese club, then the rest of that league, then the cup, the other countries and the continental competition. **Open questions:** none blocking; the name is not checked for trademarks.
+
+**Requirements list**
+
+1. Football RPG in the spirit of Dungeons and Dragons, with a player or manager role.
+2. Create your own character: name, role, position (GK, RB, CB, LB, CDM, CM, CAM, LW, RW, ST), strengths and role-specific traits.
+3. Player starts at 17, manager at 40; the MVP is player only.
+4. Choose the first club: from offers or by free pick.
+5. Fixed starting leagues, clubs, rivalries, finances and club people.
+6. Other characters may be pre-loaded or generated per save.
+7. Potential to become the best in the world through good decisions and luck.
+8. Branching decisions and rolls that make you want to continue.
+9. Relationships with teammates, staff, agent and others.
+10. Saves, matches, training weeks, transfer windows and seasons feel different.
+11. Low running cost: no AI needed to play. Owner does not write or draw.
+12. Realistic tone; personalities, strengths and flaws shape speech and narrative.
+13. English only for now.
+14. Quick working MVP; may be marketed later.
+15. Clean code with periodic reviews, including security and accessibility.
+16. Built with the build-quality-project skill and the `project-starter` template.
+17. Earlier choices: private repository, public players, mobile first. Leaderboard moved to "later".
+18. People at the player's current club are the best developed, plus a circle elsewhere from crossed paths, friendships and rivalries.
+19. People from past clubs stay known, even after they move or retire.
+20. Several countries, with better and worse clubs than the player's; realistic club names based on real cities.
+21. The story and DnD-like branching decisions are the main difference; the world feels live.
+22. Keep it simple, with few screens.
+23. High-risk, high-reward decisions; the obvious choice is safer and pays less.
+24. A lot of unpredictability and variety between saves without much code complexity.
+25. People are only created when the player interacts with them; the list grows with the story.
+26. Any nationality; national team and its competitions after the MVP.
+27. Calendars close to real life, with cup and continental competitions and balanced qualification.
+28. A panel showing the player's age, stats, history, trophies and attributes.
+29. Risk labels are Safe, Balanced and Risky. The ceiling is to become the best in the world, made more or less likely by decisions and rolls.

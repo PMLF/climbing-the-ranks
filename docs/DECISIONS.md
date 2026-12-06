@@ -40,3 +40,31 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 ## 009. CSP `upgrade-insecure-requests` is skipped for plain-http localhost
 
 **Why:** WebKit (Safari) upgrades `http://localhost` sub-resources to https, which fails, so WebKit browser tests and local production runs broke. Chromium and Firefox exempt localhost. The directive is still sent for every other host and for https, so deployed sites are unchanged. **Exception recorded per AGENTS.md rule 6.**
+
+## 010. All rights reserved
+
+**Why:** Private project that may be marketed later. Can be changed before any public release.
+
+## 011. Skip link test uses Option+Tab on WebKit for macOS
+
+**Why:** Safari on macOS only moves focus to links with Option+Tab by default, so the template test failed locally. Other engines and Linux CI keep using Tab.
+
+## 012. Four screens; panels instead of pages
+
+**Why:** The owner wants it simple. Start, new career, play and season end. People, table and news are panels.
+
+## 013. Rolls are derived from the save seed
+
+**Why:** Reloading a save can't reroll a bad result, and any save can be reproduced in tests.
+
+## 014. Public profiles are fixed; hidden twists are drawn per save
+
+**Why:** Keeps the same world in every save while making each story different. Needs the owner's confirmation.
+
+## 015. People are created when met, not up front
+
+**Why:** The world does not need a profile for everyone, only for people the player meets. Club people are generated from a fixed world seed so they stay the same in every save; family, friends and agent use the save seed.
+
+## 016. Small, balanced qualification for cup and continental places
+
+**Why:** With four leagues, only the top 2 of each first division enter the main continental competition and places 3 and 4 the second, so competitions stay balanced and small. Single-match knockouts keep them simple.
