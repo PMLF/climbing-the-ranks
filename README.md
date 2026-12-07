@@ -2,7 +2,7 @@
 
 A story-driven football career RPG where your decisions and dice rolls shape your life, on and off the pitch.
 
-**Status:** first playable version: create a 17-year-old, pick a club, and play a season of weekly training, story decisions with dice rolls, and matches in a four-country world with leagues, cups and continental competitions. 11 story events so far (40 planned). See [`docs/BRIEF.md`](docs/BRIEF.md).
+**Status:** first playable version: create a 17-year-old, pick a club, and play a season of weekly training, story decisions with dice rolls, and matches in a four-country world with leagues, cups and continental competitions. A pre-season of six chapters and 12 story events so far (40 planned). See [`docs/BRIEF.md`](docs/BRIEF.md).
 
 ## Quick start
 

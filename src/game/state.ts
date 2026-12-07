@@ -7,7 +7,7 @@ import { ROLES, TRAITS } from "./people";
  * the code and checks anything loaded from storage or imported from a file.
  */
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 // Zod's fast path builds code at run time, which the page's Content-Security-Policy
 // forbids (and Firefox reports as a violation). The plain path is fast enough here.
@@ -110,7 +110,9 @@ const matchStateSchema = z.object({
   homeId: z.string().max(80),
   awayId: z.string().max(80),
   playerSide: z.enum(["home", "away"]),
-  involvement: z.enum(["started", "substitute"]),
+  involvement: z.enum(["started", "substitute", "unused", "injured"]),
+  /** False while the match card is waiting for the player to kick off. */
+  kickedOff: z.boolean(),
   enterMinute: z.number().int().min(0).max(90),
   knockout: z.boolean(),
   /** The score the match would have had without the player's decisions. */
@@ -119,7 +121,7 @@ const matchStateSchema = z.object({
     .array(
       z.object({
         minute: z.number().int().min(0).max(120),
-        kind: z.enum(["goal", "moment", "enter"]),
+        kind: z.enum(["goal", "moment", "enter", "talk"]),
         side: z.enum(["home", "away"]).optional(),
         momentId: z.string().max(60).optional(),
       }),
@@ -137,11 +139,47 @@ const matchStateSchema = z.object({
         minute: z.number().int().min(0).max(120),
         text: z.string().max(400),
         detail: z.string().max(120).optional(),
+        /** Set when someone says this. */
+        speaker: z.string().max(80).optional(),
         tone: z.enum(["neutral", "good", "bad", "goal", "concede"]),
       }),
     )
     .max(60),
 });
+
+const segmentSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("text"), text: z.string().max(600) }),
+  z.object({ type: z.literal("person"), key: z.string().max(80), text: z.string().max(80) }),
+  z.object({ type: z.literal("club"), id: z.string().max(80), text: z.string().max(80) }),
+]);
+
+/** One entry in the story so far, shown like a chat. */
+const feedSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("divider"), text: z.string().max(100) }),
+  z.object({ type: z.literal("title"), text: z.string().max(100) }),
+  z.object({ type: z.literal("narration"), segments: z.array(segmentSchema).max(20) }),
+  z.object({
+    type: z.literal("speech"),
+    who: z.string().max(80),
+    text: z.string().max(600),
+  }),
+  z.object({
+    type: z.literal("reply"),
+    text: z.string().max(300),
+    risk: z.enum(["safe", "balanced", "risky"]),
+  }),
+  z.object({ type: z.literal("roll"), roll: rollSchema }),
+  z.object({ type: z.literal("effects"), items: z.array(z.string().max(200)).max(20) }),
+  z.object({
+    type: z.literal("training"),
+    note: z.string().max(200),
+    gains: z.array(z.string().max(60)).max(12),
+  }),
+  z.object({ type: z.literal("match"), report: matchReportSchema }),
+]);
+
+/** The story keeps this many entries; older ones fall off the top. */
+export const FEED_LIMIT = 400;
 
 const weekResultSchema = z.object({
   week: z.number().int(),
@@ -194,6 +232,10 @@ export const saveSchema = z.object({
   injuredUntil: z.number().int().min(0).max(200),
   recentRatings: z.array(z.number().min(0).max(10)).max(10),
   stats: statsSchema,
+  /** The story so far. */
+  feed: z.array(feedSchema).max(FEED_LIMIT),
+  /** The pre-season chapter being played, or null once the season has started. */
+  preseason: z.number().int().min(0).max(20).nullable(),
   /** Training and scene results waiting for the week's match to finish. */
   pending: pendingSchema.nullable(),
   /** The match being played, one decision at a time. */
@@ -218,6 +260,7 @@ export type WeekResult = z.infer<typeof weekResultSchema>;
 export type MatchReport = z.infer<typeof matchReportSchema>;
 export type MatchState = z.infer<typeof matchStateSchema>;
 export type Pending = z.infer<typeof pendingSchema>;
+export type FeedItem = z.infer<typeof feedSchema>;
 export type PersonRecord = z.infer<typeof personSchema>;
 
 /** Checks something unknown (from storage or a file) and returns a save or null. */

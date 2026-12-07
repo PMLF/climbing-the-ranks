@@ -8,6 +8,8 @@ import {
   leagueTable,
   newGame,
   submitMoment,
+  submitKickOff,
+  submitFullTime,
   nextWeek,
   seasonSummary,
   submitChoice,
@@ -15,9 +17,10 @@ import {
   weekPreview,
 } from "./game";
 import { EVENTS } from "./events";
+import { PRESEASON } from "./preseason";
 import { createPerson, personKey } from "./people";
 import { POSITIONS, emptyPoints, trainWeek, type CreationChoices, type Position } from "./player";
-import { saveSchema, parseSave, type Save } from "./state";
+import { FEED_LIMIT, saveSchema, parseSave, type Save } from "./state";
 import { CLUBS, WORLD_SEED, getClub } from "./world";
 
 function choices(position: Position = "ST", name = "Test Player"): CreationChoices {
@@ -51,7 +54,10 @@ function playSeason(
     } else if (current.phase === "match") {
       const view = matchView(current);
       const option = view?.moment?.moment.options.find((o) => o.risk === pickRisk(current.week));
-      current = submitMoment(current, option?.id ?? view?.moment?.moment.options[0]?.id ?? "");
+      if (!view?.state.kickedOff) current = submitKickOff(current);
+      else if (view.moment) {
+        current = submitMoment(current, option?.id ?? view.moment.moment.options[0]?.id ?? "");
+      } else current = submitFullTime(current);
     } else if (current.phase === "result") current = nextWeek(current);
   }
   return current;
@@ -60,10 +66,11 @@ function playSeason(
 const startClub = "cd-tomar";
 
 describe("new game", () => {
-  it("starts in week 1 at the chosen club with a valid save", () => {
+  it("starts with pre-season at the chosen club with a valid save", () => {
     const save = newGame(choices(), startClub, 5);
     expect(save.week).toBe(1);
-    expect(save.phase).toBe("training");
+    expect(save.preseason).toBe(0);
+    expect(save.phase).toBe("scene");
     expect(save.clubId).toBe(startClub);
     expect(saveSchema.safeParse(save).success).toBe(true);
   });
@@ -169,7 +176,7 @@ describe("playing a season", () => {
 
 describe("content", () => {
   it("has three options with different risks in every event", () => {
-    for (const event of EVENTS) {
+    for (const event of [...EVENTS, ...PRESEASON]) {
       expect(event.options.map((option) => option.risk).sort()).toEqual([
         "balanced",
         "risky",
@@ -180,7 +187,7 @@ describe("content", () => {
 
   it("only schedules follow-ups that exist", () => {
     const ids = new Set(EVENTS.map((event) => event.id));
-    for (const event of EVENTS) {
+    for (const event of [...EVENTS, ...PRESEASON]) {
       for (const option of event.options) {
         for (const outcome of Object.values(option.outcomes)) {
           for (const effect of outcome.effects ?? []) {
@@ -192,9 +199,9 @@ describe("content", () => {
   });
 
   it("has no event text with unresolved tokens for roles that are not in the scene", () => {
-    for (const event of EVENTS) {
+    for (const event of [...EVENTS, ...PRESEASON]) {
       const texts = [
-        event.text,
+        ...event.lines.map((line) => line.text),
         ...event.options.flatMap((o) => [o.label, ...Object.values(o.outcomes).map((x) => x.text)]),
       ];
       for (const text of texts) {
@@ -299,12 +306,16 @@ describe("matches", () => {
       for (let seed = 1; seed <= 40 && !found; seed++) {
         let save = newGame(choices(position), "fc-evora", seed);
         let guard = 0;
-        while (save.phase !== "match" && save.phase !== "done" && guard++ < 120) {
+        while (!matchView(save)?.moment && save.phase !== "done" && guard++ < 200) {
           if (save.phase === "training")
             save = submitTraining(save, { focus: "rest", intensity: "balanced" });
           else if (save.phase === "scene")
             save = submitChoice(save, currentScene(save)?.event.options[0]?.id ?? "");
           else if (save.phase === "result") save = nextWeek(save);
+          else if (save.phase === "match") {
+            const now = matchView(save);
+            save = now?.state.kickedOff ? submitFullTime(save) : submitKickOff(save);
+          }
         }
         const view = matchView(save);
         if (view?.moment) {
@@ -363,5 +374,86 @@ describe("training", () => {
     const save = playSeason(newGame(choices("CM"), startClub, 8));
     expect(save.player.energy).toBeGreaterThanOrEqual(0);
     expect(save.player.energy).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("pre-season", () => {
+  const chapter = (save: Save) =>
+    submitChoice(save, currentScene(save)?.event.options[0]?.id ?? "");
+
+  it("introduces family, friends and club people before the first match", () => {
+    let save = newGame(choices(), startClub, 2);
+    for (let i = 0; i < PRESEASON.length; i++) {
+      expect(save.preseason).toBe(i);
+      expect(save.match).toBeNull();
+      save = chapter(save);
+    }
+    expect(save.preseason).toBeNull();
+    expect(save.phase).toBe("training");
+    expect(save.week).toBe(1);
+    const met = new Set(Object.values(save.people).map((person) => person.role));
+    for (const role of ["parent", "buddy", "coach", "captain", "friend", "rival", "agent"]) {
+      expect(met).toContain(role);
+    }
+  });
+
+  it("tells the story as a conversation that keeps what was said", () => {
+    const save = chapter(newGame(choices(), startClub, 2));
+    const kinds = new Set(save.feed.map((item) => item.type));
+    for (const kind of ["divider", "title", "narration", "speech", "reply", "roll"]) {
+      expect(kinds).toContain(kind);
+    }
+  });
+
+  it("rolls separately for each chapter", () => {
+    let save = newGame(choices(), startClub, 2);
+    for (let i = 0; i < PRESEASON.length; i++) save = chapter(save);
+    const dice = save.feed.flatMap((item) => (item.type === "roll" ? [item.roll.die] : []));
+    expect(new Set(dice).size).toBeGreaterThan(1);
+  });
+
+  it("keeps the story and the save within limits over a season", () => {
+    const save = playSeason(newGame(choices(), startClub, 7));
+    expect(save.feed.length).toBeLessThanOrEqual(FEED_LIMIT);
+    expect(JSON.stringify(save).length).toBeLessThan(400_000);
+  });
+
+  it("has people get in touch between weeks", () => {
+    const save = playSeason(newGame(choices(), startClub, 7));
+    expect(save.feed.filter((item) => item.type === "speech").length).toBeGreaterThan(10);
+  });
+});
+
+describe("match day", () => {
+  const toMatch = (seed: number): Save => {
+    let save = newGame(choices(), startClub, seed);
+    let guard = 0;
+    while (save.phase !== "match" && guard++ < 60) {
+      if (save.phase === "scene")
+        save = submitChoice(save, currentScene(save)?.event.options[0]?.id ?? "");
+      else if (save.phase === "training")
+        save = submitTraining(save, { focus: "rest", intensity: "light" });
+      else if (save.phase === "result") save = nextWeek(save);
+    }
+    return save;
+  };
+
+  it("waits for kick-off before anything happens", () => {
+    const save = toMatch(3);
+    expect(save.match?.kickedOff).toBe(false);
+    expect(save.match?.log).toHaveLength(0);
+    expect(submitFullTime(save)).toBe(save);
+    expect(submitKickOff(save).match?.log.length).toBeGreaterThan(0);
+  });
+
+  it("cannot finish while a decision is pending", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const save = submitKickOff(toMatch(seed));
+      if (matchView(save)?.moment) {
+        expect(submitFullTime(save)).toBe(save);
+        return;
+      }
+    }
+    throw new Error("No seed produced a decision");
   });
 });

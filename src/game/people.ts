@@ -9,6 +9,7 @@ export const ROLES = [
   "journalist",
   "agent",
   "parent",
+  "buddy",
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -20,6 +21,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   journalist: "Journalist",
   agent: "Agent",
   parent: "Parent",
+  buddy: "Friend from home",
 };
 
 /** Roles whose people belong to a club, so they are the same in every save. */
@@ -70,7 +72,7 @@ const VOICE: Record<Trait, Record<Intent, [string, string]>> = {
     comfort: ["Use it. Let it drive you.", "Bad days build champions."],
   },
   loyal: {
-    praise: ["I knew you had it in you.", "You make this club proud."],
+    praise: ["I knew you had it in you.", "That makes me proud."],
     warn: [
       "We look after our own, but do not take that for granted.",
       "Remember who stood by you.",
@@ -79,7 +81,7 @@ const VOICE: Record<Trait, Record<Intent, [string, string]>> = {
     comfort: ["We are with you, whatever happens.", "You are not alone in this."],
   },
   volatile: {
-    praise: ["Yes! That is it, that is football!", "Brilliant! Do not you dare stop now."],
+    praise: ["Yes! That is exactly it!", "Brilliant! Don't you dare stop now."],
     warn: ["Do that again and we are done!", "I will not say this twice."],
     demand: ["Give me everything, right now!", "Get your head in the game!"],
     comfort: ["Forget it, we go again. Come here.", "It hurts, I know. It hurts me too."],
@@ -106,7 +108,7 @@ const VOICE: Record<Trait, Record<Intent, [string, string]>> = {
     comfort: ["Come, sit, talk to me.", "Whatever you need, just ask."],
   },
   vain: {
-    praise: ["Of course you played well, I taught you.", "People will say I found you."],
+    praise: ["Naturally. You learned from the best.", "People will say I found you."],
     warn: ["Remember, you are representing me too.", "Do not embarrass us."],
     demand: ["Make me look good.", "I did not build this to see it wasted."],
     comfort: ["Even the best have off days. I certainly did.", "Chin up. Image matters."],
@@ -501,6 +503,7 @@ export function createPerson(role: Role, context: PersonContext): Person {
     journalist: [28, 55],
     agent: [35, 58],
     parent: [38, 52],
+    buddy: [17, 19],
   };
   const [minAge, maxAge] = ages[role];
   const twistOptions = TWISTS[role];

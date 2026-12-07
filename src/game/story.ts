@@ -308,7 +308,7 @@ export function resolveChoice(
   option: EventOption,
   cast: Partial<Record<Role, string>>,
 ): ChoiceOutcome {
-  const rng = createRng(hashSeed(draft.seed, "roll", draft.week));
+  const rng = createRng(hashSeed(draft.seed, "roll", draft.week, event.id));
   const modifier = rollModifier(draft, option, cast);
   const roll = rollCheck(rng, modifier, option.risk);
   const outcome = option.outcomes[roll.tier];

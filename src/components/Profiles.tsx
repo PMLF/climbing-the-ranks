@@ -6,6 +6,7 @@ import { ROLE_LABELS, TRAIT_FLAWS, TRAIT_STRENGTHS, say, type Role } from "@/gam
 import { createRng, hashSeed } from "@/game/rng";
 import type { PersonRecord, Save } from "@/game/state";
 import type { Segment } from "@/game/story";
+import { backstoryOf, bondBetween, bondSentence, wantsOf } from "@/game/characters";
 import { CLUBS, clubsInDivision, getClub, getCountry } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { Meter } from "./Meter";
@@ -16,6 +17,7 @@ type Target = { kind: "person"; key: string } | { kind: "club"; id: string };
 const ProfileContext = createContext<{
   openPerson: (key: string) => void;
   openClub: (id: string) => void;
+  nameOf: (key: string) => string;
 } | null>(null);
 
 function useProfiles() {
@@ -59,6 +61,10 @@ function PersonProfile({ save, person }: { save: Save; person: PersonRecord }) {
   const feeling = save.relationships[person.key] ?? 0;
   const line = say(person, "comfort", createRng(hashSeed(person.key, "profile")));
   const club = person.clubId ? getClub(person.clubId) : null;
+  const bonds = Object.values(save.people).flatMap((other) => {
+    const bond = bondBetween(person, other);
+    return bond ? [bondSentence(bond, other.name)] : [];
+  });
   return (
     <>
       <div className={styles.profileHead}>
@@ -92,7 +98,18 @@ function PersonProfile({ save, person }: { save: Save; person: PersonRecord }) {
           {TRAIT_STRENGTHS[person.traitSecond]}, {TRAIT_FLAWS[person.traitSecond].toLowerCase()}
         </dd>
       </dl>
+      <p>{backstoryOf(person)}</p>
+      <p>
+        <strong>What they want:</strong> {wantsOf(person)}
+      </p>
       <p className={styles.quote}>“{line}”</p>
+      {bonds.length > 0 ? (
+        <ul className={styles.list}>
+          {bonds.map((sentence) => (
+            <li key={sentence}>{sentence}</li>
+          ))}
+        </ul>
+      ) : null}
       <Meter
         label={`How ${person.name.split(" ")[0]} feels about you`}
         value={feeling + 100}
@@ -201,6 +218,7 @@ export function ProfileProvider({ save, children }: { save: Save; children: Reac
       value={{
         openPerson: (key) => setTarget({ kind: "person", key }),
         openClub: (id) => setTarget({ kind: "club", id }),
+        nameOf: (key) => save.people[key]?.name ?? "Someone",
       }}
     >
       {children}
@@ -304,6 +322,16 @@ export function ClubLink({ clubId }: { clubId: string }) {
     >
       <Badge club={club} size={22} />
       {club.name}
+    </button>
+  );
+}
+
+/** A person's name that opens their profile. */
+export function PersonLink({ personKey }: { personKey: string }) {
+  const { openPerson, nameOf } = useProfiles();
+  return (
+    <button type="button" className={styles.linkButton} onClick={() => openPerson(personKey)}>
+      {nameOf(personKey)}
     </button>
   );
 }

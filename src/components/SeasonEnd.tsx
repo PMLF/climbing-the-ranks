@@ -5,7 +5,7 @@ import { seasonSummary } from "@/game/game";
 import { getClub } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { useSave } from "./useSave";
-import { MePanel } from "./GamePanels";
+import { PlayerCard } from "./Sidebar";
 import styles from "./ui.module.css";
 
 function ordinal(n: number): string {
@@ -76,9 +76,10 @@ export function SeasonEnd() {
         ) : (
           <p className={styles.muted}>No trophies this season.</p>
         )}
-        <div className={styles.row}>
-          <MePanel save={save} />
-        </div>
+        <details>
+          <summary>Your player in full</summary>
+          <PlayerCard save={save} />
+        </details>
       </section>
       <p className={styles.muted}>
         The career continues in a later version. For now, start a new career to see a different

@@ -6,6 +6,11 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- The play screen is now a chat: story history above, the current question at the bottom, information beside it on desktop and in tabs on phones.
+- Pre-season: six chapters introducing family, a friend from home and the people at the club before the first match.
+- Match day card, live clock (half a second a minute) with pause and skip, blinking goals and a half-time word.
+- Characters have backstories, wants and relationships with each other, answer your choices and get in touch between weeks.
+
 - Realistic club names, badges and kits for all 80 clubs; the player picks a country first and gets three offers from it.
 - Training with focus, intensity, energy and injury risk, and visible progress towards each attribute point.
 - Interactive matches: key moments where the player's choices and rolls change the score, rating and stats; the result feeds the league, cups and continental competitions.

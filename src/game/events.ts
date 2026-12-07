@@ -1,3 +1,4 @@
+import { PRESEASON } from "./preseason";
 import type { Risk, Tier } from "./dice";
 import type { Attribute } from "./player";
 import type { Role } from "./people";
@@ -27,6 +28,8 @@ export interface Outcome {
 export interface EventOption {
   id: string;
   label: string;
+  /** What the player says, if it differs from the label. */
+  say?: string;
   risk: Risk;
   /** The attribute added to the roll. */
   attribute: Attribute;
@@ -46,6 +49,12 @@ export interface Requirements {
   positions?: string[];
 }
 
+export interface SceneLine {
+  /** Who says it. Without a speaker it is narration. */
+  who?: Role;
+  text: string;
+}
+
 export interface StoryEvent {
   id: string;
   title: string;
@@ -55,7 +64,8 @@ export interface StoryEvent {
   requires?: Requirements;
   /** Follow-up events only happen when a choice scheduled them. */
   followUp?: boolean;
-  text: string;
+  /** The scene as a conversation: narration, and things people say. */
+  lines: SceneLine[];
   options: EventOption[];
 }
 
@@ -94,7 +104,12 @@ export const EVENTS: readonly StoryEvent[] = [
     roles: ["coach"],
     weight: 10,
     requires: { minWeek: 1, maxWeek: 34 },
-    text: "Training is over and the pitch is empty. {coach} waves you over and rolls a ball your way. “{coach:demand}”",
+    lines: [
+      {
+        text: "Training is over and the pitch is empty. {coach} waves you over and rolls a ball your way.",
+      },
+      { who: "coach", text: "{coach:demand} Got ten minutes?" },
+    ],
     options: [
       option(
         "work",
@@ -162,7 +177,12 @@ export const EVENTS: readonly StoryEvent[] = [
     roles: ["captain"],
     weight: 8,
     requires: { minWeek: 1, maxWeek: 12 },
-    text: "{captain} tosses the club's kit bags at the youngest players. “{captain:demand}” The dressing room goes quiet and waits to see what you do.",
+    lines: [
+      {
+        text: "{captain} tosses the kit bags at the feet of the youngest players. The dressing room goes quiet.",
+      },
+      { who: "captain", text: "New boys carry. {captain:demand}" },
+    ],
     options: [
       option(
         "carry",
@@ -231,7 +251,12 @@ export const EVENTS: readonly StoryEvent[] = [
     roles: ["rival"],
     weight: 9,
     requires: { minWeek: 3, maxWeek: 36 },
-    text: "{rival} plays in your position and has no plans to give it up. After training he catches your eye. “{rival:warn}”",
+    lines: [
+      {
+        text: "{rival} plays in your position and has no plans to give it up. After training he catches your eye.",
+      },
+      { who: "rival", text: "You really think you are taking my shirt? {rival:warn}" },
+    ],
     options: [
       option(
         "ignore",
@@ -300,7 +325,10 @@ export const EVENTS: readonly StoryEvent[] = [
     roles: ["journalist"],
     weight: 9,
     requires: { minWeek: 4, maxWeek: 33 },
-    text: "{journalist} from the local press asks for five minutes. “{journalist:demand} Where do you see yourself in five years?”",
+    lines: [
+      { text: "{journalist} from the local press catches you by the car park." },
+      { who: "journalist", text: "Five minutes? Where do you see yourself in five years?" },
+    ],
     options: [
       option("cliche", "safe", "composure", "Give the standard answer", [
         "You freeze and say nothing useful. The clip is awkward.",
@@ -357,7 +385,13 @@ export const EVENTS: readonly StoryEvent[] = [
     roles: ["journalist", "coach"],
     weight: 0,
     followUp: true,
-    text: "{journalist} is calling again. Your “best in the world” line is a headline next to a photo of you, and {coach} has read it. “{journalist:demand} One more quote?”",
+    lines: [
+      {
+        text: "Your “best in the world” line is a headline next to your photo, and {coach} has read it.",
+      },
+      { who: "journalist", text: "People are talking. One more quote?" },
+      { who: "coach", text: "Careful. {coach:warn}" },
+    ],
     options: [
       option(
         "double",
@@ -407,7 +441,10 @@ export const EVENTS: readonly StoryEvent[] = [
     roles: ["agent"],
     weight: 12,
     requires: { window: true, minWeek: 2 },
-    text: "{agent} rings during the transfer window. “{agent:demand} There is interest. How do you want me to play it?”",
+    lines: [
+      { text: "Your phone buzzes during the transfer window. It is {agent}." },
+      { who: "agent", text: "There is interest. {agent:demand} How do you want me to play it?" },
+    ],
     options: [
       option(
         "stay",
@@ -478,7 +515,12 @@ export const EVENTS: readonly StoryEvent[] = [
     roles: ["agent"],
     weight: 14,
     requires: { tagsAll: ["agent-suspicious"], tagsNone: ["agent-resolved"] },
-    text: "A friend at the club mentions a payment that never reached you. You think of {agent}. Something does not add up.",
+    lines: [
+      {
+        text: "A friend at the club mentions a payment that never reached you. You think of {agent}. Something does not add up.",
+      },
+      { who: "agent", text: "Everything all right? You have gone quiet on me." },
+    ],
     options: [
       option(
         "check",
@@ -541,7 +583,10 @@ export const EVENTS: readonly StoryEvent[] = [
     roles: ["parent"],
     weight: 9,
     requires: { minWeek: 3, maxWeek: 38 },
-    text: "{parent} calls after a long day. “{parent:comfort} Are you eating properly? Are you happy there?”",
+    lines: [
+      { text: "{parent} calls after a long day." },
+      { who: "parent", text: "{parent:comfort} Are you eating properly? Are you happy there?" },
+    ],
     options: [
       option(
         "fine",
@@ -600,7 +645,11 @@ export const EVENTS: readonly StoryEvent[] = [
     roles: ["friend"],
     weight: 9,
     requires: { minWeek: 5, maxWeek: 36 },
-    text: "{friend} wants you to come to a party. “{friend:demand} It is only one night.” You have a match in two days.",
+    lines: [
+      { text: "{friend} corners you at the end of training." },
+      { who: "friend", text: "Party tonight. {friend:demand} It is only one night." },
+      { text: "You have a match coming." },
+    ],
     options: [
       option(
         "stay",
@@ -665,7 +714,12 @@ export const EVENTS: readonly StoryEvent[] = [
     roles: ["journalist"],
     weight: 7,
     requires: { minWeek: 6, maxWeek: 36 },
-    text: "A clip of one of your moves from training is going round the internet. People you do not know are arguing about you, and {journalist} wants a reaction.",
+    lines: [
+      {
+        text: "A clip of one of your moves from training is going round the internet. Strangers are arguing about you.",
+      },
+      { who: "journalist", text: "Seen it? I would love a reaction." },
+    ],
     options: [
       option("silent", "safe", "composure", "Say nothing", [
         "Silence is read as arrogance. The comments turn.",
@@ -713,7 +767,10 @@ export const EVENTS: readonly StoryEvent[] = [
     roles: ["coach"],
     weight: 8,
     requires: { minWeek: 3, maxWeek: 36, tagsNone: ["injured-recently"] },
-    text: "A heavy tackle in training leaves your ankle throbbing. {coach} is watching, and the next match is never far away.",
+    lines: [
+      { text: "A heavy tackle in training leaves your ankle throbbing." },
+      { who: "coach", text: "You all right down there? Tell me now, not later." },
+    ],
     options: [
       option(
         "physio",
@@ -784,7 +841,10 @@ export const EVENTS: readonly StoryEvent[] = [
     roles: ["coach"],
     weight: 10,
     requires: { minWeek: 5, maxWeek: 36 },
-    text: "Your name is not on the team sheet again. {coach} passes you in the corridor. “{coach:warn}”",
+    lines: [
+      { text: "Your name is not on the team sheet again. {coach} passes you in the corridor." },
+      { who: "coach", text: "{coach:warn}" },
+    ],
     options: [
       option(
         "accept",
@@ -849,7 +909,7 @@ export const EVENTS: readonly StoryEvent[] = [
   },
 ];
 
-const eventById = new Map(EVENTS.map((event) => [event.id, event]));
+const eventById = new Map([...EVENTS, ...PRESEASON].map((event) => [event.id, event]));
 
 export function getEvent(id: string): StoryEvent | undefined {
   return eventById.get(id);

@@ -42,7 +42,7 @@ A realistic, text-based football career RPG where your decisions and dice rolls 
 
 1. **Start:** continue, new career, import or export a save.
 2. **New career:** one page with the character, then the club (three offers, or browse all clubs).
-3. **Play:** the only game screen. A single feed shows this week's scene, your options and the result. People, league table and news open as panels over it, not separate pages.
+3. **Play:** the only game screen, laid out as a chat. The middle holds the story so far (conversations, choices and their effects, training sessions, matches), and the current question is asked at the bottom. On a desktop your player and people are on one side, and the league table, cup runs and news on the other. On a phone the story fills the screen and those sit behind the Me, People and Club tabs.
 4. **Season end:** summary and what comes next.
 
 ### Variety from data, not code
@@ -170,3 +170,7 @@ Game loop and save system only.
 35. A more visual game: colour cues and clear hierarchy.
 36. Training that matters: focus and intensity with visible progress, energy and injury risk.
 37. Matches with decisions: key moments where the player's choices and rolls change the score and their own numbers.
+38. The play screen looks like a chat: history above, the current decision at the bottom; information beside it on desktop and behind tabs on phones.
+39. A pre-season build-up before the first match introduces teammates, family and friends and the manager.
+40. A match card is shown first and the player starts it. A slowly pulsing minute counter runs at half a second per minute until a decision, and goals blink for three seconds.
+41. More dialogue and depth in the characters and how they get on.

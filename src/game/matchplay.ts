@@ -10,7 +10,7 @@ import {
   type MomentResult,
 } from "./moments";
 import { MATCH_ENERGY, attributeModifier, flawModifier } from "./player";
-import { personKey } from "./people";
+import { personKey, say } from "./people";
 import { createRng, hashSeed } from "./rng";
 import type { MatchReport, MatchState, Save } from "./state";
 import { competitionName, roundName } from "./seasonData";
@@ -73,18 +73,22 @@ function momentMinutes(
   return [rng.int(start, middle), rng.int(Math.min(middle + 1, LAST_MINUTE), LAST_MINUTE)];
 }
 
-/** Starts the interactive part of a match. Returns after reaching the first decision. */
-export function beginMatch(
+/**
+ * Sets up the week's match: the goals it would have had, and the player's key moments if
+ * they play. Nothing happens until the player kicks off.
+ */
+export function prepareMatch(
   draft: Save,
   fixture: Fixture,
   season: Season,
-  selection: Extract<Selection, { involvement: "started" | "substitute" }>,
-): MatchReport | null {
+  selection: Selection,
+): void {
   const base = season.results[fixture.id];
   if (!base) throw new Error(`No simulated result for ${fixture.id}`);
   const rng = createRng(hashSeed(draft.seed, "timeline", fixture.id));
   const group = POSITION_GROUP[draft.player.position];
-  const timeline: MatchState["timeline"] = [];
+  const playing = selection.involvement === "started" || selection.involvement === "substitute";
+  const timeline: MatchState["timeline"] = [{ minute: 45, kind: "talk" }];
   for (let i = 0; i < base.home; i++) {
     timeline.push({ minute: rng.int(2, 90), kind: "goal", side: "home" });
   }
@@ -94,12 +98,14 @@ export function beginMatch(
   if (selection.involvement === "substitute") {
     timeline.push({ minute: selection.enterMinute, kind: "enter" });
   }
-  const pool = rng.shuffle(momentsFor(group));
-  momentMinutes(rng, selection, group).forEach((minute, index) => {
-    const moment = pool[index % pool.length];
-    if (moment) timeline.push({ minute, kind: "moment", momentId: moment.id });
-  });
-  const order = { enter: 0, goal: 1, moment: 2 } as const;
+  if (playing) {
+    const pool = rng.shuffle(momentsFor(group));
+    momentMinutes(rng, selection, group).forEach((minute, index) => {
+      const moment = pool[index % pool.length];
+      if (moment) timeline.push({ minute, kind: "moment", momentId: moment.id });
+    });
+  }
+  const order = { talk: 0, enter: 1, goal: 2, moment: 3 } as const;
   timeline.sort((a, b) => a.minute - b.minute || order[a.kind] - order[b.kind]);
 
   ensurePeople(draft, ["coach", "captain"]);
@@ -111,6 +117,7 @@ export function beginMatch(
     awayId: fixture.away,
     playerSide: fixture.home === draft.clubId ? "home" : "away",
     involvement: selection.involvement,
+    kickedOff: false,
     enterMinute: selection.enterMinute,
     knockout:
       fixture.competition.startsWith("cup-") || fixture.competition.startsWith("continental-"),
@@ -125,37 +132,67 @@ export function beginMatch(
     log: [],
   };
   draft.phase = "match";
-  if (selection.involvement === "started") {
-    draft.match.log.push({ minute: 0, text: "Kick-off. You start.", tone: "neutral" });
-  }
-  return advanceMatch(draft);
 }
 
-/** Plays on through goals and other events until the next decision or the final whistle. */
-function advanceMatch(draft: Save): MatchReport | null {
+/** Blows the whistle: the match runs to the first decision, or to the end. */
+export function kickOff(draft: Save): void {
   const match = draft.match;
-  if (!match) return null;
-  const scoring = match.playerSide;
+  if (!match || match.kickedOff) return;
+  match.kickedOff = true;
+  const status = {
+    started: "You start.",
+    substitute: "You are on the bench.",
+    unused: "You watch from the bench.",
+    injured: "You watch from the stand, injured.",
+  }[match.involvement];
+  match.log.push({ minute: 0, text: `Kick-off. ${status}`, tone: "neutral" });
+  advanceMatch(draft);
+}
+
+/** Plays on through goals and other events until the next decision or the last minute. */
+function advanceMatch(draft: Save): void {
+  const match = draft.match;
+  if (!match) return;
   while (match.cursor < match.timeline.length) {
     const entry = match.timeline[match.cursor];
-    if (!entry || entry.kind === "moment") return null;
+    if (!entry || entry.kind === "moment") return;
     if (entry.kind === "goal") {
       const clubId = entry.side === "home" ? match.homeId : match.awayId;
       match.log.push({
         minute: entry.minute,
         text: `${getClub(clubId).name} score.`,
-        tone: entry.side === scoring ? "goal" : "concede",
+        tone: entry.side === match.playerSide ? "goal" : "concede",
       });
-    } else {
+    } else if (entry.kind === "enter") {
       match.log.push({
         minute: entry.minute,
         text: "You come on from the bench.",
         tone: "neutral",
       });
+    } else {
+      halfTimeTalk(draft, entry.minute);
     }
     match.cursor += 1;
   }
-  return finishMatch(draft);
+}
+
+/** Someone speaks at half-time, depending on the score. */
+function halfTimeTalk(draft: Save, minute: number): void {
+  const match = draft.match;
+  if (!match) return;
+  const score = matchScore(match);
+  const margin = match.playerSide === "home" ? score.home - score.away : score.away - score.home;
+  const rng = createRng(hashSeed(draft.seed, "half-time", match.fixtureId));
+  const key = castKeys(draft)[rng.chance(0.5) ? "coach" : "captain"];
+  const person = key ? draft.people[key] : undefined;
+  if (!person) return;
+  const intent = margin > 0 ? "praise" : margin < 0 ? "demand" : "warn";
+  match.log.push({
+    minute,
+    text: `at half-time: “${say(person, intent, rng)}”`,
+    speaker: person.key,
+    tone: "neutral",
+  });
 }
 
 function castKeys(save: Save): Partial<Record<"coach" | "captain", string>> {
@@ -175,7 +212,7 @@ export interface MatchView {
 export function matchView(save: Save): MatchView | null {
   const state = save.match;
   if (!state) return null;
-  const entry = state.timeline[state.cursor];
+  const entry = state.kickedOff ? state.timeline[state.cursor] : undefined;
   const moment = entry?.kind === "moment" && entry.momentId ? getMoment(entry.momentId) : undefined;
   const opponentId = state.playerSide === "home" ? state.awayId : state.homeId;
   return {
@@ -225,17 +262,14 @@ export function momentModifier(save: Save, option: MomentOption): number {
   );
 }
 
-/**
- * Applies the player's choice for the current key moment. Returns the match report when
- * the choice was the last thing before the final whistle, otherwise null.
- */
-export function playMoment(draft: Save, optionId: string): MatchReport | null {
+/** Applies the player's choice for the current key moment and plays on. */
+export function playMoment(draft: Save, optionId: string): boolean {
   const match = draft.match;
-  if (!match) return null;
+  if (!match || !match.kickedOff) return false;
   const entry = match.timeline[match.cursor];
   const moment = entry?.kind === "moment" && entry.momentId ? getMoment(entry.momentId) : undefined;
   const option = moment?.options.find((candidate) => candidate.id === optionId);
-  if (!entry || !moment || !option) return null;
+  if (!entry || !moment || !option) return false;
 
   const rng = createRng(hashSeed(draft.seed, "moment", match.fixtureId, match.cursor));
   const roll = rollCheck(rng, momentModifier(draft, option), option.risk);
@@ -262,12 +296,19 @@ export function playMoment(draft: Save, optionId: string): MatchReport | null {
     tone: RESULT_TONE[outcome.result],
   });
   match.cursor += 1;
-  return advanceMatch(draft);
+  advanceMatch(draft);
+  return true;
 }
 
-/** Final whistle: the result replaces the simulation and the player's numbers are recorded. */
-function finishMatch(draft: Save): MatchReport {
-  const match = draft.match as MatchState;
+/** True once there is nothing left to decide or to happen. */
+export function isFullTime(match: MatchState): boolean {
+  return match.kickedOff && match.cursor >= match.timeline.length;
+}
+
+/** Final whistle: records the result and, if the player played, their numbers. */
+export function finishMatch(draft: Save): MatchReport | null {
+  const match = draft.match;
+  if (!match || !isFullTime(match)) return null;
   const home =
     match.base.home + (match.playerSide === "home" ? match.addedFor : match.addedAgainst);
   const away =
@@ -283,35 +324,43 @@ function finishMatch(draft: Save): MatchReport {
   const result = match.knockout
     ? decideKnockout(draft.seed, fixture, { home, away })
     : { home, away };
-  draft.overrides[match.fixtureId] = result;
-
   const goalsFor = match.playerSide === "home" ? home : away;
   const goalsAgainst = match.playerSide === "home" ? away : home;
-  const minutes = match.involvement === "started" ? 90 : 90 - match.enterMinute;
-  const energy = draft.player.energy;
-  let rating =
-    6 +
-    match.ratingDelta +
-    Math.max(-3, Math.min(3, goalsFor - goalsAgainst)) * 0.25 +
-    (energy < 40 ? -0.3 : 0) +
-    (energy >= 85 ? 0.2 : 0);
-  rating = Math.round(Math.max(3, Math.min(10, rating)) * 10) / 10;
+  const played = match.involvement === "started" || match.involvement === "substitute";
+  let minutes = 0;
+  let rating: number | null = null;
 
-  const stats = draft.stats;
-  stats.appearances += 1;
-  if (match.involvement === "started") stats.starts += 1;
-  stats.goals += match.goals;
-  stats.assists += match.assists;
-  stats.minutes += minutes;
-  stats.ratingTotal += rating;
-  stats.rated += 1;
-  draft.recentRatings = [...draft.recentRatings, rating].slice(-5);
-  const average =
-    draft.recentRatings.reduce((sum, value) => sum + value, 0) / draft.recentRatings.length;
-  draft.player.form = Math.max(-5, Math.min(5, Math.round((average - 6.3) * 2)));
-  const resultMood = goalsFor > goalsAgainst ? 3 : goalsFor < goalsAgainst ? -3 : 0;
-  draft.player.morale = Math.max(0, Math.min(100, draft.player.morale + resultMood));
-  draft.player.energy = Math.max(0, energy - MATCH_ENERGY[match.involvement]);
+  if (played) {
+    draft.overrides[match.fixtureId] = result;
+    minutes = match.involvement === "started" ? 90 : 90 - match.enterMinute;
+    const energy = draft.player.energy;
+    const raw =
+      6 +
+      match.ratingDelta +
+      Math.max(-3, Math.min(3, goalsFor - goalsAgainst)) * 0.25 +
+      (energy < 40 ? -0.3 : 0) +
+      (energy >= 85 ? 0.2 : 0);
+    rating = Math.round(Math.max(3, Math.min(10, raw)) * 10) / 10;
+
+    const stats = draft.stats;
+    stats.appearances += 1;
+    if (match.involvement === "started") stats.starts += 1;
+    stats.goals += match.goals;
+    stats.assists += match.assists;
+    stats.minutes += minutes;
+    stats.ratingTotal += rating;
+    stats.rated += 1;
+    draft.recentRatings = [...draft.recentRatings, rating].slice(-5);
+    const average =
+      draft.recentRatings.reduce((sum, value) => sum + value, 0) / draft.recentRatings.length;
+    draft.player.form = Math.max(-5, Math.min(5, Math.round((average - 6.3) * 2)));
+    const mood = goalsFor > goalsAgainst ? 3 : goalsFor < goalsAgainst ? -3 : 0;
+    draft.player.morale = Math.max(0, Math.min(100, draft.player.morale + mood));
+    draft.player.energy = Math.max(
+      0,
+      energy - MATCH_ENERGY[match.involvement === "started" ? "started" : "substitute"],
+    );
+  }
 
   const penalties = result.penalties
     ? ` (${result.penalties.home}–${result.penalties.away} on penalties)`
@@ -329,7 +378,10 @@ function finishMatch(draft: Save): MatchReport {
     rating,
     goals: match.goals,
     assists: match.assists,
-    highlights: match.log.slice(-20).map((entry) => `${entry.minute}' ${entry.text}`),
+    highlights: match.log.slice(-20).map((entry) => {
+      const speaker = entry.speaker ? `${draft.people[entry.speaker]?.name ?? ""} ` : "";
+      return `${entry.minute}' ${speaker}${entry.text}`;
+    }),
   };
   draft.match = null;
   return report;

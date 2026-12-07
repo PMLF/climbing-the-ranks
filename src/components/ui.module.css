@@ -29,13 +29,6 @@
   align-items: center;
 }
 
-.spread {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  align-items: center;
-}
-
 .muted {
   color: var(--color-text-muted);
 }
@@ -84,56 +77,6 @@
 }
 
 /* ---------- Header with the club's colours ---------- */
-.header {
-  margin-inline: calc(var(--space-3) * -1);
-  padding: var(--space-3);
-  border-bottom: 4px solid var(--club, var(--color-accent));
-  background: var(--color-bg);
-}
-
-@media (min-width: 44rem) and (min-height: 44rem) {
-  .header {
-    position: sticky;
-    top: 0;
-    z-index: 10;
-  }
-}
-
-.headerTop {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-}
-
-.headerName {
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 800;
-  line-height: var(--leading-tight);
-}
-
-.progress {
-  width: 100%;
-  height: 0.5rem;
-  margin-top: var(--space-2);
-  border: 0;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--color-border);
-  accent-color: var(--club, var(--color-accent));
-}
-
-.progress::-webkit-progress-bar {
-  background: var(--color-border);
-}
-
-.progress::-webkit-progress-value {
-  background: var(--club, var(--color-accent));
-}
-
-.progress::-moz-progress-bar {
-  background: var(--club, var(--color-accent));
-}
 
 /* ---------- Buttons ---------- */
 .button {
@@ -180,18 +123,28 @@
 /* ---------- Choices with risk colours ---------- */
 .option {
   display: grid;
-  gap: var(--space-1);
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--space-3);
+  align-items: center;
   width: 100%;
-  min-height: 3.5rem;
-  padding: var(--space-3) var(--space-4);
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-3);
   border: 2px solid var(--tone, var(--color-border));
   border-radius: var(--radius-md);
   background: var(--tone-bg, var(--color-bg));
   color: var(--color-text);
   font: inherit;
+  line-height: var(--leading-tight);
   text-align: start;
   cursor: pointer;
   transition: transform var(--motion-fast) var(--motion-ease);
+}
+
+/* The risk chip sits beside the choice and its hint. */
+.option > :first-child {
+  grid-row: span 2;
+  justify-content: center;
+  min-width: 6.5rem;
 }
 
 .option:hover {
@@ -237,12 +190,6 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
-}
-
-.badge {
-  composes: chip;
-  --tone: var(--color-info);
-  --tone-bg: var(--color-info-bg);
 }
 
 /* ---------- Result tiers ---------- */
@@ -324,13 +271,6 @@
   width: 4rem;
   height: 4rem;
   font-size: var(--text-xl);
-}
-
-.cast {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-block: var(--space-3);
 }
 
 .castCard {
@@ -454,41 +394,6 @@
 }
 
 /* ---------- Training ---------- */
-.focusGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: var(--space-2);
-}
-
-.focusCard {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 2px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg);
-  cursor: pointer;
-}
-
-.focusCard:has(input:checked) {
-  border-color: var(--color-accent);
-  background: var(--color-info-bg);
-}
-
-.focusCard:has(input:focus-visible) {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.focusCard input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.focusName {
-  font-weight: 700;
-}
 
 .forecast {
   padding: var(--space-3);
@@ -544,14 +449,6 @@
   white-space: nowrap;
 }
 
-.commentary {
-  display: grid;
-  gap: var(--space-2);
-  margin: var(--space-3) 0;
-  padding: 0;
-  list-style: none;
-}
-
 .line {
   display: grid;
   grid-template-columns: 3rem 1fr;
@@ -585,10 +482,6 @@
 .tone_bad_line {
   --tone: var(--color-warn);
   --tone-bg: var(--color-warn-bg);
-}
-
-.moment {
-  border: 2px solid var(--color-accent);
 }
 
 .rating {
@@ -808,12 +701,6 @@
 }
 
 .clubCell {
-  display: inline-flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.pitchTag {
   display: inline-flex;
   gap: var(--space-2);
   align-items: center;

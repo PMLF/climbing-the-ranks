@@ -96,3 +96,15 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 ## 023. Club colours are data, not design tokens
 
 **Why:** Badge and kit colours in `src/game/world.ts` identify clubs and are the one place raw colours are allowed.
+
+## 024. The play screen is a chat, replacing the pop-up panels
+
+**Why:** The owner wants the story to read as a conversation with its history. The save keeps the last 400 entries. This replaces decision 012's panels with side columns on desktop and tabs on phones.
+
+## 025. The live match can be paused and skipped, and honours reduced motion
+
+**Why:** Accessibility rules require a way to stop moving or blinking content, and flashing stays at one blink a second. With reduced motion on, nothing blinks.
+
+## 026. Saves from the previous version are not loaded
+
+**Why:** The story history and pre-season changed the shape of a save (version 3).
