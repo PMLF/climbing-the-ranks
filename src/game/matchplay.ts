@@ -1,5 +1,5 @@
 import { rollCheck } from "./dice";
-import { decideKnockout, type Fixture } from "./competitions";
+import { settle, type Fixture } from "./competitions";
 import {
   MOMENT_RESULTS,
   POSITION_GROUP,
@@ -14,7 +14,7 @@ import { personKey, say } from "./people";
 import { describePerson } from "./characters";
 import { createRng, hashSeed } from "./rng";
 import type { MatchReport, MatchState, Save } from "./state";
-import { competitionName, roundName } from "./seasonData";
+import { competitionName, seasonFor, setupOf } from "./seasonData";
 import { ensurePeople, formModifier, renderSegments, renderText, type Segment } from "./story";
 import { getClub } from "./world";
 import type { Season } from "./competitions";
@@ -132,7 +132,7 @@ export function prepareMatch(
   draft.match = {
     fixtureId: fixture.id,
     competition: competitionName(season, fixture),
-    round: roundName(season, fixture),
+    round: fixture.roundName,
     homeId: fixture.home,
     awayId: fixture.away,
     playerSide: fixture.home === draft.clubId ? "home" : "away",
@@ -140,8 +140,6 @@ export function prepareMatch(
     kickedOff: false,
     enterMinute: selection.enterMinute,
     exitMinute,
-    knockout:
-      fixture.competition.startsWith("cup-") || fixture.competition.startsWith("continental-"),
     base: { home: base.home, away: base.away },
     timeline,
     cursor: 0,
@@ -403,17 +401,10 @@ export function finishMatch(draft: Save): MatchReport | null {
     match.base.home + (match.playerSide === "home" ? match.addedFor : match.addedAgainst);
   const away =
     match.base.away + (match.playerSide === "away" ? match.addedFor : match.addedAgainst);
-  const fixture: Fixture = {
-    id: match.fixtureId,
-    competition: "",
-    week: draft.week,
-    round: 0,
-    home: match.homeId,
-    away: match.awayId,
-  };
-  const result = match.knockout
-    ? decideKnockout(draft.seed, fixture, { home, away })
-    : { home, away };
+  const season = seasonFor(draft, draft.week);
+  const fixture = season.fixtures.find((entry) => entry.id === match.fixtureId);
+  if (!fixture) return null;
+  const result = settle(setupOf(draft), fixture, { home, away }, season.results);
   const goalsFor = match.playerSide === "home" ? home : away;
   const goalsAgainst = match.playerSide === "home" ? away : home;
   const played = match.involvement === "started" || match.involvement === "substitute";

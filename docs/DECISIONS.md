@@ -120,3 +120,23 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 ## 029. Starters can be substituted, and players can be booked or sent off
 
 **Why:** Cards and substitutions need to happen to be shown, and being taken off is when skipping becomes possible. A bad strength-based challenge earns a card; a red card ends the player's match. Suspensions are not modelled yet.
+
+## 030. Unlimited seasons, ending only in retirement
+
+**Why:** A season rollover is the same code run again, so careers go on indefinitely. A career ends when the player retires: it can be chosen from 32 and is forced at 40, since a footballer cannot play for ever. Speed and strength decline from 31.
+
+## 031. European format with eight clubs (replaces decision 016)
+
+**Why:** It keeps the shape of the Champions League: one league-phase table (six games each), 1st and 2nd straight to the semi-finals, 3rd to 6th in a play-off, 7th and 8th out; two-legged ties and a single final.
+
+## 032. Promotion, relegation and the first season's places
+
+**Why:** Two clubs go up and two down in each country. The first season has no results to go on, so Europe and the super cups are filled by club strength.
+
+## 033. Partners are women and appear from age 18
+
+**Why:** The owner described the player's girlfriend, in a men's football setting. Romance starts at 18 and partners are never younger than 18.
+
+## 034. Saves from the previous version are not loaded
+
+**Why:** Seasons, European competitions and club movement changed the shape of a save (version 4).

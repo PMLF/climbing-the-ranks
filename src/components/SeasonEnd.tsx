@@ -1,77 +1,104 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { seasonSummary } from "@/game/game";
-import { getClub } from "@/game/world";
+import { useState } from "react";
+import { canRetire, mustRetire, retire, startNextSeason } from "@/game/game";
+import { overallRating } from "@/game/player";
+import type { Save } from "@/game/state";
+import { seasonSummary } from "@/game/views";
+import { clubIn, divisionName, getClub } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
+import { PlayerCard, ordinal } from "./Sidebar";
 import { useSave } from "./useSave";
-import { PlayerCard } from "./Sidebar";
 import styles from "./ui.module.css";
 
-function ordinal(n: number): string {
-  const s = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
+function CareerOver({ save }: { save: Save }) {
+  const totals = save.history.reduce(
+    (sum, year) => ({
+      appearances: sum.appearances + year.appearances,
+      goals: sum.goals + year.goals,
+      assists: sum.assists + year.assists,
+    }),
+    { appearances: 0, goals: 0, assists: 0 },
+  );
+  return (
+    <main id="main" className={styles.page}>
+      <h1 className={styles.title}>The end of a career</h1>
+      <p className={styles.lead}>
+        {save.player.name} retires at {save.player.age}, after {save.history.length} seasons.
+      </p>
+      <section className={styles.card} aria-labelledby="totals">
+        <h2 id="totals">In numbers</h2>
+        <p>
+          {totals.appearances} appearances, {totals.goals} goals, {totals.assists} assists,{" "}
+          {save.trophies.length} honours.
+        </p>
+        <PlayerCard save={save} />
+      </section>
+      <p>
+        <Link className={styles.button} href="/new">
+          New career
+        </Link>
+      </p>
+    </main>
+  );
 }
 
-export function SeasonEnd() {
-  const { save } = useSave();
-  if (save === undefined)
-    return (
-      <main id="main" className={styles.page}>
-        <p>Loading…</p>
-      </main>
-    );
-  if (!save || save.phase !== "done") {
-    return (
-      <main id="main" className={styles.page}>
-        <h1 className={styles.title}>Season not finished</h1>
-        <p>
-          <Link href="/play">Back to your career</Link>
-        </p>
-      </main>
-    );
-  }
+function Summer({ save, update }: { save: Save; update: (next: Save) => void }) {
+  const router = useRouter();
+  const [choice, setChoice] = useState(save.clubId);
   const summary = seasonSummary(save);
+  const club = getClub(save.clubId);
   const average =
     save.stats.rated > 0 ? (save.stats.ratingTotal / save.stats.rated).toFixed(2) : "–";
+  const choices = [save.clubId, ...save.offers.filter((id) => id !== save.clubId)];
+  const finished = mustRetire(save);
+
   return (
     <main id="main" className={styles.page}>
       <h1 className={styles.title}>Season {summary.season}</h1>
-      <p className={`${styles.lead} ${styles.clubCell}`}>
-        <Badge club={getClub(save.clubId)} size={40} />{" "}
-        <Kit club={getClub(save.clubId)} size={40} /> {getClub(save.clubId).name}
+      <p className={styles.lead}>
+        <span className={styles.clubCell}>
+          <Badge club={club} size={40} /> <Kit club={club} size={40} /> {club.name}
+        </span>
       </p>
       <section className={styles.card} aria-labelledby="team">
         <h2 id="team">Your club</h2>
-        <ul className={styles.list}>
-          <li>
-            {summary.divisionName}: {ordinal(summary.position)} of {summary.clubs}, {summary.points}{" "}
-            points
-          </li>
-          <li>
-            {summary.cup.name}: {summary.cup.result}
-          </li>
-          {summary.continental ? (
-            <li>
-              {summary.continental.name}: {summary.continental.result}
-            </li>
-          ) : (
-            <li>Not in a continental competition this season</li>
-          )}
-        </ul>
+        <dl className={styles.facts}>
+          <dt>{summary.divisionName}</dt>
+          <dd>
+            {summary.position}
+            {ordinal(summary.position)} of {summary.clubs}, {summary.points} points
+          </dd>
+          {summary.competitions.map((competition) => (
+            <div key={competition.id} style={{ display: "contents" }}>
+              <dt>{competition.name}</dt>
+              <dd>{competition.result}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className={styles.row}>
+          {summary.movement ? <span className={styles.chipAccent}>{summary.movement}</span> : null}
+          {summary.nextEurope ? (
+            <span className={styles.chipAccent}>{summary.nextEurope} next season</span>
+          ) : null}
+        </p>
       </section>
       <section className={styles.card} aria-labelledby="you">
         <h2 id="you">You</h2>
         <p>
           {save.stats.appearances} appearances ({save.stats.starts} starts), {save.stats.goals}{" "}
-          goals, {save.stats.assists} assists, average rating {average}.
+          goals, {save.stats.assists} assists, average rating {average}. Overall{" "}
+          {overallRating(save.player)}.
         </p>
-        {save.trophies.length > 0 ? (
+        {save.trophies.some((trophy) => trophy.season === summary.season) ? (
           <ul className={styles.list}>
-            {save.trophies.map((t) => (
-              <li key={`${t.season}-${t.name}`}>{t.name}</li>
-            ))}
+            {save.trophies
+              .filter((trophy) => trophy.season === summary.season)
+              .map((trophy) => (
+                <li key={trophy.name}>🏆 {trophy.name}</li>
+              ))}
           </ul>
         ) : (
           <p className={styles.muted}>No trophies this season.</p>
@@ -81,15 +108,85 @@ export function SeasonEnd() {
           <PlayerCard save={save} />
         </details>
       </section>
-      <p className={styles.muted}>
-        The career continues in a later version. For now, start a new career to see a different
-        story.
-      </p>
-      <p>
-        <Link className={styles.button} href="/new">
-          New career
-        </Link>
+
+      {finished ? (
+        <p>Your body has had enough. This was the last season.</p>
+      ) : (
+        <fieldset className={styles.fieldset}>
+          <legend>Where do you play next season?</legend>
+          <div className={styles.offerGrid}>
+            {choices.map((id) => {
+              const option = clubIn(save.clubStates, id);
+              return (
+                <label key={id} className={styles.offer}>
+                  <input
+                    type="radio"
+                    name="club"
+                    checked={choice === id}
+                    onChange={() => setChoice(id)}
+                  />
+                  <Badge club={option} size={40} />
+                  <span>
+                    <strong>{option.name}</strong>
+                    <br />
+                    <span className={styles.muted}>
+                      {id === save.clubId
+                        ? "Stay where you are"
+                        : `Offer · ${divisionName(option.country, option.division)}`}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
+      <p className={styles.row}>
+        {finished ? null : (
+          <button
+            type="button"
+            className={styles.button}
+            onClick={() => {
+              update(startNextSeason(save, choice));
+              router.push("/play");
+            }}
+          >
+            Start next season
+          </button>
+        )}
+        {canRetire(save) ? (
+          <button
+            type="button"
+            className={styles.buttonSecondary}
+            onClick={() => update(retire(save))}
+          >
+            Retire
+          </button>
+        ) : null}
       </p>
     </main>
   );
+}
+
+export function SeasonEnd() {
+  const { save, update } = useSave();
+  if (save === undefined) {
+    return (
+      <main id="main" className={styles.page}>
+        <p>Loading…</p>
+      </main>
+    );
+  }
+  if (save?.phase === "retired") return <CareerOver save={save} />;
+  if (save?.phase !== "done") {
+    return (
+      <main id="main" className={styles.page}>
+        <h1 className={styles.title}>Season not finished</h1>
+        <p>
+          <Link href="/play">Back to your career</Link>
+        </p>
+      </main>
+    );
+  }
+  return <Summer save={save} update={update} />;
 }

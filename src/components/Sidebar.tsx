@@ -1,7 +1,8 @@
 "use client";
 
 import { seasonLabel } from "@/game/calendar";
-import { competitionRuns, headlines, leagueTable } from "@/game/game";
+import type { Zone } from "@/game/season";
+import { competitionRuns, headlines, leagueTable, type StandingRow } from "@/game/views";
 import { ROLE_LABELS, type Role } from "@/game/people";
 import {
   ATTRIBUTES,
@@ -19,6 +20,12 @@ import { Badge } from "./ClubVisuals";
 import { Meter, toneFor } from "./Meter";
 import { Avatar, ClubLink, PersonRow } from "./Profiles";
 import styles from "./ui.module.css";
+
+export function ordinal(n: number): string {
+  const suffixes = ["th", "st", "nd", "rd"];
+  const rest = n % 100;
+  return suffixes[(rest - 20) % 10] ?? suffixes[rest] ?? "th";
+}
 
 function levelClass(value: number): string {
   if (value >= 14) return styles.tier_success ?? "";
@@ -97,6 +104,26 @@ export function PlayerCard({ save }: { save: Save }) {
         <dd>{average}</dd>
       </dl>
 
+      {save.history.length > 0 ? (
+        <>
+          <h2 className={styles.sectionTitle}>Past seasons</h2>
+          <ul className={styles.list}>
+            {[...save.history].reverse().map((year) => (
+              <li key={year.season}>
+                <span className={styles.clubCell}>
+                  <Badge club={getClub(year.clubId)} size={18} /> {year.season}
+                </span>
+                <div className={`${styles.muted} ${styles.small}`}>
+                  {year.position}
+                  {ordinal(year.position)} in division {year.division} · {year.appearances} apps,{" "}
+                  {year.goals} goals, {year.assists} assists
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+
       <h2 className={styles.sectionTitle}>Career</h2>
       <ul className={styles.list}>
         {save.clubs.map((spell) => (
@@ -152,14 +179,28 @@ export function PeopleList({ save }: { save: Save }) {
   );
 }
 
-export function LeagueTable({ save }: { save: Save }) {
-  const table = leagueTable(save);
-  const continental = table.rows.some((row) => save.qualifiers.main.includes(row.clubId));
+const ZONE_WORDS: Record<Exclude<Zone, null>, string> = {
+  champion: "League title",
+  champions: "Champions Cup",
+  europa: "Europa Cup",
+  promotion: "Promotion",
+  relegation: "Relegation",
+};
+
+function Standings({
+  caption,
+  rows,
+  words,
+}: {
+  caption: string;
+  rows: StandingRow[];
+  words: Partial<Record<Exclude<Zone, null>, string>>;
+}) {
+  const zones = [...new Set(rows.map((row) => row.zone))].filter((zone) => zone !== null);
   return (
-    <section aria-label="League table">
-      <h2 className={styles.sectionTitle}>{table.name}</h2>
+    <>
       <table className={styles.table}>
-        <caption className={styles.visuallyHidden}>{table.name}</caption>
+        <caption className={styles.visuallyHidden}>{caption}</caption>
         <thead>
           <tr>
             <th scope="col">Club</th>
@@ -169,47 +210,69 @@ export function LeagueTable({ save }: { save: Save }) {
           </tr>
         </thead>
         <tbody>
-          {table.rows.map((row, index) => {
-            const zone = save.qualifiers.main.includes(row.clubId)
-              ? styles.zone_cont
-              : save.qualifiers.shield.includes(row.clubId)
-                ? styles.zone_shield
-                : "";
-            return (
-              <tr key={row.clubId} className={`${row.isYou ? styles.you : ""} ${zone}`}>
-                <th scope="row">
-                  <span className={styles.clubCell}>
-                    <span className={styles.muted}>{index + 1}</span>
-                    <ClubLink clubId={row.clubId} />
-                    {row.isYou ? <span className={styles.visuallyHidden}> (your club)</span> : null}
-                  </span>
-                </th>
-                <td>{row.played}</td>
-                <td>{row.goalsFor - row.goalsAgainst}</td>
-                <td>
-                  <strong>{row.points}</strong>
-                </td>
-              </tr>
-            );
-          })}
+          {rows.map((row, index) => (
+            <tr
+              key={row.clubId}
+              className={`${row.isYou ? styles.you : ""} ${row.zone ? styles[`zone_${row.zone}`] : ""}`}
+            >
+              <th scope="row">
+                <span className={styles.clubCell}>
+                  <span className={styles.muted}>{index + 1}</span>
+                  <ClubLink clubId={row.clubId} />
+                  {row.isYou ? <span className={styles.visuallyHidden}> (your club)</span> : null}
+                  {row.zone ? (
+                    <span className={styles.visuallyHidden}>, {words[row.zone]}</span>
+                  ) : null}
+                </span>
+              </th>
+              <td>{row.played}</td>
+              <td>{row.goalsFor - row.goalsAgainst}</td>
+              <td>
+                <strong>{row.points}</strong>
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
-      {continental ? (
-        <p className={`${styles.muted} ${styles.small}`}>
-          Green edge: Continental Cup club. Blue edge: Continental Shield club.
-        </p>
-      ) : null}
+      <ul className={styles.legend} aria-hidden="true">
+        {zones.map((zone) => (
+          <li key={zone} className={styles[`zone_${zone}`]}>
+            <span className={styles.swatch} />
+            {words[zone]}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export function LeagueTable({ save }: { save: Save }) {
+  const table = leagueTable(save);
+  return (
+    <section aria-label="League table">
+      <h2 className={styles.sectionTitle}>{table.name}</h2>
+      <Standings caption={table.name} rows={table.rows} words={ZONE_WORDS} />
     </section>
   );
 }
+
+/** In a European league phase the places mean different things. */
+const PHASE_WORDS = {
+  champions: "Straight to the semi-finals",
+  europa: "Play-off",
+  relegation: "Out",
+};
 
 export function CupRuns({ save }: { save: Save }) {
   return (
     <section aria-label="Cups">
       {competitionRuns(save).map((run) => (
-        <div key={run.name}>
+        <div key={run.id}>
           <h2 className={styles.sectionTitle}>{run.name}</h2>
           <span className={styles.chip}>{run.status}</span>
+          {run.table ? (
+            <Standings caption={`${run.name} league phase`} rows={run.table} words={PHASE_WORDS} />
+          ) : null}
           <ul className={styles.list}>
             {run.matches.map((match) => (
               <li key={match.round}>

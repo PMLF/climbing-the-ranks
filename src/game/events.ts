@@ -1,4 +1,5 @@
-import { PRESEASON } from "./preseason";
+import { ROMANCE } from "./romance";
+import { PRESEASON, RETURNING } from "./preseason";
 import type { Risk, Tier } from "./dice";
 import type { Attribute } from "./player";
 import type { Role } from "./people";
@@ -18,7 +19,8 @@ export type Effect =
   | { type: "tag"; tag: string; remove?: boolean; ifTwist?: { role: Role; twist: string } }
   | { type: "schedule"; eventId: string; inWeeks: number }
   | { type: "transfer"; direction: "up" | "down" }
-  | { type: "injury"; weeks: number };
+  | { type: "injury"; weeks: number }
+  | { type: "partner"; stage: "dating" | "together" | "engaged" | "married" | "over" };
 
 export interface Outcome {
   text: string;
@@ -39,6 +41,7 @@ export interface EventOption {
 }
 
 export interface Requirements {
+  minAge?: number;
   minWeek?: number;
   maxWeek?: number;
   /** Only while a transfer window is open. */
@@ -97,7 +100,7 @@ function option(
   };
 }
 
-export const EVENTS: readonly StoryEvent[] = [
+const FOOTBALL_EVENTS: readonly StoryEvent[] = [
   {
     id: "coach-extra-session",
     title: "Staying behind",
@@ -909,7 +912,12 @@ export const EVENTS: readonly StoryEvent[] = [
   },
 ];
 
-const eventById = new Map([...EVENTS, ...PRESEASON].map((event) => [event.id, event]));
+/** Everything that can happen in an ordinary week. */
+export const EVENTS: readonly StoryEvent[] = [...FOOTBALL_EVENTS, ...ROMANCE];
+
+const eventById = new Map(
+  [...EVENTS, ...PRESEASON, ...RETURNING].map((event) => [event.id, event]),
+);
 
 export function getEvent(id: string): StoryEvent | undefined {
   return eventById.get(id);

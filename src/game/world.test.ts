@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLUBS, COUNTRIES, shortName, chooseQualifiers, clubsInDivision, getClub } from "./world";
+import { CLUBS, COUNTRIES, shortName, initialEurope, clubsInDivision, getClub } from "./world";
 
 describe("world", () => {
   it("has four countries with 20 clubs each, 10 per division", () => {
@@ -33,19 +33,19 @@ describe("world", () => {
     }
   });
 
-  it("picks the strongest clubs of each country as qualifiers, a few only", () => {
-    const { main, shield } = chooseQualifiers();
-    expect(main).toHaveLength(8);
-    expect(shield).toHaveLength(8);
-    expect(new Set([...main, ...shield]).size).toBe(16);
+  it("puts the strongest clubs of each country in Europe to begin with", () => {
+    const { champions, europa } = initialEurope();
+    expect(champions).toHaveLength(8);
+    expect(europa).toHaveLength(8);
+    expect(new Set([...champions, ...europa]).size).toBe(16);
     for (const country of COUNTRIES) {
       const ranked = clubsInDivision(country.id, 1).sort((a, b) => b.rating - a.rating);
-      expect(main).toContain(ranked[0]?.id);
-      expect(main).toContain(ranked[1]?.id);
-      expect(shield).toContain(ranked[2]?.id);
-      expect(main).not.toContain(ranked[2]?.id);
+      expect(champions).toContain(ranked[0]?.id);
+      expect(champions).toContain(ranked[1]?.id);
+      expect(europa).toContain(ranked[2]?.id);
+      expect(champions).not.toContain(ranked[2]?.id);
     }
-    for (const id of [...main, ...shield]) expect(getClub(id).division).toBe(1);
+    for (const id of [...champions, ...europa]) expect(getClub(id).division).toBe(1);
   });
 
   it("does not reuse the names of a few very well-known real clubs", () => {

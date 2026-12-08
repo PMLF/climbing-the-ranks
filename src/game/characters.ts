@@ -54,6 +54,12 @@ const BACKSTORIES: Record<Role, string[]> = {
     "Has your old shirt on the wall and denies it.",
     "Borrowed everything you own the day you left.",
   ],
+  partner: [
+    "Studies to be a nurse and works weekends. Football bores her, mostly.",
+    "Teaches at a primary school and has never watched a full match.",
+    "Runs a small bakery with her aunt and is up before you go to bed.",
+    "A physiotherapist who swore she would never date a footballer.",
+  ],
   buddy: [
     "Played beside you since you were six and stopped at sixteen.",
     "Works at a garage now and follows your every match.",
@@ -86,6 +92,15 @@ export function describePerson(person: Person, ownClubId: string): string {
       return female ? "your sister" : "your brother";
     case "buddy":
       return "your friend from home";
+    case "partner":
+      return {
+        dating: "who you are seeing",
+        together: "your girlfriend",
+        engaged: "your fiancée",
+        married: "your wife",
+        ex: "your ex",
+        none: "someone you met",
+      }[person.bond ?? "none"];
   }
 }
 

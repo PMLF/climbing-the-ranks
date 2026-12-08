@@ -91,7 +91,6 @@
 .railTab[aria-pressed="true"] {
   border-bottom-color: var(--color-accent);
   color: var(--color-text);
-  font-weight: 650;
 }
 
 .brand {
@@ -131,7 +130,6 @@
 .tab[aria-pressed="true"] {
   border-top-color: var(--color-accent);
   color: var(--color-accent-text);
-  font-weight: 650;
 }
 
 @media (min-width: 64rem) {
@@ -381,7 +379,6 @@
 .pick:has(input:checked) {
   border-color: var(--color-accent);
   background: var(--color-accent-soft);
-  font-weight: 650;
 }
 
 .pick:has(input:focus-visible) {
@@ -395,6 +392,23 @@
   margin: 0;
   opacity: 0;
   cursor: pointer;
+}
+
+.chips:disabled {
+  opacity: 0.45;
+}
+
+/* The forecast keeps room for two lines, so the button below it stays put. */
+.forecast {
+  flex: 1 1 100%;
+  min-height: 3.1em;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.liveRow {
+  min-height: 2.75rem;
 }
 
 .pickNote {
@@ -514,19 +528,22 @@
   }
 }
 
+.goalSlot {
+  min-height: 2.5rem;
+  margin-top: var(--space-3);
+}
+
 .goal {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   justify-content: center;
-  margin-top: var(--space-3);
-  padding: var(--space-2);
+  min-height: 2.5rem;
   border-radius: var(--radius-md);
   background: var(--color-accent);
   color: var(--color-accent-contrast);
   font-weight: 700;
   letter-spacing: 0.08em;
-  text-align: center;
   /* Three blinks over three seconds, then gone. Never more than one flash a second. */
   animation:
     blink 1s steps(1) 3,
@@ -546,10 +563,6 @@
 @keyframes leave {
   to {
     visibility: hidden;
-    height: 0;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
   }
 }
 
@@ -605,13 +618,25 @@
   color: var(--color-text);
 }
 
+.pauseGroup {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--color-warn);
+  font-weight: 650;
+}
+
+.unseen {
+  visibility: hidden;
+}
+
 /* Icon-only, with a name for screen readers; big enough to tap. */
 .pause {
   display: grid;
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  margin: -0.5rem -0.75rem -0.5rem 0;
+  margin: -0.75rem -0.5rem -0.75rem 0;
   border: 0;
   border-radius: 50%;
   background: none;

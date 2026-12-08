@@ -31,6 +31,7 @@
   --color-info-bg: #e8f0fb;
   --color-gold: #6f5200;
   --color-gold-bg: #fdeeb0;
+  --color-brick: #9c3d24;
 
   /* Typography: system fonts (fast, private, no external requests), tabular numbers */
   --font-sans:
@@ -89,6 +90,7 @@
     --color-info-bg: #16233a;
     --color-gold: #f5d36b;
     --color-gold-bg: #352d0e;
+    --color-brick: #e08467;
   }
 }
 

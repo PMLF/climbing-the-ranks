@@ -1,6 +1,7 @@
 "use client";
 
-import { clubStanding, submitKickOff, weekPreview } from "@/game/game";
+import { submitKickOff, weekPreview } from "@/game/game";
+import { clubStanding } from "@/game/views";
 import { personKey } from "@/game/people";
 import { createRng, hashSeed } from "@/game/rng";
 import type { MatchReport, MatchState, Save } from "@/game/state";
@@ -170,6 +171,18 @@ export function LiveMatchCard({
           <span>
             {state.competition} · {state.round}
           </span>
+          {/* Both keep their space, so nothing moves when pausing or at full time. */}
+          <span className={`${game.pauseGroup} ${live.atFullTime ? game.unseen : ""}`}>
+            <span className={live.paused ? "" : game.unseen}>Paused</span>
+            <button
+              type="button"
+              className={game.pause}
+              aria-label={live.paused ? "Resume match" : "Pause match"}
+              onClick={live.togglePause}
+            >
+              <Icon name={live.paused ? "play" : "pause"} size={16} />
+            </button>
+          </span>
         </div>
         <Board
           homeId={state.homeId}
@@ -187,34 +200,24 @@ export function LiveMatchCard({
                   className={`${game.dot} ${live.running ? game.running : ""}`}
                   aria-hidden="true"
                 />
-                <span data-testid="clock">
-                  {live.atFullTime ? "Full time" : `${live.minute}′`}
-                  {live.paused ? " paused" : ""}
-                </span>
-                {live.atFullTime ? null : (
-                  <button
-                    type="button"
-                    className={game.pause}
-                    aria-label={live.paused ? "Resume match" : "Pause match"}
-                    onClick={live.togglePause}
-                  >
-                    <Icon name={live.paused ? "play" : "pause"} size={16} />
-                  </button>
-                )}
+                <span data-testid="clock">{live.atFullTime ? "Full time" : `${live.minute}′`}</span>
               </span>
             </div>
           }
         />
-        {last ? (
-          // A new key restarts the three-second blink for every goal.
-          <div
-            key={goals.length}
-            className={`${game.goal} ${last.tone === "concede" ? game.against : ""}`}
-          >
-            <Icon name="ball" size={20} /> GOAL{last.tone === "concede" ? " AGAINST" : ""}{" "}
-            {last.minute}′
-          </div>
-        ) : null}
+        {/* The space is kept, so the card does not move when a goal banner comes and goes. */}
+        <div className={game.goalSlot}>
+          {last ? (
+            // A new key restarts the three-second blink for every goal.
+            <div
+              key={goals.length}
+              className={`${game.goal} ${last.tone === "concede" ? game.against : ""}`}
+            >
+              <Icon name="ball" size={20} /> GOAL{last.tone === "concede" ? " AGAINST" : ""}{" "}
+              {last.minute}′
+            </div>
+          ) : null}
+        </div>
       </div>
       <div className={game.matchBody}>
         <Events lines={live.lines} />

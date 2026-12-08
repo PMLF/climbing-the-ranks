@@ -1,23 +1,30 @@
-import { fixturesInWeek, getSeason, type Fixture, type Season } from "./competitions";
+import {
+  fixturesInWeek,
+  getSeason,
+  type Fixture,
+  type Season,
+  type SeasonSetup,
+} from "./competitions";
+import { hashSeed } from "./rng";
 import type { Save } from "./state";
-import { divisionName, type CountryId } from "./world";
+
+/** What this career's current season is played from. */
+export function setupOf(save: Save): SeasonSetup {
+  return {
+    seed: hashSeed(save.seed, "season", save.season),
+    clubs: save.clubStates,
+    europe: save.europe,
+    superCups: save.superCups,
+  };
+}
 
 /** The season as it stands after the given week, with the results the player decided. */
 export function seasonFor(save: Save, week: number): Season {
-  return getSeason(save.seed, save.qualifiers, week, save.overrides);
+  return getSeason(setupOf(save), week, save.overrides);
 }
 
 export function competitionName(season: Season, fixture: Fixture): string {
-  const knockout = season.knockouts[fixture.competition];
-  if (knockout) return knockout.definition.name;
-  const [country, division] = fixture.competition.split("-");
-  return divisionName(country as CountryId, division === "1" ? 1 : 2);
-}
-
-export function roundName(season: Season, fixture: Fixture): string {
-  const knockout = season.knockouts[fixture.competition];
-  if (knockout) return knockout.definition.roundNames[fixture.round] ?? "Round";
-  return `Matchday ${fixture.round + 1}`;
+  return season.names[fixture.competition] ?? fixture.competition;
 }
 
 /** The player's club fixture in a week, if there is one. */

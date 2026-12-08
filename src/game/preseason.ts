@@ -10,7 +10,8 @@ import type { Attribute } from "./player";
 
 type Texts = [disaster: string, setback: string, success: string, triumph: string];
 
-function option(
+/** A choice whose result also moves how someone feels about you. */
+export function option(
   id: string,
   risk: Risk,
   attribute: Attribute,
@@ -397,6 +398,66 @@ export const PRESEASON: readonly StoryEvent[] = [
             { type: "tag", tag: "photo-scandal" },
           ],
         },
+      ),
+    ],
+  },
+];
+
+/** Later pre-seasons: a short word before it all starts again. */
+export const RETURNING: readonly StoryEvent[] = [
+  {
+    id: "pre-return",
+    title: "Back for pre-season",
+    roles: ["coach"],
+    weight: 0,
+    lines: [
+      { text: "The grass is new, the kit still smells of the packet, and {coach} wants a word." },
+      { who: "coach", text: "{coach:demand} What do you want from this season?" },
+    ],
+    options: [
+      option(
+        "steady",
+        "safe",
+        "composure",
+        "Say you want to keep improving",
+        "To be better than last year.",
+        "coach",
+        [
+          "It comes out flat, and he moves on to someone else.",
+          "“Everyone says that,” he tells you.",
+          "“Good. We will hold you to it.”",
+          "He shows you the notes he made on you all summer. He has plans.",
+        ],
+      ),
+      option(
+        "role",
+        "balanced",
+        "charisma",
+        "Ask for a bigger role",
+        "I want more of the team to go through me.",
+        "coach",
+        [
+          "He reminds you, loudly, of every mistake you made last year.",
+          "“Show me first,” he says.",
+          "“Then take it,” he says, and means it.",
+          "He tells you he was about to ask you the same thing.",
+        ],
+        { triumph: [{ type: "tag", tag: "coach-backer" }] },
+      ),
+      option(
+        "trophy",
+        "risky",
+        "charisma",
+        "Say you want to win everything",
+        "Every trophy we enter.",
+        "coach",
+        [
+          "He laughs in front of the squad. It follows you for weeks.",
+          "A raised eyebrow. “Walk before you run.”",
+          "He likes the nerve. “Then train like it.”",
+          "He repeats it to the whole squad, and they believe it.",
+        ],
+        { disaster: [{ type: "tag", tag: "coach-doubts" }] },
       ),
     ],
   },

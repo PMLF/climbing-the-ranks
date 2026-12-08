@@ -496,9 +496,10 @@
 
 /* ---------- Pop-ups ---------- */
 .dialog {
-  width: min(100% - var(--space-6), 30rem);
+  width: min(100% - var(--space-6), 28rem);
   max-height: 86dvh;
-  padding: var(--space-4) var(--space-6) var(--space-6);
+  padding: 0;
+  overflow: hidden auto;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -507,13 +508,69 @@
 }
 
 .dialog::backdrop {
-  background: rgb(8 14 11 / 0.5);
-  backdrop-filter: blur(2px);
+  background: rgb(8 14 11 / 0.55);
+  backdrop-filter: blur(3px);
 }
 
-.dialogHead {
+/* The header carries the same mown stripes as the pitch behind the game. */
+.popHead {
   display: flex;
-  justify-content: flex-end;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
+  border-bottom: 2px solid var(--color-accent);
+  background-color: var(--color-surface-2);
+  background-image: repeating-linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--color-accent) 9%, transparent) 0 26px,
+    transparent 26px 52px
+  );
+}
+
+.popTitle {
+  flex: 1;
+  min-width: 0;
+  line-height: var(--leading-tight);
+}
+
+.popTitle h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.popTitle p {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.popBody {
+  padding: var(--space-4) var(--space-6) var(--space-6);
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.danger {
+  composes: button;
+  border-color: var(--color-bad);
+  background: var(--color-bad-bg);
+  color: var(--color-bad);
 }
 
 /* ---------- Tables ---------- */
@@ -539,23 +596,68 @@
   text-align: start;
 }
 
-.zone_cont th:first-child {
-  box-shadow: inset 3px 0 0 var(--color-accent);
-  padding-inline-start: var(--space-2);
+/* What a position is worth: a coloured edge and tint, explained by the legend below. */
+.zone_champion {
+  --zone: #c99700;
 }
 
-.zone_shield th:first-child {
-  box-shadow: inset 3px 0 0 var(--color-info);
+.zone_champions {
+  --zone: var(--color-info);
+}
+
+.zone_europa {
+  --zone: var(--color-brick);
+}
+
+.zone_promotion {
+  --zone: var(--color-good);
+}
+
+.zone_relegation {
+  --zone: var(--color-bad);
+}
+
+.table tr[class*="zone_"] {
+  background: color-mix(in srgb, var(--zone) 16%, transparent);
+}
+
+.table tr[class*="zone_"] th:first-child {
+  box-shadow: inset 4px 0 0 var(--zone);
   padding-inline-start: var(--space-2);
 }
 
 .you {
-  background: var(--color-accent-soft);
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 
 .you th,
 .you td {
   font-weight: 700;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.legend li {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--zone);
 }
 
 .list {

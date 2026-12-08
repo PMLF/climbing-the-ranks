@@ -393,6 +393,10 @@ export function trainWeek(
       );
     }
   }
+  // At the top of the scale there is nothing left to work towards.
+  for (const attribute of ATTRIBUTES) {
+    if (next.attributes[attribute] >= MAX_ATTRIBUTE) next.xp[attribute] = 0;
+  }
   const tiredRisk = next.energy < 30 ? 0.06 : 0;
   const injured = intensity.injury + tiredRisk > 0 && rng.chance(intensity.injury + tiredRisk);
   next.energy = Math.max(0, Math.min(100, next.energy + intensity.energy));

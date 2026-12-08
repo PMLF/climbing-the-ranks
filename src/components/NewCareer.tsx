@@ -112,17 +112,6 @@ export function NewCareer() {
       <h1 className={styles.title}>New career</h1>
       <p className={styles.lead}>You are 17. Everything is ahead of you.</p>
       <form onSubmit={submit} className={styles.stack} noValidate>
-        {problems.length > 0 ? (
-          <div role="alert" className={styles.error}>
-            <p>Please fix this:</p>
-            <ul className={styles.list}>
-              {problems.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
         <div className={styles.field}>
           <label htmlFor="first-name">First name</label>
           <input
@@ -353,6 +342,16 @@ export function NewCareer() {
           </fieldset>
         ) : null}
 
+        {problems.length > 0 ? (
+          <div role="alert" className={styles.error}>
+            <p>Please fix this:</p>
+            <ul className={styles.list}>
+              {problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <p>
           <button type="submit" className={styles.button}>
             Start my career

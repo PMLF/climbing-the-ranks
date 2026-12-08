@@ -4,19 +4,21 @@ import { matchView } from "./matchplay";
 import { seasonFor } from "./seasonData";
 import {
   currentScene,
-  headlines,
-  leagueTable,
   newGame,
   submitMoment,
   submitKickOff,
   submitFullTime,
+  canRetire,
+  mustRetire,
+  retire,
+  startNextSeason,
   nextWeek,
-  seasonSummary,
   submitChoice,
   submitTraining,
   weekPreview,
 } from "./game";
 import { EVENTS } from "./events";
+import { competitionRuns, headlines, leagueTable, seasonSummary } from "./views";
 import { PRESEASON } from "./preseason";
 import { createPerson, personKey } from "./people";
 import { POSITIONS, emptyPoints, trainWeek, type CreationChoices, type Position } from "./player";
@@ -85,7 +87,7 @@ describe("new game", () => {
 
   it("qualifies the strongest clubs from the start of the save", () => {
     const save = newGame(choices(), startClub, 5);
-    expect(save.qualifiers.main).toHaveLength(8);
+    expect(save.europe.champions).toHaveLength(8);
   });
 });
 
@@ -136,7 +138,7 @@ describe("playing a season", () => {
     const summary = seasonSummary(save);
     expect(summary.position).toBeGreaterThanOrEqual(1);
     expect(summary.position).toBeLessThanOrEqual(10);
-    expect(summary.cup.name.length).toBeGreaterThan(0);
+    expect(summary.competitions.map((c) => c.id)).toContain("cup-POR");
   });
 
   it("gives a league table that fills up as weeks are played", () => {
@@ -147,9 +149,10 @@ describe("playing a season", () => {
   });
 
   it("tells the player what is on this week and what happened elsewhere", () => {
-    const save = newGame(choices(), startClub, 4);
-    expect(weekPreview(save).match?.competition).toBeTruthy();
-    expect(headlines(save, 1).length).toBeGreaterThan(0);
+    // Week 3 is the first league matchday.
+    const save = { ...newGame(choices(), startClub, 4), week: 3 };
+    expect(weekPreview(save).match?.competition).toBe("Portuguese First Division");
+    expect(headlines(save, 3).length).toBeGreaterThan(0);
   });
 
   it("makes different stories for different seeds (variety)", () => {
@@ -458,4 +461,87 @@ describe("match day", () => {
     }
     throw new Error("No seed produced a decision");
   });
+});
+
+describe("seasons", () => {
+  const career = (seed: number) => playSeason(newGame(choices("CM"), startClub, seed));
+
+  it("can go on to a second season, older, with a new world", () => {
+    const first = career(4);
+    expect(first.history).toHaveLength(1);
+    const second = startNextSeason(first, first.clubId);
+    expect(second.season).toBe(1);
+    expect(second.startYear).toBe(first.startYear + 1);
+    expect(second.player.age).toBe(18);
+    expect(second.stats.appearances).toBe(0);
+    expect(second.phase).toBe("scene");
+    expect(saveSchema.safeParse(second).success).toBe(true);
+    const finished = playSeason(second);
+    expect(finished.history).toHaveLength(2);
+    expect(competitionRuns(finished).length).toBeGreaterThan(0);
+  });
+
+  it("only moves to a club that made an offer", () => {
+    const first = career(4);
+    expect(startNextSeason(first, "lincoln-utd").season).toBe(
+      first.offers.includes("lincoln-utd") ? 1 : 0,
+    );
+    const offer = first.offers[0];
+    if (offer) {
+      const moved = startNextSeason(first, offer);
+      expect(moved.clubId).toBe(offer);
+      expect(moved.clubs.length).toBe(first.clubs.length + 1);
+    }
+  });
+
+  it("goes on season after season until the player retires", () => {
+    let save = career(6);
+    let guard = 0;
+    while (!mustRetire(save) && guard++ < 30) {
+      save = playSeason(startNextSeason(save, save.offers[0] ?? save.clubId));
+    }
+    expect(save.player.age).toBe(39);
+    expect(save.history).toHaveLength(23);
+    const parsed = saveSchema.safeParse(save);
+    expect(parsed.success ? [] : parsed.error.issues.slice(0, 4)).toEqual([]);
+    expect(JSON.stringify(save).length).toBeLessThan(900_000);
+    expect(startNextSeason(save, save.clubId)).toBe(save);
+    expect(retire(save).phase).toBe("retired");
+  }, 180_000);
+
+  it("only lets a player retire from 32", () => {
+    expect(canRetire(career(4))).toBe(false);
+  });
+});
+
+describe("partners", () => {
+  const adult = (seed: number) => {
+    const first = playSeason(newGame(choices(), startClub, seed));
+    return startNextSeason(first, first.clubId);
+  };
+
+  it("never start before the player is 18", () => {
+    const save = playSeason(newGame(choices(), startClub, 3), () => "risky");
+    expect(Object.values(save.people).some((person) => person.role === "partner")).toBe(false);
+  });
+
+  it("can lead to marriage, and the wife takes the player's last name after her own", () => {
+    let married = false;
+    for (let seed = 1; seed <= 12 && !married; seed++) {
+      let save = adult(seed);
+      for (let year = 0; year < 12 && !married; year++) {
+        save = playSeason(save, () => "balanced");
+        const wife = Object.values(save.people).find((person) => person.bond === "married");
+        if (wife) {
+          married = true;
+          expect(wife.name.endsWith(" Player")).toBe(true);
+          expect(wife.name.split(" ").length).toBeGreaterThanOrEqual(3);
+          expect(wife.age).toBeGreaterThanOrEqual(18);
+        }
+        if (mustRetire(save)) break;
+        save = startNextSeason(save, save.clubId);
+      }
+    }
+    expect(married).toBe(true);
+  }, 180_000);
 });

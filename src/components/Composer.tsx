@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SEASON_WEEKS } from "@/game/calendar";
 import {
   currentScene,
@@ -128,24 +128,22 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
           </label>
         ))}
       </fieldset>
-      {focus !== "rest" ? (
-        <fieldset className={game.chips} data-three>
-          <legend>How hard</legend>
-          {INTENSITIES.map((item) => (
-            <label key={item.id} className={game.pick} title={item.description}>
-              <input
-                type="radio"
-                name="intensity"
-                checked={intensity === item.id}
-                onChange={() => setIntensity(item.id)}
-              />
-              <span>{item.label}</span>
-            </label>
-          ))}
-        </fieldset>
-      ) : null}
+      <fieldset className={game.chips} data-three disabled={focus === "rest"}>
+        <legend>How hard</legend>
+        {INTENSITIES.map((item) => (
+          <label key={item.id} className={game.pick} title={item.description}>
+            <input
+              type="radio"
+              name="intensity"
+              checked={intensity === item.id}
+              onChange={() => setIntensity(item.id)}
+            />
+            <span>{item.label}</span>
+          </label>
+        ))}
+      </fieldset>
       <div className={game.act}>
-        <p className={game.note} aria-live="polite">
+        <p className={game.forecast} aria-live="polite">
           {focus === "rest"
             ? `Rest: energy ${save.player.energy} → ${energyAfter}`
             : `Energy ${save.player.energy} → ${energyAfter} · injury risk ${forecast.injuryPercent}%${
@@ -206,13 +204,17 @@ function MatchControls({ save, update, live }: { save: Save; update: Update; liv
       </div>
     );
   }
-  if (!live.skip) return null;
   const entering = state.involvement === "substitute" && live.minute < state.enterMinute;
+  // The row stays while the match runs, so nothing shifts when skipping becomes possible.
   return (
-    <div className={styles.row}>
-      <button type="button" className={styles.buttonSecondary} onClick={live.skip.run}>
-        {entering ? "Skip to when you come on" : "Skip to full time"}
-      </button>
+    <div className={`${styles.row} ${game.liveRow}`}>
+      {live.skip ? (
+        <button type="button" className={styles.buttonSecondary} onClick={live.skip.run}>
+          {entering ? "Skip to when you come on" : "Skip to full time"}
+        </button>
+      ) : (
+        <span className={game.note}>You are on the pitch.</span>
+      )}
     </div>
   );
 }
@@ -229,14 +231,26 @@ export function Composer({
   live: Live | null;
   ready: boolean;
 }) {
-  if (save.phase === "match") {
-    // Before kick-off, and while playing with nothing to decide, the card has it all.
-    if (!live?.view.state.kickedOff) return null;
-    if (!live.atDecision && !live.atFullTime && !live.skip) return null;
-  }
+  const box = useRef<HTMLDivElement>(null);
+  const settled = useRef(0);
+
+  // While the story arrives the area keeps its old height, so the chat does not jump.
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    if (ready) {
+      element.style.height = "";
+      settled.current = element.offsetHeight;
+    } else if (settled.current) {
+      element.style.height = `${settled.current}px`;
+    }
+  });
+
+  // Before kick-off the match card holds the button.
+  if (save.phase === "match" && !live?.view.state.kickedOff) return null;
   return (
     // Hidden (but keeping its space) until the story above has finished arriving.
-    <div className={`${game.composer} ${ready ? game.arrive : game.waiting}`}>
+    <div ref={box} className={`${game.composer} ${ready ? game.arrive : game.waiting}`}>
       <div className={game.composerInner}>
         <Ready.Provider value={ready}>
           {save.phase === "scene" ? <SceneReplies save={save} update={update} /> : null}
@@ -255,9 +269,9 @@ export function Composer({
               </button>
             </div>
           ) : null}
-          {save.phase === "done" ? (
+          {save.phase === "done" || save.phase === "retired" ? (
             <Link className={styles.button} href="/season">
-              See your season
+              {save.phase === "done" ? "See your season" : "See your career"}
             </Link>
           ) : null}
         </Ready.Provider>

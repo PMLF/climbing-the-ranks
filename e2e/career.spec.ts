@@ -1,7 +1,52 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import {
+  currentScene,
+  newGame,
+  nextWeek,
+  submitChoice,
+  submitFullTime,
+  submitKickOff,
+  submitMoment,
+  submitTraining,
+} from "../src/game/game";
+import { matchView } from "../src/game/matchplay";
+import { emptyPoints } from "../src/game/player";
+import type { Save } from "../src/game/state";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+/** A career at the end of its first season, played by the game itself. */
+function finishedSeason(): Save {
+  let save = newGame(
+    {
+      firstName: "Rui",
+      lastName: "Teste",
+      nationality: "Portugal",
+      position: "CM",
+      backgroundId: "academy",
+      strengthId: "silky",
+      flawId: "shy",
+      points: { ...emptyPoints(), vision: 5 },
+    },
+    "cd-elvas",
+    5,
+  );
+  for (let guard = 0; save.phase !== "done" && guard < 600; guard++) {
+    if (save.phase === "training") {
+      save = submitTraining(save, { focus: "technique", intensity: "balanced" });
+    } else if (save.phase === "scene") {
+      save = submitChoice(save, currentScene(save)?.event.options[0]?.id ?? "");
+    } else if (save.phase === "result") save = nextWeek(save);
+    else {
+      const view = matchView(save);
+      if (!view?.state.kickedOff) save = submitKickOff(save);
+      else if (view.moment) save = submitMoment(save, view.moment.moment.options[0].id);
+      else save = submitFullTime(save);
+    }
+  }
+  return save;
+}
 
 async function createCareer(page: Page) {
   // A controllable clock, so a 45-second match does not take 45 seconds to test.
@@ -51,12 +96,19 @@ async function playWeek(page: Page) {
   await next.click();
 }
 
-/** Starts the first week and gets to the match card. */
+/** Plays on until a match card is waiting for kick-off. */
 async function toMatchDay(page: Page) {
-  await page.getByRole("button", { name: "Start the week" }).click();
   const kickOff = page.getByRole("button", { name: "Kick off" });
-  await expect(kickOff.or(replies(page).first()).first()).toBeVisible();
-  if (!(await kickOff.isVisible())) await replies(page).first().click();
+  const actions = page
+    .getByRole("button", { name: /^(Start the week|Next week)$/ })
+    .or(replies(page));
+  for (let step = 0; step < 40 && !(await kickOff.isVisible()); step++) {
+    await actions
+      .first()
+      .click({ timeout: 2000 })
+      .catch(() => undefined);
+  }
+  await expect(kickOff).toBeVisible();
   return kickOff;
 }
 
@@ -94,9 +146,15 @@ test("a match waits for kick-off on its card, then runs and can be paused", asyn
   await expect(clock).not.toHaveText("0′");
   // Skipping is only for those who are not on the pitch.
   await expect(page.getByRole("button", { name: /^Skip to/ })).toHaveCount(onPitch ? 0 : 1);
-  await page.getByRole("button", { name: "Pause match" }).click();
+  const paused = page.getByText("Paused", { exact: true });
+  await expect(paused).toBeHidden();
+  const pause = page.getByRole("button", { name: "Pause match" });
+  const before = await pause.boundingBox();
+  await pause.click();
+  await expect(paused).toBeVisible();
+  // Pausing moves nothing.
+  expect(await page.getByRole("button", { name: "Resume match" }).boundingBox()).toEqual(before);
   await expect(page.getByRole("button", { name: "Resume match" })).toBeVisible();
-  await expect(clock).toContainText("paused");
 });
 
 test("the training choice shows what it will do", async ({ page }) => {
@@ -211,4 +269,31 @@ test("the score and clock stay in view when a decision appears", async ({ page }
   }
   await expect(decision).toBeVisible();
   await expect(clock).toBeInViewport();
+});
+
+test("a finished season leads into the next one", async ({ page }) => {
+  const save = finishedSeason();
+  await page.addInitScript((value) => {
+    if (!window.localStorage.getItem("climbing-the-ranks:save")) {
+      window.localStorage.setItem("climbing-the-ranks:save", value);
+    }
+  }, JSON.stringify(save));
+  await page.goto("/season");
+  await expect(page.getByRole("group", { name: "Where do you play next season?" })).toBeVisible();
+  const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(results.violations).toEqual([]);
+  await page.getByRole("button", { name: "Start next season" }).click();
+  await expect(page).toHaveURL(/\/play$/);
+  await expect(page.getByRole("log", { name: "Your story" })).toContainText("Back for pre-season");
+});
+
+test("deleting a career asks in the game's own pop-up", async ({ page }) => {
+  await createCareer(page);
+  await page.getByRole("link", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Delete save" }).click();
+  const popup = page.getByRole("dialog", { name: "Delete your career" });
+  await expect(popup).toBeVisible();
+  await popup.getByRole("button", { name: "Keep it" }).click();
+  await expect(popup).toBeHidden();
+  await expect(page.getByRole("link", { name: /Continue/ })).toBeVisible();
 });

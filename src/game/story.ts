@@ -41,6 +41,7 @@ export function relationshipOf(save: Save, personKeyValue: string | undefined): 
 function meetsRequirements(save: Save, event: StoryEvent): boolean {
   const need = event.requires;
   if (!need) return true;
+  if (need.minAge !== undefined && save.player.age < need.minAge) return false;
   if (need.minWeek !== undefined && save.week < need.minWeek) return false;
   if (need.maxWeek !== undefined && save.week > need.maxWeek) return false;
   if (need.window && !isTransferWindow(save.week)) return false;
@@ -70,7 +71,7 @@ export function pickScene(draft: Save): string | null {
     draft.scheduled = draft.scheduled.filter((entry) => entry !== due);
     return due.eventId;
   }
-  const rng = createRng(hashSeed(draft.seed, "scene", draft.week));
+  const rng = createRng(hashSeed(draft.seed, "scene", draft.season, draft.week));
   if (!rng.chance(0.65)) return null;
   const candidates = eligibleEvents(draft);
   if (candidates.length === 0) return null;
@@ -82,7 +83,7 @@ export function ensurePeople(draft: Save, roles: readonly Role[]): Partial<Recor
   const club = getClub(draft.clubId);
   const cast: Partial<Record<Role, string>> = {};
   for (const role of roles) {
-    const key = personKey(role, draft.clubId);
+    const key = personKey(role, draft.clubId, draft.partnerCount);
     if (!draft.people[key]) {
       draft.people[key] = createPerson(role, {
         worldSeed: WORLD_SEED,
@@ -90,6 +91,8 @@ export function ensurePeople(draft: Save, roles: readonly Role[]): Partial<Recor
         clubId: draft.clubId,
         clubCountryName: getCountry(club.country).name,
         playerNationality: draft.player.nationality,
+        playerAge: draft.player.age,
+        partnerCount: draft.partnerCount,
         playerLastName: draft.player.lastName || (draft.player.name.split(" ").at(-1) ?? ""),
       });
     }
@@ -206,15 +209,68 @@ function clamp(value: number, min: number, max: number): number {
 
 /** Picks the club a transfer leads to. Returns null if there is nowhere to go. */
 export function chooseTransferTarget(save: Save, direction: "up" | "down"): string | null {
-  const current = getClub(save.clubId);
-  const rng = createRng(hashSeed(save.seed, "transfer", save.week));
+  const rating = (id: string) => save.clubStates[id]?.rating ?? 50;
+  const current = rating(save.clubId);
+  const rng = createRng(hashSeed(save.seed, "transfer", save.season, save.week));
   const options = CLUBS.filter((club) => {
     if (club.id === save.clubId) return false;
-    const gap = club.rating - current.rating;
+    const gap = rating(club.id) - current;
     return direction === "up" ? gap >= 3 && gap <= 16 : gap <= -3 && gap >= -16;
   });
   if (options.length === 0) return null;
   return rng.pick(options).id;
+}
+
+/** Takes the player to another club. People met at the old one are not forgotten. */
+export function moveClub(draft: Save, clubId: string): void {
+  draft.clubId = clubId;
+  draft.clubs.push({ clubId, fromWeek: draft.week });
+  if (draft.clubs.length > 50) draft.clubs.shift();
+  draft.tags = draft.tags.filter((tag) => !CLUB_TAGS.includes(tag));
+}
+
+const PARTNER_TAGS = ["dating-someone", "has-partner", "living-together", "engaged", "married"];
+
+/** Moves a relationship on, or ends it. A wife takes the player's last name after her own. */
+function partnership(
+  draft: Save,
+  stage: "dating" | "together" | "engaged" | "married" | "over",
+  key: string | undefined,
+  notes: string[],
+): void {
+  const person = key ? draft.people[key] : undefined;
+  if (!key || !person) return;
+  const tag = (name: string) => {
+    if (!draft.tags.includes(name)) draft.tags.push(name);
+  };
+  if (stage === "over") {
+    draft.tags = draft.tags.filter((name) => !PARTNER_TAGS.includes(name));
+    // Someone you only ever met once is simply gone; a partner becomes an ex.
+    if (person.bond) person.bond = "ex";
+    else {
+      delete draft.people[key];
+      delete draft.relationships[key];
+    }
+    draft.partnerCount += 1;
+    return;
+  }
+  person.bond = stage;
+  if (stage === "dating") tag("dating-someone");
+  if (stage === "together") {
+    draft.tags = draft.tags.filter((name) => name !== "dating-someone");
+    tag("has-partner");
+    notes.push(`${person.name} is your girlfriend`);
+  }
+  if (stage === "engaged") {
+    tag("engaged");
+    notes.push(`You and ${person.name} are engaged`);
+  }
+  if (stage === "married") {
+    tag("married");
+    const last = draft.player.lastName;
+    if (last && !person.name.endsWith(` ${last}`)) person.name = `${person.name} ${last}`;
+    notes.push(`You are married to ${person.name}`);
+  }
 }
 
 /** Applies effects, returning short notes for what the player should be told. */
@@ -243,7 +299,10 @@ export function applyEffects(
         break;
       }
       case "xp": {
-        draft.player.xp[effect.attribute] += effect.amount;
+        draft.player.xp[effect.attribute] = Math.min(
+          1000,
+          draft.player.xp[effect.attribute] + effect.amount,
+        );
         break;
       }
       case "relationship": {
@@ -274,6 +333,10 @@ export function applyEffects(
         draft.scheduled.push({ eventId: effect.eventId, week: draft.week + effect.inWeeks });
         break;
       }
+      case "partner": {
+        partnership(draft, effect.stage, cast.partner, notes);
+        break;
+      }
       case "injury": {
         draft.injuredUntil = Math.max(draft.injuredUntil, draft.week + effect.weeks - 1);
         notes.push(`Injured for ${effect.weeks} ${effect.weeks === 1 ? "week" : "weeks"}`);
@@ -282,9 +345,7 @@ export function applyEffects(
       case "transfer": {
         const target = chooseTransferTarget(draft, effect.direction);
         if (target) {
-          draft.clubId = target;
-          draft.clubs.push({ clubId: target, fromWeek: draft.week });
-          draft.tags = draft.tags.filter((tag) => !CLUB_TAGS.includes(tag));
+          moveClub(draft, target);
           notes.push(`You join ${getClub(target).name}`);
         }
         break;
@@ -307,7 +368,7 @@ export function resolveChoice(
   option: EventOption,
   cast: Partial<Record<Role, string>>,
 ): ChoiceOutcome {
-  const rng = createRng(hashSeed(draft.seed, "roll", draft.week, event.id));
+  const rng = createRng(hashSeed(draft.seed, "roll", draft.season, draft.week, event.id));
   const modifier = rollModifier(draft, option, cast);
   const roll = rollCheck(rng, modifier, option.risk);
   const outcome = option.outcomes[roll.tier];

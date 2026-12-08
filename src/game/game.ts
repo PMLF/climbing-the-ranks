@@ -1,56 +1,41 @@
 import { isTransferWindow, SEASON_WEEKS, seasonLabel, weekDate } from "./calendar";
-import {
-  buildTable,
-  fixturesInWeek,
-  type Fixture,
-  type MatchResult,
-  type Season,
-  type TableRow,
-} from "./competitions";
 import { chatter, PLAYER_LINES, reaction, type Mood } from "./dialogue";
 import { QUIET_WEEK_LINES, getEvent, type StoryEvent } from "./events";
 import { selectInvolvement } from "./match";
 import { finishMatch, isFullTime, kickOff, playMoment, prepareMatch } from "./matchplay";
 import type { Role } from "./people";
-import { PRESEASON } from "./preseason";
+import { PRESEASON, RETURNING } from "./preseason";
 import {
   INTENSITIES,
   TRAINING_FOCUS,
   createPlayer,
+  overallRating,
   trainWeek,
   type CreationChoices,
   type TrainingPlan,
 } from "./player";
 import { createRng, hashSeed } from "./rng";
-import { clubFixture, competitionName, roundName, seasonFor } from "./seasonData";
-import {
-  FEED_LIMIT,
-  SAVE_VERSION,
-  type FeedItem,
-  type MatchReport,
-  type PersonRecord,
-  type Save,
-} from "./state";
+import { nextWorld, transferOffers } from "./season";
+import { clubFixture, competitionName, seasonFor, setupOf } from "./seasonData";
+import { FEED_LIMIT, SAVE_VERSION, type FeedItem, type MatchReport, type Save } from "./state";
 import {
   buildCast,
+  moveClub,
   pickScene,
   relationshipOf,
   renderSegments,
   renderText,
   resolveChoice,
 } from "./story";
-import {
-  chooseQualifiers,
-  clubsInDivision,
-  divisionId,
-  divisionName,
-  getClub,
-  type CountryId,
-} from "./world";
+import { seasonSummary } from "./views";
+import { getClub, initialClubStates, initialEurope, initialSuperCups } from "./world";
 
 export { clubFixture } from "./seasonData";
 
 export const START_YEAR = 2026;
+/** A player may stop from this age, and must stop at the last one. */
+export const RETIRE_FROM = 32;
+export const RETIRE_AT = 40;
 
 /** Starts a new career with pre-season. The same seed, choices and club give the same game. */
 export function newGame(choices: CreationChoices, clubId: string, seed: number): Save {
@@ -67,7 +52,13 @@ export function newGame(choices: CreationChoices, clubId: string, seed: number):
     clubId: club.id,
     clubs: [{ clubId: club.id, fromWeek: 1 }],
     player: createPlayer(choices, seed),
-    qualifiers: chooseQualifiers(),
+    season: 0,
+    clubStates: initialClubStates(),
+    europe: initialEurope(),
+    superCups: initialSuperCups(),
+    history: [],
+    offers: [],
+    partnerCount: 0,
     people: {},
     relationships: {},
     tags: [],
@@ -141,15 +132,6 @@ function copy(save: Save): Save {
   return structuredClone(save);
 }
 
-export function scoreText(fixture: Fixture, result: MatchResult): string {
-  const home = getClub(fixture.home).name;
-  const away = getClub(fixture.away).name;
-  const pens = result.penalties
-    ? ` (${result.penalties.home}–${result.penalties.away} on penalties)`
-    : "";
-  return `${home} ${result.home}–${result.away} ${away}${pens}`;
-}
-
 /** What is on this week: for the screen before the week is played. */
 export function weekPreview(save: Save): {
   date: string;
@@ -172,7 +154,7 @@ export function weekPreview(save: Save): {
     match: found
       ? {
           competition: competitionName(found.season, found.fixture),
-          round: roundName(found.season, found.fixture),
+          round: found.fixture.roundName,
           home: getClub(found.fixture.home).name,
           away: getClub(found.fixture.away).name,
           homeId: found.fixture.home,
@@ -248,11 +230,16 @@ export function submitChoice(save: Save, optionId: string): Save {
   });
 }
 
+/** A first pre-season introduces everyone; later ones are shorter. */
+function chapters(save: Save): readonly StoryEvent[] {
+  return save.season === 0 ? PRESEASON : RETURNING;
+}
+
 /** Moves to the next pre-season chapter, or starts the season. */
 function nextChapter(draft: Save, finished: StoryEvent): Save {
   addJournal(draft, `Pre-season: ${finished.title}.`);
   const next = (draft.preseason ?? 0) + 1;
-  const event = PRESEASON[next];
+  const event = chapters(draft)[next];
   if (event) {
     draft.preseason = next;
     startScene(draft, event);
@@ -346,7 +333,7 @@ function afterScene(draft: Save, scene: SceneResult | null): Save {
     seed: draft.seed,
     fixtureId: fixture.id,
     player: draft.player,
-    clubRating: getClub(draft.clubId).rating,
+    clubRating: draft.clubStates[draft.clubId]?.rating ?? 50,
     injured: draft.injuredUntil >= draft.week,
     selectionBonus: bonus,
   });
@@ -430,9 +417,7 @@ export function nextWeek(save: Save): Save {
   draft.week += 1;
   draft.training = null;
   if (draft.week > SEASON_WEEKS) {
-    awardSeasonHonours(draft);
-    draft.phase = "done";
-    pushFeed(draft, { type: "divider", text: "End of the season" });
+    endSeason(draft);
   } else {
     draft.phase = "training";
     pushFeed(draft, weekDivider(draft));
@@ -440,231 +425,162 @@ export function nextWeek(save: Save): Save {
   return draft;
 }
 
-/** A club's cup and continental campaigns so far, and what comes next. */
-export function competitionRuns(
-  save: Save,
-): { name: string; matches: { round: string; text: string; won: boolean }[]; status: string }[] {
-  const playedThrough = save.phase === "result" ? save.week : save.week - 1;
-  const season = seasonFor(save, Math.max(0, Math.min(SEASON_WEEKS, playedThrough)));
-  const club = getClub(save.clubId);
-  const ids = [`cup-${club.country}`];
-  if (save.qualifiers.main.includes(club.id)) ids.push("continental-main");
-  if (save.qualifiers.shield.includes(club.id)) ids.push("continental-shield");
-  return ids.flatMap((id) => {
-    const knockout = season.knockouts[id];
-    const definition = knockout?.definition;
-    if (!knockout || !definition) return [];
-    const matches = knockout.rounds.flatMap((round) =>
-      round
-        .filter((fixture) => fixture.home === club.id || fixture.away === club.id)
-        .flatMap((fixture) => {
-          const result = season.results[fixture.id];
-          return result
-            ? [
-                {
-                  round: definition.roundNames[fixture.round] ?? "Round",
-                  text: scoreText(fixture, result),
-                  won: result.winner === club.id,
-                },
-              ]
-            : [];
-        }),
-    );
-    const out = matches.some((match) => !match.won);
-    const nextRound = knockout.rounds.length;
-    const nextWeekOfRound = definition.roundWeeks[nextRound];
-    const status =
-      knockout.winner === club.id
-        ? "Winners"
-        : out
-          ? "Knocked out"
-          : nextWeekOfRound
-            ? `Next round: week ${nextWeekOfRound}`
-            : "Finished";
-    return [{ name: definition.name, matches, status }];
-  });
-}
-
-export interface CompetitionOutcome {
-  name: string;
-  /** For example "Winner" or "Out in the Quarter-final". */
-  result: string;
-}
-
-export interface SeasonSummary {
-  season: string;
-  divisionName: string;
-  position: number;
-  clubs: number;
-  points: number;
-  cup: CompetitionOutcome;
-  continental: CompetitionOutcome | null;
-}
-
-function knockoutOutcome(season: Season, id: string, clubId: string): CompetitionOutcome | null {
-  const knockout = season.knockouts[id];
-  if (!knockout) return null;
-  let last: string | null = null;
-  for (const round of knockout.rounds) {
-    const played = round.find((fixture) => fixture.home === clubId || fixture.away === clubId);
-    if (played) last = knockout.definition.roundNames[played.round] ?? null;
-  }
-  if (knockout.winner === clubId) return { name: knockout.definition.name, result: "Winner" };
-  if (!last) return null;
-  return { name: knockout.definition.name, result: `Out in the ${last}` };
-}
-
-/** How the season went for the player's club. */
-export function seasonSummary(save: Save): SeasonSummary {
-  const season = seasonFor(save, Math.min(save.week - 1, SEASON_WEEKS));
-  const club = getClub(save.clubId);
-  const id = divisionId(club.country, club.division);
-  const ids = clubsInDivision(club.country, club.division).map((entry) => entry.id);
-  const table = buildTable(ids, season.leagues[id] ?? [], season.results);
-  const row = table.findIndex((entry) => entry.clubId === club.id);
-  const cup = knockoutOutcome(season, `cup-${club.country}`, club.id) ?? {
-    name: season.knockouts[`cup-${club.country}`]?.definition.name ?? "Cup",
-    result: "Not played yet",
-  };
-  const continental =
-    knockoutOutcome(season, "continental-main", club.id) ??
-    knockoutOutcome(season, "continental-shield", club.id);
-  return {
-    season: seasonLabel(save.startYear),
-    divisionName: divisionName(club.country, club.division),
-    position: row + 1,
-    clubs: table.length,
-    points: table[row]?.points ?? 0,
-    cup,
-    continental,
-  };
-}
-
-/** Trophies and awards at the end of the season. */
-function awardSeasonHonours(draft: Save): void {
-  const summary = seasonSummary({ ...draft, week: SEASON_WEEKS + 1 });
-  const label = summary.season;
+/** Records the season, hands out honours and finds who wants the player next. */
+function endSeason(draft: Save): void {
+  const summary = seasonSummary(draft);
+  const average = draft.stats.rated > 0 ? draft.stats.ratingTotal / draft.stats.rated : 0;
   const played = draft.stats.appearances > 0;
   const add = (name: string, kind: "team" | "individual") =>
-    draft.trophies.push({ season: label, name, kind });
+    draft.trophies.push({ season: summary.season, name, kind });
+
   if (played && summary.position === 1) add(`${summary.divisionName} champions`, "team");
-  if (played && summary.cup.result === "Winner") add(`${summary.cup.name} winners`, "team");
-  if (played && summary.continental?.result === "Winner")
-    add(`${summary.continental.name} winners`, "team");
-  const average = draft.stats.rated > 0 ? draft.stats.ratingTotal / draft.stats.rated : 0;
+  for (const competition of summary.competitions) {
+    if (played && competition.result === "Winners") add(`${competition.name} winners`, "team");
+  }
   if (draft.player.age <= 21 && draft.stats.appearances >= 10 && average >= 7) {
     add(`Young Player of the Season (${summary.divisionName})`, "individual");
   }
   if (draft.stats.goals >= 15)
     add(`Golden Boot contender (${draft.stats.goals} goals)`, "individual");
-}
 
-/** The league table for the player's division, through the weeks already played. */
-export function tableFor(
-  save: Save,
-  country: CountryId,
-  division: 1 | 2,
-): { name: string; rows: (TableRow & { club: string; isYou: boolean })[] } {
-  const playedThrough = save.phase === "result" ? save.week : save.week - 1;
-  const season = seasonFor(save, Math.max(0, Math.min(SEASON_WEEKS, playedThrough)));
-  const ids = clubsInDivision(country, division).map((entry) => entry.id);
-  const rows = buildTable(ids, season.leagues[divisionId(country, division)] ?? [], season.results);
-  return {
-    name: divisionName(country, division),
-    rows: rows.map((row) => ({
-      ...row,
-      club: getClub(row.clubId).name,
-      isYou: row.clubId === save.clubId,
-    })),
-  };
-}
-
-export function leagueTable(save: Save): {
-  name: string;
-  rows: (TableRow & { club: string; isYou: boolean })[];
-} {
-  const club = getClub(save.clubId);
-  return tableFor(save, club.country, club.division);
-}
-
-/** Where a club stands in its league right now. */
-export function clubStanding(
-  save: Save,
-  clubId: string,
-): { division: string; position: number; clubs: number; played: number; points: number } {
-  const club = getClub(clubId);
-  const table = tableFor(save, club.country, club.division);
-  const index = table.rows.findIndex((row) => row.clubId === clubId);
-  const row = table.rows[index];
-  return {
-    division: table.name,
-    position: index + 1,
-    clubs: table.rows.length,
-    played: row?.played ?? 0,
-    points: row?.points ?? 0,
-  };
-}
-
-/** The competitions a club is in this season. */
-export function clubCompetitions(save: Save, clubId: string): string[] {
-  const club = getClub(clubId);
-  const list = [divisionName(club.country, club.division)];
-  list.push(seasonFor(save, 0).knockouts[`cup-${club.country}`]?.definition.name ?? "Domestic cup");
-  if (save.qualifiers.main.includes(clubId)) list.push("Continental Cup");
-  if (save.qualifiers.shield.includes(clubId)) list.push("Continental Shield");
-  return list;
-}
-
-/** People the player knows who belong to a club. */
-export function peopleAtClub(save: Save, clubId: string): PersonRecord[] {
-  return Object.values(save.people).filter((person) => person.clubId === clubId);
-}
-
-/** A few notable results from around the world in the week just played. */
-export function headlines(save: Save, week: number): string[] {
-  if (week < 1) return [];
-  const season = seasonFor(save, week);
-  const notable = fixturesInWeek(season, week)
-    .filter((fixture) => fixture.home !== save.clubId && fixture.away !== save.clubId)
-    .map((fixture) => {
-      const result = season.results[fixture.id] as MatchResult;
-      const home = getClub(fixture.home);
-      const away = getClub(fixture.away);
-      const winner =
-        result.winner ??
-        (result.home > result.away ? home.id : result.home < result.away ? away.id : null);
-      const upset = winner
-        ? winner === home.id
-          ? away.rating - home.rating
-          : home.rating - away.rating
-        : 0;
-      const margin = Math.abs(result.home - result.away);
-      return { fixture, result, upset, score: upset * 2 + margin * 3 + (result.penalties ? 4 : 0) };
-    })
-    .sort((a, b) => b.score - a.score || a.fixture.id.localeCompare(b.fixture.id))
-    .slice(0, 4);
-  return notable.map(({ fixture, result, upset }) => {
-    const text = scoreText(fixture, result);
-    const where = competitionName(season, fixture);
-    return upset >= 8 ? `Upset in the ${where}: ${text}` : `${where}: ${text}`;
+  draft.history.push({
+    season: summary.season,
+    clubId: draft.clubId,
+    division: draft.clubStates[draft.clubId]?.division ?? 2,
+    position: summary.position,
+    appearances: draft.stats.appearances,
+    goals: draft.stats.goals,
+    assists: draft.stats.assists,
+    average: Math.round(average * 100) / 100,
   });
+  if (draft.history.length > 40) draft.history.shift();
+
+  const season = seasonFor(draft, SEASON_WEEKS);
+  const next = nextWorld(season, draft.clubStates, setupOf(draft).seed);
+  draft.offers = transferOffers(setupOf(draft).seed, draft.clubId, next.clubs, {
+    overall: overallRating(draft.player),
+    averageRating: average,
+    appearances: draft.stats.appearances,
+    reputation: draft.player.reputation,
+  });
+  draft.phase = "done";
+  pushFeed(draft, { type: "divider", text: "End of the season" });
 }
 
-/** Everyone the player has met, with how they feel about the player. */
-export function peopleList(save: Save): {
-  key: string;
-  name: string;
-  role: string;
-  club: string | null;
-  feeling: number;
-  here: boolean;
-}[] {
-  return Object.values(save.people).map((person) => ({
-    key: person.key,
-    name: person.name,
-    role: person.role,
-    club: person.clubId ? getClub(person.clubId).name : null,
-    feeling: relationshipOf(save, person.key),
-    here: !person.clubId || person.clubId === save.clubId,
-  }));
+/** Age costs speed and strength from 31, and more from 34. */
+function grownOlder(draft: Save): void {
+  const player = draft.player;
+  player.age += 1;
+  if (player.age >= 31) {
+    const loss = player.age >= 34 ? 2 : 1;
+    player.attributes.pace = Math.max(1, player.attributes.pace - loss);
+    player.attributes.strength = Math.max(1, player.attributes.strength - 1);
+  }
+  player.energy = 90;
+  player.form = 0;
+  player.morale = Math.max(55, player.morale);
+  for (const person of Object.values(draft.people)) person.age += 1;
+}
+
+/** Tags that only describe the season just gone. */
+const SEASON_TAGS = [
+  "injured-recently",
+  "seen-as-disloyal",
+  "coach-doubts",
+  "mocked",
+  "dating-someone",
+];
+
+/**
+ * The summer: clubs go up and down, Europe is decided by the tables, and the player
+ * stays or takes one of the offers.
+ */
+export function startNextSeason(save: Save, clubId: string): Save {
+  if (save.phase !== "done" || save.player.age + 1 >= RETIRE_AT) return save;
+  if (clubId !== save.clubId && !save.offers.includes(clubId)) return save;
+  const draft = copy(save);
+  const finished = seasonFor(save, SEASON_WEEKS);
+  const next = nextWorld(finished, save.clubStates, setupOf(save).seed);
+  draft.season += 1;
+  draft.startYear += 1;
+  draft.week = 1;
+  draft.clubStates = next.clubs;
+  draft.europe = next.europe;
+  draft.superCups = next.superCups;
+  draft.overrides = {};
+  draft.offers = [];
+  draft.seenEvents = [];
+  draft.scheduled = [];
+  draft.injuredUntil = 0;
+  draft.recentRatings = [];
+  draft.lastResult = null;
+  draft.training = null;
+  // A first date that never happened before the summer is let go.
+  if (draft.tags.includes("dating-someone")) draft.partnerCount += 1;
+  draft.tags = draft.tags.filter((tag) => !SEASON_TAGS.includes(tag));
+  draft.stats = {
+    appearances: 0,
+    starts: 0,
+    goals: 0,
+    assists: 0,
+    minutes: 0,
+    ratingTotal: 0,
+    rated: 0,
+  };
+  grownOlder(draft);
+
+  pushFeed(draft, {
+    type: "divider",
+    text: `Pre-season · ${seasonLabel(draft.startYear)} · age ${draft.player.age}`,
+  });
+  const news = [
+    ...(next.promoted.includes(save.clubId) ? ["go up"] : []),
+    ...(next.relegated.includes(save.clubId) ? ["go down"] : []),
+  ];
+  if (news.length > 0) {
+    pushFeed(draft, {
+      type: "narration",
+      segments: [
+        { type: "club", id: save.clubId, text: getClub(save.clubId).name },
+        { type: "text", text: ` ${news[0]} a division.` },
+      ],
+    });
+  }
+  if (clubId !== draft.clubId) {
+    moveClub(draft, clubId);
+    pushFeed(draft, {
+      type: "narration",
+      segments: [
+        { type: "text", text: "You sign for " },
+        { type: "club", id: clubId, text: getClub(clubId).name },
+        { type: "text", text: "." },
+      ],
+    });
+  }
+  draft.preseason = 0;
+  startScene(draft, RETURNING[0] as StoryEvent);
+  return draft;
+}
+
+export function canRetire(save: Save): boolean {
+  return save.phase === "done" && save.player.age >= RETIRE_FROM;
+}
+
+export function mustRetire(save: Save): boolean {
+  return save.player.age + 1 >= RETIRE_AT;
+}
+
+/** Hangs up the boots. */
+export function retire(save: Save): Save {
+  if (!canRetire(save)) return save;
+  const draft = copy(save);
+  draft.phase = "retired";
+  draft.offers = [];
+  pushFeed(draft, {
+    type: "narration",
+    segments: [
+      { type: "text", text: `You retire at ${draft.player.age}. What a way to spend it.` },
+    ],
+  });
+  return draft;
 }

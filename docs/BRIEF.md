@@ -35,7 +35,7 @@ A realistic, text-based football career RPG where your decisions and dice rolls 
 - **Dice checks:** a d20 roll plus your attributes, form and relationship with the person involved, against the option's difficulty. Four results: disaster, setback, success, triumph. Even a disaster moves the story on rather than ending it.
 - About 40 story events and 2 multi-step story arcs, adapted by each character's personality, plus a shuffled deck of off-pitch life events (family, money, media, health) and quiet weeks, so no week is ever empty.
 - **Calendar close to real life:** a season from August to May, a transfer window in summer and another in January, midweek cup matches and a winter slowdown.
-- **Competitions:** the league (18 matches), a **domestic cup** for all 20 clubs of a country (knockout, single match, so a lower club can beat a bigger one), and a **continental competition** for the clubs that qualify. Qualification is deliberately tight: from each country's first division only the top 2 enter the main continental competition, and places 3 and 4 enter a second one. With four leagues that is eight clubs each, a knockout of three rounds. The qualifiers are chosen when the save is created, as the strongest clubs of each country, so they run from the first season. A club that reaches them in your first season is playable in them too.
+- **Competitions** (superseded in detail by requirements 55 to 57): the league (18 matches), a **domestic cup** for all 20 clubs of a country (knockout, single match, so a lower club can beat a bigger one), and a **continental competition** for the clubs that qualify. Qualification is deliberately tight: from each country's first division only the top 2 enter the main continental competition, and places 3 and 4 enter a second one. With four leagues that is eight clubs each, a knockout of three rounds. The qualifiers are chosen when the save is created, as the strongest clubs of each country, so they run from the first season. A club that reaches them in your first season is playable in them too.
 - One season, one transfer window with a possible move, and an end-of-season summary.
 
 ### Keeping it simple (four screens)
@@ -183,3 +183,12 @@ Game loop and save system only.
 48. The player gives a first and a last name; parents and siblings share the last name. When marriage exists in the game, a wife or husband takes the player's last name after their own.
 49. A short description follows a person's name, such as "João Silva, captain of AD Lourinhã".
 50. What follows a decision appears one entry at a time, with a short delay and a smooth animation.
+51. Much longer name lists.
+52. Partners: meeting someone from age 18, being together, moving in, engagement and marriage, with break-ups possible.
+53. The pause button is at the top right of the match card, with "Paused" beside it; clicking things does not make the screen jump.
+54. Pop-ups match the rest of the game's design.
+55. European competitions shaped like the Champions League with fewer clubs: the Champions Cup and the Europa Cup, each with eight clubs.
+56. Promotion and relegation, domestic super cups and a European super cup.
+57. Champions Cup: 1st and 2nd. Europa Cup: 3rd and the cup winner, or 4th if the cup winner already qualified through the league.
+58. League tables mark the title in gold, Champions Cup places in blue, Europa Cup places in brick and relegation in red.
+59. Seasons carry on without limit until the player retires.

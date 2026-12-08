@@ -12,6 +12,7 @@ export const ROLES = [
   "parent2",
   "sibling",
   "buddy",
+  "partner",
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -25,6 +26,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   parent: "Parent",
   parent2: "Parent",
   sibling: "Sibling",
+  partner: "Partner",
   buddy: "Friend from home",
 };
 
@@ -287,6 +289,7 @@ export interface Person {
   clubId?: string;
   status: "active" | "moved" | "retired";
   gender?: "m" | "f";
+  bond?: "dating" | "together" | "engaged" | "married" | "ex";
   /** Hidden twist drawn for this save. It only comes out through events. */
   twist?: string;
 }
@@ -313,248 +316,91 @@ const TWISTS: Partial<Record<Role, { id: string; weight: number }[]>> = {
 };
 
 interface NamePool {
-  first: string[];
+  men: string[];
+  women: string[];
   last: string[];
 }
 
+/** Names are written as one line each; "_" stands for a space inside a name. */
+const names = (line: string): string[] => line.split(" ").map((name) => name.replace("_", " "));
+
 const NAME_POOLS: Record<string, NamePool> = {
   portuguese: {
-    first: [
-      "João",
-      "Rui",
-      "Tiago",
-      "Miguel",
-      "Diogo",
-      "Nuno",
-      "André",
-      "Pedro",
-      "Bruno",
-      "Ricardo",
-      "Marta",
-      "Inês",
-      "Sofia",
-      "Catarina",
-    ],
-    last: [
-      "Silva",
-      "Costa",
-      "Ferreira",
-      "Almeida",
-      "Rocha",
-      "Pinto",
-      "Carvalho",
-      "Teixeira",
-      "Nogueira",
-      "Matos",
-      "Cardoso",
-      "Tavares",
-      "Moreira",
-      "Barros",
-    ],
+    men: names(
+      "João Rui Tiago Miguel Diogo Nuno André Pedro Bruno Ricardo Gonçalo Francisco Tomás Duarte Rafael Hugo Filipe Vasco Gustavo Martim Afonso Henrique Daniel Fábio Marco Paulo Sérgio Luís Carlos António Manuel Alexandre David Simão Leonardo Salvador",
+    ),
+    women: names(
+      "Marta Inês Sofia Catarina Beatriz Mariana Leonor Matilde Carolina Joana Ana Rita Filipa Cláudia Raquel Patrícia Daniela Helena Teresa Margarida Francisca Laura Vera Susana Diana Lara",
+    ),
+    last: names(
+      "Silva Costa Ferreira Almeida Rocha Pinto Carvalho Teixeira Nogueira Matos Cardoso Tavares Moreira Barros Santos Oliveira Rodrigues Martins Pereira Gomes Lopes Marques Alves Ribeiro Fernandes Gonçalves Mendes Nunes Soares Vieira Monteiro Correia Fonseca Machado Freitas Antunes Cunha Pires Ramos Reis Simões Coelho Azevedo Figueiredo Brito Faria Sampaio Amaral Lobo Castro Morais Neves",
+    ),
   },
   english: {
-    first: [
-      "Jack",
-      "Harry",
-      "Tom",
-      "Callum",
-      "Ryan",
-      "Liam",
-      "Connor",
-      "Ben",
-      "Luke",
-      "Daniel",
-      "Emma",
-      "Hannah",
-      "Sarah",
-      "Kate",
-    ],
-    last: [
-      "Walker",
-      "Hughes",
-      "Bennett",
-      "Clarke",
-      "Turner",
-      "Foster",
-      "Hayes",
-      "Morgan",
-      "Dawson",
-      "Fletcher",
-      "Barnes",
-      "Holmes",
-      "Reid",
-      "Knight",
-    ],
+    men: names(
+      "Jack Harry Tom Callum Ryan Liam Connor Ben Luke Daniel Oliver George Noah Jacob Charlie Alfie Archie Joshua Ethan Mason Reece Kieran Aaron Nathan Lewis Owen Dylan Jamie Scott Adam Sam Josh Rhys Elliot Louis Freddie",
+    ),
+    women: names(
+      "Emma Hannah Sarah Kate Olivia Amelia Isla Ava Grace Lily Chloe Megan Lucy Ellie Holly Jessica Sophie Phoebe Freya Daisy Abbie Rosie Beth Imogen Niamh Erin",
+    ),
+    last: names(
+      "Walker Hughes Bennett Clarke Turner Foster Hayes Morgan Dawson Fletcher Barnes Holmes Reid Knight Smith Jones Taylor Brown Wilson Evans Thomas Roberts Wright Robinson Thompson White Hall Green Harris Lewis Cooper Ward Morris King Baker Harrison Watson Price Parker Davies Shaw Chapman Marsh Lowe Booth Sutton Doyle Kerr Nolan Pearce Frost Gale",
+    ),
   },
   spanish: {
-    first: [
-      "Carlos",
-      "Javier",
-      "Álvaro",
-      "Sergio",
-      "Pablo",
-      "Iván",
-      "Hugo",
-      "Adrián",
-      "Diego",
-      "Raúl",
-      "Lucía",
-      "Carmen",
-      "Elena",
-      "Marta",
-    ],
-    last: [
-      "García",
-      "Fernández",
-      "Ruiz",
-      "Navarro",
-      "Molina",
-      "Ortega",
-      "Delgado",
-      "Castro",
-      "Vidal",
-      "Ramos",
-      "Herrera",
-      "Iglesias",
-      "Santos",
-      "Medina",
-    ],
+    men: names(
+      "Carlos Javier Álvaro Sergio Pablo Iván Hugo Adrián Diego Raúl Alejandro Daniel David Mario Rubén Jorge Alberto Marcos Víctor Óscar Antonio Manuel Francisco Miguel Rafael Gonzalo Nicolás Samuel Martín Izan Unai Aitor Gorka Joel Marc Pol",
+    ),
+    women: names(
+      "Lucía Carmen Elena Marta Paula Sara Laura Alba Claudia Irene Nerea Julia Andrea Cristina Noelia Silvia Beatriz Ana Rocío Inés Nuria Ainhoa Leire Sofía Daniela Alicia",
+    ),
+    last: names(
+      "García Fernández Ruiz Navarro Molina Ortega Delgado Castro Vidal Ramos Herrera Iglesias Santos Medina González Rodríguez López Martínez Sánchez Pérez Gómez Martín Jiménez Hernández Díaz Moreno Muñoz Álvarez Romero Alonso Gutiérrez Torres Domínguez Vázquez Gil Serrano Blanco Suárez Rubio Marín Sanz Núñez Prieto Calvo Cruz Gallego Peña Flores Cabrera Campos Vega",
+    ),
   },
   italian: {
-    first: [
-      "Marco",
-      "Luca",
-      "Matteo",
-      "Andrea",
-      "Davide",
-      "Simone",
-      "Federico",
-      "Alessio",
-      "Paolo",
-      "Stefano",
-      "Giulia",
-      "Chiara",
-      "Elena",
-      "Sara",
-    ],
-    last: [
-      "Rossi",
-      "Conti",
-      "Greco",
-      "Bruno",
-      "Gallo",
-      "Ferri",
-      "Moretti",
-      "Barbieri",
-      "Lombardi",
-      "Fontana",
-      "Serra",
-      "Riva",
-      "Costa",
-      "Villa",
-    ],
+    men: names(
+      "Marco Luca Matteo Andrea Davide Simone Federico Alessio Paolo Stefano Lorenzo Francesco Alessandro Gabriele Riccardo Tommaso Edoardo Nicola Giovanni Antonio Giuseppe Salvatore Daniele Emanuele Filippo Pietro Michele Fabio Cristian Mattia Samuele Leonardo Manuel Roberto Claudio Enrico",
+    ),
+    women: names(
+      "Giulia Chiara Elena Sara Francesca Martina Alessia Valentina Federica Silvia Sofia Aurora Giorgia Anna Beatrice Ludovica Camilla Noemi Ilaria Elisa Arianna Marta Greta Viola Serena Paola",
+    ),
+    last: names(
+      "Rossi Conti Greco Bruno Gallo Ferri Moretti Barbieri Lombardi Fontana Serra Riva Costa Villa Russo Ferrari Esposito Bianchi Romano Colombo Ricci Marino De_Luca Mancini Rizzo Giordano Santoro Mariani Rinaldi Caruso Ferrara Galli Martini Leone Longo Gentile Martinelli Vitale Coppola De_Santis D'Angelo Marchetti Parisi Farina Cattaneo Monti Sala Guerra Palmieri Bernardi Orlando",
+    ),
   },
   french: {
-    first: [
-      "Julien",
-      "Antoine",
-      "Lucas",
-      "Maxime",
-      "Hugo",
-      "Théo",
-      "Nicolas",
-      "Romain",
-      "Baptiste",
-      "Étienne",
-      "Camille",
-      "Léa",
-      "Manon",
-      "Claire",
-    ],
-    last: [
-      "Martin",
-      "Bernard",
-      "Dubois",
-      "Moreau",
-      "Laurent",
-      "Lefebvre",
-      "Roux",
-      "Fournier",
-      "Girard",
-      "Bonnet",
-      "Mercier",
-      "Faure",
-      "Blanc",
-      "Lambert",
-    ],
+    men: names(
+      "Julien Antoine Lucas Maxime Hugo Théo Nicolas Romain Baptiste Étienne Enzo Louis Gabriel Raphaël Arthur Jules Adam Nathan Mathis Clément Alexandre Quentin Florian Kevin Dylan Yanis Noah Léo Paul Victor Pierre Thomas Adrien Bastien Corentin Loïc",
+    ),
+    women: names(
+      "Camille Léa Manon Claire Chloé Emma Inès Jade Louise Alice Sarah Julie Marine Pauline Lucie Océane Mathilde Anaïs Justine Margaux Élise Clara Zoé Lina Nina Aurélie",
+    ),
+    last: names(
+      "Martin Bernard Dubois Moreau Laurent Lefebvre Roux Fournier Girard Bonnet Mercier Faure Blanc Lambert Petit Durand Leroy Simon Michel Garcia David Bertrand Vincent Morel Andre Lefevre Francois Legrand Garnier Chevalier Fontaine Rousseau Robin Masson Sanchez Muller Henry Boyer Denis Dumont Marie Duval Gautier Roche Roy Noel Meyer Lucas Gerard Renard",
+    ),
   },
   german: {
-    first: [
-      "Jonas",
-      "Lukas",
-      "Felix",
-      "Leon",
-      "Niklas",
-      "Moritz",
-      "Tobias",
-      "Jan",
-      "Florian",
-      "Matthias",
-      "Anna",
-      "Lena",
-      "Julia",
-      "Laura",
-    ],
-    last: [
-      "Müller",
-      "Schmidt",
-      "Becker",
-      "Hoffmann",
-      "Koch",
-      "Richter",
-      "Wolf",
-      "Neumann",
-      "Braun",
-      "Krüger",
-      "Lehmann",
-      "Vogel",
-      "Keller",
-      "Huber",
-    ],
+    men: names(
+      "Jonas Lukas Felix Leon Niklas Moritz Tobias Jan Florian Matthias Paul Elias Finn Noah Ben Maximilian Alexander David Julian Fabian Tim Marcel Dennis Kevin Philipp Simon Sebastian Dominik Patrick Nico Luca Erik Hannes Jakob Anton Emil",
+    ),
+    women: names(
+      "Anna Lena Julia Laura Marie Sophie Lea Hannah Emilia Mia Lina Clara Johanna Katharina Sarah Lisa Vanessa Michelle Nina Paula Charlotte Frieda Ida Greta Antonia Melina",
+    ),
+    last: names(
+      "Müller Schmidt Becker Hoffmann Koch Richter Wolf Neumann Braun Krüger Lehmann Vogel Keller Huber Schneider Fischer Weber Meyer Wagner Schulz Bauer Schäfer Klein Schröder Zimmermann Hartmann Lange Werner Krause Meier Schmitz Schwarz Maier Walter Peters König Mayer Fuchs Kaiser Scholz Möller Weiß Jung Hahn Winkler Berger Baumann Franke Albrecht Ludwig",
+    ),
   },
   world: {
-    first: [
-      "Kwame",
-      "Amadou",
-      "Yusuf",
-      "Kenji",
-      "Min-jun",
-      "Mateo",
-      "Santiago",
-      "Omar",
-      "Tariq",
-      "Sipho",
-      "Daniel",
-      "Ahmed",
-      "Ivan",
-      "Luka",
-    ],
-    last: [
-      "Mensah",
-      "Diallo",
-      "Okafor",
-      "Tanaka",
-      "Park",
-      "Silva",
-      "Rojas",
-      "Haddad",
-      "Nasser",
-      "Dlamini",
-      "Petrovic",
-      "Novak",
-      "Kovac",
-      "Santos",
-    ],
+    men: names(
+      "Kwame Amadou Yusuf Kenji Min-jun Mateo Santiago Omar Tariq Sipho Daniel Ahmed Ivan Luka Chidi Emeka Kofi Moussa Ibrahima Hassan Karim Haruto Ren Ji-ho Seung Nikola Marko Dario Piotr Kacper Erik Mikkel Arda Emre Nikos Thabo",
+    ),
+    women: names(
+      "Amara Aisha Yuki Seo-yeon Valentina Camila Layla Nour Zanele Chiamaka Abena Fatou Mariam Leila Sakura Hana Ji-woo Milica Ana Petra Zofia Maja Freja Ingrid Elif Eleni",
+    ),
+    last: names(
+      "Mensah Diallo Okafor Tanaka Park Silva Rojas Haddad Nasser Dlamini Petrovic Novak Kovac Santos Adeyemi Boateng Traoré Ndiaye Benali El_Amrani Hassan Sato Suzuki Watanabe Kim Lee Choi Jovanovic Horvat Marić Kowalski Nowak Jensen Nielsen Hansen Andersson Berg Yilmaz Demir Kaya Papadopoulos Georgiou Van_Dijk De_Vries Bakker Mokoena Naidoo Farah Okeke Asante",
+    ),
   },
 };
 
@@ -608,13 +454,9 @@ export const NATIONALITIES: readonly string[] = [
   "South Africa",
 ].sort((a, b) => a.localeCompare(b));
 
-/** The first ten first names of each pool are men's names and the rest women's. */
-const MEN_IN_POOL = 10;
-
-export function nameFor(nationality: string, rng: Rng, men: boolean): string {
+export function nameFor(nationality: string, rng: Rng, man: boolean): string {
   const pool = NAME_POOLS[POOL_FOR[nationality] ?? "world"] as NamePool;
-  const first = men ? pool.first.slice(0, MEN_IN_POOL) : pool.first.slice(MEN_IN_POOL);
-  return `${rng.pick(first)} ${rng.pick(pool.last)}`;
+  return `${rng.pick(man ? pool.men : pool.women)} ${rng.pick(pool.last)}`;
 }
 
 /** Roles that are always men in this version (the setting is men's football). */
@@ -628,13 +470,17 @@ export interface PersonContext {
   clubCountryName: string;
   playerNationality: string;
   playerLastName: string;
+  playerAge?: number;
+  /** How many partners there have been, so a new one is a new person. */
+  partnerCount?: number;
 }
 
 /** Relatives, who share the player's family name. */
 const FAMILY_ROLES: readonly Role[] = ["parent", "parent2", "sibling"];
 
 /** The person-key for a role at a club, or for the save's own circle. */
-export function personKey(role: Role, clubId: string): string {
+export function personKey(role: Role, clubId: string, partnerCount = 0): string {
+  if (role === "partner") return `save:partner:${partnerCount}`;
   return CLUB_ROLES.includes(role) ? `club:${clubId}:${role}` : `save:${role}`;
 }
 
@@ -645,7 +491,7 @@ export function personKey(role: Role, clubId: string): string {
  */
 export function createPerson(role: Role, context: PersonContext): Person {
   const isClubRole = CLUB_ROLES.includes(role);
-  const key = personKey(role, context.clubId);
+  const key = personKey(role, context.clubId, context.partnerCount);
   const rng = createRng(
     isClubRole ? hashSeed(context.worldSeed, key) : hashSeed(context.saveSeed, key),
   );
@@ -663,6 +509,11 @@ export function createPerson(role: Role, context: PersonContext): Person {
     parent: [38, 52],
     parent2: [38, 55],
     sibling: [10, 24],
+    // Never younger than 18.
+    partner: [
+      Math.max(18, (context.playerAge ?? 18) - 2),
+      Math.max(19, (context.playerAge ?? 18) + 2),
+    ],
     buddy: [17, 19],
   };
   const [minAge, maxAge] = ages[role];
@@ -675,7 +526,15 @@ export function createPerson(role: Role, context: PersonContext): Person {
   const drawn = MEN_ROLES.includes(role) || rng.chance(0.5);
   // The two parents are always one mum and one dad.
   const motherFirst = createRng(hashSeed(context.saveSeed, "parents")).chance(0.5);
-  const man = role === "parent" ? !motherFirst : role === "parent2" ? motherFirst : drawn;
+  // Partners are women in this version.
+  const man =
+    role === "partner"
+      ? false
+      : role === "parent"
+        ? !motherFirst
+        : role === "parent2"
+          ? motherFirst
+          : drawn;
   const given = nameFor(nationality, rng, man);
   const name = FAMILY_ROLES.includes(role)
     ? `${given.split(" ")[0]} ${context.playerLastName}`

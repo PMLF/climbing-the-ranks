@@ -7,7 +7,7 @@ import { ROLES, TRAITS } from "./people";
  * the code and checks anything loaded from storage or imported from a file.
  */
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 // Zod's fast path builds code at run time, which the page's Content-Security-Policy
 // forbids (and Firefox reports as a violation). The plain path is fast enough here.
@@ -55,6 +55,8 @@ const personSchema = z.object({
   traitSecond: z.enum(TRAITS),
   clubId: z.string().max(80).optional(),
   status: z.enum(["active", "moved", "retired"]),
+  /** Where things stand with a partner. */
+  bond: z.enum(["dating", "together", "engaged", "married", "ex"]).optional(),
   gender: z.enum(["m", "f"]).optional(),
   twist: z.string().max(40).optional(),
 });
@@ -128,7 +130,6 @@ const matchStateSchema = z.object({
   enterMinute: z.number().int().min(0).max(90),
   /** When a starter is taken off, or null if they stay on. */
   exitMinute: z.number().int().min(0).max(90).nullable().default(null),
-  knockout: z.boolean(),
   /** The score the match would have had without the player's decisions. */
   base: z.object({ home: z.number().int().min(0).max(30), away: z.number().int().min(0).max(30) }),
   timeline: z
@@ -208,15 +209,45 @@ export const saveSchema = z.object({
   startYear: z.number().int().min(1990).max(2200),
   /** The week to play next, 1 to 40. 41 means the season is over. */
   week: z.number().int().min(1).max(41),
-  phase: z.enum(["training", "scene", "match", "result", "done"]),
+  phase: z.enum(["training", "scene", "match", "result", "done", "retired"]),
   clubId: z.string().max(80),
   /** Clubs the player has been at, oldest first. */
   clubs: z.array(z.object({ clubId: z.string().max(80), fromWeek: z.number().int() })).max(50),
   player: playerSchema,
-  qualifiers: z.object({
-    main: z.array(z.string().max(80)).max(16),
-    shield: z.array(z.string().max(80)).max(16),
+  /** Seasons finished so far: 0 in the first. */
+  season: z.number().int().min(0).max(60),
+  /** This season's division and rating of every club. */
+  clubStates: z.record(
+    z.string().max(80),
+    z.object({
+      division: z.union([z.literal(1), z.literal(2)]),
+      rating: z.number().min(0).max(120),
+    }),
+  ),
+  europe: z.object({
+    champions: z.array(z.string().max(80)).max(16),
+    europa: z.array(z.string().max(80)).max(16),
   }),
+  superCups: z.record(z.string().max(80), z.tuple([z.string().max(80), z.string().max(80)])),
+  /** One line for each finished season. */
+  history: z
+    .array(
+      z.object({
+        season: z.string().max(10),
+        clubId: z.string().max(80),
+        division: z.union([z.literal(1), z.literal(2)]),
+        position: z.number().int().min(1).max(30),
+        appearances: z.number().int().min(0),
+        goals: z.number().int().min(0),
+        assists: z.number().int().min(0),
+        average: z.number().min(0).max(10),
+      }),
+    )
+    .max(40),
+  /** Clubs asking for the player at the end of a season. */
+  offers: z.array(z.string().max(80)).max(4),
+  /** Counts partners, so a new one is a new person. */
+  partnerCount: z.number().int().min(0).max(50),
   people: z.record(z.string().max(80), personSchema),
   relationships: z.record(z.string().max(80), z.number().min(-100).max(100)),
   tags: z.array(z.string().max(60)).max(200),

@@ -1,15 +1,16 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { clubCompetitions, clubStanding, peopleAtClub } from "@/game/game";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { clubCompetitions, clubStanding, peopleAtClub } from "@/game/views";
 import { ROLE_LABELS, TRAIT_FLAWS, TRAIT_STRENGTHS, type Role } from "@/game/people";
 import { hashSeed } from "@/game/rng";
 import type { PersonRecord, Save } from "@/game/state";
 import type { Segment } from "@/game/story";
 import { backstoryOf, bondBetween, bondSentence, describePerson } from "@/game/characters";
-import { CLUBS, clubsInDivision, getClub, getCountry } from "@/game/world";
+import { CLUBS, clubIn, clubsInDivision, getClub, getCountry } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { Meter } from "./Meter";
+import { Popup } from "./Popup";
 import styles from "./ui.module.css";
 
 type Target = { kind: "person"; key: string } | { kind: "club"; id: string };
@@ -67,13 +68,6 @@ function PersonProfile({ save, person }: { save: Save; person: PersonRecord }) {
   });
   return (
     <>
-      <div className={styles.profileHead}>
-        <Avatar name={person.name} large />
-        <div>
-          <h3>{person.name}</h3>
-          <p className={styles.muted}>{describePerson(person, save.clubId)}</p>
-        </div>
-      </div>
       <p>{backstoryOf(person)}</p>
       <dl className={styles.facts}>
         <dt>Age</dt>
@@ -115,26 +109,21 @@ function PersonProfile({ save, person }: { save: Save; person: PersonRecord }) {
 
 function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
   const { openPerson } = useProfiles();
-  const club = getClub(clubId);
+  const club = clubIn(save.clubStates, clubId);
   const standing = clubStanding(save, clubId);
-  const rivals = clubsInDivision(club.country, club.division).sort((a, b) => b.rating - a.rating);
+  const rivals = clubsInDivision(club.country, club.division, save.clubStates).sort(
+    (a, b) => b.rating - a.rating,
+  );
   const strengthRank = rivals.findIndex((entry) => entry.id === clubId) + 1;
-  const best = Math.max(...CLUBS.map((entry) => entry.rating));
+  const best = Math.max(...CLUBS.map((entry) => clubIn(save.clubStates, entry.id).rating));
   const known = peopleAtClub(save, clubId);
   const yours = save.clubId === clubId;
   const history = save.clubs.filter((spell) => spell.clubId === clubId);
   return (
     <>
-      <div className={styles.profileHead}>
-        <Badge club={club} size={72} />
+      <div className={styles.row}>
         <Kit club={club} size={72} />
-        <div>
-          <h3>{club.name}</h3>
-          <p className={styles.muted}>
-            {getCountry(club.country).name}
-            {yours ? " · your club" : ""}
-          </p>
-        </div>
+        {yours ? <span className={styles.chipAccent}>Your club</span> : null}
       </div>
       <dl className={styles.facts}>
         <dt>League</dt>
@@ -189,21 +178,15 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
  */
 export function ProfileProvider({ save, children }: { save: Save; children: ReactNode }) {
   const [target, setTarget] = useState<Target | null>(null);
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (target && !dialog.open) dialog.showModal();
-    if (!target && dialog.open) dialog.close();
-  }, [target]);
-
   const person = target?.kind === "person" ? save.people[target.key] : undefined;
-  const title = person
-    ? person.name
-    : target?.kind === "club"
-      ? getClub(target.id).name
-      : "Profile";
+  const club = target?.kind === "club" ? getClub(target.id) : undefined;
+  const title = person?.name ?? club?.name ?? "";
+  const subtitle = person
+    ? describePerson(person, save.clubId)
+    : club
+      ? getCountry(club.country).name
+      : undefined;
+
   return (
     <ProfileContext.Provider
       value={{
@@ -217,20 +200,23 @@ export function ProfileProvider({ save, children }: { save: Save; children: Reac
       }}
     >
       {children}
-      <dialog
-        ref={ref}
-        className={styles.dialog}
-        aria-label={`Profile: ${title}`}
+      <Popup
+        open={Boolean(person ?? club)}
+        label={`Profile: ${title}`}
+        media={
+          person ? (
+            <Avatar name={person.name} large />
+          ) : club ? (
+            <Badge club={club} size={48} />
+          ) : null
+        }
+        title={title}
+        subtitle={subtitle}
         onClose={() => setTarget(null)}
       >
-        <div className={styles.dialogHead}>
-          <button type="button" className={styles.buttonSecondary} onClick={() => setTarget(null)}>
-            Close
-          </button>
-        </div>
         {person ? <PersonProfile save={save} person={person} /> : null}
-        {target?.kind === "club" ? <ClubProfile save={save} clubId={target.id} /> : null}
-      </dialog>
+        {club ? <ClubProfile save={save} clubId={club.id} /> : null}
+      </Popup>
     </ProfileContext.Provider>
   );
 }

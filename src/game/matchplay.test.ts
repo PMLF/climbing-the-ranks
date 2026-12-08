@@ -48,7 +48,9 @@ describe("substitutions", () => {
   const prepared = (seed: number, energy: number): Save => {
     const save: Save = structuredClone({ ...base, seed });
     save.player.energy = energy;
-    const found = clubFixture(save, 1)!;
+    // Week 3 is the first league matchday.
+    save.week = 3;
+    const found = clubFixture(save, 3)!;
     prepareMatch(save, found.fixture, found.season, { involvement: "started", enterMinute: 0 });
     return save;
   };

@@ -334,8 +334,33 @@ export function divisionId(country: CountryId, division: 1 | 2): string {
   return `${country}-${division}`;
 }
 
-export function clubsInDivision(country: CountryId, division: 1 | 2): Club[] {
-  return CLUBS.filter((club) => club.country === country && club.division === division);
+/** What changes about a club from season to season. */
+export interface ClubState {
+  division: 1 | 2;
+  rating: number;
+}
+export type ClubStates = Record<string, ClubState>;
+
+/** Where every club stands when a career begins. */
+export function initialClubStates(): ClubStates {
+  return Object.fromEntries(
+    CLUBS.map((club) => [club.id, { division: club.division, rating: club.rating }]),
+  );
+}
+
+/** A club as it is now: its fixed identity with this season's division and rating. */
+export function clubIn(states: ClubStates, id: string): Club {
+  return { ...getClub(id), ...states[id] };
+}
+
+export function clubsInDivision(
+  country: CountryId,
+  division: 1 | 2,
+  states: ClubStates = initialClubStates(),
+): Club[] {
+  return CLUBS.filter((club) => club.country === country)
+    .map((club) => clubIn(states, club.id))
+    .filter((club) => club.division === division);
 }
 
 export function clubsInCountry(country: CountryId): Club[] {
@@ -347,18 +372,47 @@ export function divisionName(country: CountryId, division: 1 | 2): string {
   return division === 1 ? entry.firstDivision : entry.secondDivision;
 }
 
+export interface Europe {
+  champions: string[];
+  europa: string[];
+}
+
+/** The two clubs in each super cup, by competition id. */
+export type SuperCups = Record<string, [string, string]>;
+
+/** Each country's first division, strongest first. */
+function strongest(country: CountryId): Club[] {
+  return clubsInDivision(country, 1).sort((a, b) => b.rating - a.rating);
+}
+
 /**
- * Who enters the continental competitions: the strongest clubs of each country's first
- * division. Only the top 2 reach the main competition and places 3 and 4 the second,
- * so few clubs qualify and the competitions stay balanced. Chosen when a save is created.
+ * Who plays in Europe in a career's first season, when there are no results yet: the two
+ * strongest of each country go to the Champions Cup, the next two to the Europa Cup.
  */
-export function chooseQualifiers(): { main: string[]; shield: string[] } {
-  const main: string[] = [];
-  const shield: string[] = [];
+export function initialEurope(): Europe {
+  const champions: string[] = [];
+  const europa: string[] = [];
   for (const country of COUNTRIES) {
-    const ranked = clubsInDivision(country.id, 1).sort((a, b) => b.rating - a.rating);
-    main.push(...ranked.slice(0, 2).map((club) => club.id));
-    shield.push(...ranked.slice(2, 4).map((club) => club.id));
+    const ranked = strongest(country.id);
+    champions.push(...ranked.slice(0, 2).map((club) => club.id));
+    europa.push(...ranked.slice(2, 4).map((club) => club.id));
   }
-  return { main, shield };
+  return { champions, europa };
+}
+
+/** The first season's super cups, again by strength. */
+export function initialSuperCups(): SuperCups {
+  const cups: SuperCups = {};
+  const best: { champions: Club[]; europa: Club[] } = { champions: [], europa: [] };
+  for (const country of COUNTRIES) {
+    const [first, second, third] = strongest(country.id);
+    if (first && second) cups[`super-${country.id}`] = [first.id, second.id];
+    if (first) best.champions.push(first);
+    if (third) best.europa.push(third);
+  }
+  const top = (clubs: Club[]) => [...clubs].sort((a, b) => b.rating - a.rating)[0];
+  const holders = top(best.champions);
+  const others = top(best.europa);
+  if (holders && others) cups["super-europe"] = [holders.id, others.id];
+  return cups;
 }

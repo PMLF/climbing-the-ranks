@@ -147,6 +147,18 @@ const CHATTER: Record<Role, Partial<Record<Mood, string[]>>> = {
       "Can you get me two tickets? Make it three.",
     ],
   },
+  partner: {
+    won: ["You won? Good. You are cooking, then."],
+    lost: ["Come home. No football talk tonight."],
+    scored: ["My mum rang to tell me. She does not even like football."],
+    benched: ["Their loss. I would put you in."],
+    injured: ["Sit down. No, properly. I will get the ice."],
+    tired: ["You fell asleep mid-sentence yesterday."],
+    quiet: [
+      "When is your day off? I want you for all of it.",
+      "I told you about my day. Twice. Were you listening?",
+    ],
+  },
   buddy: {
     won: ["Whole pub cheered. All three of us."],
     lost: ["Rubbish ref. I did not see it, but rubbish ref."],

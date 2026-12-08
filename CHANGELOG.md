@@ -6,6 +6,14 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Careers carry on season after season: promotion and relegation, transfer offers each summer and retirement.
+- The Champions Cup and Europa Cup in a Champions League style format, domestic super cups and a European Super Cup.
+- Partners, from meeting someone to marriage.
+- League tables mark title, European and relegation places.
+- Much longer name lists, restyled pop-ups, and the match pause button at the top right of the card.
+
+### Added
+
 - New look modelled on the Roots game: quieter layout, side panels with tabs, bottom tabs on phones.
 - The live match happens inside its card, with an icon pause button, icons for goals, cards and substitutions, and skipping only when you are off the pitch.
 - First and last name; parents and siblings share the surname; names are followed by who the person is.
