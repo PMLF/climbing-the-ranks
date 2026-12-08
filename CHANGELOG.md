@@ -7,7 +7,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 ### Added
 
 - Storylines that run for weeks or seasons and branch on how each step goes: a serious injury, a parent's illness, a friend's café, a new owner, a new position, a split dressing room, a team-mate's betting, a rival's secret, a match-fixing approach, a film crew, becoming a parent, a young supporter and going back to study.
-- 32 new one-off scenes, good news as well as trouble, and some that only happen because of an earlier choice.
+- 24 more one-off scenes, good news as well as trouble, and some that only happen because of an earlier choice.
 - Goodbyes, reunions and fallings-out: people explain why they are going, some can be talked into staying, and a row in the dressing room can send someone away.
 - A transfer card in the story for people you know: who, a green arrow, and the new badge and club.
 - 24 new story scenes, including ones for a bad run, a good run, life abroad, being the youngster and being the old hand.
