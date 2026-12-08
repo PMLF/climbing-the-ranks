@@ -67,22 +67,43 @@ const BACKSTORIES: Record<Role, string[]> = {
   ],
 };
 
+/** What someone who has shared a dressing room with the player is to them afterwards. */
+const FORMER: Partial<Record<Role, string>> = {
+  coach: "your former manager",
+  captain: "your former captain",
+  rival: "your former rival",
+  friend: "your former team-mate",
+};
+
+const JOBS: Partial<Record<Role, string>> = {
+  coach: "manager of",
+  captain: "captain of",
+  rival: "a player at",
+  friend: "a player at",
+};
+
 /** Who someone is, to go after their name: "captain of AD Lourinhã", "your mum". */
 export function describePerson(person: Person, ownClubId: string): string {
   const club = person.clubId ? getClub(person.clubId).name : "";
   const here = person.clubId === ownClubId;
   const female = person.gender === "f";
+  const former = person.metAt ? FORMER[person.role] : undefined;
+  const job = JOBS[person.role];
+  if (job) {
+    if (person.status === "retired") return former ? `retired, ${former}` : "retired";
+    if (here) {
+      if (person.role === "rival") return "your rival for the shirt";
+      if (person.role === "friend") return "your team-mate";
+      return `${job} ${club}`;
+    }
+    // Apart now: say what they were to you and where they are.
+    if (former) return `${former}, ${person.clubId === person.metAt ? "at" : "now at"} ${club}`;
+    return `${job} ${club}`;
+  }
   switch (person.role) {
-    case "coach":
-      return `manager of ${club}`;
-    case "captain":
-      return `captain of ${club}`;
-    case "rival":
-      return here ? "your rival for the shirt" : `a player at ${club}`;
-    case "friend":
-      return here ? "your team-mate" : `a player at ${club}`;
     case "journalist":
-      return "local journalist";
+      if (person.status === "retired") return "retired journalist";
+      return here ? "local journalist" : `a journalist covering ${club}`;
     case "agent":
       return "your agent";
     case "parent":
@@ -101,6 +122,8 @@ export function describePerson(person: Person, ownClubId: string): string {
         ex: "your ex",
         none: "someone you met",
       }[person.bond ?? "none"];
+    default:
+      return "";
   }
 }
 
@@ -114,6 +137,7 @@ const CLUB_ROLES: readonly Role[] = ["coach", "captain", "rival", "friend", "jou
 
 /** How two people at the same club get on. The same in every save, like the world itself. */
 export function bondBetween(a: Person, b: Person): Bond | null {
+  if (a.status === "retired" || b.status === "retired") return null;
   if (!a.clubId || a.clubId !== b.clubId || a.key === b.key) return null;
   if (!CLUB_ROLES.includes(a.role) || !CLUB_ROLES.includes(b.role)) return null;
   const [first, second] = [a.key, b.key].sort();

@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { clubCompetitions, clubStanding, peopleAtClub } from "@/game/views";
-import { ROLE_LABELS, TRAIT_FLAWS, TRAIT_STRENGTHS, type Role } from "@/game/people";
+import { clubCompetitions, clubStaff, clubStanding, peopleAtClub } from "@/game/views";
+import { TRAIT_FLAWS, TRAIT_STRENGTHS } from "@/game/people";
 import { hashSeed } from "@/game/rng";
 import type { PersonRecord, Save } from "@/game/state";
 import type { Segment } from "@/game/story";
@@ -116,7 +116,8 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
   );
   const strengthRank = rivals.findIndex((entry) => entry.id === clubId) + 1;
   const best = Math.max(...CLUBS.map((entry) => clubIn(save.clubStates, entry.id).rating));
-  const known = peopleAtClub(save, clubId);
+  const known = peopleAtClub(save, clubId).filter((person) => person.status !== "retired");
+  const staff = clubStaff(save, clubId);
   const yours = save.clubId === clubId;
   const history = save.clubs.filter((spell) => spell.clubId === clubId);
   return (
@@ -133,6 +134,10 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
           {standing.position} of {standing.clubs}
           {standing.played > 0 ? ` (${standing.points} pts)` : " (season not started)"}
         </dd>
+        <dt>Manager</dt>
+        <dd>{staff.manager}</dd>
+        <dt>Captain</dt>
+        <dd>{staff.captain}</dd>
         <dt>Competitions</dt>
         <dd>{clubCompetitions(save, clubId).join(", ")}</dd>
         {history.length > 0 && !yours ? (
@@ -163,7 +168,7 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
               >
                 {person.name}
               </button>{" "}
-              <span className={styles.muted}>({ROLE_LABELS[person.role as Role]})</span>
+              <span className={styles.muted}>({describePerson(person, save.clubId)})</span>
             </li>
           ))}
         </ul>

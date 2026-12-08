@@ -9,7 +9,9 @@ import {
   type Season,
   type TableRow,
 } from "./competitions";
+import { describePerson } from "./characters";
 import { nextWorld, tableOf, zonesFor, type Zone } from "./season";
+import { personAt } from "./staff";
 import { competitionName, seasonFor, setupOf } from "./seasonData";
 import type { PersonRecord, Save } from "./state";
 import { clubIn, divisionName, getClub, type CountryId } from "./world";
@@ -263,6 +265,25 @@ export function seasonSummary(save: Save): SeasonSummary {
         ? "Europa Cup"
         : null,
   };
+}
+
+/** Who runs a club and wears its armband now. */
+export function clubStaff(save: Save, clubId: string): { manager: string; captain: string } {
+  return {
+    manager: personAt(save, "coach", clubId).name,
+    captain: personAt(save, "captain", clubId).name,
+  };
+}
+
+/** What is familiar about an opponent: people the player knows there, or an old club. */
+export function reunions(save: Save, opponentId: string): string[] {
+  const people = peopleAtClub(save, opponentId)
+    .filter((person) => person.metAt && person.status !== "retired")
+    .slice(0, 2)
+    .map((person) => `You face ${person.name}, ${describePerson(person, save.clubId)}.`);
+  const oldClub =
+    opponentId !== save.clubId && save.clubs.some((spell) => spell.clubId === opponentId);
+  return [...(oldClub ? ["This is your old club."] : []), ...people];
 }
 
 /** A few notable results from around the world in the week just played. */

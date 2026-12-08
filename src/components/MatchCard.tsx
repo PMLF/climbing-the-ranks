@@ -1,8 +1,8 @@
 "use client";
 
 import { submitKickOff, weekPreview } from "@/game/game";
-import { clubStanding } from "@/game/views";
-import { personKey } from "@/game/people";
+import { clubStanding, reunions } from "@/game/views";
+import { holderKey } from "@/game/staff";
 import { createRng, hashSeed } from "@/game/rng";
 import type { MatchReport, MatchState, Save } from "@/game/state";
 import { getClub } from "@/game/world";
@@ -84,7 +84,7 @@ function Preview({ save, state, onStart }: { save: Save; state: MatchState; onSt
     const standing = clubStanding(save, clubId);
     return standing.played > 0 ? `${standing.position} of ${standing.clubs}` : "First match";
   };
-  const coach = save.people[personKey("coach", save.clubId)];
+  const coach = save.people[holderKey(save, "coach")];
   const line = createRng(hashSeed(save.seed, "team-talk", state.fixtureId)).pick(
     TEAM_TALKS[state.involvement],
   );
@@ -107,6 +107,9 @@ function Preview({ save, state, onStart }: { save: Save; state: MatchState; onSt
       </div>
       <div className={game.matchBody}>
         <p>{ROLE_WORDS[state.involvement]}</p>
+        {reunions(save, state.playerSide === "home" ? state.awayId : state.homeId).map((line) => (
+          <p key={line}>{line}</p>
+        ))}
         {coach ? (
           <p className={styles.muted}>
             <PersonName personKey={coach.key} />: “{line}”

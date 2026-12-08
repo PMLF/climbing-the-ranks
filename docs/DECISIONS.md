@@ -140,3 +140,7 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 ## 034. Saves from the previous version are not loaded
 
 **Why:** Seasons, European competitions and club movement changed the shape of a save (version 4).
+
+## 035. Club jobs are seats, and only changes are saved
+
+**Why:** A club's people are made from the fixed world seed, so a save records only the jobs that have changed hands. Someone the player knows keeps one identity: when they move they take that job at their new club, so they can be met again. Managers go after relegation or a poor finish (and some halfway through), players move or retire. Older saves still load.

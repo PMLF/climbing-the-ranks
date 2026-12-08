@@ -192,3 +192,4 @@ Game loop and save system only.
 57. Champions Cup: 1st and 2nd. Europa Cup: 3rd and the cup winner, or 4th if the cup winner already qualified through the league.
 58. League tables mark the title in gold, Champions Cup places in blue, Europa Cup places in brick and relegation in red.
 59. Seasons carry on without limit until the player retires.
+60. Living clubs: managers are sacked, players move and retire, and the people the player knows keep their history wherever they go.

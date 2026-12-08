@@ -198,6 +198,19 @@ const MEMORIES: { tag: string; role: Role; line: string }[] = [
   },
 ];
 
+/** What people from past clubs say when they get in touch. */
+const FROM_THE_PAST = [
+  "Saw your result. Still cannot believe we are not in the same dressing room.",
+  "Do you remember the first week? You were so quiet.",
+  "Heard good things. Do not let it change you.",
+  "If our paths cross on the pitch, do not expect mercy.",
+  "The place is not the same. Come and see us.",
+];
+
+export function pastLine(rng: Rng): string {
+  return rng.pick(FROM_THE_PAST);
+}
+
 export interface Chatter {
   person: Person;
   text: string;

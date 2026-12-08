@@ -289,6 +289,8 @@ export interface Person {
   clubId?: string;
   status: "active" | "moved" | "retired";
   gender?: "m" | "f";
+  /** The player's club when they first met, for people who belong to clubs. */
+  metAt?: string;
   bond?: "dating" | "together" | "engaged" | "married" | "ex";
   /** Hidden twist drawn for this save. It only comes out through events. */
   twist?: string;
@@ -473,6 +475,8 @@ export interface PersonContext {
   playerAge?: number;
   /** How many partners there have been, so a new one is a new person. */
   partnerCount?: number;
+  /** Whose identity to make, when a club's job has changed hands. */
+  key?: string;
 }
 
 /** Relatives, who share the player's family name. */
@@ -491,7 +495,7 @@ export function personKey(role: Role, clubId: string, partnerCount = 0): string 
  */
 export function createPerson(role: Role, context: PersonContext): Person {
   const isClubRole = CLUB_ROLES.includes(role);
-  const key = personKey(role, context.clubId, context.partnerCount);
+  const key = context.key ?? personKey(role, context.clubId, context.partnerCount);
   const rng = createRng(
     isClubRole ? hashSeed(context.worldSeed, key) : hashSeed(context.saveSeed, key),
   );

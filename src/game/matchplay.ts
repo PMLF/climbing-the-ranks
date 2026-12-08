@@ -10,7 +10,8 @@ import {
   type MomentResult,
 } from "./moments";
 import { MATCH_ENERGY, attributeModifier, flawModifier } from "./player";
-import { personKey, say } from "./people";
+import { say } from "./people";
+import { holderKey } from "./staff";
 import { describePerson } from "./characters";
 import { createRng, hashSeed } from "./rng";
 import type { MatchReport, MatchState, Save } from "./state";
@@ -216,7 +217,7 @@ function advanceMatch(draft: Save): void {
 
 /** The player who shares the player's position, as named in substitutions. */
 function rivalName(save: Save): string {
-  const rival = save.people[personKey("rival", save.clubId)];
+  const rival = save.people[holderKey(save, "rival")];
   return rival ? `${rival.name}, ${describePerson(rival, save.clubId)},` : "a team-mate";
 }
 
@@ -264,8 +265,8 @@ function halfTimeTalk(draft: Save, minute: number): void {
 
 function castKeys(save: Save): Partial<Record<"coach" | "captain", string>> {
   return {
-    coach: personKey("coach", save.clubId),
-    captain: personKey("captain", save.clubId),
+    coach: holderKey(save, "coach"),
+    captain: holderKey(save, "captain"),
   };
 }
 

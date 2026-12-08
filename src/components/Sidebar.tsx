@@ -3,7 +3,6 @@
 import { seasonLabel } from "@/game/calendar";
 import type { Zone } from "@/game/season";
 import { competitionRuns, headlines, leagueTable, type StandingRow } from "@/game/views";
-import { ROLE_LABELS, type Role } from "@/game/people";
 import {
   ATTRIBUTES,
   ATTRIBUTE_NAMES,
@@ -18,7 +17,7 @@ import type { Save } from "@/game/state";
 import { getClub } from "@/game/world";
 import { Badge } from "./ClubVisuals";
 import { Meter, toneFor } from "./Meter";
-import { Avatar, ClubLink, PersonRow } from "./Profiles";
+import { Avatar, ClubLink, PersonName, PersonRow } from "./Profiles";
 import styles from "./ui.module.css";
 
 export function ordinal(n: number): string {
@@ -149,7 +148,9 @@ export function PlayerCard({ save }: { save: Save }) {
 /** Everyone the player has met. */
 export function PeopleList({ save }: { save: Save }) {
   const people = Object.values(save.people);
-  const here = people.filter((person) => !person.clubId || person.clubId === save.clubId);
+  const here = people.filter(
+    (person) => !person.clubId || (person.clubId === save.clubId && person.status !== "retired"),
+  );
   const past = people.filter((person) => !here.includes(person));
   return (
     <section aria-label="People you know">
@@ -165,11 +166,7 @@ export function PeopleList({ save }: { save: Save }) {
           <ul className={styles.list}>
             {past.map((person) => (
               <li key={person.key}>
-                {person.name}
-                <div className={`${styles.muted} ${styles.small}`}>
-                  {ROLE_LABELS[person.role as Role]}
-                  {person.clubId ? ` at ${getClub(person.clubId).name}` : ""}
-                </div>
+                <PersonName personKey={person.key} />
               </li>
             ))}
           </ul>
@@ -303,6 +300,16 @@ export function News({ save }: { save: Save }) {
           ))}
         </ul>
       )}
+      {save.worldNews.length > 0 ? (
+        <>
+          <h2 className={styles.sectionTitle}>Managers</h2>
+          <ul className={styles.list}>
+            {save.worldNews.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       <h2 className={styles.sectionTitle}>Your diary</h2>
       <ul className={styles.list}>
         {recent.map((entry, index) => (

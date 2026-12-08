@@ -6,6 +6,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Living clubs: managers are sacked, team-mates and captains move or retire, and people you know turn up again, with news and reunion notes before matches.
 - Careers carry on season after season: promotion and relegation, transfer offers each summer and retirement.
 - The Champions Cup and Europa Cup in a Champions League style format, domestic super cups and a European Super Cup.
 - Partners, from meeting someone to marriage.

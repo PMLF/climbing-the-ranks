@@ -46,7 +46,7 @@ const playerSchema = z.object({
 });
 
 const personSchema = z.object({
-  key: z.string().max(80),
+  key: z.string().max(100),
   role: z.enum(ROLES),
   name: z.string().max(80),
   age: z.number().int().min(10).max(100),
@@ -58,6 +58,7 @@ const personSchema = z.object({
   /** Where things stand with a partner. */
   bond: z.enum(["dating", "together", "engaged", "married", "ex"]).optional(),
   gender: z.enum(["m", "f"]).optional(),
+  metAt: z.string().max(80).optional(),
   twist: z.string().max(40).optional(),
 });
 
@@ -74,7 +75,7 @@ const logLineSchema = z.object({
   text: z.string().max(400),
   detail: z.string().max(120).optional(),
   /** Set when someone says this. */
-  speaker: z.string().max(80).optional(),
+  speaker: z.string().max(100).optional(),
   icon: z.enum(["goal", "yellow", "red", "sub-on", "sub-off"]).optional(),
   tone: z.enum(["neutral", "good", "bad", "goal", "concede"]),
 });
@@ -155,7 +156,7 @@ const matchStateSchema = z.object({
 
 const segmentSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: z.string().max(600) }),
-  z.object({ type: z.literal("person"), key: z.string().max(80), text: z.string().max(80) }),
+  z.object({ type: z.literal("person"), key: z.string().max(100), text: z.string().max(80) }),
   z.object({ type: z.literal("club"), id: z.string().max(80), text: z.string().max(80) }),
 ]);
 
@@ -166,7 +167,7 @@ const feedSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("narration"), segments: z.array(segmentSchema).max(20) }),
   z.object({
     type: z.literal("speech"),
-    who: z.string().max(80),
+    who: z.string().max(100),
     text: z.string().max(600),
   }),
   z.object({
@@ -246,17 +247,21 @@ export const saveSchema = z.object({
     .max(40),
   /** Clubs asking for the player at the end of a season. */
   offers: z.array(z.string().max(80)).max(4),
+  /** Club jobs that have changed hands: "club:role" to the person now holding it. */
+  seats: z.record(z.string().max(80), z.string().max(100)).default({}),
+  /** The latest comings and goings elsewhere. */
+  worldNews: z.array(z.string().max(200)).max(12).default([]),
   /** Counts partners, so a new one is a new person. */
   partnerCount: z.number().int().min(0).max(50),
-  people: z.record(z.string().max(80), personSchema),
-  relationships: z.record(z.string().max(80), z.number().min(-100).max(100)),
+  people: z.record(z.string().max(100), personSchema),
+  relationships: z.record(z.string().max(100), z.number().min(-100).max(100)),
   tags: z.array(z.string().max(60)).max(200),
   seenEvents: z.array(z.string().max(60)).max(200),
   scheduled: z.array(z.object({ eventId: z.string().max(60), week: z.number().int() })).max(50),
   scene: z
     .object({
       eventId: z.string().max(60),
-      cast: z.partialRecord(z.enum(ROLES), z.string().max(80)),
+      cast: z.partialRecord(z.enum(ROLES), z.string().max(100)),
     })
     .nullable(),
   training: z

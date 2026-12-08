@@ -1,6 +1,7 @@
 import { rollCheck, REWARDS, type Roll } from "./dice";
 import { EVENTS, getEvent, type Effect, type EventOption, type StoryEvent } from "./events";
-import { createPerson, personKey, say, type Role } from "./people";
+import { createPerson, say, type Role } from "./people";
+import { holderKey } from "./staff";
 import { attributeModifier, energyModifier, flawModifier } from "./player";
 import { createRng, hashSeed } from "./rng";
 import type { Save } from "./state";
@@ -83,9 +84,10 @@ export function ensurePeople(draft: Save, roles: readonly Role[]): Partial<Recor
   const club = getClub(draft.clubId);
   const cast: Partial<Record<Role, string>> = {};
   for (const role of roles) {
-    const key = personKey(role, draft.clubId, draft.partnerCount);
+    const key = holderKey(draft, role);
     if (!draft.people[key]) {
-      draft.people[key] = createPerson(role, {
+      const person = createPerson(role, {
+        key,
         worldSeed: WORLD_SEED,
         saveSeed: draft.seed,
         clubId: draft.clubId,
@@ -95,6 +97,8 @@ export function ensurePeople(draft: Save, roles: readonly Role[]): Partial<Recor
         partnerCount: draft.partnerCount,
         playerLastName: draft.player.lastName || (draft.player.name.split(" ").at(-1) ?? ""),
       });
+      if (person.clubId) person.metAt = person.clubId;
+      draft.people[key] = person;
     }
     cast[role] = key;
   }

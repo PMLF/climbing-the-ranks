@@ -1,5 +1,5 @@
 import { isTransferWindow, SEASON_WEEKS, seasonLabel, weekDate } from "./calendar";
-import { chatter, PLAYER_LINES, reaction, type Mood } from "./dialogue";
+import { chatter, pastLine, PLAYER_LINES, reaction, type Mood } from "./dialogue";
 import { QUIET_WEEK_LINES, getEvent, type StoryEvent } from "./events";
 import { selectInvolvement } from "./match";
 import { finishMatch, isFullTime, kickOff, playMoment, prepareMatch } from "./matchplay";
@@ -27,6 +27,7 @@ import {
   renderText,
   resolveChoice,
 } from "./story";
+import { midSeasonSackings, summerTurnover, type Changes } from "./staff";
 import { seasonSummary } from "./views";
 import { getClub, initialClubStates, initialEurope, initialSuperCups } from "./world";
 
@@ -58,6 +59,8 @@ export function newGame(choices: CreationChoices, clubId: string, seed: number):
     superCups: initialSuperCups(),
     history: [],
     offers: [],
+    seats: {},
+    worldNews: [],
     partnerCount: 0,
     people: {},
     relationships: {},
@@ -400,9 +403,18 @@ function moodsOf(save: Save): Mood[] {
 function addChatter(draft: Save): void {
   const rng = createRng(hashSeed(draft.seed, "chatter", draft.week));
   if (!rng.chance(0.75)) return;
-  const around = Object.values(draft.people).filter(
-    (person) => !person.clubId || person.clubId === draft.clubId,
+  const everyone = Object.values(draft.people);
+  const around = everyone.filter(
+    (person) => !person.clubId || (person.clubId === draft.clubId && person.status !== "retired"),
   );
+  // Now and then it is someone from a past dressing room who still thinks well of you.
+  const old = everyone.filter(
+    (person) => person.metAt && !around.includes(person) && relationshipOf(draft, person.key) >= 15,
+  );
+  if (old.length > 0 && rng.chance(0.2)) {
+    pushFeed(draft, { type: "speech", who: rng.pick(old).key, text: pastLine(rng) });
+    return;
+  }
   // A mix of moods keeps the same person from always saying the same kind of thing.
   const moods = rng.shuffle(moodsOf(draft)).slice(0, 2);
   const line = chatter(around, moods, draft.tags, rng);
@@ -421,8 +433,22 @@ export function nextWeek(save: Save): Save {
   } else {
     draft.phase = "training";
     pushFeed(draft, weekDivider(draft));
+    if (draft.week === MID_SEASON) {
+      tell(draft, midSeasonSackings(draft, seasonFor(draft, MID_SEASON - 1)));
+    }
   }
   return draft;
+}
+
+/** The week clubs in trouble change manager. */
+const MID_SEASON = 20;
+
+/** Puts the player's own news in the story and keeps the rest for the news panel. */
+function tell(draft: Save, changes: Changes): void {
+  for (const line of changes.personal.slice(0, 6)) {
+    pushFeed(draft, { type: "narration", segments: [{ type: "text", text: line }] });
+  }
+  if (changes.world.length > 0) draft.worldNews = changes.world.slice(0, 8);
 }
 
 /** Records the season, hands out honours and finds who wants the player next. */
@@ -557,6 +583,7 @@ export function startNextSeason(save: Save, clubId: string): Save {
       ],
     });
   }
+  tell(draft, summerTurnover(draft, finished, save.clubStates));
   draft.preseason = 0;
   startScene(draft, RETURNING[0] as StoryEvent);
   return draft;
