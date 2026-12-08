@@ -1,7 +1,7 @@
 import { rollCheck, REWARDS, type Roll } from "./dice";
 import { EVENTS, getEvent, type Effect, type EventOption, type StoryEvent } from "./events";
 import { createPerson, say, type Role, sharesLanguage } from "./people";
-import { holderKey } from "./staff";
+import { holderKey, isSeatRole } from "./staff";
 import { attributeModifier, energyModifier, flawModifier } from "./player";
 import { createRng, hashSeed } from "./rng";
 import type { Save } from "./state";
@@ -62,15 +62,24 @@ function meetsRequirements(save: Save, event: StoryEvent): boolean {
   if (need.window && !isTransferWindow(save.week)) return false;
   if (need.tagsAll?.some((tag) => !save.tags.includes(tag))) return false;
   if (need.tagsNone?.some((tag) => save.tags.includes(tag))) return false;
+  if (need.fit && save.injuredUntil >= save.week) return false;
   if (need.positions && !need.positions.includes(save.player.position)) return false;
   return true;
 }
 
+/** How many storylines can be running before no new one starts. */
+const STORYLINES_AT_ONCE = 3;
+
 /** The events that could happen this week. */
 export function eligibleEvents(save: Save): StoryEvent[] {
+  const busy = save.scheduled.length >= STORYLINES_AT_ONCE;
   return EVENTS.filter(
     (event) =>
-      !event.followUp && !save.seenEvents.includes(event.id) && meetsRequirements(save, event),
+      !event.followUp &&
+      !save.seenEvents.includes(event.id) &&
+      !(event.opensStory && busy) &&
+      !(event.once && save.everSeen.includes(event.id)) &&
+      meetsRequirements(save, event),
   );
 }
 
@@ -103,6 +112,31 @@ function reunion(draft: Save): Scene | null {
 }
 
 /**
+ * The next part of a storyline, if one is due. A storyline that no longer makes sense (the
+ * player left the club, or someone it is about has gone) ends quietly. Otherwise, a new
+ * manager or journalist simply takes the old one's place in it.
+ */
+function nextChapterDue(draft: Save): Scene | null {
+  const due = draft.scheduled
+    .filter((entry) => entry.week <= draft.week)
+    .sort((a, b) => a.week - b.week);
+  for (const entry of due) {
+    draft.scheduled = draft.scheduled.filter((other) => other !== entry);
+    const event = getEvent(entry.eventId);
+    if (!event || (entry.clubId && entry.clubId !== draft.clubId)) continue;
+    const cast: Partial<Record<Role, string>> = {};
+    let lost = false;
+    for (const [role, key] of Object.entries(entry.cast) as [Role, string][]) {
+      if (holderKey(draft, role) === key) cast[role] = key;
+      // Family, friends and partners cannot be replaced by someone else.
+      else if (!isSeatRole(role) || event.same?.includes(role)) lost = true;
+    }
+    if (!lost) return { eventId: event.id, cast };
+  }
+  return null;
+}
+
+/**
  * Chooses this week's scene: a goodbye that is due comes first, then a follow-up, then a
  * reunion, and otherwise there is a chance of a random eligible event. Scenes not seen
  * before are favoured. Returns null for a quiet week.
@@ -115,17 +149,12 @@ export function pickScene(draft: Save): Scene | null {
       cast: { [goodbye.role]: goodbye.key },
     };
   }
-  const due = draft.scheduled
-    .filter((entry) => entry.week <= draft.week && getEvent(entry.eventId))
-    .sort((a, b) => a.week - b.week)[0];
-  if (due) {
-    draft.scheduled = draft.scheduled.filter((entry) => entry !== due);
-    return { eventId: due.eventId };
-  }
+  const next = nextChapterDue(draft);
+  if (next) return next;
   const rng = createRng(hashSeed(draft.seed, "scene", draft.season, draft.week));
   const familiar = rng.chance(0.7) ? reunion(draft) : null;
   if (familiar) return familiar;
-  if (!rng.chance(0.7)) return null;
+  if (!rng.chance(0.85)) return null;
   const candidates = eligibleEvents(draft);
   if (candidates.length === 0) return null;
   return {
@@ -195,7 +224,7 @@ export function renderSegments(
   const text = (value: string) => {
     if (value) segments.push({ type: "text", text: value });
   };
-  for (const match of template.matchAll(/\{[a-z:]+\}/g)) {
+  for (const match of template.matchAll(/\{[a-z0-9:]+\}/g)) {
     text(template.slice(last, match.index));
     last = (match.index ?? 0) + match[0].length;
     const [name = "", intent] = match[0].slice(1, -1).split(":");
@@ -393,7 +422,17 @@ export function applyEffects(
         break;
       }
       case "schedule": {
-        draft.scheduled.push({ eventId: effect.eventId, week: draft.week + effect.inWeeks });
+        const next = getEvent(effect.eventId);
+        const roles = next?.roles ?? [];
+        const same = Object.fromEntries(
+          roles.flatMap((role) => (cast[role] ? [[role, cast[role]]] : [])),
+        );
+        draft.scheduled.push({
+          eventId: effect.eventId,
+          week: draft.week + effect.inWeeks,
+          cast: same,
+          ...(next?.atClub ? { clubId: draft.clubId } : {}),
+        });
         break;
       }
       case "depart": {

@@ -152,3 +152,11 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 ## 037. Goodbyes and reunions are templates cast with whoever they concern
 
 **Why:** One text per reason covers captains, team-mates, rivals and managers, and the save only stores an id such as `farewell:choice:friend`. Unknown ids are ignored.
+
+## 038. A storyline is a chain of scenes scheduled by the choices
+
+**Why:** No new machinery or saved state per story: each outcome schedules the next chapter, so branching is just data. The schedule carries over the summer. A chapter says what it needs to still make sense (the same club, the same person); otherwise the story ends quietly. At most three run before another can start.
+
+## 039. No story text says how a match went
+
+**Why:** Matches are decided by the engine after the scene. Outcomes talk about training, people and feelings, so they can never contradict the result.

@@ -172,7 +172,7 @@ Game loop and save system only.
 37. Matches with decisions: key moments where the player's choices and rolls change the score and their own numbers.
 38. The play screen looks like a chat: history above, the current decision at the bottom; information beside it on desktop and behind tabs on phones.
 39. A pre-season build-up before the first match introduces teammates, family and friends and the manager.
-40. A match card is shown first and the player starts it. A slowly pulsing minute counter runs at half a second per minute until a decision, and goals blink for three seconds.
+40. A match card is shown first and the player starts it. A slowly pulsing minute counter runs at a fifth of a second per minute until a decision, and goals blink for three seconds.
 41. More dialogue and depth in the characters and how they get on.
 42. No catchphrase on a person's profile and no "what they want" section; dialogue is plain speech.
 43. The match card itself shows the match data, not a bar above the story.
@@ -197,3 +197,6 @@ Game loop and save system only.
 62. Leaving is part of the story: people say goodbye and explain themselves, can sometimes be talked into staying, and meet the player again later.
 63. Falling out can end a stay: a conflict can make someone ask to leave, or the manager decide to move them on.
 64. Many more story scenes, including ones that depend on form, age and playing abroad.
+65. Real variety: problems, conflicts and good things, enough that the story feels rich.
+66. Big topics do not end in one scene: they last, and branch into other things, good or bad.
+67. Matches run faster.

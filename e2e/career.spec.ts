@@ -53,6 +53,13 @@ function finishedSeason(): Save {
 async function createCareer(page: Page) {
   // A controllable clock, so a 45-second match does not take 45 seconds to test.
   await page.clock.install();
+  // The same career every run: a random one can leave the player injured for weeks.
+  await page.addInitScript(() => {
+    crypto.getRandomValues = <T extends ArrayBufferView | null>(array: T): T => {
+      if (array instanceof Uint32Array) array[0] = 5;
+      return array;
+    };
+  });
   await page.goto("/");
   await page.getByRole("link", { name: "New career" }).click();
   await page.getByLabel("First name").fill("Rui");

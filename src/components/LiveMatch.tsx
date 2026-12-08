@@ -5,7 +5,7 @@ import { matchView, skipTarget, type MatchView } from "@/game/matchplay";
 import type { MatchState, Save } from "@/game/state";
 
 /** One minute of the match takes this long on screen. */
-export const MINUTE_MS = 500;
+export const MINUTE_MS = 200;
 
 export interface Live {
   view: MatchView;

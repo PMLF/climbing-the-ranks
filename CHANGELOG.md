@@ -6,6 +6,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Storylines that run for weeks or seasons and branch on how each step goes: a serious injury, a parent's illness, a friend's café, a new owner, a new position, a split dressing room, a team-mate's betting, a rival's secret, a match-fixing approach, a film crew, becoming a parent, a young supporter and going back to study.
+- 32 new one-off scenes, good news as well as trouble, and some that only happen because of an earlier choice.
 - Goodbyes, reunions and fallings-out: people explain why they are going, some can be talked into staying, and a row in the dressing room can send someone away.
 - A transfer card in the story for people you know: who, a green arrow, and the new badge and club.
 - 24 new story scenes, including ones for a bad run, a good run, life abroad, being the youngster and being the old hand.
@@ -15,38 +17,35 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 - Partners, from meeting someone to marriage.
 - League tables mark title, European and relegation places.
 - Much longer name lists, restyled pop-ups, and the match pause button at the top right of the card.
-
-### Added
-
 - New look modelled on the Roots game: quieter layout, side panels with tabs, bottom tabs on phones.
 - The live match happens inside its card, with an icon pause button, icons for goals, cards and substitutions, and skipping only when you are off the pitch.
 - First and last name; parents and siblings share the surname; names are followed by who the person is.
 - What follows a decision appears step by step.
+- The play screen is now a chat: story history above, the current question at the bottom, information beside it on desktop and in tabs on phones.
+- Pre-season: six chapters introducing family, a friend from home and the people at the club before the first match.
+- Match day card, live clock with pause and skip, blinking goals and a half-time word.
+- Characters have backstories, wants and relationships with each other, answer your choices and get in touch between weeks.
+- Realistic club names, badges and kits for all 80 clubs; the player picks a country first and gets three offers from it.
+- Training with focus, intensity, energy and injury risk, and visible progress towards each attribute point.
+- Interactive matches: key moments where the player's choices and rolls change the score, rating and stats; the result feeds the league, cups and continental competitions.
+- Profiles for people and clubs mentioned in the story, and a more visual design with colour-coded risks, results and meters.
+- First playable version: character creation, club offers or free choice, weekly loop (training, story scene with a Safe, Balanced or Risky choice and a d20 roll, match), a fixed four-country world with unequal leagues, domestic cups and two continental competitions from season 1, player panel, league table, news and diary, saves with export and import, and a season summary. The season ends there; further seasons come later.
+- Project set up as Climbing the Ranks: approved brief, project rules and licence.
+- Updated vulnerable development dependencies; fixed the skip link test on macOS WebKit.
+- Minimal starter core: Next.js and TypeScript, security headers and nonce-based CSP, design tokens, accessibility baseline, unit and browser tests, CI, documentation skeleton.
+- CI workflow (quality, e2e, lighthouse, security), Dependabot, pre-commit hook and pull request template.
+- Browser tests also run on Firefox and WebKit (`PW_CHROMIUM_ONLY=1` limits them to Chromium; `PORT` changes the test server port).
+- CSP no longer upgrades insecure requests on plain-http localhost (fixes WebKit local runs); deployed sites unchanged.
+
+### Changed
+
+- Matches run much faster, and more weeks have something happening.
 
 ### Fixed
 
+- One of the player's parents could appear in a scene as `{parent2}` instead of their name.
 - The match clock and pause button sit under the score, and the card stays in view when a match decision appears on a phone.
 
 ### Removed
 
 - The quote and "what they want" section on people's profiles.
-
-- The play screen is now a chat: story history above, the current question at the bottom, information beside it on desktop and in tabs on phones.
-- Pre-season: six chapters introducing family, a friend from home and the people at the club before the first match.
-- Match day card, live clock (half a second a minute) with pause and skip, blinking goals and a half-time word.
-- Characters have backstories, wants and relationships with each other, answer your choices and get in touch between weeks.
-
-- Realistic club names, badges and kits for all 80 clubs; the player picks a country first and gets three offers from it.
-- Training with focus, intensity, energy and injury risk, and visible progress towards each attribute point.
-- Interactive matches: key moments where the player's choices and rolls change the score, rating and stats; the result feeds the league, cups and continental competitions.
-- Profiles for people and clubs mentioned in the story, and a more visual design with colour-coded risks, results and meters.
-
-- First playable version: character creation, club offers or free choice, weekly loop (training, story scene with a Safe, Balanced or Risky choice and a d20 roll, match), a fixed four-country world with unequal leagues, domestic cups and two continental competitions from season 1, player panel, league table, news and diary, saves with export and import, and a season summary. The season ends there; further seasons come later.
-
-- Project set up as Climbing the Ranks: approved brief, project rules and licence.
-- Updated vulnerable development dependencies; fixed the skip link test on macOS WebKit.
-
-- Minimal starter core: Next.js and TypeScript, security headers and nonce-based CSP, design tokens, accessibility baseline, unit and browser tests, CI, documentation skeleton.
-- CI workflow (quality, e2e, lighthouse, security), Dependabot, pre-commit hook and pull request template.
-- Browser tests also run on Firefox and WebKit (`PW_CHROMIUM_ONLY=1` limits them to Chromium; `PORT` changes the test server port).
-- CSP no longer upgrades insecure requests on plain-http localhost (fixes WebKit local runs); deployed sites unchanged.

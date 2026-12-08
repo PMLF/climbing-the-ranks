@@ -24,7 +24,8 @@ import {
 export const SEAT_ROLES = ["coach", "captain", "rival", "friend", "journalist"] as const;
 export type SeatRole = (typeof SEAT_ROLES)[number];
 
-const isSeatRole = (role: Role): role is SeatRole => (SEAT_ROLES as readonly Role[]).includes(role);
+export const isSeatRole = (role: Role): role is SeatRole =>
+  (SEAT_ROLES as readonly Role[]).includes(role);
 const seatId = (clubId: string, role: SeatRole) => `${clubId}:${role}`;
 
 /** The identity of whoever holds a role now, at the player's club or another. */
@@ -82,6 +83,13 @@ function relationTo(role: Role, stillTogether: boolean): string {
   return stillTogether ? `Your ${word}` : `Your former ${word}`;
 }
 
+/** Tags that are really about the person in a job. A new one starts with a clean slate. */
+const TAGS_ABOUT: Partial<Record<SeatRole, string[]>> = {
+  coach: ["coach-backer", "coach-doubts"],
+  captain: ["captain-grudge"],
+  rival: ["rival-beaten", "rival-respect"],
+};
+
 /** Empties the seats, finds new holders, and moves the people the player knows. */
 function replace(draft: Save, leavers: Leaver[], tag: string): Changes {
   const changes: Changes = { moves: [], personal: [], world: [] };
@@ -118,6 +126,13 @@ function replace(draft: Save, leavers: Leaver[], tag: string): Changes {
     changes.moves.push({ who: person.key, label, to: destination?.id ?? null });
   }
 
+  // Feelings about someone leave the dressing room with them.
+  for (const { leaver } of replaced) {
+    if (leaver.clubId !== draft.clubId) continue;
+    const theirs = TAGS_ABOUT[leaver.role] ?? [];
+    draft.tags = draft.tags.filter((name) => !theirs.includes(name));
+  }
+
   for (const { leaver, old } of replaced) {
     if (leaver.role !== "coach") continue;
     const club = getClub(leaver.clubId).name;
@@ -128,8 +143,6 @@ function replace(draft: Save, leavers: Leaver[], tag: string): Changes {
         : `${arrival} replaces ${old.name} as manager of ${club}.`;
     if (leaver.clubId === draft.clubId) {
       changes.personal.push(line);
-      // A new manager has no opinion of the player yet.
-      draft.tags = draft.tags.filter((t) => t !== "coach-backer" && t !== "coach-doubts");
     } else changes.world.push(line);
   }
   return changes;

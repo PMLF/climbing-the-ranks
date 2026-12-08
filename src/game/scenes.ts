@@ -166,7 +166,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
     "Studs up",
     ["rival"],
     6,
-    { minWeek: 6, maxWeek: 36 },
+    { fit: true, minWeek: 6, maxWeek: 36 },
     [
       { text: "{rival} catches you late in training, and not for the first time." },
       { who: "rival", text: "Get up. Or is that all you have got?" },
@@ -351,7 +351,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
     "Who takes it?",
     ["captain"],
     6,
-    { minWeek: 4, positions: ["ST", "CAM", "LW", "RW", "CM"] },
+    { fit: true, minWeek: 4, positions: ["ST", "CAM", "LW", "RW", "CM"] },
     [
       { text: "The list of penalty takers goes up. Your name is under {captain}'s, in pencil." },
       { who: "captain", text: "Something you want to say?" },
@@ -408,7 +408,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
     "Freeze frame",
     ["coach"],
     8,
-    { minWeek: 5, maxForm: 0 },
+    { fit: true, minWeek: 5, maxForm: 0 },
     [
       { text: "The video stops on you, three yards out of position, for the whole room to enjoy." },
       { who: "coach", text: "Would anyone like to tell me what he is looking at?" },
@@ -465,7 +465,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
     "The bleep test",
     ["coach"],
     6,
-    { minWeek: 2, maxWeek: 8 },
+    { fit: true, minWeek: 2, maxWeek: 8 },
     [
       {
         text: "Pre-season is not over until the running is. {coach} has a stopwatch and a grim look.",

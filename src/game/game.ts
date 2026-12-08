@@ -225,7 +225,7 @@ export function submitChoice(save: Save, optionId: string): Save {
   const goodbye = event.id.startsWith("farewell:");
   const key = (option.role ? cast[option.role] : undefined) ?? cast[event.roles[0] as Role];
   const person = key ? draft.people[key] : undefined;
-  if (person && !goodbye && !outcome.text.includes("“")) {
+  if (person && !goodbye && !event.quiet && !outcome.text.includes("“")) {
     const rng = createRng(hashSeed(draft.seed, "reaction", draft.week, event.id));
     pushFeed(draft, {
       type: "speech",
@@ -579,7 +579,10 @@ export function startNextSeason(save: Save, clubId: string): Save {
   draft.overrides = {};
   draft.offers = [];
   draft.seenEvents = [];
-  draft.scheduled = [];
+  // Storylines carry on over the summer. A first date that never happened does not.
+  draft.scheduled = draft.scheduled
+    .filter((entry) => entry.eventId !== "first-date")
+    .map((entry) => ({ ...entry, week: entry.week - SEASON_WEEKS }));
   draft.injuredUntil = 0;
   draft.recentRatings = [];
   draft.lastResult = null;

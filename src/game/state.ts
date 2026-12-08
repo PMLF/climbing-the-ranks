@@ -279,7 +279,19 @@ export const saveSchema = z.object({
   relationships: z.record(z.string().max(100), z.number().min(-100).max(100)),
   tags: z.array(z.string().max(60)).max(200),
   seenEvents: z.array(z.string().max(120)).max(200),
-  scheduled: z.array(z.object({ eventId: z.string().max(60), week: z.number().int() })).max(50),
+  /** What is still to come. The week counts on past the end of this season. */
+  scheduled: z
+    .array(
+      z.object({
+        eventId: z.string().max(60),
+        week: z.number().int(),
+        /** Who the storyline is about, so that it carries on with the same people. */
+        cast: z.partialRecord(z.enum(ROLES), z.string().max(100)).default({}),
+        /** Set when the storyline belongs to a club. */
+        clubId: z.string().max(60).optional(),
+      }),
+    )
+    .max(50),
   scene: z
     .object({
       eventId: z.string().max(60),

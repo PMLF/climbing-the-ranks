@@ -1,6 +1,7 @@
 import { REASONS, farewellEvent, reunionEvent } from "./farewell";
 import { LIFE_EVENTS } from "./scenes";
 import { ROMANCE } from "./romance";
+import { STORIES } from "./stories";
 import { PRESEASON, RETURNING } from "./preseason";
 import type { Risk, Tier } from "./dice";
 import type { Attribute } from "./player";
@@ -61,6 +62,8 @@ export interface Requirements {
   window?: boolean;
   tagsAll?: string[];
   tagsNone?: string[];
+  /** Only when not injured. */
+  fit?: boolean;
   /** Only these positions. */
   positions?: string[];
 }
@@ -80,6 +83,16 @@ export interface StoryEvent {
   requires?: Requirements;
   /** Follow-up events only happen when a choice scheduled them. */
   followUp?: boolean;
+  /** Happens once in a career. */
+  once?: boolean;
+  /** The start of a storyline: not while several are already running. */
+  opensStory?: boolean;
+  /** A chapter that only makes sense at the club where the story began. */
+  atClub?: boolean;
+  /** Club people who must still be the same for this chapter to make sense. */
+  same?: Role[];
+  /** The outcome says it all: no stock reaction is added after it. */
+  quiet?: boolean;
   /** The scene as a conversation: narration, and things people say. */
   lines: SceneLine[];
   options: EventOption[];
@@ -119,7 +132,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     title: "Staying behind",
     roles: ["coach"],
     weight: 10,
-    requires: { minWeek: 1, maxWeek: 34 },
+    requires: { fit: true, minWeek: 1, maxWeek: 34 },
     lines: [
       {
         text: "Training is over and the pitch is empty. {coach} waves you over and rolls a ball your way.",
@@ -782,7 +795,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     title: "A knock in training",
     roles: ["coach"],
     weight: 8,
-    requires: { minWeek: 3, maxWeek: 36, tagsNone: ["injured-recently"] },
+    requires: { fit: true, minWeek: 3, maxWeek: 36, tagsNone: ["injured-recently"] },
     lines: [
       { text: "A heavy tackle in training leaves your ankle throbbing." },
       { who: "coach", text: "You all right down there? Tell me now, not later." },
@@ -926,7 +939,12 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
 ];
 
 /** Everything that can happen in an ordinary week. */
-export const EVENTS: readonly StoryEvent[] = [...FOOTBALL_EVENTS, ...LIFE_EVENTS, ...ROMANCE];
+export const EVENTS: readonly StoryEvent[] = [
+  ...FOOTBALL_EVENTS,
+  ...LIFE_EVENTS,
+  ...ROMANCE,
+  ...STORIES,
+];
 
 const eventById = new Map(
   [...EVENTS, ...PRESEASON, ...RETURNING].map((event) => [event.id, event]),
