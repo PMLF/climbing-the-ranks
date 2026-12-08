@@ -1,10 +1,10 @@
-import { type Person, type Role, type Trait } from "./people";
+import { type Person, type Role } from "./people";
 import { createRng, hashSeed } from "./rng";
-import { WORLD_SEED } from "./world";
+import { getClub, WORLD_SEED } from "./world";
 
 /**
- * What gives people depth: where they come from, what they want, and how the people at
- * a club get on with each other. All of it is worked out from who they are, so the same
+ * What gives people depth: where they come from and how the people at a club get on
+ * with each other. All of it is worked out from who they are, so the same
  * person always has the same story and nothing extra needs saving.
  */
 
@@ -44,6 +44,16 @@ const BACKSTORIES: Record<Role, string[]> = {
     "Works double shifts and listens to your matches on the radio.",
     "Wanted you to finish school, and still brings it up.",
   ],
+  parent2: [
+    "Pretends not to care about football and knows every result.",
+    "Taught you to tie your boots and still checks them.",
+    "Worked two jobs so you could stay at the academy.",
+  ],
+  sibling: [
+    "Claims to be the real talent in the family.",
+    "Has your old shirt on the wall and denies it.",
+    "Borrowed everything you own the day you left.",
+  ],
   buddy: [
     "Played beside you since you were six and stopped at sixteen.",
     "Works at a garage now and follows your every match.",
@@ -51,23 +61,36 @@ const BACKSTORIES: Record<Role, string[]> = {
   ],
 };
 
-const WANTS: Record<Trait, string> = {
-  ambitious: "To get to a bigger stage, and fast.",
-  loyal: "People who stay when things get hard.",
-  volatile: "To feel that everyone around cares as much.",
-  calm: "A quiet life and a job done properly.",
-  cynical: "Not to be fooled again.",
-  generous: "To see the people close by do well.",
-  vain: "To be noticed.",
-  anxious: "To know that nothing is about to go wrong.",
-};
+/** Who someone is, to go after their name: "captain of AD Lourinhã", "your mum". */
+export function describePerson(person: Person, ownClubId: string): string {
+  const club = person.clubId ? getClub(person.clubId).name : "";
+  const here = person.clubId === ownClubId;
+  const female = person.gender === "f";
+  switch (person.role) {
+    case "coach":
+      return `manager of ${club}`;
+    case "captain":
+      return `captain of ${club}`;
+    case "rival":
+      return here ? "your rival for the shirt" : `a player at ${club}`;
+    case "friend":
+      return here ? "your team-mate" : `a player at ${club}`;
+    case "journalist":
+      return "local journalist";
+    case "agent":
+      return "your agent";
+    case "parent":
+    case "parent2":
+      return female ? "your mum" : "your dad";
+    case "sibling":
+      return female ? "your sister" : "your brother";
+    case "buddy":
+      return "your friend from home";
+  }
+}
 
 export function backstoryOf(person: Person): string {
   return createRng(hashSeed(person.key, person.name, "story")).pick(BACKSTORIES[person.role]);
-}
-
-export function wantsOf(person: Person): string {
-  return WANTS[person.traitMain];
 }
 
 export type Bond = "close" | "tension" | "respect";

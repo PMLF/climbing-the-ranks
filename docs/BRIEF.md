@@ -174,3 +174,12 @@ Game loop and save system only.
 39. A pre-season build-up before the first match introduces teammates, family and friends and the manager.
 40. A match card is shown first and the player starts it. A slowly pulsing minute counter runs at half a second per minute until a decision, and goals blink for three seconds.
 41. More dialogue and depth in the characters and how they get on.
+42. No catchphrase on a person's profile and no "what they want" section; dialogue is plain speech.
+43. The match card itself shows the match data, not a bar above the story.
+44. No skipping while the player is on the pitch. A substitute can skip to coming on; anyone not playing, or taken off, can skip to full time.
+45. A calmer design with more space and clearer hierarchy, following the look of the owner's Roots game.
+46. The pause button is on the match card, as an icon only.
+47. Goals, substitutions and yellow and red cards have icons.
+48. The player gives a first and a last name; parents and siblings share the last name. When marriage exists in the game, a wife or husband takes the player's last name after their own.
+49. A short description follows a person's name, such as "João Silva, captain of AD Lourinhã".
+50. What follows a decision appears one entry at a time, with a short delay and a smooth animation.

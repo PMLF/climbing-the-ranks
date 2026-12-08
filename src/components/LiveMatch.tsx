@@ -1,31 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { matchView, type MatchView } from "@/game/matchplay";
+import { matchView, skipTarget, type MatchView } from "@/game/matchplay";
 import type { MatchState, Save } from "@/game/state";
-import { getClub } from "@/game/world";
-import { Badge } from "./ClubVisuals";
-import { PersonLink } from "./Profiles";
-import game from "./game.module.css";
-import styles from "./ui.module.css";
 
 /** One minute of the match takes this long on screen. */
 export const MINUTE_MS = 500;
-
-type Line = MatchState["log"][number];
 
 export interface Live {
   view: MatchView;
   minute: number;
   /** What has happened up to the current minute. */
-  lines: Line[];
+  lines: MatchState["log"];
   score: { home: number; away: number };
   paused: boolean;
   running: boolean;
   atDecision: boolean;
   atFullTime: boolean;
   togglePause: () => void;
-  skip: () => void;
+  /** Jumps ahead, or null while the player is on the pitch. */
+  skip: { to: number; run: () => void } | null;
 }
 
 /** The minute the screen starts from: the last decision made, or kick-off. */
@@ -65,6 +59,8 @@ export function useLiveMatch(save: Save | null | undefined): Live | null {
   const theirs = lines.filter((line) => line.tone === "concede").length;
   const score =
     match.playerSide === "home" ? { home: own, away: theirs } : { home: theirs, away: own };
+  const allowed = kickedOff && minute < target ? skipTarget(match, minute) : null;
+  const to = allowed === null ? null : Math.min(allowed, target);
   return {
     view,
     minute,
@@ -75,91 +71,6 @@ export function useLiveMatch(save: Save | null | undefined): Live | null {
     atDecision: kickedOff && Boolean(view.moment) && minute >= target,
     atFullTime: kickedOff && !view.moment && minute >= 90,
     togglePause: () => setPaused((value) => !value),
-    skip: () => setClock({ fixture, minute: target }),
+    skip: to === null ? null : { to, run: () => setClock({ fixture, minute: to }) },
   };
-}
-
-/** The scoreboard that stays above the story while the match is on. */
-export function MatchBar({ live }: { live: Live }) {
-  const { state } = live.view;
-  const home = getClub(state.homeId);
-  const away = getClub(state.awayId);
-  const goals = live.lines.filter((line) => line.tone === "goal" || line.tone === "concede");
-  const last = goals[goals.length - 1];
-  return (
-    <div className={game.matchBar}>
-      <div className={game.matchBarInner}>
-        <span className={game.team}>
-          <Badge club={home} size={36} />
-          {home.name}
-        </span>
-        <span className={game.liveScore}>
-          <span aria-label={`Score ${live.score.home} to ${live.score.away}`}>
-            {live.score.home}–{live.score.away}
-          </span>
-          <span className={`${game.clock} ${live.running ? game.running : ""}`}>
-            {live.atFullTime ? "Full time" : `${live.minute}′`}
-            {live.paused ? " (paused)" : ""}
-          </span>
-        </span>
-        <span className={`${game.team} ${game.teamAway}`}>
-          <Badge club={away} size={36} />
-          {away.name}
-        </span>
-      </div>
-      {last ? (
-        // A new key restarts the three-second blink for every goal.
-        <div
-          key={goals.length}
-          className={`${game.goalBanner} ${last.tone === "concede" ? game.against : ""}`}
-        >
-          GOAL{last.tone === "concede" ? " against" : "!"} {last.minute}′
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-const TONE_CLASS = {
-  goal: "tone_goal_line",
-  concede: "tone_concede_line",
-  good: "tone_good_line",
-  bad: "tone_bad_line",
-  neutral: "",
-} as const;
-
-const TONE_WORD = {
-  goal: "Goal",
-  concede: "Goal against",
-  good: "Good",
-  bad: "Poor",
-  neutral: "",
-} as const;
-
-/** The commentary lines, added to the story as the minutes pass. */
-export function LiveLines({ live }: { live: Live }) {
-  return (
-    <>
-      {live.lines.map((line, index) => (
-        <li
-          key={`live-${index}`}
-          className={`${game.wide} ${styles.line} ${TONE_CLASS[line.tone] ? styles[TONE_CLASS[line.tone]] : ""}`}
-        >
-          <span className={styles.minute}>{line.minute}′</span>
-          <span>
-            {TONE_WORD[line.tone] ? <strong>{TONE_WORD[line.tone]}: </strong> : null}
-            {line.speaker ? (
-              <>
-                <PersonLink personKey={line.speaker} />{" "}
-              </>
-            ) : null}
-            {line.text}
-            {line.detail ? (
-              <span className={`${styles.muted} ${styles.small}`}> ({line.detail})</span>
-            ) : null}
-          </span>
-        </li>
-      ))}
-    </>
-  );
 }

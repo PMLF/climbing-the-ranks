@@ -1,120 +1,97 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
-import { RISK_LABELS } from "@/game/dice";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { FeedItem, Save } from "@/game/state";
-import { RollCard } from "./Dice";
-import { MatchSummary } from "./MatchCards";
-import { Avatar, PersonLink, Segments } from "./Profiles";
+import { RollLine } from "./Dice";
+import { MatchSummary } from "./MatchCard";
+import { Avatar, PersonName, Segments } from "./Profiles";
 import game from "./game.module.css";
 import styles from "./ui.module.css";
 
 function Item({ save, item }: { save: Save; item: FeedItem }) {
   switch (item.type) {
     case "divider":
-      return <li className={game.divider}>{item.text}</li>;
+      return <div className={game.divider}>{item.text}</div>;
     case "title":
-      return (
-        <li className={game.centred}>
-          <h3 className={game.sceneTitle}>{item.text}</h3>
-        </li>
-      );
+      return <h2 className={game.sceneTitle}>{item.text}</h2>;
     case "narration":
       return (
-        <li className={game.narration}>
+        <div className={game.narration}>
           <Segments segments={item.segments} />
-        </li>
+        </div>
       );
     case "speech": {
       const person = save.people[item.who];
       if (!person) return null;
       return (
-        <li className={game.speech}>
+        <div className={game.speech}>
           <Avatar name={person.name} />
-          <div className={game.bubble}>
+          <div>
             <span className={game.who}>
-              <PersonLink personKey={person.key} />
+              <PersonName personKey={person.key} />
             </span>
-            <p>{item.text}</p>
+            <p className={game.bubble}>{item.text}</p>
           </div>
-        </li>
+        </div>
       );
     }
     case "reply":
       return (
-        <li className={game.reply}>
+        <div className={game.reply}>
           <span className={styles.visuallyHidden}>You: </span>
-          <p>{item.text}</p>
-          <span className={game.replyRisk}>{RISK_LABELS[item.risk]}</span>
-        </li>
+          {item.text}
+        </div>
       );
     case "roll":
-      return (
-        <li className={game.centred}>
-          <RollCard roll={item.roll} />
-        </li>
-      );
+      return <RollLine roll={item.roll} />;
     case "effects":
-      return (
-        <li className={game.centred}>
-          <ul className={styles.gains}>
-            {item.items.map((effect, index) => (
-              <li key={index} className={styles.chip}>
-                {effect}
-              </li>
-            ))}
-          </ul>
-        </li>
-      );
+      return <div className={game.effects}>{item.items.join(" · ")}</div>;
     case "training":
       return (
-        <li className={game.wide}>
-          <div className={styles.card}>
-            <p className={styles.eyebrow}>Training session</p>
-            <strong>{item.note}</strong>
-            {item.gains.length > 0 ? (
-              <ul className={styles.gains}>
-                {item.gains.map((gain) => (
-                  <li key={gain} className={styles.gain}>
-                    ▲ {gain}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className={`${styles.muted} ${styles.small}`}>
-                No new point yet, but the work adds up.
-              </p>
-            )}
-          </div>
-        </li>
+        <div className={game.training}>
+          <span className={styles.muted}>Training</span>
+          <strong>{item.note}</strong>
+          {item.gains.map((gain) => (
+            <span key={gain} className={game.gain}>
+              ▲ {gain}
+            </span>
+          ))}
+        </div>
       );
     case "match":
-      return (
-        <li className={game.wide}>
-          <MatchSummary save={save} match={item.report} />
-        </li>
-      );
+      return <MatchSummary match={item.report} />;
   }
 }
 
-/** The story so far, newest at the bottom. Older entries are above. */
+/**
+ * The story so far, newest at the bottom. New entries slide in one after another; a tap
+ * (or Enter) shows the rest at once.
+ */
 export function Feed({
   save,
+  hidden,
+  onRevealAll,
   live,
-  liveCount,
+  liveKey,
 }: {
   save: Save;
+  /** How many of the newest entries have not appeared yet. */
+  hidden: number;
+  onRevealAll: () => void;
   live?: ReactNode;
-  liveCount: number;
+  liveKey: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const total = save.feed.length + liveCount;
+  // Entries that were already there when the screen opened do not animate.
+  const [opened] = useState(save.feedTotal);
+  const first = save.feedTotal - save.feed.length;
+  const visible = save.feed.slice(0, Math.max(0, save.feed.length - hidden));
 
   // Like any chat, stay with the newest part: it is what the player is being asked about.
   useEffect(() => {
     const element = box.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [total, save.phase]);
+  }, [visible.length, save.phase, liveKey]);
 
   return (
     // The story scrolls, so it can be focused and scrolled with the keyboard.
@@ -125,12 +102,18 @@ export function Feed({
       aria-label="Your story"
       aria-live="polite"
       tabIndex={0}
+      onClick={hidden > 0 ? onRevealAll : undefined}
+      onKeyDown={(event) => {
+        if (hidden > 0 && event.key === "Enter") onRevealAll();
+      }}
     >
       <ol className={game.items}>
-        {save.feed.map((item, index) => (
-          <Item key={index} save={save} item={item} />
+        {visible.map((item, index) => (
+          <li key={first + index} className={first + index >= opened ? game.arrive : undefined}>
+            <Item save={save} item={item} />
+          </li>
         ))}
-        {live}
+        {live ? <li className={game.arrive}>{live}</li> : null}
       </ol>
     </div>
   );

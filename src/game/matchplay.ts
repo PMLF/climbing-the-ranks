@@ -11,6 +11,7 @@ import {
 } from "./moments";
 import { MATCH_ENERGY, attributeModifier, flawModifier } from "./player";
 import { personKey, say } from "./people";
+import { describePerson } from "./characters";
 import { createRng, hashSeed } from "./rng";
 import type { MatchReport, MatchState, Save } from "./state";
 import { competitionName, roundName } from "./seasonData";
@@ -98,17 +99,36 @@ export function prepareMatch(
   if (selection.involvement === "substitute") {
     timeline.push({ minute: selection.enterMinute, kind: "enter" });
   }
+  // A tired starter is more likely to be taken off. Goalkeepers stay on.
+  let exitMinute: number | null = null;
+  if (selection.involvement === "started" && group !== "GK") {
+    if (rng.chance(draft.player.energy < 60 ? 0.45 : 0.15)) {
+      exitMinute = rng.int(62, 82);
+      timeline.push({ minute: exitMinute, kind: "exit" });
+    }
+  }
   if (playing) {
     const pool = rng.shuffle(momentsFor(group));
-    momentMinutes(rng, selection, group).forEach((minute, index) => {
+    const minutes = momentMinutes(rng, selection, group).filter(
+      (minute) => exitMinute === null || minute < exitMinute,
+    );
+    minutes.forEach((minute, index) => {
       const moment = pool[index % pool.length];
       if (moment) timeline.push({ minute, kind: "moment", momentId: moment.id });
     });
   }
-  const order = { talk: 0, enter: 1, goal: 2, moment: 3 } as const;
+  // Yellow and red cards for both sides.
+  for (const side of ["home", "away"] as const) {
+    for (let i = Math.min(3, rng.poisson(1.1)); i > 0; i--) {
+      timeline.push({ minute: rng.int(8, 90), kind: "card", side, card: "yellow" });
+    }
+    if (rng.chance(0.05))
+      timeline.push({ minute: rng.int(30, 90), kind: "card", side, card: "red" });
+  }
+  const order = { talk: 0, enter: 1, goal: 2, card: 3, exit: 4, moment: 5 } as const;
   timeline.sort((a, b) => a.minute - b.minute || order[a.kind] - order[b.kind]);
 
-  ensurePeople(draft, ["coach", "captain"]);
+  ensurePeople(draft, ["coach", "captain", "rival"]);
   draft.match = {
     fixtureId: fixture.id,
     competition: competitionName(season, fixture),
@@ -119,6 +139,7 @@ export function prepareMatch(
     involvement: selection.involvement,
     kickedOff: false,
     enterMinute: selection.enterMinute,
+    exitMinute,
     knockout:
       fixture.competition.startsWith("cup-") || fixture.competition.startsWith("continental-"),
     base: { home: base.home, away: base.away },
@@ -129,6 +150,7 @@ export function prepareMatch(
     goals: 0,
     assists: 0,
     ratingDelta: 0,
+    booked: false,
     log: [],
   };
   draft.phase = "match";
@@ -161,12 +183,30 @@ function advanceMatch(draft: Save): void {
       match.log.push({
         minute: entry.minute,
         text: `${getClub(clubId).name} score.`,
+        icon: "goal",
         tone: entry.side === match.playerSide ? "goal" : "concede",
+      });
+    } else if (entry.kind === "card") {
+      const clubId = entry.side === "home" ? match.homeId : match.awayId;
+      const colour = entry.card === "red" ? "Red" : "Yellow";
+      match.log.push({
+        minute: entry.minute,
+        text: `${colour} card, ${getClub(clubId).name}.`,
+        icon: entry.card ?? "yellow",
+        tone: "neutral",
       });
     } else if (entry.kind === "enter") {
       match.log.push({
         minute: entry.minute,
-        text: "You come on from the bench.",
+        text: `You come on for ${rivalName(draft).replace(/,$/, "")}.`,
+        icon: "sub-on",
+        tone: "neutral",
+      });
+    } else if (entry.kind === "exit") {
+      match.log.push({
+        minute: entry.minute,
+        text: `You are substituted. ${rivalName(draft)} comes on.`,
+        icon: "sub-off",
         tone: "neutral",
       });
     } else {
@@ -174,6 +214,35 @@ function advanceMatch(draft: Save): void {
     }
     match.cursor += 1;
   }
+}
+
+/** The player who shares the player's position, as named in substitutions. */
+function rivalName(save: Save): string {
+  const rival = save.people[personKey("rival", save.clubId)];
+  return rival ? `${rival.name}, ${describePerson(rival, save.clubId)},` : "a team-mate";
+}
+
+/** A reckless challenge that goes badly costs a card; a red card ends the player's match. */
+function booking(draft: Save, minute: number, risk: MomentOption["risk"]): void {
+  const match = draft.match;
+  if (!match) return;
+  const straightRed = risk === "risky";
+  const sentOff = straightRed || match.booked;
+  const reason = straightRed ? "" : " for a second booking";
+  match.log.push({
+    minute,
+    text: sentOff ? `You are sent off${reason}.` : "You are booked.",
+    icon: sentOff ? "red" : "yellow",
+    tone: "bad",
+  });
+  match.booked = true;
+  match.ratingDelta -= sentOff ? 1.5 : 0.3;
+  if (!sentOff) return;
+  match.exitMinute = minute;
+  // Nothing else is asked of someone who has left the pitch.
+  match.timeline = match.timeline.filter(
+    (entry, index) => index < match.cursor || (entry.kind !== "moment" && entry.kind !== "exit"),
+  );
 }
 
 /** Someone speaks at half-time, depending on the score. */
@@ -293,11 +362,32 @@ export function playMoment(draft: Save, optionId: string): boolean {
     minute: entry.minute,
     text,
     detail: `d20 ${roll.die} ${sign} ${Math.abs(roll.modifier)} = ${roll.total} against ${roll.difficulty} · ${RESULT_NOTES[outcome.result]}`,
+    icon: ["goal", "assist", "concede"].includes(outcome.result) ? "goal" : undefined,
     tone: RESULT_TONE[outcome.result],
   });
   match.cursor += 1;
+  if (roll.tier === "disaster" && option.attribute === "strength") {
+    booking(draft, entry.minute, option.risk);
+  }
   advanceMatch(draft);
   return true;
+}
+
+/** Whether the player is on the pitch at a given minute. */
+export function isOnPitch(match: MatchState, minute: number): boolean {
+  const stillOn = match.exitMinute === null || minute < match.exitMinute;
+  if (match.involvement === "started") return stillOn;
+  return match.involvement === "substitute" && minute >= match.enterMinute && stillOn;
+}
+
+/**
+ * How far the player may skip ahead from a minute: never while on the pitch; a substitute
+ * still on the bench skips to coming on; anyone else not playing skips to the end.
+ */
+export function skipTarget(match: MatchState, minute: number): number | null {
+  if (isOnPitch(match, minute) || minute >= 90) return null;
+  if (match.involvement === "substitute" && minute < match.enterMinute) return match.enterMinute;
+  return 90;
 }
 
 /** True once there is nothing left to decide or to happen. */
@@ -332,7 +422,7 @@ export function finishMatch(draft: Save): MatchReport | null {
 
   if (played) {
     draft.overrides[match.fixtureId] = result;
-    minutes = match.involvement === "started" ? 90 : 90 - match.enterMinute;
+    minutes = (match.exitMinute ?? 90) - (match.involvement === "started" ? 0 : match.enterMinute);
     const energy = draft.player.energy;
     const raw =
       6 +
@@ -378,10 +468,7 @@ export function finishMatch(draft: Save): MatchReport | null {
     rating,
     goals: match.goals,
     assists: match.assists,
-    highlights: match.log.slice(-20).map((entry) => {
-      const speaker = entry.speaker ? `${draft.people[entry.speaker]?.name ?? ""} ` : "";
-      return `${entry.minute}' ${speaker}${entry.text}`;
-    }),
+    events: match.log.map((line) => ({ ...line })),
   };
   draft.match = null;
   return report;

@@ -63,6 +63,7 @@ export function newGame(choices: CreationChoices, clubId: string, seed: number):
     phase: "scene",
     preseason: 0,
     feed: [],
+    feedTotal: 0,
     clubId: club.id,
     clubs: [{ clubId: club.id, fromWeek: 1 }],
     player: createPlayer(choices, seed),
@@ -113,6 +114,7 @@ export function newGame(choices: CreationChoices, clubId: string, seed: number):
 
 function pushFeed(draft: Save, ...items: FeedItem[]): void {
   draft.feed.push(...items);
+  draft.feedTotal += items.length;
   if (draft.feed.length > FEED_LIMIT) draft.feed.splice(0, draft.feed.length - FEED_LIMIT);
 }
 

@@ -2,30 +2,75 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { SEASON_WEEKS } from "@/game/calendar";
 import { weekPreview } from "@/game/game";
 import { getClub } from "@/game/world";
 import { Badge } from "./ClubVisuals";
 import { Composer } from "./Composer";
 import { Feed } from "./Feed";
-import { LiveLines, MatchBar, useLiveMatch } from "./LiveMatch";
+import { Icon } from "./Icons";
+import { useLiveMatch } from "./LiveMatch";
+import { LiveMatchCard } from "./MatchCard";
 import { ProfileProvider } from "./Profiles";
-import { ClubBoard, PeopleList, PlayerCard } from "./Sidebar";
+import { CupRuns, LeagueTable, News, PeopleList, PlayerCard } from "./Sidebar";
+import { useReveal } from "./useReveal";
 import { useSave } from "./useSave";
 import game from "./game.module.css";
 import styles from "./ui.module.css";
 
 const TABS = [
-  { id: "story", label: "Story" },
-  { id: "me", label: "Me" },
-  { id: "people", label: "People" },
-  { id: "club", label: "Club" },
+  { id: "story", label: "Story", icon: "story" },
+  { id: "you", label: "You", icon: "you" },
+  { id: "people", label: "People", icon: "people" },
+  { id: "club", label: "Club", icon: "club" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
+
+const LEFT = [
+  { id: "you", label: "You" },
+  { id: "people", label: "People" },
+] as const;
+const RIGHT = [
+  { id: "table", label: "Table" },
+  { id: "cups", label: "Cups" },
+  { id: "news", label: "News" },
+] as const;
+
+function RailTabs<T extends string>({
+  items,
+  value,
+  onChange,
+  label,
+}: {
+  items: readonly { id: T; label: string }[];
+  value: T;
+  onChange: (id: T) => void;
+  label: string;
+}) {
+  return (
+    <nav className={game.railTabs} aria-label={label}>
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className={game.railTab}
+          aria-pressed={value === item.id}
+          onClick={() => onChange(item.id)}
+        >
+          {item.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
 
 export function Play() {
   const { save, update, storageFailed } = useSave();
   const [tab, setTab] = useState<Tab>("story");
+  const [left, setLeft] = useState<(typeof LEFT)[number]["id"]>("you");
+  const [right, setRight] = useState<(typeof RIGHT)[number]["id"]>("table");
   const live = useLiveMatch(save);
+  const { hidden, revealing, revealAll } = useReveal(save);
 
   if (save === undefined)
     return (
@@ -47,21 +92,23 @@ export function Play() {
 
   const club = getClub(save.clubId);
   const preview = weekPreview(save);
-  const shown = (visible: boolean) => (visible ? "" : game.hidden);
+
+  function choose(next: Tab) {
+    setTab(next);
+    if (next === "you" || next === "people") setLeft(next);
+  }
 
   return (
     <ProfileProvider save={save}>
-      <main id="main" className={game.game} style={{ ["--club" as string]: club.colors.primary }}>
-        <header className={game.header}>
-          <Badge club={club} size={40} />
-          <div className={game.headerText}>
-            <h1 className={game.headerName} style={{ margin: 0, fontSize: "var(--text-base)" }}>
-              {club.name}
-            </h1>
-            <span className={game.headerMeta}>
+      <main id="main" className={game.game}>
+        <header className={game.top}>
+          <Badge club={club} size={36} />
+          <div className={game.topText}>
+            <h1 className={game.club}>{club.name}</h1>
+            <span className={game.date}>
               {save.preseason !== null
                 ? "Pre-season"
-                : `Week ${Math.min(save.week, 40)} · ${preview.date}`}
+                : `Week ${Math.min(save.week, SEASON_WEEKS)} of ${SEASON_WEEKS} · ${preview.date}`}
               {save.preseason === null && preview.transferWindow ? " · Transfer window" : ""}
             </span>
           </div>
@@ -70,6 +117,55 @@ export function Play() {
           </Link>
         </header>
 
+        <aside
+          className={`${game.rail} ${game.left} ${tab === "you" || tab === "people" ? "" : game.hidden}`}
+        >
+          <div className={game.brand}>
+            <span className={game.brandMark}>
+              <Icon name="mark" />
+            </span>
+            Climbing the Ranks
+          </div>
+          <RailTabs items={LEFT} value={left} onChange={setLeft} label="About you" />
+          <div className={game.railBody} role="group" aria-label="Details about you" tabIndex={0}>
+            {left === "you" ? <PlayerCard save={save} /> : <PeopleList save={save} />}
+          </div>
+        </aside>
+
+        <div className={`${game.centre} ${tab === "story" ? "" : game.hidden}`}>
+          {storageFailed ? (
+            <p className={styles.error} role="alert">
+              Your browser could not save this game. Progress will be lost if you close the page.
+            </p>
+          ) : null}
+          <Feed
+            save={save}
+            hidden={hidden}
+            onRevealAll={revealAll}
+            live={
+              live && !revealing ? (
+                <LiveMatchCard save={save} live={live} update={update} />
+              ) : undefined
+            }
+            liveKey={live ? `${live.view.state.fixtureId}-${live.lines.length}-${revealing}` : ""}
+          />
+          <Composer save={save} update={update} live={live} ready={!revealing} />
+        </div>
+
+        <aside className={`${game.rail} ${game.right} ${tab === "club" ? "" : game.hidden}`}>
+          <RailTabs items={RIGHT} value={right} onChange={setRight} label="Your club's world" />
+          <div
+            className={game.railBody}
+            role="group"
+            aria-label="Details about your club"
+            tabIndex={0}
+          >
+            {right === "table" ? <LeagueTable save={save} /> : null}
+            {right === "cups" ? <CupRuns save={save} /> : null}
+            {right === "news" ? <News save={save} /> : null}
+          </div>
+        </aside>
+
         <nav className={game.tabs} aria-label="Sections">
           {TABS.map((entry) => (
             <button
@@ -77,39 +173,13 @@ export function Play() {
               type="button"
               className={game.tab}
               aria-pressed={tab === entry.id}
-              onClick={() => setTab(entry.id)}
+              onClick={() => choose(entry.id)}
             >
+              <Icon name={entry.icon} size={20} />
               {entry.label}
             </button>
           ))}
         </nav>
-
-        {storageFailed ? (
-          <p className={styles.error} role="alert">
-            Your browser could not save this game. Progress will be lost if you close the page.
-          </p>
-        ) : null}
-
-        <div className={game.columns}>
-          <div className={`${game.side} ${game.left} ${shown(tab === "me" || tab === "people")}`}>
-            <div className={tab === "people" ? game.hidden : ""}>
-              <PlayerCard save={save} />
-            </div>
-            <PeopleList save={save} />
-          </div>
-          <div className={`${game.centre} ${shown(tab === "story")}`}>
-            {live && live.view.state.kickedOff ? <MatchBar live={live} /> : null}
-            <Feed
-              save={save}
-              live={live && live.view.state.kickedOff ? <LiveLines live={live} /> : undefined}
-              liveCount={live?.lines.length ?? 0}
-            />
-            <Composer save={save} update={update} live={live} />
-          </div>
-          <div className={`${game.side} ${game.right} ${shown(tab === "club")}`}>
-            <ClubBoard save={save} />
-          </div>
-        </div>
       </main>
     </ProfileProvider>
   );

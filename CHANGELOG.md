@@ -6,6 +6,15 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- New look modelled on the Roots game: quieter layout, side panels with tabs, bottom tabs on phones.
+- The live match happens inside its card, with an icon pause button, icons for goals, cards and substitutions, and skipping only when you are off the pitch.
+- First and last name; parents and siblings share the surname; names are followed by who the person is.
+- What follows a decision appears step by step.
+
+### Removed
+
+- The quote and "what they want" section on people's profiles.
+
 - The play screen is now a chat: story history above, the current question at the bottom, information beside it on desktop and in tabs on phones.
 - Pre-season: six chapters introducing family, a friend from home and the people at the club before the first match.
 - Match day card, live clock (half a second a minute) with pause and skip, blinking goals and a half-time word.

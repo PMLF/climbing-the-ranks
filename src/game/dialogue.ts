@@ -1,4 +1,4 @@
-import { bondBetween } from "./characters";
+import { bondBetween, describePerson } from "./characters";
 import type { Tier } from "./dice";
 import { say, type Person, type Role } from "./people";
 import type { Rng } from "./rng";
@@ -130,6 +130,23 @@ const CHATTER: Record<Role, Partial<Record<Mood, string[]>>> = {
     tired: ["You sound exhausted. Are you sleeping?"],
     quiet: ["The house is very quiet without your boots in the hall."],
   },
+  parent2: {
+    won: ["I did not cry. I had something in my eye."],
+    lost: ["There is always next week. Eat something."],
+    scored: ["I told the whole street. Some of them even asked."],
+    benched: ["Want me to speak to the manager? I am joking. Mostly."],
+    quiet: ["Your mail is piling up here.", "Do you need money? Do not be proud."],
+  },
+  sibling: {
+    won: ["Fine, that was decent. Do not get used to me saying it."],
+    lost: ["I could have done better in my socks."],
+    scored: ["I am charging my friends for your autograph."],
+    injured: ["Does this mean you are coming home? I have your room now."],
+    quiet: [
+      "I broke your old trophy. Hypothetically.",
+      "Can you get me two tickets? Make it three.",
+    ],
+  },
   buddy: {
     won: ["Whole pub cheered. All three of us."],
     lost: ["Rubbish ref. I did not see it, but rubbish ref."],
@@ -192,7 +209,7 @@ export function chatter(people: Person[], moods: Mood[], tags: string[], rng: Rn
     if (rivalry && rng.chance(0.12)) {
       return {
         person,
-        text: `Between you and me, ${rivalry.name} and I are not really talking. Stay out of it if you can.`,
+        text: `Between you and me, ${rivalry.name}, ${describePerson(rivalry, person.clubId ?? "")}, and I are not really talking. Stay out of it if you can.`,
       };
     }
     for (const mood of [...moods, "quiet" as const]) {

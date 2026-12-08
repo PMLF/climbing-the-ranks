@@ -2,11 +2,11 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { clubCompetitions, clubStanding, peopleAtClub } from "@/game/game";
-import { ROLE_LABELS, TRAIT_FLAWS, TRAIT_STRENGTHS, say, type Role } from "@/game/people";
-import { createRng, hashSeed } from "@/game/rng";
+import { ROLE_LABELS, TRAIT_FLAWS, TRAIT_STRENGTHS, type Role } from "@/game/people";
+import { hashSeed } from "@/game/rng";
 import type { PersonRecord, Save } from "@/game/state";
 import type { Segment } from "@/game/story";
-import { backstoryOf, bondBetween, bondSentence, wantsOf } from "@/game/characters";
+import { backstoryOf, bondBetween, bondSentence, describePerson } from "@/game/characters";
 import { CLUBS, clubsInDivision, getClub, getCountry } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { Meter } from "./Meter";
@@ -18,6 +18,7 @@ const ProfileContext = createContext<{
   openPerson: (key: string) => void;
   openClub: (id: string) => void;
   nameOf: (key: string) => string;
+  describe: (key: string) => string;
 } | null>(null);
 
 function useProfiles() {
@@ -59,7 +60,6 @@ export function Avatar({ name, large = false }: { name: string; large?: boolean 
 function PersonProfile({ save, person }: { save: Save; person: PersonRecord }) {
   const { openClub } = useProfiles();
   const feeling = save.relationships[person.key] ?? 0;
-  const line = say(person, "comfort", createRng(hashSeed(person.key, "profile")));
   const club = person.clubId ? getClub(person.clubId) : null;
   const bonds = Object.values(save.people).flatMap((other) => {
     const bond = bondBetween(person, other);
@@ -71,9 +71,10 @@ function PersonProfile({ save, person }: { save: Save; person: PersonRecord }) {
         <Avatar name={person.name} large />
         <div>
           <h3>{person.name}</h3>
-          <p className={styles.muted}>{ROLE_LABELS[person.role as Role]}</p>
+          <p className={styles.muted}>{describePerson(person, save.clubId)}</p>
         </div>
       </div>
+      <p>{backstoryOf(person)}</p>
       <dl className={styles.facts}>
         <dt>Age</dt>
         <dd>{person.age}</dd>
@@ -89,20 +90,18 @@ function PersonProfile({ save, person }: { save: Save; person: PersonRecord }) {
             </dd>
           </>
         ) : null}
-        <dt>Personality</dt>
+        <dt>Character</dt>
         <dd>
-          {TRAIT_STRENGTHS[person.traitMain]} but {TRAIT_FLAWS[person.traitMain].toLowerCase()}
-        </dd>
-        <dt>Also</dt>
-        <dd>
-          {TRAIT_STRENGTHS[person.traitSecond]}, {TRAIT_FLAWS[person.traitSecond].toLowerCase()}
+          {TRAIT_STRENGTHS[person.traitMain]}, {TRAIT_FLAWS[person.traitSecond].toLowerCase()}
         </dd>
       </dl>
-      <p>{backstoryOf(person)}</p>
-      <p>
-        <strong>What they want:</strong> {wantsOf(person)}
-      </p>
-      <p className={styles.quote}>“{line}”</p>
+      <Meter
+        label="Towards you"
+        value={feeling + 100}
+        max={200}
+        tone={feeling >= 15 ? "good" : feeling <= -15 ? "bad" : "info"}
+        text={feelingWord(feeling)}
+      />
       {bonds.length > 0 ? (
         <ul className={styles.list}>
           {bonds.map((sentence) => (
@@ -110,13 +109,6 @@ function PersonProfile({ save, person }: { save: Save; person: PersonRecord }) {
           ))}
         </ul>
       ) : null}
-      <Meter
-        label={`How ${person.name.split(" ")[0]} feels about you`}
-        value={feeling + 100}
-        max={200}
-        tone={feeling >= 15 ? "good" : feeling <= -15 ? "bad" : "info"}
-        text={feelingWord(feeling)}
-      />
     </>
   );
 }
@@ -161,15 +153,14 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
           </>
         ) : null}
       </dl>
-      <p />
       <Meter
-        label={`Club level (${strengthRank}${strengthRank === 1 ? "st" : strengthRank === 2 ? "nd" : strengthRank === 3 ? "rd" : "th"} strongest in the league)`}
+        label={`Level, ${strengthRank} of ${rivals.length} in the league`}
         value={club.rating}
         max={best}
         tone="info"
         text={`${club.rating}`}
       />
-      <h4>People you know here</h4>
+      <h3 className={styles.sectionTitle}>People you know here</h3>
       {known.length === 0 ? (
         <p className={styles.muted}>You have not met anyone here yet.</p>
       ) : (
@@ -219,6 +210,10 @@ export function ProfileProvider({ save, children }: { save: Save; children: Reac
         openPerson: (key) => setTarget({ kind: "person", key }),
         openClub: (id) => setTarget({ kind: "club", id }),
         nameOf: (key) => save.people[key]?.name ?? "Someone",
+        describe: (key) => {
+          const found = save.people[key];
+          return found ? describePerson(found, save.clubId) : "";
+        },
       }}
     >
       {children}
@@ -229,7 +224,6 @@ export function ProfileProvider({ save, children }: { save: Save; children: Reac
         onClose={() => setTarget(null)}
       >
         <div className={styles.dialogHead}>
-          <h2>Profile</h2>
           <button type="button" className={styles.buttonSecondary} onClick={() => setTarget(null)}>
             Close
           </button>
@@ -241,22 +235,32 @@ export function ProfileProvider({ save, children }: { save: Save; children: Reac
   );
 }
 
-/** Text with names turned into buttons that open profiles. */
+/**
+ * Text with names turned into buttons that open profiles. The first time someone is
+ * mentioned, who they are follows their name.
+ */
 export function Segments({ segments }: { segments: Segment[] }) {
-  const { openPerson, openClub } = useProfiles();
+  const { openPerson, openClub, describe } = useProfiles();
   return (
     <>
       {segments.map((segment, index) => {
         if (segment.type === "person") {
+          const first = segments.findIndex((s) => s.type === "person" && s.key === segment.key);
+          const description = first === index ? describe(segment.key) : "";
+          const next = segments[index + 1]?.text ?? "";
+          // Close the aside with a comma unless punctuation already follows.
+          const close = next && !/^\s*[.,;:!?)”’']/.test(next) ? "," : "";
           return (
-            <button
-              key={index}
-              type="button"
-              className={styles.linkButton}
-              onClick={() => openPerson(segment.key)}
-            >
-              {segment.text}
-            </button>
+            <span key={index}>
+              <button
+                type="button"
+                className={styles.linkButton}
+                onClick={() => openPerson(segment.key)}
+              >
+                {segment.text}
+              </button>
+              {description ? `, ${description}${close}` : ""}
+            </span>
           );
         }
         if (segment.type === "club") {
@@ -277,41 +281,29 @@ export function Segments({ segments }: { segments: Segment[] }) {
   );
 }
 
-/** A small card for someone in the scene: tap to see who they are. */
-export function PersonChip({ save, personKey }: { save: Save; personKey: string }) {
+/** Someone you know, as a row: tap to see who they are. */
+export function PersonRow({ save, personKey }: { save: Save; personKey: string }) {
   const { openPerson } = useProfiles();
   const person = save.people[personKey];
   if (!person) return null;
   return (
-    <button type="button" className={styles.castCard} onClick={() => openPerson(person.key)}>
+    <button type="button" className={styles.person} onClick={() => openPerson(person.key)}>
       <Avatar name={person.name} />
-      <span>
-        <span className={styles.castName}>{person.name}</span>
-        <span className={styles.castRole}>
-          {ROLE_LABELS[person.role as Role]} · {feelingWord(save.relationships[person.key] ?? 0)}
+      <span className={styles.personText}>
+        <span className={styles.personName}>{person.name}</span>
+        <span className={`${styles.muted} ${styles.small}`}>
+          {describePerson(person, save.clubId)}
         </span>
       </span>
-    </button>
-  );
-}
-
-/** A small card for a club: badge and name, tap for the club profile. */
-export function ClubChip({ clubId, note }: { clubId: string; note?: string }) {
-  const { openClub } = useProfiles();
-  const club = getClub(clubId);
-  return (
-    <button type="button" className={styles.castCard} onClick={() => openClub(club.id)}>
-      <Badge club={club} size={32} />
-      <span>
-        <span className={styles.castName}>{club.name}</span>
-        {note ? <span className={styles.castRole}>{note}</span> : null}
+      <span className={`${styles.muted} ${styles.small}`}>
+        {feelingWord(save.relationships[person.key] ?? 0)}
       </span>
     </button>
   );
 }
 
-/** A club name with its badge, tapping opens the profile. */
-export function ClubLink({ clubId }: { clubId: string }) {
+/** A club name, optionally with its badge: tapping opens the profile. */
+export function ClubLink({ clubId, badge = true }: { clubId: string; badge?: boolean }) {
   const { openClub } = useProfiles();
   const club = getClub(clubId);
   return (
@@ -320,18 +312,21 @@ export function ClubLink({ clubId }: { clubId: string }) {
       className={`${styles.linkButton} ${styles.clubCell}`}
       onClick={() => openClub(club.id)}
     >
-      <Badge club={club} size={22} />
+      {badge ? <Badge club={club} size={18} /> : null}
       {club.name}
     </button>
   );
 }
 
-/** A person's name that opens their profile. */
-export function PersonLink({ personKey }: { personKey: string }) {
-  const { openPerson, nameOf } = useProfiles();
+/** A person's name, which opens their profile, followed by who they are. */
+export function PersonName({ personKey }: { personKey: string }) {
+  const { openPerson, nameOf, describe } = useProfiles();
   return (
-    <button type="button" className={styles.linkButton} onClick={() => openPerson(personKey)}>
-      {nameOf(personKey)}
-    </button>
+    <>
+      <button type="button" className={styles.linkButton} onClick={() => openPerson(personKey)}>
+        {nameOf(personKey)}
+      </button>
+      <span className={styles.muted}>, {describe(personKey)}</span>
+    </>
   );
 }

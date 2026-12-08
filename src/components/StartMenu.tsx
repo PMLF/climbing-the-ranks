@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState, type ChangeEvent } from "react";
 import { useSave } from "./useSave";
 import { clearSave, exportSave, importSave, storeSave } from "@/game/storage";
+import { Icon } from "./Icons";
 import styles from "./ui.module.css";
 
 export function StartMenu() {
@@ -39,6 +40,9 @@ export function StartMenu() {
 
   return (
     <main id="main" className={styles.page}>
+      <span className={styles.mark}>
+        <Icon name="mark" size={28} />
+      </span>
       <h1 className={styles.title}>Climbing the Ranks</h1>
       <p className={styles.lead}>
         A football career at 17: every choice has a risk, every roll can change your life.

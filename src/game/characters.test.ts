@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backstoryOf, bondBetween, bondSentence, wantsOf } from "./characters";
+import { backstoryOf, bondBetween, bondSentence } from "./characters";
 import { chatter, reaction } from "./dialogue";
 import { ROLES, createPerson } from "./people";
 import { createRng } from "./rng";
@@ -11,15 +11,15 @@ const context = {
   clubId: "cd-tomar",
   clubCountryName: "Portugal",
   playerNationality: "Portugal",
+  playerLastName: "Teste",
 };
 const people = ROLES.map((role) => createPerson(role, context));
 
 describe("characters", () => {
-  it("gives everyone a story and a want that do not change", () => {
+  it("gives everyone a story that does not change", () => {
     for (const person of people) {
       expect(backstoryOf(person)).toBe(backstoryOf(person));
       expect(backstoryOf(person).length).toBeGreaterThan(10);
-      expect(wantsOf(person).length).toBeGreaterThan(5);
     }
   });
 

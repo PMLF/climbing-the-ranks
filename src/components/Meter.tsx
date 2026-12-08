@@ -2,7 +2,9 @@ import styles from "./ui.module.css";
 
 type Tone = "good" | "bad" | "warn" | "info" | "gold";
 
-/** A labelled bar. The value is always written out too, so colour is never the only cue. */
+const BLOCKS = 5;
+
+/** Five blocks and a word. The word carries the meaning; the colour only helps. */
 export function Meter({
   label,
   value,
@@ -16,20 +18,18 @@ export function Meter({
   tone: Tone;
   text?: string;
 }) {
-  const percent = Math.max(0, Math.min(100, (value / max) * 100));
+  const filled = Math.max(0, Math.min(BLOCKS, Math.round((value / max) * BLOCKS)));
   return (
     <div className={`${styles.meter} ${styles[`tone_${tone}`]}`}>
-      <div className={styles.meterHead}>
-        <span>{label}</span>
-        <strong>{text ?? `${Math.round(value)}/${max}`}</strong>
-      </div>
-      <div
-        className={styles.meterTrack}
-        role="img"
-        aria-label={`${label}: ${text ?? `${Math.round(value)} of ${max}`}`}
-      >
-        <div className={styles.meterFill} style={{ width: `${percent}%` }} />
-      </div>
+      <span className={styles.meterLabel}>{label}</span>
+      <span className={styles.meterValue}>
+        <span className={styles.blocks} aria-hidden="true">
+          {Array.from({ length: BLOCKS }, (_, index) => (
+            <span key={index} className={index < filled ? styles.blockOn : styles.block} />
+          ))}
+        </span>
+        {text ?? Math.round(value)}
+      </span>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { createRng, hashSeed } from "./rng";
 import type { Save } from "./state";
 import { isTransferWindow } from "./calendar";
 import { CLUBS, getClub, getCountry, WORLD_SEED } from "./world";
+import { describePerson } from "./characters";
 
 /**
  * The story engine. Functions that take a `draft` change it directly: callers pass a
@@ -89,6 +90,7 @@ export function ensurePeople(draft: Save, roles: readonly Role[]): Partial<Recor
         clubId: draft.clubId,
         clubCountryName: getCountry(club.country).name,
         playerNationality: draft.player.nationality,
+        playerLastName: draft.player.lastName || (draft.player.name.split(" ").at(-1) ?? ""),
       });
     }
     cast[role] = key;
@@ -253,11 +255,8 @@ export function applyEffects(
             -100,
             100,
           );
-          notes.push(
-            effect.amount > 0
-              ? `${person.name} thinks more of you`
-              : `${person.name} thinks less of you`,
-          );
+          const who = `${person.name}, ${describePerson(person, draft.clubId)},`;
+          notes.push(`${who} thinks ${effect.amount > 0 ? "more" : "less"} of you`);
         }
         break;
       }

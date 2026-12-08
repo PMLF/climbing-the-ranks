@@ -1,0 +1,274 @@
+"use client";
+
+import { clubStanding, submitKickOff, weekPreview } from "@/game/game";
+import { personKey } from "@/game/people";
+import { createRng, hashSeed } from "@/game/rng";
+import type { MatchReport, MatchState, Save } from "@/game/state";
+import { getClub } from "@/game/world";
+import { Badge, Kit } from "./ClubVisuals";
+import type { Live } from "./LiveMatch";
+import { ClubLink, PersonName } from "./Profiles";
+import { Icon, MatchIcon } from "./Icons";
+import game from "./game.module.css";
+import styles from "./ui.module.css";
+
+type Line = MatchState["log"][number];
+
+function Board({
+  homeId,
+  awayId,
+  centre,
+  kits = false,
+  notes,
+}: {
+  homeId: string;
+  awayId: string;
+  centre: React.ReactNode;
+  kits?: boolean;
+  notes?: Record<string, string>;
+}) {
+  const team = (id: string) => (
+    <div className={game.team}>
+      {kits ? <Kit club={getClub(id)} size={56} /> : <Badge club={getClub(id)} size={44} />}
+      <ClubLink clubId={id} badge={false} />
+      {notes?.[id] ? <span className={`${styles.muted} ${styles.small}`}>{notes[id]}</span> : null}
+    </div>
+  );
+  return (
+    <div className={game.board}>
+      {team(homeId)}
+      <div>{centre}</div>
+      {team(awayId)}
+    </div>
+  );
+}
+
+const ROLE_WORDS = {
+  started: "You are in the starting eleven.",
+  substitute: "You start on the bench.",
+  unused: "You are on the bench and not expected to play.",
+  injured: "You are injured and will watch.",
+} as const;
+
+/** What the manager says before a match, depending on your part in it. */
+const TEAM_TALKS = {
+  started: [
+    "Win your first duel and the rest follows.",
+    "Keep it simple early on.",
+    "I picked you. Don't think about it, just play.",
+    "Talk to the others. I want to hear you from here.",
+    "Their left side is slow. Remember that.",
+  ],
+  substitute: [
+    "Stay warm. I may need you.",
+    "Watch their midfield from there. You'll be playing against it.",
+    "When you go on, change something.",
+    "Be ready from the first whistle, not from when I call.",
+  ],
+  unused: [
+    "Not today. Watch and learn.",
+    "Your week will come. Train like it's next week.",
+    "I've gone with experience for this one.",
+  ],
+  injured: [
+    "Get yourself right. We need you back.",
+    "Sit with the lads. It helps.",
+    "Don't rush it for anyone, me included.",
+  ],
+};
+
+/** Before kick-off: who is playing, where they stand, your part in it, and a way to start. */
+function Preview({ save, state, onStart }: { save: Save; state: MatchState; onStart: () => void }) {
+  const position = (clubId: string) => {
+    const standing = clubStanding(save, clubId);
+    return standing.played > 0 ? `${standing.position} of ${standing.clubs}` : "First match";
+  };
+  const coach = save.people[personKey("coach", save.clubId)];
+  const line = createRng(hashSeed(save.seed, "team-talk", state.fixtureId)).pick(
+    TEAM_TALKS[state.involvement],
+  );
+  return (
+    <>
+      <div className={game.matchTop}>
+        <div className={game.matchMeta}>
+          <span>
+            {state.competition} · {state.round}
+          </span>
+          <span>{weekPreview(save).date}</span>
+        </div>
+        <Board
+          homeId={state.homeId}
+          awayId={state.awayId}
+          kits
+          centre={<span className={game.score}>v</span>}
+          notes={{ [state.homeId]: position(state.homeId), [state.awayId]: position(state.awayId) }}
+        />
+      </div>
+      <div className={game.matchBody}>
+        <p>{ROLE_WORDS[state.involvement]}</p>
+        {coach ? (
+          <p className={styles.muted}>
+            <PersonName personKey={coach.key} />: “{line}”
+          </p>
+        ) : null}
+        <button type="button" className={`${styles.button} ${game.kickOff}`} onClick={onStart}>
+          Kick off
+        </button>
+      </div>
+    </>
+  );
+}
+
+function Events({ lines }: { lines: Line[] }) {
+  return (
+    <ol className={game.events}>
+      {lines.map((line, index) => (
+        <li key={index} className={game.event}>
+          <span className={game.minute}>{line.minute}′</span>
+          <span className={game[`event_${line.tone}`]}>
+            {line.icon ? <MatchIcon kind={line.icon} /> : null}
+            {line.speaker ? (
+              <>
+                <PersonName personKey={line.speaker} />{" "}
+              </>
+            ) : null}
+            {line.text}
+            {line.detail ? (
+              <span className={`${styles.muted} ${styles.small}`}> ({line.detail})</span>
+            ) : null}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The week's match as one card: the preview, then the live match inside it. */
+export function LiveMatchCard({
+  save,
+  live,
+  update,
+}: {
+  save: Save;
+  live: Live;
+  update: (next: Save) => void;
+}) {
+  const { state } = live.view;
+  if (!state.kickedOff) {
+    return (
+      <section className={game.match} aria-label="Match day">
+        <Preview save={save} state={state} onStart={() => update(submitKickOff(save))} />
+      </section>
+    );
+  }
+  const goals = live.lines.filter((line) => line.tone === "goal" || line.tone === "concede");
+  const last = goals[goals.length - 1];
+  return (
+    <section className={game.match} aria-label="Match">
+      <div className={game.matchTop}>
+        <div className={game.matchMeta}>
+          <span>
+            {state.competition} · {state.round}
+          </span>
+          <span className={game.clock}>
+            <span
+              className={`${game.dot} ${live.running ? game.running : ""}`}
+              aria-hidden="true"
+            />
+            <span data-testid="clock">
+              {live.atFullTime ? "Full time" : `${live.minute}′`}
+              {live.paused ? " paused" : ""}
+            </span>
+            {live.atFullTime ? null : (
+              <button
+                type="button"
+                className={game.pause}
+                aria-label={live.paused ? "Resume match" : "Pause match"}
+                onClick={live.togglePause}
+              >
+                <Icon name={live.paused ? "play" : "pause"} size={16} />
+              </button>
+            )}
+          </span>
+        </div>
+        <Board
+          homeId={state.homeId}
+          awayId={state.awayId}
+          centre={
+            <span
+              className={game.score}
+              aria-label={`Score ${live.score.home} to ${live.score.away}`}
+            >
+              {live.score.home}–{live.score.away}
+            </span>
+          }
+        />
+        {last ? (
+          // A new key restarts the three-second blink for every goal.
+          <div
+            key={goals.length}
+            className={`${game.goal} ${last.tone === "concede" ? game.against : ""}`}
+          >
+            <Icon name="ball" size={20} /> GOAL{last.tone === "concede" ? " AGAINST" : ""}{" "}
+            {last.minute}′
+          </div>
+        ) : null}
+      </div>
+      <div className={game.matchBody}>
+        <Events lines={live.lines} />
+      </div>
+    </section>
+  );
+}
+
+/** A finished match, as it stays in the story. */
+export function MatchSummary({ match }: { match: MatchReport }) {
+  const absent =
+    match.involvement === "injured"
+      ? "You were injured and missed the match."
+      : match.involvement === "unused"
+        ? "You were an unused substitute."
+        : null;
+  return (
+    <section
+      className={game.match}
+      aria-label={`Full time: ${match.home} ${match.score} ${match.away}`}
+    >
+      <div className={game.matchBody} style={{ paddingTop: "var(--space-4)" }}>
+        <div className={game.matchMeta}>
+          <span>
+            {match.competition} · {match.round}
+          </span>
+          <span>Full time</span>
+        </div>
+        <Board
+          homeId={match.homeId}
+          awayId={match.awayId}
+          centre={<span className={game.score}>{match.score}</span>}
+        />
+        {absent ? (
+          <p className={styles.muted}>{absent}</p>
+        ) : (
+          <p className={styles.row}>
+            {match.rating !== null ? (
+              <span className={styles.chipAccent}>Rating {match.rating.toFixed(1)}</span>
+            ) : null}
+            <span className={styles.muted}>
+              {match.involvement === "started" ? "Started" : "Came on"}, {match.minutes} min
+              {match.goals ? `, ${match.goals} ${match.goals > 1 ? "goals" : "goal"}` : ""}
+              {match.assists
+                ? `, ${match.assists} ${match.assists > 1 ? "assists" : "assist"}`
+                : ""}
+            </span>
+          </p>
+        )}
+        {match.events.length > 0 ? (
+          <details>
+            <summary>How it went</summary>
+            <Events lines={match.events} />
+          </details>
+        ) : null}
+      </div>
+    </section>
+  );
+}

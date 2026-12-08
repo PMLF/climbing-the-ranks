@@ -23,9 +23,10 @@ import { POSITIONS, emptyPoints, trainWeek, type CreationChoices, type Position 
 import { FEED_LIMIT, saveSchema, parseSave, type Save } from "./state";
 import { CLUBS, WORLD_SEED, getClub } from "./world";
 
-function choices(position: Position = "ST", name = "Test Player"): CreationChoices {
+function choices(position: Position = "ST"): CreationChoices {
   return {
-    name,
+    firstName: "Test",
+    lastName: "Player",
     nationality: "Portugal",
     position,
     backgroundId: "academy",
@@ -76,7 +77,7 @@ describe("new game", () => {
   });
 
   it("rejects invalid choices", () => {
-    expect(() => newGame({ ...choices(), name: "x" }, startClub, 5)).toThrow();
+    expect(() => newGame({ ...choices(), lastName: "x" }, startClub, 5)).toThrow();
     expect(() =>
       newGame({ ...choices(), points: { ...emptyPoints(), pace: 13 } }, startClub, 5),
     ).toThrow();
@@ -221,6 +222,7 @@ describe("people", () => {
     clubId: startClub,
     clubCountryName: "Portugal",
     playerNationality: "Brazil",
+    playerLastName: "Teste",
   });
 
   it("makes the same coach at the same club in every save", () => {

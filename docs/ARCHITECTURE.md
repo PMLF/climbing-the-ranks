@@ -40,5 +40,5 @@ TODO(start): describe where data comes from, where it's stored and how it moves,
 
 - `src/game/` is the game, with no screen code. `rng.ts` (seeded random numbers), `world.ts` (fixed clubs and countries), `calendar.ts`, `competitions.ts` (leagues, cups, continental, played from the seed), `player.ts`, `people.ts` (people created when met), `events.ts` (story content as data), `dice.ts`, `story.ts` (picks scenes, rolls, applies effects), `match.ts`, `game.ts` (the weekly steps) and `state.ts` (the save, checked with Zod).
 - `characters.ts`, `dialogue.ts` and `preseason.ts` hold the people's depth, what they say and the pre-season chapters.
-- `src/components/` are the four screens (start, new career, play as a chat, season end). `LiveMatch.tsx` runs the on-screen match clock; the game itself has already decided what happens up to the next choice.
+- `src/components/` are the four screens (start, new career, play as a chat, season end). `LiveMatch.tsx` runs the on-screen match clock; the game itself has already decided what happens up to the next choice. `useReveal.ts` shows new story entries one at a time.
 - A save holds the seed and what changed. The world's results are replayed from the seed, so reloading never rerolls anything.

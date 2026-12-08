@@ -144,7 +144,9 @@ const BASE_ATTRIBUTE = 6;
 export const MAX_ATTRIBUTE = 20;
 
 export interface CreationChoices {
-  name: string;
+  firstName: string;
+  /** The family name, shared by the player's parents and siblings. */
+  lastName: string;
   nationality: string;
   position: Position;
   backgroundId: string;
@@ -155,7 +157,9 @@ export interface CreationChoices {
 }
 
 export interface Player {
+  /** First and last name together. */
   name: string;
+  lastName: string;
   nationality: string;
   position: Position;
   age: number;
@@ -185,8 +189,9 @@ export function spentPoints(points: Attributes): number {
 /** Checks creation choices. Returns a list of problems (empty when valid). */
 export function validateCreation(choices: CreationChoices): string[] {
   const problems: string[] = [];
-  const name = choices.name.trim();
-  if (name.length < 2 || name.length > 40) problems.push("Name must be 2 to 40 characters.");
+  const wrong = (value: string) => value.trim().length < 2 || value.trim().length > 30;
+  if (wrong(choices.firstName)) problems.push("First name must be 2 to 30 characters.");
+  if (wrong(choices.lastName)) problems.push("Last name must be 2 to 30 characters.");
   if (!choices.nationality) problems.push("Choose a nationality.");
   if (!POSITIONS.includes(choices.position)) problems.push("Choose a position.");
   if (!BACKGROUNDS.some((b) => b.id === choices.backgroundId))
@@ -222,7 +227,8 @@ export function createPlayer(choices: CreationChoices, saveSeed: number): Player
   // Skewed so that world-class potential is rare.
   const potential = 64 + Math.floor(34 * Math.pow(rng.next(), 1.5));
   return {
-    name: choices.name.trim(),
+    name: `${choices.firstName.trim()} ${choices.lastName.trim()}`,
+    lastName: choices.lastName.trim(),
     nationality: choices.nationality,
     position: choices.position,
     age: START_AGE,

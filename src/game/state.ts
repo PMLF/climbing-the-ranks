@@ -28,7 +28,8 @@ const xpSchema = z.object(
 );
 
 const playerSchema = z.object({
-  name: z.string().min(2).max(40),
+  name: z.string().min(2).max(62),
+  lastName: z.string().max(30).default(""),
   nationality: z.string().min(2).max(40),
   position: z.enum(POSITIONS),
   age: z.number().int().min(15).max(45),
@@ -54,6 +55,7 @@ const personSchema = z.object({
   traitSecond: z.enum(TRAITS),
   clubId: z.string().max(80).optional(),
   status: z.enum(["active", "moved", "retired"]),
+  gender: z.enum(["m", "f"]).optional(),
   twist: z.string().max(40).optional(),
 });
 
@@ -63,6 +65,16 @@ const rollSchema = z.object({
   difficulty: z.number().int(),
   total: z.number().int(),
   tier: z.enum(["disaster", "setback", "success", "triumph"]),
+});
+
+const logLineSchema = z.object({
+  minute: z.number().int().min(0).max(120),
+  text: z.string().max(400),
+  detail: z.string().max(120).optional(),
+  /** Set when someone says this. */
+  speaker: z.string().max(80).optional(),
+  icon: z.enum(["goal", "yellow", "red", "sub-on", "sub-off"]).optional(),
+  tone: z.enum(["neutral", "good", "bad", "goal", "concede"]),
 });
 
 const matchReportSchema = z.object({
@@ -80,7 +92,7 @@ const matchReportSchema = z.object({
   homeId: z.string().max(80),
   awayId: z.string().max(80),
   /** What happened in the match, in order. */
-  highlights: z.array(z.string().max(300)).max(20),
+  events: z.array(logLineSchema).max(60).default([]),
 });
 
 const pendingSchema = z.object({
@@ -114,6 +126,8 @@ const matchStateSchema = z.object({
   /** False while the match card is waiting for the player to kick off. */
   kickedOff: z.boolean(),
   enterMinute: z.number().int().min(0).max(90),
+  /** When a starter is taken off, or null if they stay on. */
+  exitMinute: z.number().int().min(0).max(90).nullable().default(null),
   knockout: z.boolean(),
   /** The score the match would have had without the player's decisions. */
   base: z.object({ home: z.number().int().min(0).max(30), away: z.number().int().min(0).max(30) }),
@@ -121,7 +135,8 @@ const matchStateSchema = z.object({
     .array(
       z.object({
         minute: z.number().int().min(0).max(120),
-        kind: z.enum(["goal", "moment", "enter", "talk"]),
+        kind: z.enum(["goal", "moment", "enter", "talk", "exit", "card"]),
+        card: z.enum(["yellow", "red"]).optional(),
         side: z.enum(["home", "away"]).optional(),
         momentId: z.string().max(60).optional(),
       }),
@@ -133,18 +148,8 @@ const matchStateSchema = z.object({
   goals: z.number().int().min(0).max(30),
   assists: z.number().int().min(0).max(30),
   ratingDelta: z.number().min(-20).max(20),
-  log: z
-    .array(
-      z.object({
-        minute: z.number().int().min(0).max(120),
-        text: z.string().max(400),
-        detail: z.string().max(120).optional(),
-        /** Set when someone says this. */
-        speaker: z.string().max(80).optional(),
-        tone: z.enum(["neutral", "good", "bad", "goal", "concede"]),
-      }),
-    )
-    .max(60),
+  booked: z.boolean().default(false),
+  log: z.array(logLineSchema).max(60),
 });
 
 const segmentSchema = z.discriminatedUnion("type", [
@@ -232,6 +237,8 @@ export const saveSchema = z.object({
   injuredUntil: z.number().int().min(0).max(200),
   recentRatings: z.array(z.number().min(0).max(10)).max(10),
   stats: statsSchema,
+  /** How many entries the story has ever had, so the screen knows what is new. */
+  feedTotal: z.number().int().min(0).default(0),
   /** The story so far. */
   feed: z.array(feedSchema).max(FEED_LIMIT),
   /** The pre-season chapter being played, or null once the season has started. */

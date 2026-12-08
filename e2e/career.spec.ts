@@ -4,9 +4,12 @@ import { expect, test, type Page } from "@playwright/test";
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function createCareer(page: Page) {
+  // A controllable clock, so a 45-second match does not take 45 seconds to test.
+  await page.clock.install();
   await page.goto("/");
   await page.getByRole("link", { name: "New career" }).click();
-  await page.getByLabel("Name").fill("Rui Teste");
+  await page.getByLabel("First name").fill("Rui");
+  await page.getByLabel("Last name").fill("Teste");
   await page.getByRole("radio", { name: /Tireless engine/ }).check();
   for (let i = 0; i < 12; i++)
     await page.getByRole("button", { name: "Increase Technique" }).click();
@@ -16,7 +19,8 @@ async function createCareer(page: Page) {
   await expect(page).toHaveURL(/\/play$/);
 }
 
-const replies = (page: Page) => page.getByRole("button", { name: /^\W*(Safe|Balanced|Risky)/ });
+// A choice reads as what you would do, then the attribute used, then its risk.
+const replies = (page: Page) => page.getByRole("button", { name: /(Safe|Balanced|Risky)$/ });
 
 /** Answers every pre-season chapter, ending at the first week's training. */
 async function playPreseason(page: Page) {
@@ -33,18 +37,27 @@ async function playWeek(page: Page) {
   await page.getByRole("button", { name: "Start the week" }).click();
   const next = page.getByRole("button", { name: /Next week|End the season/ });
   const actions = page
-    .getByRole("button", { name: /^(Kick off|Skip ahead|Leave the pitch)$/ })
+    .getByRole("button", { name: /^(Kick off|Skip to .*|Leave the pitch)$/ })
     .or(replies(page));
-  for (let step = 0; step < 20 && !(await next.isVisible()); step++) {
-    await expect(next.or(actions.first()).first()).toBeVisible({ timeout: 15_000 });
-    if (await next.isVisible()) break;
+  for (let step = 0; step < 220 && !(await next.isVisible()); step++) {
     // The button may be replaced as the match moves on, so a missed click is fine.
-    await actions
-      .first()
-      .click({ timeout: 2000 })
-      .catch(() => undefined);
+    if (await actions.first().isVisible()) {
+      await actions
+        .first()
+        .click({ timeout: 2000 })
+        .catch(() => undefined);
+    } else await page.clock.runFor(1000);
   }
   await next.click();
+}
+
+/** Starts the first week and gets to the match card. */
+async function toMatchDay(page: Page) {
+  await page.getByRole("button", { name: "Start the week" }).click();
+  const kickOff = page.getByRole("button", { name: "Kick off" });
+  await expect(kickOff.or(replies(page).first()).first()).toBeVisible();
+  if (!(await kickOff.isVisible())) await replies(page).first().click();
+  return kickOff;
 }
 
 // Whole weeks are played here, which takes longer than a page check.
@@ -67,17 +80,22 @@ test("weeks can be played, matches included, and the story keeps growing", async
   await expect(page.getByRole("log", { name: "Your story" })).toContainText("Full time");
 });
 
-test("a match waits for kick-off, then the clock runs and can be paused", async ({ page }) => {
+test("a match waits for kick-off on its card, then runs and can be paused", async ({ page }) => {
   await createCareer(page);
   await playPreseason(page);
-  await page.getByRole("button", { name: "Start the week" }).click();
-  const kickOff = page.getByRole("button", { name: "Kick off" });
-  if (!(await kickOff.isVisible())) await replies(page).first().click();
-  await expect(page.getByRole("heading", { name: "Match day" })).toBeVisible();
+  const kickOff = await toMatchDay(page);
+  const card = page.getByRole("region", { name: "Match day" });
+  await expect(card).toContainText("v");
+  const onPitch = (await card.textContent())?.includes("starting eleven");
   await kickOff.click();
-  const clock = page.locator("[class*=clock]");
-  await expect(clock).toHaveText(/[1-9]′/, { timeout: 5000 });
-  await page.getByRole("button", { name: "Pause" }).click();
+  const clock = page.getByTestId("clock");
+  await expect(clock).toHaveText("0′");
+  await page.clock.runFor(1000);
+  await expect(clock).not.toHaveText("0′");
+  // Skipping is only for those who are not on the pitch.
+  await expect(page.getByRole("button", { name: /^Skip to/ })).toHaveCount(onPitch ? 0 : 1);
+  await page.getByRole("button", { name: "Pause match" }).click();
+  await expect(page.getByRole("button", { name: "Resume match" })).toBeVisible();
   await expect(clock).toContainText("paused");
 });
 
@@ -85,7 +103,7 @@ test("the training choice shows what it will do", async ({ page }) => {
   await createCareer(page);
   await playPreseason(page);
   await page.locator("label", { hasText: "Heavy" }).click();
-  await expect(page.getByText(/Injury risk 4%/)).toBeVisible();
+  await expect(page.getByText(/injury risk 4%/)).toBeVisible();
   await page.locator("label", { hasText: "Rest and recovery" }).click();
   await expect(page.getByText(/Rest: energy/)).toBeVisible();
 });
@@ -104,18 +122,24 @@ test("the information around the story is there on every screen size", async ({
 }) => {
   await createCareer(page);
   const me = page.getByRole("region", { name: "Your player" });
-  const club = page.getByRole("region", { name: "Club and competitions" });
+  const table = page.getByRole("region", { name: "League table" });
+  const people = page.getByRole("region", { name: "People you know" });
+  const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
   if (isMobile) {
     await expect(me).toBeHidden();
-    await page.getByRole("button", { name: "Me", exact: true }).click();
+    await press("You");
     await expect(me).toContainText("Rui Teste");
-    await page.getByRole("button", { name: "Club", exact: true }).click();
-    await expect(club).toContainText("Pts");
+    await press("Club");
+    await expect(table).toContainText("Pts");
+    await press("People");
+    await expect(people).toContainText("your mum");
   } else {
     await expect(me).toContainText("Rui Teste");
-    await expect(club).toContainText("Pts");
-    await expect(page.getByRole("region", { name: "People you know" })).toBeVisible();
+    await expect(table).toContainText("Pts");
+    await press("People");
+    await expect(people).toContainText("your mum");
   }
+  await expect(page.getByText("What they want")).toHaveCount(0);
 });
 
 test("the play screen has no accessibility violations", async ({ page }) => {
@@ -145,4 +169,25 @@ test("the screen fits without sideways scrolling", async ({ page }) => {
   );
   expect(overflow).toBeLessThanOrEqual(0);
   await expect(replies(page).first()).toBeInViewport();
+});
+
+test("the family shares the player's last name, and people are introduced", async ({ page }) => {
+  await createCareer(page);
+  const story = page.getByRole("log", { name: "Your story" });
+  await expect(story).toContainText(/Teste, your (mum|dad)/);
+  await expect(story).toContainText(/Teste, your (brother|sister)/);
+});
+
+test("what follows a decision appears one entry at a time", async ({ page }) => {
+  await createCareer(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const entries = page.getByRole("log", { name: "Your story" }).locator("ol > li");
+  const before = await entries.count();
+  await replies(page).first().click();
+  await expect(entries).toHaveCount(before);
+  await page.clock.runFor(600);
+  await expect(entries).toHaveCount(before + 1);
+  await page.clock.runFor(600);
+  await expect(entries).toHaveCount(before + 2);
+  await expect(replies(page)).toHaveCount(0);
 });

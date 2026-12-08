@@ -15,7 +15,8 @@ import {
 
 const save = newGame(
   {
-    name: "Test Player",
+    firstName: "Test",
+    lastName: "Player",
     nationality: "Portugal",
     position: "CM",
     backgroundId: "academy",

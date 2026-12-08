@@ -6,38 +6,44 @@
 :root {
   color-scheme: light dark;
 
-  /* Colour (light) */
-  --color-bg: #ffffff;
-  --color-surface: #f4f6fa;
-  --color-border: #c9d0dc;
-  --color-text: #14181f;
-  --color-text-muted: #444d5c;
-  --color-accent: #1d4ed8;
+  /* Colour (light): cool neutrals with a touch of green. Pitch green is the only brand colour. */
+  --color-bg: #f3f5f4;
+  --color-surface: #ffffff;
+  --color-surface-2: #f8faf9;
+  --color-border: #e1e6e3;
+  --color-border-strong: #cbd3ce;
+  --color-text: #101a15;
+  --color-text-muted: #55655c;
+  --color-accent: #14804f;
   --color-accent-contrast: #ffffff;
-  --color-focus: #1d4ed8;
+  --color-accent-text: #0d6a41;
+  --color-accent-soft: #e5f3ec;
+  --color-focus: #14804f;
 
-  /* Meaning colours. Always paired with a word or icon, never colour alone. */
-  --color-good: #146c2e;
-  --color-good-bg: #e3f4e8;
+  /* Meaning colours. Always paired with a word or a shape, never colour alone. */
+  --color-good: #0d6a41;
+  --color-good-bg: #e5f3ec;
   --color-bad: #b3261e;
-  --color-bad-bg: #fdeceb;
-  --color-warn: #7a4f00;
-  --color-warn-bg: #fff3d6;
-  --color-info: #0b4fb3;
-  --color-info-bg: #e6eefc;
-  --color-gold: #6b4e00;
-  --color-gold-bg: #ffefb0;
+  --color-bad-bg: #fdecea;
+  --color-warn: #825300;
+  --color-warn-bg: #fff4d6;
+  --color-info: #1f5aa8;
+  --color-info-bg: #e8f0fb;
+  --color-gold: #6f5200;
+  --color-gold-bg: #fdeeb0;
 
-  /* Typography: system fonts by default (fast, private, no external requests) */
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Typography: system fonts (fast, private, no external requests), tabular numbers */
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.75rem;
-  --text-2xl: clamp(2rem, 1.4rem + 2.4vw, 3rem);
-  --leading-tight: 1.2;
-  --leading-body: 1.6;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem);
+  --leading-tight: 1.25;
+  --leading-body: 1.55;
 
   /* Spacing scale */
   --space-1: 0.25rem;
@@ -49,36 +55,40 @@
   --space-12: 3rem;
   --space-16: 4rem;
 
-  /* Shape and motion */
-  --radius-sm: 0.375rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1.25rem;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.08), 0 6px 18px rgb(0 0 0 / 0.08);
+  /* Shape and motion: small radii, shadows only on pop-ups */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-pop: 0 18px 50px rgb(0 0 0 / 0.28);
   --content-width: 68rem;
-  --motion-fast: 150ms;
+  --motion-fast: 120ms;
   --motion-ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #0f1218;
-    --color-surface: #171c26;
-    --color-border: #3a4354;
-    --color-text: #e8ecf3;
-    --color-text-muted: #a9b3c4;
-    --color-accent: #8ab4ff;
-    --color-accent-contrast: #0f1218;
-    --color-focus: #8ab4ff;
-    --color-good: #7bd88f;
-    --color-good-bg: #11331d;
-    --color-bad: #ff9d96;
-    --color-bad-bg: #3c1613;
-    --color-warn: #ffd27a;
-    --color-warn-bg: #3a2c0a;
-    --color-info: #9ec1ff;
-    --color-info-bg: #13243f;
-    --color-gold: #ffe08a;
-    --color-gold-bg: #3a3008;
+    --color-bg: #0e1411;
+    --color-surface: #151c18;
+    --color-surface-2: #1a231f;
+    --color-border: #25302a;
+    --color-border-strong: #35423b;
+    --color-text: #e8eeea;
+    --color-text-muted: #9aa9a0;
+    --color-accent: #3fc088;
+    --color-accent-contrast: #05140d;
+    --color-accent-text: #6fd9a8;
+    --color-accent-soft: #173026;
+    --color-focus: #3fc088;
+    --color-good: #6fd9a8;
+    --color-good-bg: #173026;
+    --color-bad: #ff8a80;
+    --color-bad-bg: #3a1c1a;
+    --color-warn: #f2c14e;
+    --color-warn-bg: #3a2f12;
+    --color-info: #8fb8ff;
+    --color-info-bg: #16233a;
+    --color-gold: #f5d36b;
+    --color-gold-bg: #352d0e;
   }
 }
 
@@ -96,10 +106,39 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--color-bg);
+  /* Mown-grass stripes, a goal net of dots and two soft green lights in the corners. */
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(
+      1100px 620px at 4% -12%,
+      color-mix(in srgb, var(--color-accent) 16%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      900px 560px at 104% 108%,
+      color-mix(in srgb, var(--color-accent) 12%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--color-accent) 14%, transparent) 1px,
+      transparent 1.6px
+    ),
+    repeating-linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--color-accent) 4.5%, transparent) 0 46px,
+      transparent 46px 92px
+    );
+  background-size:
+    auto,
+    auto,
+    18px 18px,
+    auto;
+  background-attachment: fixed;
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
   line-height: var(--leading-body);
   -webkit-font-smoothing: antialiased;
 }
@@ -107,6 +146,8 @@ body {
 h1,
 h2,
 h3 {
+  font-weight: 650;
+  letter-spacing: -0.01em;
   line-height: var(--leading-tight);
   text-wrap: balance;
 }
@@ -125,7 +166,7 @@ video {
 }
 
 a {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   text-underline-offset: 0.2em;
 }
 

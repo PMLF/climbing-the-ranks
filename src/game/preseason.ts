@@ -44,13 +44,15 @@ export const PRESEASON: readonly StoryEvent[] = [
   {
     id: "pre-home",
     title: "The night before you leave",
-    roles: ["parent", "buddy"],
+    roles: ["parent", "parent2", "sibling", "buddy"],
     weight: 0,
     lines: [
       {
         text: "Your bag is packed by the door. Dinner is your favourite, which means everyone is trying not to be sad.",
       },
       { who: "parent", text: "{parent:comfort} You will call, won't you?" },
+      { who: "parent2", text: "Ring us if you need money. Ring us if you don't." },
+      { who: "sibling", text: "So can I have your room?" },
       { who: "buddy", text: "Do not forget who taught you to take a corner." },
     ],
     options: [

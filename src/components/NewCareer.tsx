@@ -54,7 +54,9 @@ function ClubOffer({
 
 export function NewCareer() {
   const router = useRouter();
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const name = `${firstName} ${lastName}`.trim();
   const [nationality, setNationality] = useState("Portugal");
   const [position, setPosition] = useState<Position>("CM");
   const [backgroundId, setBackgroundId] = useState(BACKGROUNDS[0]?.id ?? "");
@@ -79,7 +81,16 @@ export function NewCareer() {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const choices = { name, nationality, position, backgroundId, strengthId, flawId, points };
+    const choices = {
+      firstName,
+      lastName,
+      nationality,
+      position,
+      backgroundId,
+      strengthId,
+      flawId,
+      points,
+    };
     const found = validateCreation(choices);
     if (!country) found.push("Choose the country you want to start in.");
     else if (!clubId) found.push("Choose your first club.");
@@ -113,14 +124,28 @@ export function NewCareer() {
         ) : null}
 
         <div className={styles.field}>
-          <label htmlFor="name">Name</label>
+          <label htmlFor="first-name">First name</label>
           <input
-            id="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            id="first-name"
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
             autoComplete="off"
-            maxLength={40}
+            maxLength={30}
           />
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="last-name">Last name</label>
+          <input
+            id="last-name"
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            autoComplete="off"
+            maxLength={30}
+            aria-describedby="last-name-hint"
+          />
+          <span id="last-name-hint" className={`${styles.muted} ${styles.small}`}>
+            Your family shares it.
+          </span>
         </div>
         <div className={styles.field}>
           <label htmlFor="nationality">Nationality</label>

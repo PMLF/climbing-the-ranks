@@ -108,3 +108,15 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 ## 026. Saves from the previous version are not loaded
 
 **Why:** The story history and pre-season changed the shape of a save (version 3).
+
+## 027. The look follows the Roots game
+
+**Why:** The owner liked it. Cool neutrals with one pitch green, a mown-grass and goal-net background, hairline panels without shadows, label-and-value rows and block meters. In dark mode the primary button uses dark text, because white on that green fails contrast.
+
+## 028. The married-name rule waits for a partner storyline
+
+**Why:** There are no partners or marriage in the game yet, so there is nothing to apply it to. It is recorded in the brief (requirement 48).
+
+## 029. Starters can be substituted, and players can be booked or sent off
+
+**Why:** Cards and substitutions need to happen to be shown, and being taken off is when skipping becomes possible. A bad strength-based challenge earns a card; a red card ends the player's match. Suspensions are not modelled yet.

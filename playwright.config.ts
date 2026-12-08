@@ -12,6 +12,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "on-first-retry",
+    // Screens show everything at once for tests; the staged reveal has its own test.
+    contextOptions: { reducedMotion: "reduce" },
   },
   projects: [
     // Set PW_CHANNEL=chrome to use an installed Chrome instead of downloading Chromium.

@@ -17,8 +17,14 @@ import type { Save } from "@/game/state";
 import { getClub } from "@/game/world";
 import { Badge } from "./ClubVisuals";
 import { Meter, toneFor } from "./Meter";
-import { Avatar, ClubLink, PersonChip, feelingWord } from "./Profiles";
+import { Avatar, ClubLink, PersonRow } from "./Profiles";
 import styles from "./ui.module.css";
+
+function levelClass(value: number): string {
+  if (value >= 14) return styles.tier_success ?? "";
+  if (value <= 7) return styles.tier_disaster ?? "";
+  return "";
+}
 
 /** Who the player is, how they feel, what they can do and what they have done. */
 export function PlayerCard({ save }: { save: Save }) {
@@ -32,59 +38,56 @@ export function PlayerCard({ save }: { save: Save }) {
       <div className={styles.profileHead} style={{ marginTop: 0 }}>
         <Avatar name={player.name} large />
         <div>
-          <h2 className={styles.cardTitle} style={{ margin: 0 }}>
-            {player.name}
-          </h2>
-          <p className={`${styles.muted} ${styles.small}`} style={{ margin: 0 }}>
-            {POSITION_NAMES[player.position]} · {player.age} · {player.nationality}
-          </p>
-          <span className={`${styles.rating} ${styles.rating_mid}`}>
-            Overall {overallRating(player)}
-          </span>
+          <strong style={{ fontSize: "var(--text-lg)" }}>{player.name}</strong>
+          <div className={`${styles.muted} ${styles.small}`}>
+            {POSITION_NAMES[player.position]} · {player.age}
+          </div>
         </div>
       </div>
-      <p className={`${styles.muted} ${styles.small}`}>
-        {background} · {strength} · Flaw: {flaw}
-      </p>
-
-      <h3 className={styles.sectionTitle}>How you are</h3>
-      <div className={styles.stack}>
-        <Meter
-          label={`Energy (${energyLabel(player.energy)})`}
-          value={player.energy}
-          max={100}
-          tone={toneFor(player.energy)}
-        />
-        <Meter label="Morale" value={player.morale} max={100} tone={toneFor(player.morale)} />
-        <Meter label="Reputation" value={player.reputation} max={100} tone="gold" />
-        <Meter
-          label="Form"
-          value={player.form + 5}
-          max={10}
-          tone={player.form >= 1 ? "good" : player.form <= -1 ? "bad" : "info"}
-          text={player.form > 0 ? `+${player.form}` : `${player.form}`}
-        />
+      <div className={styles.row}>
+        <span className={styles.chipAccent}>Overall {overallRating(player)}</span>
+        <span className={styles.chip}>{player.nationality}</span>
       </div>
 
-      <h3 className={styles.sectionTitle}>Attributes</h3>
-      <div className={styles.meterGrid}>
+      <h2 className={styles.sectionTitle} style={{ marginTop: "var(--space-6)" }}>
+        Condition
+      </h2>
+      <Meter
+        label="Energy"
+        value={player.energy}
+        max={100}
+        tone={toneFor(player.energy)}
+        text={energyLabel(player.energy)}
+      />
+      <Meter label="Morale" value={player.morale} max={100} tone={toneFor(player.morale)} />
+      <Meter label="Reputation" value={player.reputation} max={100} tone="gold" />
+      <Meter
+        label="Form"
+        value={player.form + 5}
+        max={10}
+        tone={player.form >= 1 ? "good" : player.form <= -1 ? "bad" : "info"}
+        text={player.form > 0 ? `+${player.form}` : `${player.form}`}
+      />
+
+      <h2 className={styles.sectionTitle}>Attributes</h2>
+      <dl className={styles.facts}>
         {ATTRIBUTES.map((attribute) => (
-          <Meter
-            key={attribute}
-            label={ATTRIBUTE_NAMES[attribute]}
-            value={player.attributes[attribute]}
-            max={20}
-            tone={toneFor((player.attributes[attribute] / 20) * 100)}
-            text={`${player.attributes[attribute]}`}
-          />
+          <div key={attribute} style={{ display: "contents" }}>
+            <dt>{ATTRIBUTE_NAMES[attribute]}</dt>
+            <dd>
+              <span className={`${styles.level} ${levelClass(player.attributes[attribute])}`}>
+                {player.attributes[attribute]}
+              </span>
+            </dd>
+          </div>
         ))}
-      </div>
+      </dl>
 
-      <h3 className={styles.sectionTitle}>Season {seasonLabel(save.startYear)}</h3>
+      <h2 className={styles.sectionTitle}>Season {seasonLabel(save.startYear)}</h2>
       <dl className={styles.facts}>
         <dt>Appearances</dt>
         <dd>
-          {stats.appearances} ({stats.starts} starts)
+          {stats.appearances} ({stats.starts} {stats.starts === 1 ? "start" : "starts"})
         </dd>
         <dt>Goals</dt>
         <dd>{stats.goals}</dd>
@@ -94,7 +97,7 @@ export function PlayerCard({ save }: { save: Save }) {
         <dd>{average}</dd>
       </dl>
 
-      <h3 className={styles.sectionTitle}>Career and trophies</h3>
+      <h2 className={styles.sectionTitle}>Career</h2>
       <ul className={styles.list}>
         {save.clubs.map((spell) => (
           <li key={`${spell.clubId}-${spell.fromWeek}`}>
@@ -109,36 +112,37 @@ export function PlayerCard({ save }: { save: Save }) {
           </li>
         ))}
       </ul>
-      {save.trophies.length === 0 ? (
-        <p className={`${styles.muted} ${styles.small}`}>No trophies yet.</p>
-      ) : null}
+      <p className={`${styles.muted} ${styles.small}`}>
+        {background} · {strength} · Flaw: {flaw}
+      </p>
     </section>
   );
 }
 
-/** Everyone the player has met, closest circle first. */
+/** Everyone the player has met. */
 export function PeopleList({ save }: { save: Save }) {
   const people = Object.values(save.people);
   const here = people.filter((person) => !person.clubId || person.clubId === save.clubId);
   const past = people.filter((person) => !here.includes(person));
   return (
     <section aria-label="People you know">
-      <h3 className={styles.sectionTitle}>Your people</h3>
-      <div className={styles.stack}>
-        {here.map((person) => (
-          <PersonChip key={person.key} save={save} personKey={person.key} />
-        ))}
-      </div>
       {here.length === 0 ? <p className={styles.muted}>You have not met anyone yet.</p> : null}
+      {here.map((person) => (
+        <PersonRow key={person.key} save={save} personKey={person.key} />
+      ))}
       {past.length > 0 ? (
         <>
-          <h3 className={styles.sectionTitle}>From your past</h3>
+          <h2 className={styles.sectionTitle} style={{ marginTop: "var(--space-6)" }}>
+            From your past
+          </h2>
           <ul className={styles.list}>
             {past.map((person) => (
               <li key={person.key}>
-                {person.name}, {ROLE_LABELS[person.role as Role].toLowerCase()}
-                {person.clubId ? ` at ${getClub(person.clubId).name}` : ""} ·{" "}
-                {feelingWord(save.relationships[person.key] ?? 0)}
+                {person.name}
+                <div className={`${styles.muted} ${styles.small}`}>
+                  {ROLE_LABELS[person.role as Role]}
+                  {person.clubId ? ` at ${getClub(person.clubId).name}` : ""}
+                </div>
               </li>
             ))}
           </ul>
@@ -148,44 +152,35 @@ export function PeopleList({ save }: { save: Save }) {
   );
 }
 
-/** The club's world: league table, cup runs, and news. */
-export function ClubBoard({ save }: { save: Save }) {
+export function LeagueTable({ save }: { save: Save }) {
   const table = leagueTable(save);
-  const runs = competitionRuns(save);
-  const week = save.phase === "result" ? save.week : save.week - 1;
-  const lines = save.preseason === null ? headlines(save, week) : [];
-  const recent = [...save.journal].reverse().slice(0, 6);
+  const continental = table.rows.some((row) => save.qualifiers.main.includes(row.clubId));
   return (
-    <section aria-label="Club and competitions">
-      <h3 className={styles.sectionTitle} style={{ marginTop: 0 }}>
-        {table.name}
-      </h3>
-      <div className={styles.tableWrap}>
-        <table className={styles.table}>
-          <caption className={styles.visuallyHidden}>{table.name} table</caption>
-          <thead>
-            <tr>
-              <th scope="col">Club</th>
-              <th scope="col">P</th>
-              <th scope="col">GD</th>
-              <th scope="col">Pts</th>
-            </tr>
-          </thead>
-          <tbody>
-            {table.rows.map((row, index) => (
-              <tr
-                key={row.clubId}
-                className={`${row.isYou ? styles.you : ""} ${
-                  save.qualifiers.main.includes(row.clubId)
-                    ? styles.zone_cont
-                    : save.qualifiers.shield.includes(row.clubId)
-                      ? styles.zone_shield
-                      : ""
-                }`}
-              >
+    <section aria-label="League table">
+      <h2 className={styles.sectionTitle}>{table.name}</h2>
+      <table className={styles.table}>
+        <caption className={styles.visuallyHidden}>{table.name}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Club</th>
+            <th scope="col">P</th>
+            <th scope="col">GD</th>
+            <th scope="col">Pts</th>
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row, index) => {
+            const zone = save.qualifiers.main.includes(row.clubId)
+              ? styles.zone_cont
+              : save.qualifiers.shield.includes(row.clubId)
+                ? styles.zone_shield
+                : "";
+            return (
+              <tr key={row.clubId} className={`${row.isYou ? styles.you : ""} ${zone}`}>
                 <th scope="row">
                   <span className={styles.clubCell}>
-                    {index + 1}. <ClubLink clubId={row.clubId} />
+                    <span className={styles.muted}>{index + 1}</span>
+                    <ClubLink clubId={row.clubId} />
                     {row.isYou ? <span className={styles.visuallyHidden}> (your club)</span> : null}
                   </span>
                 </th>
@@ -195,38 +190,49 @@ export function ClubBoard({ save }: { save: Save }) {
                   <strong>{row.points}</strong>
                 </td>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {table.rows.some((row) => save.qualifiers.main.includes(row.clubId)) ? (
+            );
+          })}
+        </tbody>
+      </table>
+      {continental ? (
         <p className={`${styles.muted} ${styles.small}`}>
           Green edge: Continental Cup club. Blue edge: Continental Shield club.
         </p>
       ) : null}
+    </section>
+  );
+}
 
-      {runs.map((run) => (
+export function CupRuns({ save }: { save: Save }) {
+  return (
+    <section aria-label="Cups">
+      {competitionRuns(save).map((run) => (
         <div key={run.name}>
-          <h3 className={styles.sectionTitle}>{run.name}</h3>
-          <p style={{ margin: 0 }}>
-            <strong>{run.status}</strong>
-          </p>
-          {run.matches.length > 0 ? (
-            <ul className={styles.list}>
-              {run.matches.map((match) => (
-                <li key={match.round}>
-                  {match.round}: {match.text}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <h2 className={styles.sectionTitle}>{run.name}</h2>
+          <span className={styles.chip}>{run.status}</span>
+          <ul className={styles.list}>
+            {run.matches.map((match) => (
+              <li key={match.round}>
+                <div className={`${styles.muted} ${styles.small}`}>{match.round}</div>
+                {match.text}
+              </li>
+            ))}
+          </ul>
         </div>
       ))}
+    </section>
+  );
+}
 
-      <h3 className={styles.sectionTitle}>Around the world</h3>
+export function News({ save }: { save: Save }) {
+  const week = save.phase === "result" ? save.week : save.week - 1;
+  const lines = save.preseason === null ? headlines(save, week) : [];
+  const recent = [...save.journal].reverse().slice(0, 8);
+  return (
+    <section aria-label="News">
+      <h2 className={styles.sectionTitle}>Around the world</h2>
       {lines.length === 0 ? (
-        <p className={styles.muted}>The season has not started yet.</p>
+        <p className={styles.muted}>Nothing yet.</p>
       ) : (
         <ul className={styles.list}>
           {lines.map((line) => (
@@ -234,7 +240,7 @@ export function ClubBoard({ save }: { save: Save }) {
           ))}
         </ul>
       )}
-      <h3 className={styles.sectionTitle}>Your diary</h3>
+      <h2 className={styles.sectionTitle}>Your diary</h2>
       <ul className={styles.list}>
         {recent.map((entry, index) => (
           <li key={`${entry.week}-${index}`}>{entry.text}</li>

@@ -9,6 +9,8 @@ export const ROLES = [
   "journalist",
   "agent",
   "parent",
+  "parent2",
+  "sibling",
   "buddy",
 ] as const;
 export type Role = (typeof ROLES)[number];
@@ -21,6 +23,8 @@ export const ROLE_LABELS: Record<Role, string> = {
   journalist: "Journalist",
   agent: "Agent",
   parent: "Parent",
+  parent2: "Parent",
+  sibling: "Sibling",
   buddy: "Friend from home",
 };
 
@@ -63,61 +67,210 @@ export const TRAIT_FLAWS: Record<Trait, string> = {
 
 export type Intent = "praise" | "warn" | "demand" | "comfort";
 
-/** Two ways each personality says each kind of thing. */
-const VOICE: Record<Trait, Record<Intent, [string, string]>> = {
+/** A few ways each personality says each kind of thing. */
+const VOICE: Record<Trait, Record<Intent, string[]>> = {
   ambitious: {
-    praise: ["That is the standard I expect from now on.", "Good. Now do it again, and better."],
-    warn: ["Stand still and someone hungrier takes your place.", "I did not come here to lose."],
-    demand: ["I need more from you.", "Prove you belong at the next level."],
-    comfort: ["Use it. Let it drive you.", "Bad days build champions."],
+    praise: [
+      "That's more like it.",
+      "Good. Keep that level.",
+      "Now we're talking.",
+      "That's the player I want to see.",
+    ],
+    warn: [
+      "Careful. Others want this too.",
+      "Don't let it slip now.",
+      "Somebody else will take that if you don't.",
+      "You can't afford many of those.",
+    ],
+    demand: [
+      "I want to see more from you.",
+      "Show me you want this.",
+      "Raise it a level.",
+      "Don't settle for that.",
+    ],
+    comfort: [
+      "Park it and go again.",
+      "One bad day. Fix it.",
+      "Forget it by tomorrow.",
+      "Use it next time.",
+    ],
   },
   loyal: {
-    praise: ["I knew you had it in you.", "That makes me proud."],
-    warn: [
-      "We look after our own, but do not take that for granted.",
-      "Remember who stood by you.",
+    praise: [
+      "Pleased for you.",
+      "I knew you could.",
+      "That's good to see.",
+      "I'd have backed you either way.",
     ],
-    demand: ["Stick with us and we will stick with you.", "I am asking you to trust the group."],
-    comfort: ["We are with you, whatever happens.", "You are not alone in this."],
+    warn: [
+      "Think about the people backing you.",
+      "Don't let anyone down on this.",
+      "I'd have handled that differently.",
+      "Remember who's in your corner.",
+    ],
+    demand: [
+      "Be straight with me.",
+      "Stick with us on this.",
+      "I need to know you're in.",
+      "Do it for the group.",
+    ],
+    comfort: [
+      "I'm still with you.",
+      "You're not on your own.",
+      "We'll sort it between us.",
+      "Nobody here has given up on you.",
+    ],
   },
   volatile: {
-    praise: ["Yes! That is exactly it!", "Brilliant! Don't you dare stop now."],
-    warn: ["Do that again and we are done!", "I will not say this twice."],
-    demand: ["Give me everything, right now!", "Get your head in the game!"],
-    comfort: ["Forget it, we go again. Come here.", "It hurts, I know. It hurts me too."],
+    praise: [
+      "Yes! Exactly that!",
+      "Brilliant, honestly!",
+      "Ha! Did you see that?",
+      "That's the stuff!",
+    ],
+    warn: [
+      "Don't push it with me.",
+      "I'm not saying it again.",
+      "What was that?",
+      "You're testing my patience.",
+    ],
+    demand: [
+      "Come on, wake up!",
+      "Give me something!",
+      "Do it like you mean it!",
+      "No half measures!",
+    ],
+    comfort: [
+      "Come here. It's done, forget it.",
+      "I'm annoyed for you, not at you.",
+      "Right. Deep breath, both of us.",
+      "We'll get them back.",
+    ],
   },
   calm: {
-    praise: ["Well done. Steady, as always.", "That was sensible and effective."],
-    warn: [
-      "Think carefully about what comes next.",
-      "There is no rush, but there are consequences.",
+    praise: [
+      "Nicely done.",
+      "That was sensible.",
+      "A good piece of work.",
+      "Quietly, that was very good.",
     ],
-    demand: ["Take your time, then do it properly.", "Keep to the plan."],
-    comfort: ["It will pass. These things always do.", "Breathe. We will sort it out."],
+    warn: [
+      "Give that some thought.",
+      "Slow down a little.",
+      "That's worth learning from.",
+      "Not your best choice.",
+    ],
+    demand: [
+      "Take a second, then tell me.",
+      "Let's do this properly.",
+      "Keep it clear in your head.",
+      "One thing at a time.",
+    ],
+    comfort: [
+      "It'll settle.",
+      "Nothing there we can't fix.",
+      "Sleep on it.",
+      "It matters less than it feels.",
+    ],
   },
   cynical: {
-    praise: ["Not bad. Do not let it go to your head.", "Fine. Everyone has a good day."],
-    warn: ["Plenty of kids like you end up in the stands.", "Do not believe everything you hear."],
-    demand: ["Show me, do not tell me.", "Words are cheap in this game."],
-    comfort: ["Welcome to football.", "It is never as good or as bad as people say."],
+    praise: [
+      "Not bad at all.",
+      "All right, I'll give you that.",
+      "I didn't see that coming.",
+      "Fine. That was good.",
+    ],
+    warn: [
+      "I've seen this go wrong before.",
+      "Watch who you listen to.",
+      "That'll come back to bite you.",
+      "I wouldn't be proud of that.",
+    ],
+    demand: ["Let's see it, then.", "Convince me.", "Words won't do it.", "Prove it on the grass."],
+    comfort: [
+      "It happens to everyone.",
+      "Could have been worse.",
+      "People forget fast.",
+      "No one will remember by spring.",
+    ],
   },
   generous: {
-    praise: ["Wonderful, I am so pleased for you!", "You deserve every bit of this."],
-    warn: ["I only say it because I care.", "Please be careful who you trust."],
-    demand: ["Could you help the team out here?", "I would love to see you try."],
-    comfort: ["Come, sit, talk to me.", "Whatever you need, just ask."],
+    praise: [
+      "I'm so happy for you.",
+      "You deserve that.",
+      "That's lovely to hear.",
+      "Tell me all about it.",
+    ],
+    warn: [
+      "Look after yourself, yes?",
+      "I'd go carefully there.",
+      "I'm a bit worried about that one.",
+      "Maybe think of the others too.",
+    ],
+    demand: [
+      "Can you do something for me?",
+      "Have a proper go at it.",
+      "I'd love to see you try.",
+      "Give it your honest best.",
+    ],
+    comfort: [
+      "Want to talk about it?",
+      "Whatever you need.",
+      "Come round, I'll cook.",
+      "You did what you could.",
+    ],
   },
   vain: {
-    praise: ["Naturally. You learned from the best.", "People will say I found you."],
-    warn: ["Remember, you are representing me too.", "Do not embarrass us."],
-    demand: ["Make me look good.", "I did not build this to see it wasted."],
-    comfort: ["Even the best have off days. I certainly did.", "Chin up. Image matters."],
+    praise: [
+      "You're learning from the right people.",
+      "Look at you.",
+      "I taught you well.",
+      "People will notice. I did.",
+    ],
+    warn: [
+      "That reflects on me too.",
+      "Don't make me look silly.",
+      "I'd never have done that.",
+      "Think how that looks.",
+    ],
+    demand: [
+      "Don't waste my time on this.",
+      "Make it look good.",
+      "I expect something worth watching.",
+      "Impress me.",
+    ],
+    comfort: [
+      "I've had worse days, believe me.",
+      "Chin up.",
+      "Even I get it wrong. Rarely.",
+      "Hold your head up. People are looking.",
+    ],
   },
   anxious: {
-    praise: ["Oh, thank goodness, that went well.", "That was good. I think. Was it good?"],
-    warn: ["I am worried this could go wrong.", "Please, let us not take risks."],
-    demand: ["Could you maybe be a bit more careful?", "I need you to be sure about this."],
-    comfort: ["It is going to be fine. Probably.", "Do not worry. Well, worry a little."],
+    praise: [
+      "Oh good. I was worried.",
+      "That went well, didn't it?",
+      "I can breathe again.",
+      "I hardly dared look.",
+    ],
+    warn: [
+      "I've got a bad feeling about this.",
+      "Please be careful.",
+      "Was that wise?",
+      "That makes me nervous.",
+    ],
+    demand: [
+      "Promise me you'll think first.",
+      "Tell me you've got this.",
+      "Please don't leave it to chance.",
+      "Are you sure you're ready?",
+    ],
+    comfort: [
+      "It'll be all right. I think.",
+      "Try not to worry too much.",
+      "We'll find a way, won't we?",
+      "It's not the end. Is it?",
+    ],
   },
 };
 
@@ -133,6 +286,7 @@ export interface Person {
   traitSecond: Trait;
   clubId?: string;
   status: "active" | "moved" | "retired";
+  gender?: "m" | "f";
   /** Hidden twist drawn for this save. It only comes out through events. */
   twist?: string;
 }
@@ -473,7 +627,11 @@ export interface PersonContext {
   clubId: string;
   clubCountryName: string;
   playerNationality: string;
+  playerLastName: string;
 }
+
+/** Relatives, who share the player's family name. */
+const FAMILY_ROLES: readonly Role[] = ["parent", "parent2", "sibling"];
 
 /** The person-key for a role at a club, or for the save's own circle. */
 export function personKey(role: Role, clubId: string): string {
@@ -503,6 +661,8 @@ export function createPerson(role: Role, context: PersonContext): Person {
     journalist: [28, 55],
     agent: [35, 58],
     parent: [38, 52],
+    parent2: [38, 55],
+    sibling: [10, 24],
     buddy: [17, 19],
   };
   const [minAge, maxAge] = ages[role];
@@ -512,10 +672,19 @@ export function createPerson(role: Role, context: PersonContext): Person {
         twistOptions.map((option) => ({ item: option.id, weight: option.weight })),
       )
     : undefined;
+  const drawn = MEN_ROLES.includes(role) || rng.chance(0.5);
+  // The two parents are always one mum and one dad.
+  const motherFirst = createRng(hashSeed(context.saveSeed, "parents")).chance(0.5);
+  const man = role === "parent" ? !motherFirst : role === "parent2" ? motherFirst : drawn;
+  const given = nameFor(nationality, rng, man);
+  const name = FAMILY_ROLES.includes(role)
+    ? `${given.split(" ")[0]} ${context.playerLastName}`
+    : given;
   return {
     key,
     role,
-    name: nameFor(nationality, rng, MEN_ROLES.includes(role) || rng.chance(0.5)),
+    name,
+    gender: man ? "m" : "f",
     age: rng.int(minAge, maxAge),
     nationality,
     traitMain,
