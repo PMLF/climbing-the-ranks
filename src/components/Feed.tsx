@@ -93,6 +93,17 @@ export function Feed({
     if (element) element.scrollTop = element.scrollHeight;
   }, [visible.length, save.phase, liveKey]);
 
+  // The question below can grow (a match decision appearing), which shrinks this area.
+  useEffect(() => {
+    const element = box.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     // The story scrolls, so it can be focused and scrolled with the keyboard.
     <div

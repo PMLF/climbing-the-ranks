@@ -11,6 +11,10 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 - First and last name; parents and siblings share the surname; names are followed by who the person is.
 - What follows a decision appears step by step.
 
+### Fixed
+
+- The match clock and pause button sit under the score, and the card stays in view when a match decision appears on a phone.
+
 ### Removed
 
 - The quote and "what they want" section on people's profiles.

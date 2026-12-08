@@ -170,37 +170,39 @@ export function LiveMatchCard({
           <span>
             {state.competition} · {state.round}
           </span>
-          <span className={game.clock}>
-            <span
-              className={`${game.dot} ${live.running ? game.running : ""}`}
-              aria-hidden="true"
-            />
-            <span data-testid="clock">
-              {live.atFullTime ? "Full time" : `${live.minute}′`}
-              {live.paused ? " paused" : ""}
-            </span>
-            {live.atFullTime ? null : (
-              <button
-                type="button"
-                className={game.pause}
-                aria-label={live.paused ? "Resume match" : "Pause match"}
-                onClick={live.togglePause}
-              >
-                <Icon name={live.paused ? "play" : "pause"} size={16} />
-              </button>
-            )}
-          </span>
         </div>
         <Board
           homeId={state.homeId}
           awayId={state.awayId}
           centre={
-            <span
-              className={game.score}
-              aria-label={`Score ${live.score.home} to ${live.score.away}`}
-            >
-              {live.score.home}–{live.score.away}
-            </span>
+            <div className={game.middle}>
+              <span
+                className={game.score}
+                aria-label={`Score ${live.score.home} to ${live.score.away}`}
+              >
+                {live.score.home}–{live.score.away}
+              </span>
+              <span className={game.clock}>
+                <span
+                  className={`${game.dot} ${live.running ? game.running : ""}`}
+                  aria-hidden="true"
+                />
+                <span data-testid="clock">
+                  {live.atFullTime ? "Full time" : `${live.minute}′`}
+                  {live.paused ? " paused" : ""}
+                </span>
+                {live.atFullTime ? null : (
+                  <button
+                    type="button"
+                    className={game.pause}
+                    aria-label={live.paused ? "Resume match" : "Pause match"}
+                    onClick={live.togglePause}
+                  >
+                    <Icon name={live.paused ? "play" : "pause"} size={16} />
+                  </button>
+                )}
+              </span>
+            </div>
           }
         />
         {last ? (
@@ -239,12 +241,16 @@ export function MatchSummary({ match }: { match: MatchReport }) {
           <span>
             {match.competition} · {match.round}
           </span>
-          <span>Full time</span>
         </div>
         <Board
           homeId={match.homeId}
           awayId={match.awayId}
-          centre={<span className={game.score}>{match.score}</span>}
+          centre={
+            <div className={game.middle}>
+              <span className={game.score}>{match.score}</span>
+              <span className={`${styles.muted} ${styles.small}`}>Full time</span>
+            </div>
+          }
         />
         {absent ? (
           <p className={styles.muted}>{absent}</p>

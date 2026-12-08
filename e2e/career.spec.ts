@@ -191,3 +191,24 @@ test("what follows a decision appears one entry at a time", async ({ page }) => 
   await expect(entries).toHaveCount(before + 2);
   await expect(replies(page)).toHaveCount(0);
 });
+
+test("the score and clock stay in view when a decision appears", async ({ page }) => {
+  await createCareer(page);
+  await playPreseason(page);
+  // Weeks are played until a match asks something of the player.
+  const decision = page.getByRole("heading", { name: /′ ·/ });
+  const clock = page.getByTestId("clock");
+  const actions = page
+    .getByRole("button", { name: /^(Start the week|Kick off|Next week|Leave the pitch)$/ })
+    .or(replies(page));
+  for (let step = 0; step < 300 && !(await decision.isVisible()); step++) {
+    if (await actions.first().isVisible()) {
+      await actions
+        .first()
+        .click({ timeout: 2000 })
+        .catch(() => undefined);
+    } else await page.clock.runFor(1000);
+  }
+  await expect(decision).toBeVisible();
+  await expect(clock).toBeInViewport();
+});
