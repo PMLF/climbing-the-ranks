@@ -6,6 +6,9 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Goodbyes, reunions and fallings-out: people explain why they are going, some can be talked into staying, and a row in the dressing room can send someone away.
+- A transfer card in the story for people you know: who, a green arrow, and the new badge and club.
+- 24 new story scenes, including ones for a bad run, a good run, life abroad, being the youngster and being the old hand.
 - Living clubs: managers are sacked, team-mates and captains move or retire, and people you know turn up again, with news and reunion notes before matches.
 - Careers carry on season after season: promotion and relegation, transfer offers each summer and retirement.
 - The Champions Cup and Europa Cup in a Champions League style format, domestic super cups and a European Super Cup.

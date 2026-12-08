@@ -2,11 +2,55 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { FeedItem, Save } from "@/game/state";
+import { getClub } from "@/game/world";
+import { Badge } from "./ClubVisuals";
+import { Icon } from "./Icons";
 import { RollLine } from "./Dice";
 import { MatchSummary } from "./MatchCard";
-import { Avatar, PersonName, Segments } from "./Profiles";
+import { Avatar, ClubLink, PersonName, Segments } from "./Profiles";
 import game from "./game.module.css";
 import styles from "./ui.module.css";
+
+/** Someone the player knows changing clubs, or stopping altogether. */
+function TransferCard({
+  save,
+  move,
+}: {
+  save: Save;
+  move: Extract<FeedItem, { type: "transfer" }>;
+}) {
+  const person = save.people[move.who];
+  if (!person) return null;
+  return (
+    <div className={game.transfer}>
+      <div className={game.transferSide}>
+        <Avatar name={person.name} />
+        <div className={game.transferText}>
+          <PersonName personKey={person.key} described={false} />
+          <span className={`${styles.muted} ${styles.small}`}>{move.label}</span>
+        </div>
+      </div>
+      {move.to ? (
+        <>
+          <span className={game.transferArrow}>
+            <Icon name="arrow" size={22} />
+            <span className={styles.visuallyHidden}> joins </span>
+          </span>
+          <div className={game.transferSide}>
+            <span aria-hidden="true">
+              <Badge club={getClub(move.to)} size={32} />
+            </span>
+            <div className={game.transferText}>
+              <ClubLink clubId={move.to} badge={false} />
+            </div>
+          </div>
+        </>
+      ) : (
+        <span className={`${game.transferEnd} ${styles.muted}`}>Retires</span>
+      )}
+    </div>
+  );
+}
 
 function Item({ save, item }: { save: Save; item: FeedItem }) {
   switch (item.type) {
@@ -60,6 +104,8 @@ function Item({ save, item }: { save: Save; item: FeedItem }) {
       );
     case "match":
       return <MatchSummary match={item.report} />;
+    case "transfer":
+      return <TransferCard save={save} move={item} />;
   }
 }
 

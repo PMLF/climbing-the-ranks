@@ -183,6 +183,14 @@ const feedSchema = z.discriminatedUnion("type", [
     gains: z.array(z.string().max(60)).max(12),
   }),
   z.object({ type: z.literal("match"), report: matchReportSchema }),
+  z.object({
+    type: z.literal("transfer"),
+    who: z.string().max(100),
+    /** What they were to the player, such as "Your team-mate". */
+    label: z.string().max(60),
+    /** The club they join, or null when they retire. */
+    to: z.string().max(80).nullable(),
+  }),
 ]);
 
 /** The story keeps this many entries; older ones fall off the top. */
@@ -249,6 +257,20 @@ export const saveSchema = z.object({
   offers: z.array(z.string().max(80)).max(4),
   /** Club jobs that have changed hands: "club:role" to the person now holding it. */
   seats: z.record(z.string().max(80), z.string().max(100)).default({}),
+  /** People about to leave the player's club, waiting for their goodbye. */
+  departures: z
+    .array(
+      z.object({
+        key: z.string().max(100),
+        role: z.enum(ROLES),
+        reason: z.enum(["choice", "wants-out", "pushed-out", "sacked"]),
+        week: z.number().int().min(1).max(60),
+      }),
+    )
+    .max(8)
+    .default([]),
+  /** Scenes seen in any season, so new ones are favoured. */
+  everSeen: z.array(z.string().max(60)).max(300).default([]),
   /** The latest comings and goings elsewhere. */
   worldNews: z.array(z.string().max(200)).max(12).default([]),
   /** Counts partners, so a new one is a new person. */
@@ -256,7 +278,7 @@ export const saveSchema = z.object({
   people: z.record(z.string().max(100), personSchema),
   relationships: z.record(z.string().max(100), z.number().min(-100).max(100)),
   tags: z.array(z.string().max(60)).max(200),
-  seenEvents: z.array(z.string().max(60)).max(200),
+  seenEvents: z.array(z.string().max(120)).max(200),
   scheduled: z.array(z.object({ eventId: z.string().max(60), week: z.number().int() })).max(50),
   scene: z
     .object({

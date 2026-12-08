@@ -313,6 +313,66 @@
   font-weight: 650;
 }
 
+/* A move: who, an arrow, and where to. */
+.transfer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.transferSide {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+/* The badge keeps its size however long the name beside it is. */
+.transferSide > span {
+  flex: none;
+}
+
+.transferText {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  overflow-wrap: break-word;
+}
+
+.transferArrow {
+  display: flex;
+  color: var(--color-good);
+}
+
+.transferEnd {
+  grid-column: 2 / -1;
+  justify-self: end;
+  font-size: var(--text-sm);
+}
+
+/* On a narrow phone each side stacks, picture over name, and stays side by side. */
+@media (max-width: 23rem) {
+  .transferSide {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .transferText {
+    justify-items: center;
+  }
+
+  .transferText button {
+    text-align: center;
+  }
+}
+
 /* ---------- Where the next decision is asked ---------- */
 .composer {
   flex: none;

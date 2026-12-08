@@ -1,8 +1,10 @@
+import { REASONS, farewellEvent, reunionEvent } from "./farewell";
+import { LIFE_EVENTS } from "./scenes";
 import { ROMANCE } from "./romance";
 import { PRESEASON, RETURNING } from "./preseason";
 import type { Risk, Tier } from "./dice";
 import type { Attribute } from "./player";
-import type { Role } from "./people";
+import { ROLES, type Role } from "./people";
 
 /**
  * Story events are data. A small engine (see story.ts) picks which ones can happen
@@ -20,6 +22,10 @@ export type Effect =
   | { type: "schedule"; eventId: string; inWeeks: number }
   | { type: "transfer"; direction: "up" | "down" }
   | { type: "injury"; weeks: number }
+  /** Someone is on their way out, for this reason. */
+  | { type: "depart"; role: Role; reason: "choice" | "wants-out" | "pushed-out" }
+  /** Someone who was leaving stays after all. */
+  | { type: "stay"; role: Role }
   | { type: "partner"; stage: "dating" | "together" | "engaged" | "married" | "over" };
 
 export interface Outcome {
@@ -42,6 +48,13 @@ export interface EventOption {
 
 export interface Requirements {
   minAge?: number;
+  maxAge?: number;
+  /** Only when playing away from the player's own country. */
+  abroad?: boolean;
+  /** Only where people speak a language the player did not grow up with. */
+  newLanguage?: boolean;
+  minForm?: number;
+  maxForm?: number;
   minWeek?: number;
   maxWeek?: number;
   /** Only while a transfer window is open. */
@@ -913,14 +926,25 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
 ];
 
 /** Everything that can happen in an ordinary week. */
-export const EVENTS: readonly StoryEvent[] = [...FOOTBALL_EVENTS, ...ROMANCE];
+export const EVENTS: readonly StoryEvent[] = [...FOOTBALL_EVENTS, ...LIFE_EVENTS, ...ROMANCE];
 
 const eventById = new Map(
   [...EVENTS, ...PRESEASON, ...RETURNING].map((event) => [event.id, event]),
 );
 
 export function getEvent(id: string): StoryEvent | undefined {
-  return eventById.get(id);
+  // Goodbyes and reunions are written once and cast with whoever they concern.
+  const [kind, flavour, role] = id.split(":");
+  if (kind !== "farewell" && kind !== "reunion") return eventById.get(id);
+  // Ids come from saves, so anything unknown is ignored rather than trusted.
+  if (!ROLES.includes(role as Role)) return undefined;
+  if (kind === "reunion") {
+    return flavour === "warm" || flavour === "cold"
+      ? reunionEvent(flavour, role as Role)
+      : undefined;
+  }
+  const reason = REASONS.find((entry) => entry === flavour);
+  return reason ? farewellEvent(reason, role as Role) : undefined;
 }
 
 /** Short scenes for weeks with no decision to make. */

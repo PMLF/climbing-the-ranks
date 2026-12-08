@@ -13,6 +13,7 @@ const PATHS = {
   ball: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8l3.8 2.8-1.45 4.45h-4.7L8.2 10.8 12 8zM12 8V3.2M15.8 10.8l4.6-1.5M14.35 15.25l2.85 3.9M9.65 15.25L6.8 19.15M8.2 10.8L3.6 9.3",
   "sub-on": "M12 20V5M6 11l6-6 6 6",
   "sub-off": "M12 4v15M6 13l6 6 6-6",
+  arrow: "M4 12h15M13 6l6 6-6 6",
 } as const;
 
 /** A simple line icon, decorative: it is always next to a word or a labelled button. */

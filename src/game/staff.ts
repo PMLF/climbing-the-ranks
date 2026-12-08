@@ -1,4 +1,5 @@
 import type { Season } from "./competitions";
+import { bondBetween } from "./characters";
 import { createPerson, personKey, type Person, type Role } from "./people";
 import { createRng, hashSeed } from "./rng";
 import { tableOf } from "./season";
@@ -57,8 +58,16 @@ interface Leaver {
   fate: Fate;
 }
 
+/** Someone the player knows changing club, or stopping. */
+export interface Move {
+  who: string;
+  label: string;
+  to: string | null;
+}
+
 export interface Changes {
-  /** About the player's club and people they know. */
+  moves: Move[];
+  /** About the player's club. */
   personal: string[];
   /** Managers changing elsewhere. */
   world: string[];
@@ -69,13 +78,13 @@ function relationTo(role: Role, stillTogether: boolean): string {
   const word =
     { coach: "manager", captain: "captain", rival: "rival", friend: "team-mate" }[role as string] ??
     null;
-  if (!word) return "a journalist you know";
-  return stillTogether ? `your ${word}` : `your former ${word}`;
+  if (!word) return "A journalist you know";
+  return stillTogether ? `Your ${word}` : `Your former ${word}`;
 }
 
 /** Empties the seats, finds new holders, and moves the people the player knows. */
 function replace(draft: Save, leavers: Leaver[], tag: string): Changes {
-  const changes: Changes = { personal: [], world: [] };
+  const changes: Changes = { moves: [], personal: [], world: [] };
   const known: { person: Person; leaver: Leaver }[] = [];
   const replaced: { leaver: Leaver; old: Person }[] = [];
 
@@ -100,21 +109,13 @@ function replace(draft: Save, leavers: Leaver[], tag: string): Changes {
     });
     const destination =
       leaver.fate === "retired" || options.length === 0 ? null : rng.pick(options);
-    const who = `${person.name}, ${relationTo(person.role, leaver.clubId === draft.clubId)},`;
-    const from = getClub(leaver.clubId).name;
+    const label = relationTo(person.role, leaver.clubId === draft.clubId);
     if (destination) {
       person.clubId = destination.id;
       person.status = "moved";
       draft.seats[seatId(destination.id, leaver.role)] = person.key;
-      changes.personal.push(
-        leaver.fate === "sacked"
-          ? `${who} has been sacked by ${from} and joins ${destination.name}.`
-          : `${who} has left ${from} for ${destination.name}.`,
-      );
-    } else {
-      person.status = "retired";
-      changes.personal.push(`${who} has retired.`);
-    }
+    } else person.status = "retired";
+    changes.moves.push({ who: person.key, label, to: destination?.id ?? null });
   }
 
   for (const { leaver, old } of replaced) {
@@ -177,22 +178,93 @@ function summerFate(
   return chance(0.25) ? "moved" : null;
 }
 
+/** The people at the player's club whose leaving is worth a scene. */
+const GOODBYE_ROLES: readonly Role[] = ["coach", "captain", "rival", "friend"];
+
+type Departure = Save["departures"][number];
+
+/** Why someone is going, judged on how they get on with the player and the manager. */
+export function reasonFor(draft: Save, person: Person, fate: Fate): Departure["reason"] {
+  if (fate === "sacked") return "sacked";
+  // A manager who goes has taken another job: only players ask out or are pushed.
+  if (person.role === "coach") return "choice";
+  if ((draft.relationships[person.key] ?? 0) <= -15) return "wants-out";
+  const coach = draft.people[holderKey(draft, "coach")];
+  if (coach && bondBetween(person, coach) === "tension") {
+    return "pushed-out";
+  }
+  return "choice";
+}
+
+/** Lets someone go now: their job is filled and they find a club, or stop. */
+export function letGo(draft: Save, departure: Departure): Changes {
+  const person = draft.people[departure.key];
+  const clubId = person?.clubId;
+  const role = departure.role as SeatRole;
+  if (!person || !clubId || holderKey(draft, role, clubId) !== departure.key) {
+    return { moves: [], personal: [], world: [] };
+  }
+  const fate: Fate = departure.reason === "sacked" ? "sacked" : "moved";
+  return replace(draft, [{ clubId, role, fate }], `d${draft.season}w${draft.week}`);
+}
+
+/** In January a team-mate the player knows may be on the way out. */
+export function winterDepartures(draft: Save, week: number): void {
+  const rng = createRng(hashSeed(draft.seed, "winter", draft.season));
+  for (const role of ["friend", "rival", "captain"] as const) {
+    const person = draft.people[holderKey(draft, role)];
+    if (!person || draft.departures.length > 0 || !rng.chance(0.14)) continue;
+    draft.departures.push({
+      key: person.key,
+      role,
+      reason: reasonFor(draft, person, "moved"),
+      week,
+    });
+  }
+}
+
 /**
  * The summer's comings and goings at every club. Call it once the new season has begun,
- * with the season that just ended and the clubs as they were during it.
+ * with the season that just ended and the clubs as they were during it. One departure
+ * from the player's own club is held back so the two of them can say goodbye.
  */
-export function summerTurnover(draft: Save, finished: Season, before: ClubStates): Changes {
+export function summerTurnover(
+  draft: Save,
+  finished: Season,
+  before: ClubStates,
+  stayed = true,
+): Changes {
   const table = finishes(finished, before);
   const leavers: Leaver[] = [];
+  // Departures already brewing from the season go first.
+  const brewing = draft.departures;
+  draft.departures = [];
+  let goodbye: Departure | null = null;
   for (const club of CLUBS) {
     for (const role of SEAT_ROLES) {
       const rng = createRng(hashSeed(draft.seed, "turnover", draft.season, club.id, role));
       const met = draft.people[holderKey(draft, role, club.id)];
-      const fate = summerFate(role, met?.age ?? null, table.get(club.id), rng.chance);
-      if (fate) leavers.push({ clubId: club.id, role, fate });
+      const promised = met ? brewing.find((entry) => entry.key === met.key) : undefined;
+      const fate = promised
+        ? "moved"
+        : summerFate(role, met?.age ?? null, table.get(club.id), rng.chance);
+      if (!fate) continue;
+      const ours = stayed && club.id === draft.clubId && GOODBYE_ROLES.includes(role);
+      if (ours && met && fate !== "retired" && !goodbye) {
+        goodbye = {
+          key: met.key,
+          role,
+          reason: promised?.reason ?? reasonFor(draft, met, fate),
+          week: 1,
+        };
+        continue;
+      }
+      leavers.push({ clubId: club.id, role, fate });
     }
   }
-  return replace(draft, leavers, `s${draft.season}`);
+  const changes = replace(draft, leavers, `s${draft.season}`);
+  if (goodbye) draft.departures = [goodbye];
+  return changes;
 }
 
 /**

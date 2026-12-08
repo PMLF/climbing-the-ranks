@@ -12,7 +12,9 @@ import {
 } from "../src/game/game";
 import { matchView } from "../src/game/matchplay";
 import { emptyPoints } from "../src/game/player";
+import { holderKey } from "../src/game/staff";
 import type { Save } from "../src/game/state";
+import { ensurePeople } from "../src/game/story";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -284,7 +286,58 @@ test("a finished season leads into the next one", async ({ page }) => {
   expect(results.violations).toEqual([]);
   await page.getByRole("button", { name: "Start next season" }).click();
   await expect(page).toHaveURL(/\/play$/);
-  await expect(page.getByRole("log", { name: "Your story" })).toContainText("Back for pre-season");
+  const story = page.getByRole("log", { name: "Your story" });
+  await expect(replies(page).first()).toBeVisible();
+  // Someone leaving gets a goodbye before pre-season starts.
+  if (!(await story.textContent())?.includes("Back for pre-season")) {
+    await replies(page).first().click();
+  }
+  await expect(story).toContainText("Back for pre-season");
+});
+
+/** A career in January, on the morning a team-mate says goodbye. */
+function goodbyeDay(): Save {
+  const save = newGame(
+    {
+      firstName: "Rui",
+      lastName: "Teste",
+      nationality: "Portugal",
+      position: "CM",
+      backgroundId: "academy",
+      strengthId: "silky",
+      flawId: "shy",
+      points: { ...emptyPoints(), vision: 5 },
+    },
+    "cd-elvas",
+    5,
+  );
+  ensurePeople(save, ["friend", "coach"]);
+  save.preseason = null;
+  save.scene = null;
+  save.phase = "training";
+  save.week = 21;
+  const key = holderKey(save, "friend");
+  save.departures = [{ key, role: "friend", reason: "choice", week: 21 }];
+  return submitTraining(save, { focus: "technique", intensity: "balanced" });
+}
+
+test("a team-mate says goodbye, and a card shows where they are going", async ({ page }) => {
+  const save = goodbyeDay();
+  await page.addInitScript((value) => {
+    window.localStorage.setItem("climbing-the-ranks:save", value);
+  }, JSON.stringify(save));
+  await page.goto("/play");
+  const story = page.getByRole("log", { name: "Your story" });
+  await expect(story).toContainText("A goodbye");
+  await page.getByRole("button", { name: /Wish him well/ }).click();
+  const card = story.locator("[class*=transfer]").first();
+  await expect(card).toContainText("Your team-mate");
+  await expect(card).toContainText("joins");
+  const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(results.violations).toEqual([]);
+  // Both names open profiles.
+  await card.getByRole("button").last().click();
+  await expect(page.getByRole("dialog", { name: /Profile/ })).toBeVisible();
 });
 
 test("deleting a career asks in the game's own pop-up", async ({ page }) => {

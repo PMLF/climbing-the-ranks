@@ -435,6 +435,14 @@ const POOL_FOR: Record<string, string> = {
   Switzerland: "german",
 };
 
+/** Grew up speaking the language, though their names come from elsewhere. */
+const ALSO_ENGLISH: readonly string[] = ["Ghana", "Nigeria", "South Africa"];
+
+export function sharesLanguage(first: string, second: string): boolean {
+  const of = (name: string) => (ALSO_ENGLISH.includes(name) ? "english" : (POOL_FOR[name] ?? name));
+  return of(first) === of(second);
+}
+
 /** Every nationality that can be chosen. */
 export const NATIONALITIES: readonly string[] = [
   ...Object.keys(POOL_FOR),

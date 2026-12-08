@@ -1,6 +1,7 @@
-import { isTransferWindow, SEASON_WEEKS, seasonLabel, weekDate } from "./calendar";
+import { isTransferWindow, SEASON_WEEKS, seasonLabel, weekDate, WINTER_WINDOW } from "./calendar";
 import { chatter, pastLine, PLAYER_LINES, reaction, type Mood } from "./dialogue";
 import { QUIET_WEEK_LINES, getEvent, type StoryEvent } from "./events";
+import { farewellEvent } from "./farewell";
 import { selectInvolvement } from "./match";
 import { finishMatch, isFullTime, kickOff, playMoment, prepareMatch } from "./matchplay";
 import type { Role } from "./people";
@@ -27,7 +28,7 @@ import {
   renderText,
   resolveChoice,
 } from "./story";
-import { midSeasonSackings, summerTurnover, type Changes } from "./staff";
+import { letGo, midSeasonSackings, summerTurnover, winterDepartures, type Changes } from "./staff";
 import { seasonSummary } from "./views";
 import { getClub, initialClubStates, initialEurope, initialSuperCups } from "./world";
 
@@ -60,6 +61,8 @@ export function newGame(choices: CreationChoices, clubId: string, seed: number):
     history: [],
     offers: [],
     seats: {},
+    departures: [],
+    everSeen: [],
     worldNews: [],
     partnerCount: 0,
     people: {},
@@ -113,8 +116,17 @@ function pushFeed(draft: Save, ...items: FeedItem[]): void {
 }
 
 /** Puts a scene on screen: its people are met and its lines join the story. */
-function startScene(draft: Save, event: StoryEvent): void {
-  const cast = buildCast(draft, event);
+function startScene(
+  draft: Save,
+  event: StoryEvent,
+  chosen: Partial<Record<Role, string>> = {},
+): void {
+  const rest = event.roles.filter((role) => !chosen[role]);
+  const cast = { ...buildCast(draft, { ...event, roles: rest }), ...chosen };
+  draft.seenEvents.push(event.id);
+  if (!draft.everSeen.includes(event.id) && draft.everSeen.length < 300) {
+    draft.everSeen.push(event.id);
+  }
   draft.scene = { eventId: event.id, cast };
   draft.phase = "scene";
   pushFeed(draft, { type: "title", text: event.title });
@@ -179,11 +191,10 @@ export function submitTraining(save: Save, plan: TrainingPlan): Save {
   if (save.phase !== "training") return save;
   const draft = copy(save);
   draft.training = plan;
-  const eventId = pickScene(draft);
-  const event = eventId ? getEvent(eventId) : undefined;
+  const scene = pickScene(draft);
+  const event = scene ? getEvent(scene.eventId) : undefined;
   if (event) {
-    draft.seenEvents.push(event.id);
-    startScene(draft, event);
+    startScene(draft, event, scene?.cast);
     return draft;
   }
   return afterScene(draft, null);
@@ -209,10 +220,12 @@ export function submitChoice(save: Save, optionId: string): Save {
     { type: "roll", roll: outcome.roll },
     { type: "narration", segments: [{ type: "text", text: outcome.text }] },
   );
-  // The person it was aimed at answers, unless the outcome already quotes someone.
+  // The person it was aimed at answers, unless the outcome already quotes someone. A
+  // goodbye ends on its outcome: a stock line after it would contradict it.
+  const goodbye = event.id.startsWith("farewell:");
   const key = (option.role ? cast[option.role] : undefined) ?? cast[event.roles[0] as Role];
   const person = key ? draft.people[key] : undefined;
-  if (person && !outcome.text.includes("“")) {
+  if (person && !goodbye && !outcome.text.includes("“")) {
     const rng = createRng(hashSeed(draft.seed, "reaction", draft.week, event.id));
     pushFeed(draft, {
       type: "speech",
@@ -222,6 +235,7 @@ export function submitChoice(save: Save, optionId: string): Save {
   }
   if (outcome.notes.length > 0) pushFeed(draft, { type: "effects", items: outcome.notes });
 
+  if (goodbye) settleGoodbye(draft, event.id, cast);
   if (draft.preseason !== null) return nextChapter(draft, event);
   return afterScene(draft, {
     sceneTitle: event.title,
@@ -241,7 +255,9 @@ function chapters(save: Save): readonly StoryEvent[] {
 /** Moves to the next pre-season chapter, or starts the season. */
 function nextChapter(draft: Save, finished: StoryEvent): Save {
   addJournal(draft, `Pre-season: ${finished.title}.`);
-  const next = (draft.preseason ?? 0) + 1;
+  // A goodbye comes before the first chapter, not instead of one.
+  const goodbye = finished.id.startsWith("farewell:");
+  const next = (draft.preseason ?? 0) + (goodbye ? 0 : 1);
   const event = chapters(draft)[next];
   if (event) {
     draft.preseason = next;
@@ -253,6 +269,29 @@ function nextChapter(draft: Save, finished: StoryEvent): Save {
   draft.phase = "training";
   pushFeed(draft, weekDivider(draft));
   return draft;
+}
+
+/** After a goodbye: the person goes, unless the player talked them into staying. */
+function settleGoodbye(draft: Save, eventId: string, cast: Partial<Record<Role, string>>): void {
+  // Your own farewell: you are the one who has already gone.
+  if (eventId.startsWith("farewell:you-go:")) return;
+  const leaving = draft.departures.find((entry) => Object.values(cast).includes(entry.key));
+  if (leaving) {
+    draft.departures = draft.departures.filter((entry) => entry !== leaving);
+    tell(draft, letGo(draft, leaving));
+    return;
+  }
+  const role = eventId.split(":")[2] as Role;
+  const person = draft.people[cast[role] ?? ""];
+  if (person) {
+    pushFeed(draft, {
+      type: "narration",
+      segments: [
+        { type: "person", key: person.key, text: person.name },
+        { type: "text", text: " is staying." },
+      ],
+    });
+  }
 }
 
 function weekDivider(save: Save): FeedItem {
@@ -433,6 +472,7 @@ export function nextWeek(save: Save): Save {
   } else {
     draft.phase = "training";
     pushFeed(draft, weekDivider(draft));
+    if (draft.week === WINTER_WINDOW.from) winterDepartures(draft, draft.week);
     if (draft.week === MID_SEASON) {
       tell(draft, midSeasonSackings(draft, seasonFor(draft, MID_SEASON - 1)));
     }
@@ -445,6 +485,9 @@ const MID_SEASON = 20;
 
 /** Puts the player's own news in the story and keeps the rest for the news panel. */
 function tell(draft: Save, changes: Changes): void {
+  for (const move of changes.moves.slice(0, 6)) {
+    pushFeed(draft, { type: "transfer", ...move });
+  }
   for (const line of changes.personal.slice(0, 6)) {
     pushFeed(draft, { type: "narration", segments: [{ type: "text", text: line }] });
   }
@@ -583,10 +626,35 @@ export function startNextSeason(save: Save, clubId: string): Save {
       ],
     });
   }
-  tell(draft, summerTurnover(draft, finished, save.clubStates));
+  const stayed = clubId === save.clubId;
+  const farewellTo = stayed ? null : closestAt(save, save.clubId);
+  // Departures agreed during the season only get a goodbye if the player is still there.
+  tell(draft, summerTurnover(draft, finished, save.clubStates, stayed));
   draft.preseason = 0;
-  startScene(draft, RETURNING[0] as StoryEvent);
+  const leaving = draft.departures[0];
+  if (leaving) {
+    startScene(draft, farewellEvent(leaving.reason, leaving.role), {
+      [leaving.role]: leaving.key,
+    });
+  } else if (farewellTo) {
+    startScene(draft, farewellEvent("you-go", farewellTo.role), {
+      [farewellTo.role]: farewellTo.key,
+    });
+  } else startScene(draft, RETURNING[0] as StoryEvent);
   return draft;
+}
+
+/** Who at a club the player is closest to, and so says goodbye to. */
+function closestAt(save: Save, clubId: string): { key: string; role: Role } | null {
+  const [first] = Object.values(save.people)
+    .filter(
+      (person) =>
+        person.clubId === clubId &&
+        person.status !== "retired" &&
+        ["captain", "friend", "coach", "rival"].includes(person.role),
+    )
+    .sort((a, b) => relationshipOf(save, b.key) - relationshipOf(save, a.key));
+  return first ? { key: first.key, role: first.role } : null;
 }
 
 export function canRetire(save: Save): boolean {

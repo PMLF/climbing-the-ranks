@@ -1,11 +1,12 @@
 import { rollCheck, REWARDS, type Roll } from "./dice";
 import { EVENTS, getEvent, type Effect, type EventOption, type StoryEvent } from "./events";
-import { createPerson, say, type Role } from "./people";
+import { createPerson, say, type Role, sharesLanguage } from "./people";
 import { holderKey } from "./staff";
 import { attributeModifier, energyModifier, flawModifier } from "./player";
 import { createRng, hashSeed } from "./rng";
 import type { Save } from "./state";
-import { isTransferWindow } from "./calendar";
+import { isTransferWindow, SEASON_WEEKS, WINTER_WINDOW } from "./calendar";
+import { clubFixture } from "./seasonData";
 import { CLUBS, getClub, getCountry, WORLD_SEED } from "./world";
 import { describePerson } from "./characters";
 
@@ -23,6 +24,7 @@ const CLUB_TAGS = [
   "rival-beaten",
   "rival-respect",
   "humiliated",
+  "vice-captain",
 ];
 
 /** Form, morale and energy: how the player is feeling going into a roll. */
@@ -43,6 +45,18 @@ function meetsRequirements(save: Save, event: StoryEvent): boolean {
   const need = event.requires;
   if (!need) return true;
   if (need.minAge !== undefined && save.player.age < need.minAge) return false;
+  if (need.maxAge !== undefined && save.player.age > need.maxAge) return false;
+  if (need.abroad && getCountry(getClub(save.clubId).country).name === save.player.nationality) {
+    return false;
+  }
+  if (
+    need.newLanguage &&
+    sharesLanguage(getCountry(getClub(save.clubId).country).name, save.player.nationality)
+  ) {
+    return false;
+  }
+  if (need.minForm !== undefined && save.player.form < need.minForm) return false;
+  if (need.maxForm !== undefined && save.player.form > need.maxForm) return false;
   if (need.minWeek !== undefined && save.week < need.minWeek) return false;
   if (need.maxWeek !== undefined && save.week > need.maxWeek) return false;
   if (need.window && !isTransferWindow(save.week)) return false;
@@ -60,23 +74,68 @@ export function eligibleEvents(save: Save): StoryEvent[] {
   );
 }
 
+export interface Scene {
+  eventId: string;
+  /** Set when the scene concerns particular people rather than whoever holds a job. */
+  cast?: Partial<Record<Role, string>>;
+}
+
+const REUNION_ROLES: readonly Role[] = ["coach", "captain", "rival", "friend"];
+
+/** Someone from the past in this week's opposition, if they have not met again yet. */
+function reunion(draft: Save): Scene | null {
+  const found = clubFixture(draft, draft.week);
+  if (!found) return null;
+  const { home, away } = found.fixture;
+  const opponent = home === draft.clubId ? away : home;
+  const old = Object.values(draft.people).find(
+    (person) =>
+      person.clubId === opponent &&
+      person.metAt &&
+      person.status !== "retired" &&
+      REUNION_ROLES.includes(person.role) &&
+      !draft.seenEvents.includes(`reunion:${person.key}`),
+  );
+  if (!old) return null;
+  draft.seenEvents.push(`reunion:${old.key}`);
+  const tone = (draft.relationships[old.key] ?? 0) <= -15 ? "cold" : "warm";
+  return { eventId: `reunion:${tone}:${old.role}`, cast: { [old.role]: old.key } };
+}
+
 /**
- * Chooses this week's scene: a follow-up that is due comes first, otherwise there is a
- * chance of a random eligible event, weighted. Returns null for a quiet week.
+ * Chooses this week's scene: a goodbye that is due comes first, then a follow-up, then a
+ * reunion, and otherwise there is a chance of a random eligible event. Scenes not seen
+ * before are favoured. Returns null for a quiet week.
  */
-export function pickScene(draft: Save): string | null {
+export function pickScene(draft: Save): Scene | null {
+  const goodbye = draft.departures.find((entry) => entry.week <= draft.week);
+  if (goodbye) {
+    return {
+      eventId: `farewell:${goodbye.reason}:${goodbye.role}`,
+      cast: { [goodbye.role]: goodbye.key },
+    };
+  }
   const due = draft.scheduled
     .filter((entry) => entry.week <= draft.week && getEvent(entry.eventId))
     .sort((a, b) => a.week - b.week)[0];
   if (due) {
     draft.scheduled = draft.scheduled.filter((entry) => entry !== due);
-    return due.eventId;
+    return { eventId: due.eventId };
   }
   const rng = createRng(hashSeed(draft.seed, "scene", draft.season, draft.week));
-  if (!rng.chance(0.65)) return null;
+  const familiar = rng.chance(0.7) ? reunion(draft) : null;
+  if (familiar) return familiar;
+  if (!rng.chance(0.7)) return null;
   const candidates = eligibleEvents(draft);
   if (candidates.length === 0) return null;
-  return rng.weighted(candidates.map((event) => ({ item: event.id, weight: event.weight })));
+  return {
+    eventId: rng.weighted(
+      candidates.map((event) => ({
+        item: event.id,
+        weight: event.weight * (draft.everSeen.includes(event.id) ? 0.35 : 1),
+      })),
+    ),
+  };
 }
 
 /** Makes sure each person exists, creating anyone the player meets for the first time. */
@@ -337,6 +396,25 @@ export function applyEffects(
         draft.scheduled.push({ eventId: effect.eventId, week: draft.week + effect.inWeeks });
         break;
       }
+      case "depart": {
+        const key = cast[effect.role];
+        const person = key ? draft.people[key] : undefined;
+        // Only someone still at the player's club, and only one departure at a time.
+        if (!key || person?.clubId !== draft.clubId || draft.departures.length > 0) break;
+        const week = draft.week < WINTER_WINDOW.from ? WINTER_WINDOW.from : SEASON_WEEKS + 1;
+        draft.departures.push({ key, role: effect.role, reason: effect.reason, week });
+        notes.push(
+          effect.reason === "pushed-out"
+            ? `${person.name} is being moved on`
+            : `${person.name} wants to leave`,
+        );
+        break;
+      }
+      case "stay": {
+        const key = cast[effect.role];
+        draft.departures = draft.departures.filter((entry) => entry.key !== key);
+        break;
+      }
       case "partner": {
         partnership(draft, effect.stage, cast.partner, notes);
         break;
@@ -350,6 +428,8 @@ export function applyEffects(
         const target = chooseTransferTarget(draft, effect.direction);
         if (target) {
           moveClub(draft, target);
+          // Whoever was leaving the old club is no longer the player's goodbye to say.
+          draft.departures = [];
           notes.push(`You join ${getClub(target).name}`);
         }
         break;

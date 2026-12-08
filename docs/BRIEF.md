@@ -193,3 +193,7 @@ Game loop and save system only.
 58. League tables mark the title in gold, Champions Cup places in blue, Europa Cup places in brick and relegation in red.
 59. Seasons carry on without limit until the player retires.
 60. Living clubs: managers are sacked, players move and retire, and the people the player knows keep their history wherever they go.
+61. A move by someone the player knows is shown as a horizontal card: the person, a green arrow, and the new club's badge and name.
+62. Leaving is part of the story: people say goodbye and explain themselves, can sometimes be talked into staying, and meet the player again later.
+63. Falling out can end a stay: a conflict can make someone ask to leave, or the manager decide to move them on.
+64. Many more story scenes, including ones that depend on form, age and playing abroad.

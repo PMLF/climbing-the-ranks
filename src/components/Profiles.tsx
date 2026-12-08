@@ -309,15 +309,21 @@ export function ClubLink({ clubId, badge = true }: { clubId: string; badge?: boo
   );
 }
 
-/** A person's name, which opens their profile, followed by who they are. */
-export function PersonName({ personKey }: { personKey: string }) {
+/** A person's name, which opens their profile, usually followed by who they are. */
+export function PersonName({
+  personKey,
+  described = true,
+}: {
+  personKey: string;
+  described?: boolean;
+}) {
   const { openPerson, nameOf, describe } = useProfiles();
   return (
     <>
       <button type="button" className={styles.linkButton} onClick={() => openPerson(personKey)}>
         {nameOf(personKey)}
       </button>
-      <span className={styles.muted}>, {describe(personKey)}</span>
+      {described ? <span className={styles.muted}>, {describe(personKey)}</span> : null}
     </>
   );
 }
