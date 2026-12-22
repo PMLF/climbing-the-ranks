@@ -1,3 +1,4 @@
+import { skipRemovedScene } from "./game";
 import { parseSave, type Save } from "./state";
 
 /**
@@ -39,7 +40,8 @@ export function readRawSave(): string | null {
 export function parseRawSave(raw: string | null): Save | null {
   if (!raw) return null;
   try {
-    return parseSave(JSON.parse(raw));
+    const save = parseSave(JSON.parse(raw));
+    return save ? skipRemovedScene(save) : null;
   } catch {
     return null;
   }
@@ -86,5 +88,6 @@ export function importSave(text: string): { save: Save } | { error: string } {
     return { error: "That file is not a valid save." };
   }
   const save = parseSave(data);
-  return save ? { save } : { error: "That file is not a save from this game, or it is damaged." };
+  if (!save) return { error: "That file is not a save from this game, or it is damaged." };
+  return { save: skipRemovedScene(save) };
 }

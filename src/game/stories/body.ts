@@ -173,7 +173,7 @@ const KNEE: StoryEvent[] = [
           "Something tears again, alone, at night, in an empty gym.",
           "The knee blows up like a ball and you lose a month.",
           "It is reckless and it works.",
-          "You are back so early that a medical journal asks about it.",
+          "You are back so early that the surgeon says he has rarely seen it.",
         ],
         {
           disaster: [injury(10), later("knee-dark", 4)],
@@ -228,7 +228,7 @@ const KNEE: StoryEvent[] = [
           "You wake with a swollen knee, no memory and a photograph in the papers.",
           "A wasted week.",
           "One night of being nobody does you good.",
-          "You dance on one leg and remember who you are.",
+          "You laugh all night and remember who you are.",
         ],
         {
           disaster: [injury(3), tag("photo-scandal"), later("knee-return", 8)],

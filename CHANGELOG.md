@@ -4,6 +4,10 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- Scenes reviewed for how a footballer's life really works: three that did not make sense are gone (a mock court, a squad-wide food poisoning and a feud with a neighbour), and implausible details in others were rewritten. A game saved in the middle of a removed scene carries on.
+
 ### Added
 
 - Storylines that run for weeks or seasons and branch on how each step goes: a serious injury, a parent's illness, a friend's café, a new owner, a new position, a split dressing room, a team-mate's betting, a rival's secret, a match-fixing approach, a film crew, becoming a parent, a young supporter and going back to study.

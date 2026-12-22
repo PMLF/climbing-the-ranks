@@ -653,7 +653,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
       {
         text: "The club sends you to a primary school. A very small child has the first question, and {journalist} has a notebook.",
       },
-      { who: "journalist", text: "He wants to know if you are rich." },
+      { who: "journalist", text: "She wants to know if you are rich." },
     ],
     [
       option(
@@ -661,7 +661,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
         "safe",
         "composure",
         "Answer him straight",
-        "Not yet. I have got a good bike.",
+        "Not as rich as your teacher thinks.",
         "journalist",
         [
           "You stumble, and the hall giggles.",
@@ -675,7 +675,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
         "balanced",
         "charisma",
         "Make the hall laugh",
-        "I am rich in friends. Mostly him.",
+        "Richer than my team-mates think.",
         "journalist",
         [
           "The joke dies in a room of six-year-olds.",
@@ -1039,7 +1039,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
           "They cannot get the time off, and you feel foolish for asking.",
           "Maybe next year.",
           "A week of home cooking.",
-          "They stay a fortnight and half the squad comes for dinner.",
+          "They stay a fortnight, and you sleep properly again.",
         ],
         { success: [{ type: "morale", amount: 6 }], triumph: [{ type: "morale", amount: 12 }] },
       ),
@@ -1054,7 +1054,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
           "You get lost, and miss training the next morning.",
           "A lonely night in a loud room.",
           "You find a café that feels like home.",
-          "You come back with new friends and their grandmother's recipe.",
+          "You come back with new friends and a standing invitation to lunch.",
         ],
         {
           disaster: [{ type: "tag", tag: "coach-doubts" }],
@@ -1462,7 +1462,9 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
     9,
     { minAge: 32 },
     [
-      { text: "Getting out of bed now takes a plan. {parent} watches you manage the stairs." },
+      {
+        text: "Getting out of bed now takes a plan. {parent} watches you come down the stairs sideways.",
+      },
       { who: "parent", text: "How long are you going to keep doing this to yourself?" },
     ],
     [

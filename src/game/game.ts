@@ -186,6 +186,21 @@ export function currentScene(save: Save): { event: StoryEvent } | null {
   return event ? { event } : null;
 }
 
+/**
+ * A save can be waiting on a scene that a later version no longer has. There is nothing
+ * left to answer, so the story moves on as if the week had no scene.
+ */
+export function skipRemovedScene(save: Save): Save {
+  if (save.phase !== "scene" || !save.scene || getEvent(save.scene.eventId)) return save;
+  const draft = copy(save);
+  draft.scene = null;
+  if (draft.preseason === null) return afterScene(draft, null);
+  draft.preseason = null;
+  draft.phase = "training";
+  pushFeed(draft, weekDivider(draft));
+  return draft;
+}
+
 /** Step 1: plan the week's training. Moves on to the scene, or plays the quiet week. */
 export function submitTraining(save: Save, plan: TrainingPlan): Save {
   if (save.phase !== "training") return save;

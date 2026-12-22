@@ -195,7 +195,7 @@ const HOSPITAL: StoryEvent[] = [
     "In the stand",
     ["parent", "parent2"],
     [
-      "Months on, there are two familiar heads in row four. One is under a very warm hat in mild weather.",
+      "Months on, there are two familiar heads in row four. One is wrapped up as if it were the middle of winter.",
       ["parent2", "The doctor said rest. We are resting here."],
     ],
     [
@@ -434,7 +434,7 @@ const CAFE: StoryEvent[] = [
           "You are tired, they are no busier, and the manager has seen the photographs.",
           "A short rush that fades.",
           "It brings people in, and some stay.",
-          "Half the squad turns up in aprons. It never looks back.",
+          "The squad starts eating there, and it never looks back.",
         ],
         {
           disaster: [tag("coach-doubts"), later("cafe-debts", 10)],

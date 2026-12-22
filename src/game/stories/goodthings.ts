@@ -35,12 +35,12 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
         "technique",
         "captain",
         "Start a keepy-up contest for the washing up",
-        "Loser washes. Starting with you.",
+        "Loser washes up. Starting with you.",
         [
           "The ball goes through the kitchen window.",
           "You are out first.",
           "You win, narrowly.",
-          "Two hundred touches, a plate in one hand. He does the washing up in silence.",
+          "Two hundred touches without a drop. He does the washing up in silence.",
         ],
       ),
     ],
@@ -190,7 +190,7 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
         "Walk to school with them",
         "Which way? I have got ten minutes.",
         [
-          "The head teacher takes you for a stranger and calls the police.",
+          "Phones come out, a crowd gathers and the girl bursts into tears.",
           "You are late for training.",
           "The playground goes wild.",
           "The story is the best thing {journalist} writes all year.",
@@ -219,7 +219,7 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
         "charisma",
         "captain",
         "Tell a story about the dressing room",
-        "I have got one. It involves your socks.",
+        "I have got one from pre-season.",
         [
           "It is not your story to tell, and he is not laughing.",
           "It dies halfway.",
@@ -286,7 +286,7 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
         [
           "Nobody will come, and you have promised them to him.",
           "Two turn up, late and loud.",
-          "The village has never seen anything like it.",
+          "Nobody there has seen a night like it.",
           "They raise enough for a new pitch, named after him.",
         ],
         { disaster: [morale(-5)], success: [morale(8), rep(3)], triumph: [morale(14), rep(8)] },
@@ -315,7 +315,7 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
         "Arrange a trial fortnight",
         "Two weeks. With a dog walker.",
         [
-          "The dog eats a boot, a sofa and your passport.",
+          "The dog chews through two pairs of boots and the sofa.",
           "It is more work than you thought.",
           "You are a team within days.",
           "Best decision you have made all year.",

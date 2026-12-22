@@ -341,7 +341,7 @@ const STUDY: StoryEvent[] = [
     ["sibling"],
     { minAge: 19, minWeek: 2, maxWeek: 16 },
     [
-      "A players' union leaflet offers a degree you can do between matches. {sibling} finds it in your bag.",
+      "A players' union leaflet, left on the team bus, offers a degree you can do between matches. {sibling} finds it in your bag.",
       ["sibling", "You? Studying? You once revised the wrong subject."],
     ],
     [
@@ -391,7 +391,7 @@ const STUDY: StoryEvent[] = [
     "Exam on Thursday, match on Saturday",
     ["coach"],
     [
-      "There are books on the physio's table and a formula written on your hand.",
+      "There are books on the physio's table and revision notes open on your phone.",
       ["coach", "Is that going to be a problem for me?"],
     ],
     [

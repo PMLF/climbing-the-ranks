@@ -25,7 +25,10 @@ const FAREWELLS: Record<DepartureReason, Template> = {
     title: "A goodbye",
     lines: [
       { text: "{R} catches you by the lockers, a bag over one shoulder." },
-      { who: "R", text: "I have signed somewhere else. I wanted you to hear it from me first." },
+      {
+        who: "R",
+        text: "I have agreed to go somewhere else. I wanted you to hear it from me first.",
+      },
       { who: "R", text: "It is not about you. It is a chance I may not get twice." },
     ],
     options: (role) => [
@@ -313,7 +316,7 @@ const REUNIONS = {
 };
 export type ReunionTone = keyof typeof REUNIONS;
 
-const reunionOptions = (role: Role): EventOption[] => [
+const reunionOptions = (tone: ReunionTone, role: Role): EventOption[] => [
   option(
     "shake",
     "safe",
@@ -325,7 +328,9 @@ const reunionOptions = (role: Role): EventOption[] => [
       "You are still thinking about it at half-time.",
       "A stiff handshake that stays with you.",
       "A quick, decent moment, and your mind is on the game.",
-      "He pulls you into a hug in front of both teams.",
+      tone === "warm"
+        ? "He pulls you into a hug in front of both teams."
+        : "He holds on to your hand a second longer. It is as close to peace as you will get.",
     ],
   ),
   option(
@@ -350,7 +355,7 @@ const reunionOptions = (role: Role): EventOption[] => [
     "Hope you slept well. You will need it.",
     role,
     [
-      "He spends ninety minutes making you pay for it.",
+      "He says he will make you pay for that, and he means it.",
       "He is not amused, and neither is your manager.",
       "He grins. It is on, and you are sharper for it.",
       "You see it in his face: you are already inside his head.",
@@ -389,6 +394,6 @@ export function reunionEvent(tone: ReunionTone, role: Role): StoryEvent {
     weight: 0,
     followUp: true,
     lines: cast(role, template.lines),
-    options: reunionOptions(role),
+    options: reunionOptions(tone, role),
   };
 }

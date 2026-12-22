@@ -144,7 +144,7 @@ const BETTING: StoryEvent[] = [
       "{friend} has done sixty days without a bet. He has put on weight and sleeps at night.",
       [
         "friend",
-        "They want me to tell the youth team what happened. I would rather play in the dark.",
+        "They want me to tell the youth team what happened. I would rather run laps all day.",
       ],
     ],
     [

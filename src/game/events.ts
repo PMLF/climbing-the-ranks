@@ -546,7 +546,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     requires: { tagsAll: ["agent-suspicious"], tagsNone: ["agent-resolved"] },
     lines: [
       {
-        text: "A friend at the club mentions a payment that never reached you. You think of {agent}. Something does not add up.",
+        text: "A bonus you were promised never reached your account. You think of {agent}. Something does not add up.",
       },
       { who: "agent", text: "Everything all right? You have gone quiet on me." },
     ],
@@ -718,9 +718,9 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
         "Go all out. You only live once",
         [
           "A photo of you at 4am is everywhere by morning. The coach wants a word.",
-          "A great night, a bad morning. You play like you are underwater.",
+          "A great night, a bad morning. You train like you are underwater.",
           "A wild night that somehow does not show on the pitch.",
-          "A legendary night. The team talks about it for weeks, and you still play well.",
+          "A legendary night. The team talks about it for weeks, and you still train well.",
         ],
         {
           disaster: [

@@ -233,7 +233,7 @@ const DOCUMENTARY: StoryEvent[] = [
     [
       "A film company is making a series about {club}. The director thinks you have a face people will follow.",
       ["journalist", "They want you wired for sound. Home as well, if you will."],
-      ["coach", "If one of those things gets in my team talk I will eat it."],
+      ["coach", "If one of those things gets into my team talk, it goes out of the window."],
     ],
     [
       safe(
@@ -334,7 +334,7 @@ const DOCUMENTARY: StoryEvent[] = [
     ["agent"],
     [
       "People who have never watched a match know what you have for breakfast. Brands have noticed.",
-      ["agent", "I have a game show, a clothing line and a man who sells hair."],
+      ["agent", "I have a game show, a clothing line and a hair transplant clinic."],
     ],
     [
       safe(

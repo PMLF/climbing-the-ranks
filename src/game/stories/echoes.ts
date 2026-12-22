@@ -56,7 +56,7 @@ export const ECHOES: readonly StoryEvent[] = [
           "charisma",
           "agent",
           "Offer to do their community work for free",
-          "Give me a season of Saturdays off the clock.",
+          "Give me your charity visits. No fee.",
           [
             "You miss the first visit.",
             "They are lukewarm.",
@@ -306,7 +306,7 @@ export const ECHOES: readonly StoryEvent[] = [
     { tagsAll: ["vice-captain"], minWeek: 6 },
     [
       "The captain is out and you have the armband. It is half-time and two goals down in a practice match that is going very badly.",
-      "He is on the bench with a coffee.",
+      "The captain, injured, watches from the side.",
       ["captain", "Well? They are all looking at you."],
     ],
     [

@@ -468,7 +468,7 @@ const CAPTAINCY: StoryEvent[] = [
     { minWeek: 8, maxWeek: 30, minAge: 21 },
     [
       "The dressing room has split: the old lot by the showers, the young lot by the door. {friend} says the young lot want you to speak for them.",
-      ["friend", "Somebody has to tell him the fines are a joke."],
+      ["friend", "Somebody has to tell the captain his fines are a joke."],
       ["captain", "Something on your mind over there?"],
     ],
     [

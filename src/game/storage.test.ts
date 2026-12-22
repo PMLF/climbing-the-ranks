@@ -33,6 +33,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("a save waiting on a scene that was removed", () => {
+  const waiting = { eventId: "food-poisoning", cast: {} };
+
+  it("moves past it during the season, playing the week", () => {
+    storeSave({ ...save, preseason: null, phase: "scene", scene: waiting });
+    const loaded = loadSave();
+    expect(loaded?.scene).toBeNull();
+    expect(loaded?.phase).not.toBe("scene");
+  });
+
+  it("moves past it in pre-season, and on import too", () => {
+    const stuck = { ...save, scene: waiting };
+    const imported = importSave(exportSave(stuck));
+    expect(imported).toMatchObject({ save: { scene: null, preseason: null, phase: "training" } });
+  });
+});
+
 describe("storage", () => {
   it("stores, loads and clears a save", () => {
     expect(loadSave()).toBeNull();
