@@ -8,16 +8,18 @@ TODO(start): data, accounts, money, reputation, availability.
 
 ## Who might attack, and how
 
-| Threat                                      | Who          | Mitigation                                                             |
-| ------------------------------------------- | ------------ | ---------------------------------------------------------------------- |
-| Script injection (XSS)                      | Anyone       | Strict nonce-based CSP, output encoding, input validation              |
-| Clickjacking                                | Anyone       | `frame-ancestors 'none'`, `X-Frame-Options`                            |
-| Leaked secrets                              | Anyone, bots | Validated env vars, secret scanning, nothing in the repo               |
-| Vulnerable or malicious dependencies        | Supply chain | Lockfile, audit in CI, Dependabot, package checks before install       |
-| Abuse of forms and APIs (spam, floods)      | Bots         | TODO(start): rate limiting and bot protection when forms or APIs exist |
-| Tampered build pipeline                     | Supply chain | Actions pinned to SHAs, least-privilege tokens                         |
-| Prompt injection (if AI features are added) | Anyone       | TODO(start): only if the project uses AI                               |
-| TODO(start)                                 | TODO(start)  | TODO(start)                                                            |
+| Threat                                  | Who          | Mitigation                                                                                                               |
+| --------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Script injection (XSS)                  | Anyone       | Strict nonce-based CSP, output encoding, input validation                                                                |
+| Clickjacking                            | Anyone       | `frame-ancestors 'none'`, `X-Frame-Options`                                                                              |
+| Leaked secrets                          | Anyone, bots | Validated env vars, secret scanning, nothing in the repo                                                                 |
+| Vulnerable or malicious dependencies    | Supply chain | Lockfile, audit in CI, Dependabot, package checks before install                                                         |
+| Abuse of forms and APIs (spam, floods)  | Bots         | TODO(start): rate limiting and bot protection when forms or APIs exist                                                   |
+| Tampered build pipeline                 | Supply chain | Actions pinned to SHAs, least-privilege tokens                                                                           |
+| Prompt injection through typed replies  | The player   | Only affects their own game. Answers are checked against a schema and limited to listed effects, and shown as plain text |
+| Someone else spending the model key     | Anyone       | Off unless configured; same-origin and rate limit; no free prompts. Do not deploy with a key on a public address         |
+| Personal data sent to the model service | The service  | Only the game state and typed replies are sent; the README warns not to type anything personal                           |
+| TODO(start)                             | TODO(start)  | TODO(start)                                                                                                              |
 
 ## Accepted risks
 

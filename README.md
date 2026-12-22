@@ -14,6 +14,16 @@ cp .env.example .env.local
 npm run dev        # http://localhost:3000
 ```
 
+## Generated stories (optional)
+
+A career can be told with the written scenes, or with scenes a language model writes as you play, where you can also answer in your own words. The second choice appears on the new career screen once a model is set in `.env.local`. Any service that speaks the OpenAI chat format works; `.env.example` has settings for Google Gemini, Groq and Ollama.
+
+1. Get a free key (for Gemini, at [aistudio.google.com](https://aistudio.google.com)), or run a model on your computer with Ollama, which needs no key.
+2. Fill in `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` in `.env.local`. Never commit that file.
+3. Restart `npm run dev` and choose "Written as you play" for a new career.
+
+The model receives your career (including the name you gave your player) and what you type. Free services may keep it or use it, so do not type anything personal. This is meant for your own use: do not put a server with your key on a public address.
+
 ## Commands
 
 | Command                   | What it does                                                  |

@@ -193,6 +193,51 @@ const feedSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
+/** Set only in careers where a language model writes the scenes. */
+const storySchema = z.object({
+  /** Things that are not over yet, and when each one comes back. */
+  threads: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        title: z.string().max(80),
+        summary: z.string().max(400),
+        /** In weeks since the career began. */
+        due: z.number().int().min(0),
+        /** What happened each time, oldest first. */
+        notes: z.array(z.string().max(300)).max(6),
+      }),
+    )
+    .max(10),
+  /** What the model is reminded of, newest last. */
+  facts: z.array(z.string().max(300)).max(40),
+  usedSeeds: z.array(z.string().max(40)).max(100),
+  titles: z.array(z.string().max(80)).max(12),
+  /** The scene being played, or null while the next one is still to be written. */
+  current: z
+    .object({
+      title: z.string().max(80),
+      mainRole: z.enum(ROLES),
+      /** The storyline this continues, if any. */
+      threadId: z.string().max(40).nullable(),
+      options: z
+        .array(
+          z.object({
+            label: z.string().max(90),
+            say: z.string().max(280),
+            risk: z.enum(["safe", "balanced", "risky"]),
+            attribute: z.enum(ATTRIBUTES),
+          }),
+        )
+        .max(4),
+      /** Whether the player may answer in their own words. */
+      open: z.boolean(),
+      turn: z.number().int().min(1).max(3),
+      transcript: z.array(z.string().max(600)).max(40),
+    })
+    .nullable(),
+});
+
 /** The story keeps this many entries; older ones fall off the top. */
 export const FEED_LIMIT = 400;
 
@@ -330,6 +375,7 @@ export const saveSchema = z.object({
     )
     .max(200),
   journal: z.array(z.object({ week: z.number().int(), text: z.string().max(300) })).max(120),
+  story: storySchema.nullable().default(null),
 });
 
 export type Save = z.infer<typeof saveSchema>;
@@ -337,6 +383,7 @@ export type WeekResult = z.infer<typeof weekResultSchema>;
 export type MatchReport = z.infer<typeof matchReportSchema>;
 export type MatchState = z.infer<typeof matchStateSchema>;
 export type Pending = z.infer<typeof pendingSchema>;
+export type Story = z.infer<typeof storySchema>;
 export type FeedItem = z.infer<typeof feedSchema>;
 export type PersonRecord = z.infer<typeof personSchema>;
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { newGame } from "@/game/game";
 import { clubChoices, clubOffers } from "@/game/offers";
 import { NATIONALITIES } from "@/game/people";
@@ -24,6 +24,7 @@ import {
 import { COUNTRIES, getClub, getCountry, type Club, type CountryId } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { storeSave } from "@/game/storage";
+import { storyAvailable } from "./storyApi";
 import styles from "./ui.module.css";
 
 function ClubOffer({
@@ -67,6 +68,17 @@ export function NewCareer() {
   const [clubId, setClubId] = useState("");
   const [browse, setBrowse] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
+  const [generated, setGenerated] = useState(false);
+  const [canGenerate, setCanGenerate] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    void storyAvailable().then((available) => {
+      if (!gone) setCanGenerate(available);
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
 
   const left = POINTS_TO_SPEND - spentPoints(points);
   const offers = useMemo(
@@ -97,7 +109,7 @@ export function NewCareer() {
     setProblems(found);
     if (found.length > 0) return;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
-    const save = newGame(choices, clubId, seed);
+    const save = newGame(choices, clubId, seed, { generated });
     if (!storeSave(save)) {
       setProblems([
         "Your browser would not let the game save. Check that site data is allowed, then try again.",
@@ -341,6 +353,42 @@ export function NewCareer() {
             )}
           </fieldset>
         ) : null}
+
+        <fieldset className={styles.fieldset}>
+          <legend>How is the story told?</legend>
+          <label className={styles.choice}>
+            <input
+              type="radio"
+              name="story"
+              checked={!generated}
+              onChange={() => setGenerated(false)}
+            />
+            <span>
+              Written scenes{" "}
+              <span className={styles.muted}>(instant, and the same every time)</span>
+            </span>
+          </label>
+          <label className={styles.choice}>
+            <input
+              type="radio"
+              name="story"
+              checked={generated}
+              disabled={!canGenerate}
+              onChange={() => setGenerated(true)}
+            />
+            <span>
+              Written as you play{" "}
+              <span className={styles.muted}>
+                (an AI model writes the weekly scenes, and you can answer in your own words)
+              </span>
+            </span>
+          </label>
+          {canGenerate ? null : (
+            <p className={`${styles.muted} ${styles.small}`}>
+              To use it, add a model to the server settings. The README says how.
+            </p>
+          )}
+        </fieldset>
 
         {problems.length > 0 ? (
           <div role="alert" className={styles.error}>

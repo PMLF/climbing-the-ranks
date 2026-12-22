@@ -141,7 +141,7 @@ function nextChapterDue(draft: Save): Scene | null {
  * reunion, and otherwise there is a chance of a random eligible event. Scenes not seen
  * before are favoured. Returns null for a quiet week.
  */
-export function pickScene(draft: Save): Scene | null {
+export function pickScene(draft: Save, { invent = true } = {}): Scene | null {
   const goodbye = draft.departures.find((entry) => entry.week <= draft.week);
   if (goodbye) {
     return {
@@ -154,6 +154,8 @@ export function pickScene(draft: Save): Scene | null {
   const rng = createRng(hashSeed(draft.seed, "scene", draft.season, draft.week));
   const familiar = rng.chance(0.7) ? reunion(draft) : null;
   if (familiar) return familiar;
+  // Careers written by a model only take the scenes the game itself has to tell.
+  if (!invent) return null;
   if (!rng.chance(0.85)) return null;
   const candidates = eligibleEvents(draft);
   if (candidates.length === 0) return null;
@@ -273,7 +275,7 @@ export function renderText(
 /** Everything that adds to or takes from the roll for this choice. */
 export function rollModifier(
   save: Save,
-  option: EventOption,
+  option: Pick<EventOption, "attribute" | "role">,
   cast: Partial<Record<Role, string>>,
 ): number {
   let modifier =

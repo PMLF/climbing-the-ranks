@@ -160,3 +160,9 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 ## 039. No story text says how a match went
 
 **Why:** Matches are decided by the engine after the scene. Outcomes talk about training, people and feelings, so they can never contradict the result.
+
+## 040. A second way to tell the story: a language model writes the weekly scenes
+
+**Why:** The owner is playing the game themself and wants richer dialogue, cause and effect and answers in their own words. Written careers are unchanged and make no calls. The model only writes: the engine rolls the dice, fixes the size of every change and refuses anything outside a short list of consequences. The server route takes a description of the game rather than a prompt, is off unless configured, and keeps the key out of the browser. It speaks the common OpenAI chat format with plain `fetch`, so the service can be changed in settings and no dependency is added.
+
+**Consequences:** Generated scenes can be less believable or consistent than written ones, and depend on a service's limits. A failed request can be retried or the scene skipped, so a save is never stuck. Pre-season, goodbyes, reunions and matches stay written.

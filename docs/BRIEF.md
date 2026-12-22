@@ -12,7 +12,7 @@ A realistic, text-based football career RPG where your decisions and dice rolls 
 
 **Success signals:** you want to start a second career; two careers feel clearly different; a few testers finish a season unprompted.
 
-**Not in the MVP:** tactics or squad management, manager career, leaderboard, accounts, cloud saves, AI at runtime, art, languages other than English, real clubs or people.
+**Not in the MVP:** tactics or squad management, manager career, leaderboard, accounts, cloud saves, AI at runtime (since added as an option, see requirement 68), art, languages other than English, real clubs or people.
 
 ## 3. Scope
 
@@ -200,3 +200,7 @@ Game loop and save system only.
 65. Real variety: problems, conflicts and good things, enough that the story feels rich.
 66. Big topics do not end in one scene: they last, and branch into other things, good or bad.
 67. Matches run faster.
+68. A new career can choose written scenes, or scenes a language model writes while playing (the owner's own use; replaces "no AI at runtime" for those careers).
+69. In generated careers, what you did comes back later: facts are remembered and open storylines return.
+70. Generated dialogue is richer and can run for more than one answer.
+71. Some generated scenes let you answer in your own words; the dice still decide how it goes.

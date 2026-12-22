@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { SEASON_WEEKS } from "@/game/calendar";
 import {
   currentScene,
+  GENERATED_SCENE,
   nextWeek,
   submitChoice,
   submitFullTime,
@@ -26,6 +27,7 @@ import type { Save } from "@/game/state";
 import { rollModifier } from "@/game/story";
 import type { Risk } from "@/game/dice";
 import { RiskTag, signed } from "./Dice";
+import { GeneratedReplies } from "./GeneratedReplies";
 import type { Live } from "./LiveMatch";
 import { Segments } from "./Profiles";
 import game from "./game.module.css";
@@ -253,7 +255,17 @@ export function Composer({
     <div ref={box} className={`${game.composer} ${ready ? game.arrive : game.waiting}`}>
       <div className={game.composerInner}>
         <Ready.Provider value={ready}>
-          {save.phase === "scene" ? <SceneReplies save={save} update={update} /> : null}
+          {save.phase === "scene" && save.scene?.eventId !== GENERATED_SCENE ? (
+            <SceneReplies save={save} update={update} />
+          ) : null}
+          {save.phase === "scene" && save.scene?.eventId === GENERATED_SCENE ? (
+            <GeneratedReplies
+              save={save}
+              update={update}
+              heading={(focusKey) => <Ask focusKey={focusKey}>What do you do?</Ask>}
+              choice={({ key, ...props }) => <Choice key={key} {...props} />}
+            />
+          ) : null}
           {save.phase === "training" ? <TrainingPlanner save={save} update={update} /> : null}
           {save.phase === "match" && live ? (
             <MatchControls save={save} update={update} live={live} />

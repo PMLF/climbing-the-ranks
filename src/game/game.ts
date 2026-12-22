@@ -1,4 +1,6 @@
 import { isTransferWindow, SEASON_WEEKS, seasonLabel, weekDate, WINTER_WINDOW } from "./calendar";
+import { dueThread } from "./ai/context";
+import { remember } from "./ai/memory";
 import { chatter, pastLine, PLAYER_LINES, reaction, type Mood } from "./dialogue";
 import { QUIET_WEEK_LINES, getEvent, type StoryEvent } from "./events";
 import { farewellEvent } from "./farewell";
@@ -40,7 +42,12 @@ export const RETIRE_FROM = 32;
 export const RETIRE_AT = 40;
 
 /** Starts a new career with pre-season. The same seed, choices and club give the same game. */
-export function newGame(choices: CreationChoices, clubId: string, seed: number): Save {
+export function newGame(
+  choices: CreationChoices,
+  clubId: string,
+  seed: number,
+  { generated = false } = {},
+): Save {
   const club = getClub(clubId);
   const draft: Save = {
     version: SAVE_VERSION,
@@ -89,6 +96,7 @@ export function newGame(choices: CreationChoices, clubId: string, seed: number):
     lastResult: null,
     trophies: [],
     journal: [],
+    story: generated ? { threads: [], facts: [], usedSeeds: [], titles: [], current: null } : null,
   };
   pushFeed(
     draft,
@@ -109,7 +117,7 @@ export function newGame(choices: CreationChoices, clubId: string, seed: number):
   return draft;
 }
 
-function pushFeed(draft: Save, ...items: FeedItem[]): void {
+export function pushFeed(draft: Save, ...items: FeedItem[]): void {
   draft.feed.push(...items);
   draft.feedTotal += items.length;
   if (draft.feed.length > FEED_LIMIT) draft.feed.splice(0, draft.feed.length - FEED_LIMIT);
@@ -143,7 +151,7 @@ function startScene(
   });
 }
 
-function copy(save: Save): Save {
+export function copy(save: Save): Save {
   return structuredClone(save);
 }
 
@@ -179,6 +187,15 @@ export function weekPreview(save: Save): {
   };
 }
 
+/** The `eventId` of a scene a language model writes. */
+export const GENERATED_SCENE = "generated";
+
+/** Most weeks have something happen. The first one always does, as does a due storyline. */
+function wantsGeneratedScene(save: Save): boolean {
+  const rng = createRng(hashSeed(save.seed, "generated", save.season, save.week));
+  return !save.story?.titles.length || Boolean(dueThread(save)) || rng.chance(0.85);
+}
+
 /** The scene waiting for a choice. Its lines are already in the story. */
 export function currentScene(save: Save): { event: StoryEvent } | null {
   if (!save.scene) return null;
@@ -192,6 +209,7 @@ export function currentScene(save: Save): { event: StoryEvent } | null {
  */
 export function skipRemovedScene(save: Save): Save {
   if (save.phase !== "scene" || !save.scene || getEvent(save.scene.eventId)) return save;
+  if (save.story && save.scene.eventId === GENERATED_SCENE) return save;
   const draft = copy(save);
   draft.scene = null;
   if (draft.preseason === null) return afterScene(draft, null);
@@ -206,10 +224,17 @@ export function submitTraining(save: Save, plan: TrainingPlan): Save {
   if (save.phase !== "training") return save;
   const draft = copy(save);
   draft.training = plan;
-  const scene = pickScene(draft);
+  const scene = pickScene(draft, { invent: !draft.story });
   const event = scene ? getEvent(scene.eventId) : undefined;
   if (event) {
     startScene(draft, event, scene?.cast);
+    return draft;
+  }
+  if (draft.story && wantsGeneratedScene(draft)) {
+    // The screen asks the model for it, then calls `openScene`.
+    draft.story.current = null;
+    draft.scene = { eventId: GENERATED_SCENE, cast: {} };
+    draft.phase = "scene";
     return draft;
   }
   return afterScene(draft, null);
@@ -250,6 +275,8 @@ export function submitChoice(save: Save, optionId: string): Save {
   }
   if (outcome.notes.length > 0) pushFeed(draft, { type: "effects", items: outcome.notes });
 
+  // The model is told what happened in the written scenes too.
+  if (draft.story) remember(draft.story, `${event.title}: ${said} ${outcome.text}`);
   if (goodbye) settleGoodbye(draft, event.id, cast);
   if (draft.preseason !== null) return nextChapter(draft, event);
   return afterScene(draft, {
@@ -345,13 +372,13 @@ interface SceneResult {
   changes: string[];
 }
 
-function addJournal(draft: Save, text: string): void {
+export function addJournal(draft: Save, text: string): void {
   draft.journal.push({ week: draft.week, text });
   if (draft.journal.length > 120) draft.journal.splice(0, draft.journal.length - 120);
 }
 
 /** Trains, then sets up the week's match if there is one. */
-function afterScene(draft: Save, scene: SceneResult | null): Save {
+export function afterScene(draft: Save, scene: SceneResult | null): Save {
   const plan = draft.training ?? { focus: "rest", intensity: "balanced" };
   const boost = draft.tags.includes("coach-backer") ? 1.2 : 1;
   const training = trainWeek(draft.player, plan, hashSeed(draft.seed, "train", draft.week), boost);

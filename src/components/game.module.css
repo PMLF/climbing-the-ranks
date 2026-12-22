@@ -733,3 +733,33 @@
 .kickOff {
   justify-self: stretch;
 }
+
+.ownWords {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.ownWords label {
+  grid-column: 1 / -1;
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.ownWords textarea {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  /* 16px or more stops iOS Safari zooming into the field */
+  font: inherit;
+  font-size: max(1rem, 16px);
+  resize: vertical;
+}
+
+.problem {
+  margin: 0;
+  color: var(--color-bad);
+}

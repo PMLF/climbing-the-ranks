@@ -4,6 +4,10 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- Choose how a new career is told: the written scenes, or scenes a language model writes as you play. Generated careers remember what you did, bring unfinished business back, hold longer conversations and sometimes let you answer in your own words. Needs a model set up on the server (see the README).
+
 ### Changed
 
 - Scenes reviewed for how a footballer's life really works: three that did not make sense are gone (a mock court, a squad-wide food poisoning and a feud with a neighbour), and implausible details in others were rewritten. A game saved in the middle of a removed scene carries on.
