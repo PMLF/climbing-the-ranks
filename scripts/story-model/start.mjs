@@ -8,11 +8,20 @@
  */
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, chmodSync, realpathSync, rmSync } from "node:fs";
-import { writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import {
+  chmodSync,
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, totalmem } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { memoryProblem } from "./memory.mjs";
 
 /** Reviewed for known flaws on 2026-12-23. Check the advisories before changing it. */
 const VERSION = "1.2.0";
@@ -46,6 +55,12 @@ if (!program.startsWith(`/opt/homebrew/Cellar/llama.cpp/${VERSION}/`)) {
   stop(`llama.cpp is not version ${VERSION}, the one that was reviewed. Not starting.`);
 }
 if (!existsSync(model)) stop(`The model is missing: ${model}`);
+const problem = memoryProblem({
+  output: execFileSync("/usr/bin/memory_pressure", ["-Q"], { encoding: "utf8" }),
+  total: totalmem(),
+  modelBytes: statSync(model).size,
+});
+if (problem) stop(problem);
 console.log("Checking the model file...");
 if ((await sha256(model)) !== MODEL_SHA256) stop("The model file is not the official one.");
 

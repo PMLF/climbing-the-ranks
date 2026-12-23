@@ -13,7 +13,7 @@ export default defineConfig({
     // Some tests play dozens of whole seasons to check balance and variety.
     testTimeout: 30_000,
     setupFiles: ["./vitest.setup.ts"],
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
     coverage: {
       provider: "v8",
       // Business logic is measured here; screens are covered by the browser tests in e2e/.
