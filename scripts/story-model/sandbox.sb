@@ -1,0 +1,27 @@
+;; What the story model's program may do on this Mac: read its own files, use the
+;; graphics chip and answer on one private socket. Everything else is refused, so a
+;; flaw in it cannot reach the internet, the network or anyone's files.
+(version 1)
+(deny default)
+(import "system.sb")
+
+(deny network*)
+(allow network-bind network-inbound (local unix-socket (path-literal (param "SOCKET"))))
+
+(allow process-exec (literal (param "PROGRAM")))
+(allow sysctl-read)
+
+(allow file-read-metadata)
+(allow file-read*
+  (subpath "/opt/homebrew/Cellar/llama.cpp")
+  (subpath "/opt/homebrew/Cellar/ggml")
+  (subpath "/opt/homebrew/Cellar/libomp")
+  (subpath "/opt/homebrew/Cellar/openssl@4")
+  (subpath "/opt/homebrew/opt")
+  (literal (param "MODEL"))
+  (literal (param "KEY")))
+(allow file-read* file-write* (literal (param "SOCKET")))
+
+;; Metal, which runs the model on the graphics chip.
+(allow iokit-open)
+(allow mach-lookup (global-name "com.apple.MTLCompilerService"))
