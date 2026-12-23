@@ -1,0 +1,152 @@
+import { BALL_RADIUS } from "./strike";
+import { add, clamp, distance, mix, scale, sub, type Vec } from "./vec";
+
+/**
+ * The flight of a shot, worked out in full before it is shown, so slow motion and
+ * replays always match. The goal line is z = 0 and the shot comes from +z.
+ */
+
+export const GOAL = { halfWidth: 3.66, height: 2.44, depth: 1.6, post: 0.06 } as const;
+
+/** Nearer than this to the keeper the ball is held; further out it is pushed away. */
+export const CATCH_WIDTH = 0.55;
+/** How far in front of the line the keeper's hands are. */
+export const CATCH_DEPTH = 0.32;
+
+/** Any faster and the ball could pass through something between two steps. */
+const STEP = 1 / 240;
+const GRAVITY = -9.81;
+const LENGTH_SECONDS = 3;
+
+export interface Shot {
+  from: Vec;
+  /** The point on the goal line it is meant for: x and height. */
+  target: { x: number; y: number };
+  /** Average speed, in metres per second. */
+  speed: number;
+  /** Sideways bend: how hard it curls, in metres per second squared. */
+  bend: number;
+}
+
+export type Result = "goal" | "saved" | "post" | "off target";
+
+export interface Flight {
+  result: Result;
+  /** Seconds until the ball reaches the goal line. */
+  arrival: number;
+  /** Where it crosses the goal line. */
+  crossing: Vec;
+  positionAt: (time: number) => Vec;
+}
+
+/** The furthest the keeper can get a hand, given how long the ball takes. */
+export function keeperReach(arrival: number): number {
+  return clamp(0.75 + (arrival - 0.32) * 4.6, 0.6, 2.75);
+}
+
+export function canSave(crossing: Vec, arrival: number): boolean {
+  const across = Math.abs(crossing[0]) / keeperReach(arrival);
+  // High balls out wide are the hardest to get to.
+  const up = Math.max(0, crossing[1] - 1.3) / 1.6;
+  return Math.hypot(across, up) < 1;
+}
+
+function outcome(crossing: Vec, arrival: number): Result {
+  const x = Math.abs(crossing[0]);
+  const y = crossing[1];
+  const clear = BALL_RADIUS + GOAL.post;
+  const width = GOAL.halfWidth + GOAL.post;
+  const height = GOAL.height + GOAL.post;
+  if (x > width + clear || y > height + clear) return "off target";
+  if (Math.abs(x - width) < clear || Math.abs(y - height) < clear) return "post";
+  return canSave(crossing, arrival) ? "saved" : "goal";
+}
+
+export function fly(shot: Shot): Flight {
+  const target: Vec = [shot.target.x, Math.max(BALL_RADIUS, shot.target.y), 0];
+  const arrival = distance(shot.from, target) / shot.speed;
+  const pull: Vec = [shot.bend, GRAVITY, 0];
+  const start = sub(scale(sub(target, shot.from), 1 / arrival), scale(pull, arrival / 2));
+  const result = outcome(target, arrival);
+  const held = result === "saved" && Math.abs(target[0]) < CATCH_WIDTH;
+
+  const points: Vec[] = [shot.from];
+  let at = shot.from;
+  let velocity = start;
+  let crossed = false;
+  for (let time = STEP; time <= LENGTH_SECONDS; time += STEP) {
+    if (held && at[2] <= CATCH_DEPTH + BALL_RADIUS) {
+      points.push(at);
+      continue;
+    }
+    if (!crossed && time <= arrival) {
+      const flown = add(scale(start, time), scale(pull, (time * time) / 2));
+      at = add(shot.from, flown);
+      velocity = add(start, scale(pull, time));
+      // A shot hit along the ground stays on it.
+      if (at[1] < BALL_RADIUS) at = [at[0], BALL_RADIUS, at[2]];
+    } else {
+      if (!crossed) {
+        crossed = true;
+        velocity = afterLine(result, velocity, target);
+      }
+      velocity = add(velocity, [0, GRAVITY * STEP, 0]);
+      at = add(at, scale(velocity, STEP));
+      [at, velocity] = collide(result, at, velocity);
+    }
+    points.push(at);
+  }
+  return {
+    result,
+    arrival,
+    crossing: target,
+    positionAt: (time) => {
+      const index = clamp(time / STEP, 0, points.length - 1);
+      const whole = Math.min(points.length - 2, Math.floor(index));
+      return mix(points[whole]!, points[whole + 1]!, index - whole);
+    },
+  };
+}
+
+/** What the keeper's hands or the woodwork do to the ball. */
+function afterLine(result: Result, velocity: Vec, at: Vec): Vec {
+  const side = Math.sign(at[0]) || 1;
+  if (result === "saved") return [side * 4.5, 1.6, 3.2];
+  if (result === "post") return [velocity[0] * 0.3 - side * 2, 1, -velocity[2] * 0.4];
+  return velocity;
+}
+
+/** The net and the ground. */
+function collide(result: Result, at: Vec, velocity: Vec): [Vec, Vec] {
+  let [x, y, z] = at;
+  let [vx, vy, vz] = velocity;
+  if (result === "goal") {
+    const back = -GOAL.depth + (y / GOAL.height) * 0.7;
+    if (z < back) {
+      z = back;
+      vz = Math.abs(vz) * 0.06;
+      vx *= 0.25;
+      vy *= 0.4;
+    }
+    const side = GOAL.halfWidth - BALL_RADIUS;
+    if (Math.abs(x) > side) {
+      x = Math.sign(x) * side;
+      vx *= -0.1;
+    }
+  }
+  if (y < BALL_RADIUS) {
+    y = BALL_RADIUS;
+    vy = Math.abs(vy) > 0.6 ? Math.abs(vy) * 0.5 : 0;
+    vx *= 0.8;
+    vz *= 0.8;
+  }
+  if (y === BALL_RADIUS) {
+    const roll = 1 - 0.7 * STEP;
+    vx *= roll;
+    vz *= roll;
+  }
+  return [
+    [x, y, z],
+    [vx, vy, vz],
+  ];
+}

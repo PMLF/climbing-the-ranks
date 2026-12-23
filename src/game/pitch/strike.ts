@@ -1,0 +1,344 @@
+import {
+  BONES,
+  buildSkeleton,
+  facing,
+  lean,
+  place,
+  rightOf,
+  type Foot,
+  type Skeleton,
+} from "./body";
+import { curve } from "./curve";
+import { footAt, type Step } from "./steps";
+import { add, combine, mix, normalise, radians, scale, smooth, sub, UP, type Vec } from "./vec";
+
+/**
+ * A right-footed shot, from standing behind the ball to coming to rest after it.
+ * The ball is at the origin and is struck towards +z at time 0.
+ *
+ * The order of events follows how a real instep kick works: a curved run-up, a long last
+ * stride, the standing foot planted beside the ball, the hips turning before the thigh,
+ * the thigh before the shin, and the opposite arm balancing it all.
+ */
+
+export const STRIKE_START = -1.75;
+export const STRIKE_END = 1.2;
+export const BALL_RADIUS = 0.115;
+
+/** The run-up comes in at this angle, from the left of the ball. */
+const APPROACH = 32;
+/** Where the hips are as the standing foot lands. */
+const ARRIVAL = place(-0.4, 0, -0.62);
+
+/** A spot on the run-up, `along` metres before arrival and `side` to the right of the line. */
+const onRunUp = (along: number, side: number): Vec =>
+  combine([ARRIVAL, 1], [facing(APPROACH), along], [rightOf(APPROACH), side]);
+
+const LEFT: readonly Step[] = [
+  { spot: onRunUp(-3.42, -0.13), yaw: APPROACH - 8, from: -Infinity, to: -1.3 },
+  { spot: onRunUp(-1.93, -0.05), yaw: APPROACH, from: -0.93, to: -0.66, lift: 0.2 },
+  { spot: place(-0.31, 0, -0.07), yaw: 6, from: -0.19, to: 0.4, lift: 0.27 },
+  { spot: place(-0.13, 0, 1.2), yaw: -4, from: 0.76, to: Infinity, lift: 0.1 },
+];
+const RIGHT: readonly Step[] = [
+  { spot: onRunUp(-3.5, 0.13), yaw: APPROACH + 8, from: -Infinity, to: -1.56 },
+  { spot: onRunUp(-2.78, 0.06), yaw: APPROACH, from: -1.25, to: -0.98, lift: 0.1 },
+  { spot: onRunUp(-0.95, 0.05), yaw: APPROACH + 4, from: -0.62, to: -0.33, lift: 0.25 },
+  { spot: place(0.12, 0, 0.96), yaw: 6, from: 0.52, to: Infinity },
+];
+
+const RUN = curve([
+  [STRIKE_START, -3.46],
+  [-1.5, -3.4],
+  [-1.12, -2.76],
+  [-0.79, -1.93],
+  [-0.475, -0.95],
+  [-0.19, 0],
+]);
+
+/** The hips after the standing foot lands: right, forward. */
+const HIP_RIGHT = curve([
+  [-0.19, -0.4],
+  [0, -0.27],
+  [0.14, -0.23],
+  [0.4, -0.08],
+  [0.7, 0],
+  [1.1, 0.01],
+]);
+const HIP_FORWARD = curve([
+  [-0.19, -0.62],
+  [0, -0.31],
+  [0.14, -0.1],
+  [0.4, 0.5],
+  [0.62, 0.88],
+  [0.9, 1.06],
+  [1.2, 1.08],
+]);
+const HIP_HEIGHT = curve([
+  [STRIKE_START, 0.975],
+  [-1.5, 0.95],
+  [-1.12, 0.9],
+  [-0.95, 0.925],
+  [-0.79, 0.885],
+  [-0.64, 0.92],
+  [-0.475, 0.875],
+  [-0.27, 0.905],
+  [-0.12, 0.865],
+  [0, 0.89],
+  [0.16, 0.94],
+  [0.44, 0.92],
+  [0.6, 0.875],
+  [0.85, 0.94],
+  [1.2, 0.975],
+]);
+
+const HIP_YAW = curve([
+  [STRIKE_START, 30],
+  [-0.79, 26],
+  [-0.62, 34],
+  [-0.475, 32],
+  [-0.2, 50],
+  [-0.12, 44],
+  [0, 8],
+  [0.1, -14],
+  [0.22, -22],
+  [0.5, -8],
+  [0.8, 0],
+]);
+const CHEST_YAW = curve([
+  [STRIKE_START, 28],
+  [-1.12, 38],
+  [-0.79, 22],
+  [-0.475, 38],
+  [-0.2, 12],
+  [-0.1, 10],
+  [0, 16],
+  [0.16, 22],
+  [0.45, 8],
+  [0.9, 0],
+]);
+const LEAN_FORWARD = curve([
+  [STRIKE_START, 5],
+  [-1.3, 13],
+  [-0.5, 9],
+  [-0.2, -9],
+  [-0.08, -8],
+  [0, -2],
+  [0.12, 9],
+  [0.3, 13],
+  [0.55, 13],
+  [0.95, 4],
+]);
+const LEAN_RIGHT = curve([
+  [-0.6, 0],
+  [-0.2, -10],
+  [0, -17],
+  [0.12, -14],
+  [0.4, -4],
+  [0.7, 0],
+]);
+
+/** The striking leg: thigh forward of vertical, knee bend, and where the swing points. */
+const THIGH = curve([
+  [-0.36, -20],
+  [-0.21, -34],
+  [-0.13, -21],
+  [-0.06, 12],
+  [0, 30],
+  [0.06, 50],
+  [0.15, 76],
+  [0.23, 80],
+  [0.36, 54],
+  [0.52, 24],
+]);
+const KNEE = curve([
+  [-0.36, 26],
+  [-0.21, 88],
+  [-0.12, 108],
+  [-0.06, 92],
+  [0, 38],
+  [0.05, 14],
+  [0.12, 10],
+  [0.22, 24],
+  [0.36, 48],
+  [0.52, 26],
+]);
+const SWING_YAW = curve([
+  [-0.33, 32],
+  [-0.12, 26],
+  [0, 6],
+  [0.12, -8],
+  [0.25, -13],
+  [0.5, 0],
+]);
+const SWING_OUT = curve([
+  [-0.33, 4],
+  [-0.12, 20],
+  [0, 15],
+  [0.12, 8],
+  [0.3, 4],
+  [0.5, 2],
+]);
+/** Toes pointed for the strike, relaxed after it. */
+const POINT = curve([
+  [-0.33, 20],
+  [-0.12, 48],
+  [0.05, 50],
+  [0.22, 28],
+  [0.5, 0],
+]);
+
+/** Where the ankle has to be for the instep to meet the middle of the ball. */
+const CONTACT = place(0.04, 0.15, -0.195);
+
+function hipsAt(time: number): Vec {
+  const height = scale(UP, HIP_HEIGHT(time));
+  if (time <= -0.19) return add(onRunUp(RUN(time), 0), height);
+  return add(place(HIP_RIGHT(time), 0, HIP_FORWARD(time)), height);
+}
+
+const hipTilt = (time: number) => -LEAN_RIGHT(time) * 0.6;
+
+function swingLeg(time: number): Foot & { knee: Vec } {
+  const yaw = SWING_YAW(time);
+  const forward = facing(yaw);
+  const out = radians(SWING_OUT(time));
+  const down = combine([UP, -Math.cos(out)], [rightOf(yaw), Math.sin(out)]);
+  const thigh = radians(THIGH(time));
+  const shin = thigh - radians(KNEE(time));
+  const across = normalise(
+    add(rightOf(HIP_YAW(time)), scale(UP, Math.tan(radians(hipTilt(time))))),
+  );
+  const hip = combine([hipsAt(time), 1], [across, BONES.hipHalf], [UP, -0.05]);
+  const shinDown = combine([down, Math.cos(shin)], [forward, Math.sin(shin)]);
+  const ankle = combine(
+    [hip, 1],
+    [down, BONES.thigh * Math.cos(thigh)],
+    [forward, BONES.thigh * Math.sin(thigh)],
+    [shinDown, BONES.shin],
+  );
+  // The foot is square to the shin when relaxed and in line with it when pointed.
+  const front = combine([down, -Math.sin(shin)], [forward, Math.cos(shin)]);
+  const point = radians(POINT(time));
+  return {
+    ankle,
+    toe: combine([front, Math.cos(point)], [shinDown, Math.sin(point)]),
+    // Which way the knee points: along the thigh, and forward when the leg is straight.
+    knee: combine([down, Math.cos(thigh)], [forward, Math.sin(thigh)], [front, 0.3]),
+  };
+}
+
+const MISS = sub(CONTACT, swingLeg(0).ankle);
+
+function strikingFoot(time: number): Foot & { knee: Vec } {
+  const running = add(facing(HIP_YAW(time)), scale(UP, 0.1));
+  if (time <= -0.33 || time >= 0.52) return { ...footAt(RIGHT, time), knee: running };
+  const swing = swingLeg(time);
+  const guide = smooth(time, -0.17, 0) * (1 - smooth(time, 0, 0.16));
+  const ankle = add(swing.ankle, scale(MISS, guide));
+  const own = smooth(time, -0.33, -0.2) * (1 - smooth(time, 0.34, 0.52));
+  // Before and after the swing the foot leaves, and returns to, its place on the grass.
+  const ground = time < 0 ? footAt(RIGHT, -0.33) : footAt(RIGHT, 0.52);
+  return {
+    ankle: mix(ground.ankle, ankle, own),
+    toe: normalise(mix(ground.toe, swing.toe, own)),
+    knee: mix(running, swing.knee, own),
+  };
+}
+
+/** Hands from the chest (right, up, forward). In the run they swing against the legs. */
+function handsAt(time: number): [Vec, Vec] {
+  const swing = curveRun(time);
+  const running = 1 - smooth(time, -0.42, -0.2);
+  const idle = 1 - smooth(time, -1.6, -1.25);
+  const rest = smooth(time, 0.45, 1);
+  const settle = (side: -1 | 1): Vec => [0.3 * side, -0.46, 0.1];
+  const left: Vec = [LEFT_HAND.right(time), LEFT_HAND.up(time), LEFT_HAND.forward(time)];
+  const right: Vec = [RIGHT_HAND.right(time), RIGHT_HAND.up(time), RIGHT_HAND.forward(time)];
+  const runLeft: Vec = [-0.31 + 0.05 * swing, -0.3 + 0.1 * Math.abs(swing), 0.1 + 0.27 * swing];
+  const runRight: Vec = [0.31 + 0.05 * swing, -0.3 + 0.1 * Math.abs(swing), 0.1 - 0.27 * swing];
+  return [
+    mix(mix(left, mix(runLeft, settle(-1), idle), running), settle(-1), rest),
+    mix(mix(right, mix(runRight, settle(1), idle), running), settle(1), rest),
+  ];
+}
+
+/** 1 when the left hand is furthest forward: opposite the left foot. */
+const curveRun = curve([
+  [-1.6, 0],
+  [-1.2, -0.7],
+  [-0.9, 1],
+  [-0.62, -1],
+  [-0.3, 0.2],
+]);
+const LEFT_HAND = {
+  right: curve([
+    [-0.42, -0.36],
+    [-0.17, -0.7],
+    [-0.06, -0.68],
+    [0.04, -0.42],
+    [0.16, -0.12],
+    [0.4, -0.24],
+  ]),
+  up: curve([
+    [-0.42, -0.2],
+    [-0.17, 0.08],
+    [0.04, -0.06],
+    [0.16, -0.16],
+    [0.4, -0.3],
+  ]),
+  forward: curve([
+    [-0.42, 0.05],
+    [-0.17, -0.12],
+    [-0.04, 0.12],
+    [0.05, 0.34],
+    [0.16, 0.38],
+    [0.4, 0.2],
+  ]),
+};
+const RIGHT_HAND = {
+  right: curve([
+    [-0.42, 0.34],
+    [-0.15, 0.44],
+    [0.02, 0.54],
+    [0.16, 0.6],
+    [0.4, 0.42],
+  ]),
+  up: curve([
+    [-0.42, -0.22],
+    [-0.15, -0.26],
+    [0.16, -0.16],
+    [0.4, -0.3],
+  ]),
+  forward: curve([
+    [-0.42, 0.1],
+    [-0.15, 0.24],
+    [0.02, -0.08],
+    [0.16, -0.26],
+    [0.4, -0.02],
+  ]),
+};
+
+export function strikePose(time: number): Skeleton {
+  const hipYaw = HIP_YAW(time);
+  const chestYaw = CHEST_YAW(time);
+  // The run leans into its curve; the lean at the ball is measured from the target line.
+  const leanYaw = APPROACH * (1 - smooth(time, -0.4, 0));
+  const striking = strikingFoot(time);
+  const ball: Vec = [0, BALL_RADIUS, 0];
+  const goal: Vec = [0, 1.2, 14];
+  return buildSkeleton({
+    pelvis: hipsAt(time),
+    pelvisYaw: hipYaw,
+    chestYaw,
+    trunk: lean(LEAN_FORWARD(time), LEAN_RIGHT(time), leanYaw),
+    hipTilt: hipTilt(time),
+    feet: [footAt(LEFT, time), striking],
+    knees: [add(facing(hipYaw * 0.5 + 6), scale(UP, 0.1)), striking.knee],
+    hands: handsAt(time),
+    lookAt: mix(ball, goal, smooth(time, 0.08, 0.45)),
+  });
+}
+
+/** Used by tests: the times each foot is on the grass. */
+export const STRIKE_STEPS = { left: LEFT, right: RIGHT } as const;

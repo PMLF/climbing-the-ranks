@@ -1,0 +1,179 @@
+import {
+  BoxGeometry,
+  Group,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  SphereGeometry,
+  Vector3,
+  type BufferGeometry,
+} from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { BONES, type Skeleton } from "@/game/pitch/body";
+import type { Vec } from "@/game/pitch/vec";
+
+export interface Look {
+  shirt: string;
+  trim: string;
+  shorts: string;
+  socks: string;
+  skin: string;
+  hair: string;
+  boots: string;
+  /** Goalkeepers wear long sleeves and gloves. */
+  gloves?: string;
+}
+
+/** Makes the top wider than the bottom, for a chest above a waist. */
+function taper(geometry: BufferGeometry, amount: number, height: number): BufferGeometry {
+  const at = geometry.getAttribute("position");
+  for (let i = 0; i < at.count; i++) {
+    const factor = 1 + (amount * at.getY(i)) / (height / 2);
+    at.setXYZ(i, at.getX(i) * factor, at.getY(i), at.getZ(i) * factor);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+const box = (width: number, height: number, depth: number, radius: number) =>
+  new RoundedBoxGeometry(width, height, depth, 3, radius);
+
+/** A footballer built from rounded blocks and posed joint by joint. */
+export class Figure {
+  readonly group = new Group();
+  private readonly geometries = new Set<BufferGeometry>();
+  private readonly materials: MeshStandardMaterial[] = [];
+  private readonly parts: Record<string, Mesh> = {};
+
+  constructor(look: Look) {
+    const material = (color: string) => {
+      const made = new MeshStandardMaterial({ color, roughness: 0.82 });
+      this.materials.push(made);
+      return made;
+    };
+    const shirt = material(look.shirt);
+    const trim = material(look.trim);
+    const shorts = material(look.shorts);
+    const socks = material(look.socks);
+    const skin = material(look.skin);
+    const hair = material(look.hair);
+    const boots = material(look.boots);
+    const eyes = material("#1b1512");
+    const hands = look.gloves ? material(look.gloves) : skin;
+
+    this.part("torso", taper(box(0.44, 0.58, 0.26, 0.09), 0.12, 0.58), shirt);
+    this.part("band", taper(box(0.485, 0.085, 0.29, 0.04), 0.02, 0.085), trim);
+    this.part("hips", box(0.39, 0.25, 0.26, 0.08), shorts);
+    this.part("neck", box(0.13, 0.2, 0.13, 0.05), skin);
+    this.part("head", box(0.27, 0.32, 0.29, 0.085), skin);
+    this.part("hair", box(0.294, 0.18, 0.296, 0.075), hair);
+    const eye = new BoxGeometry(0.026, 0.04, 0.014);
+    const upperArm = box(0.115, BONES.upperArm + 0.08, 0.115, 0.05);
+    const sleeve = box(0.155, BONES.upperArm * 0.74 + 0.05, 0.155, 0.06);
+    const foreArm = box(0.095, BONES.foreArm + 0.05, 0.095, 0.045);
+    const hand = look.gloves ? box(0.14, 0.16, 0.1, 0.045) : box(0.1, 0.12, 0.09, 0.043);
+    const thigh = box(0.155, BONES.thigh + 0.08, 0.155, 0.065);
+    const shortsLeg = box(0.2, BONES.thigh * 0.62 + 0.06, 0.21, 0.07);
+    const knee = new SphereGeometry(0.074, 14, 10);
+    const shin = box(0.125, BONES.shin * 0.82, 0.13, 0.055);
+    const boot = box(0.105, 0.09, 0.26, 0.04);
+    for (const side of ["L", "R"]) {
+      this.part(`eye${side}`, eye, eyes);
+      this.part(`upperArm${side}`, upperArm, look.gloves ? shirt : skin);
+      this.part(`sleeve${side}`, sleeve, shirt);
+      this.part(`foreArm${side}`, foreArm, look.gloves ? shirt : skin);
+      this.part(`hand${side}`, hand, hands);
+      this.part(`thigh${side}`, thigh, skin);
+      this.part(`shorts${side}`, shortsLeg, shorts);
+      this.part(`knee${side}`, knee, skin);
+      this.part(`shin${side}`, shin, socks);
+      this.part(`boot${side}`, boot, boots);
+    }
+  }
+
+  private part(name: string, geometry: BufferGeometry, material: MeshStandardMaterial): void {
+    const mesh = new Mesh(geometry, material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.frustumCulled = false;
+    this.geometries.add(geometry);
+    this.parts[name] = mesh;
+    this.group.add(mesh);
+  }
+
+  /** Puts a part at `centre` with its height along `y` and its front towards `front`. */
+  private set(name: string, centre: Vector3, y: Vector3, front: Vector3): void {
+    const up = y.clone().normalize();
+    const x = new Vector3().crossVectors(up, front).normalize();
+    const z = new Vector3().crossVectors(x, up);
+    const mesh = this.parts[name]!;
+    mesh.matrix.copy(new Matrix4().makeBasis(x, up, z)).setPosition(centre);
+    mesh.matrixWorldNeedsUpdate = true;
+  }
+
+  pose(skeleton: Skeleton): void {
+    const v = (p: Vec) => new Vector3(p[0], p[1], p[2]);
+    const between = (a: Vector3, b: Vector3, t: number) => a.clone().lerp(b, t);
+    const pelvis = v(skeleton.pelvis);
+    const chest = v(skeleton.chest);
+    const up = v(skeleton.up);
+    const chestFront = up.clone().cross(v(skeleton.chestRight));
+    const hipFront = new Vector3(0, 1, 0).cross(v(skeleton.hipRight)).normalize();
+
+    this.set("torso", between(pelvis, chest, 0.6), up, chestFront);
+    this.set("band", between(pelvis, chest, 0.78), up, chestFront);
+    this.set("hips", pelvis, v(skeleton.hipRight).cross(hipFront).negate(), hipFront);
+    const head = v(skeleton.head);
+    const neck = v(skeleton.neck);
+    this.set("neck", between(neck, chest, 0.35), up, chestFront);
+    const look = v(skeleton.look);
+    const headUp = up.clone().lerp(new Vector3(0, 1, 0), 0.5);
+    const headX = headUp.clone().cross(look).normalize();
+    const headY = look.clone().cross(headX);
+    const onHead = (x: number, y: number, z: number) =>
+      head.clone().addScaledVector(headX, x).addScaledVector(headY, y).addScaledVector(look, z);
+    this.set("head", head, headY, look);
+    this.set("hair", onHead(0, 0.085, -0.022), headY, look);
+    this.set("eyeL", onHead(0.055, 0.005, 0.143), headY, look);
+    this.set("eyeR", onHead(-0.055, 0.005, 0.143), headY, look);
+
+    (["L", "R"] as const).forEach((side, i) => {
+      const index = i as 0 | 1;
+      const shoulder = v(skeleton.shoulders[index]);
+      const elbow = v(skeleton.elbows[index]);
+      const hand = v(skeleton.hands[index]);
+      const upper = elbow.clone().sub(shoulder);
+      const fore = hand.clone().sub(elbow);
+      this.set(`upperArm${side}`, between(shoulder, elbow, 0.5), upper, chestFront);
+      this.set(`sleeve${side}`, between(shoulder, elbow, 0.34), upper, chestFront);
+      this.set(`foreArm${side}`, between(elbow, hand, 0.5), fore, up);
+      this.set(`hand${side}`, between(elbow, hand, 1.08), fore, up);
+
+      const hip = v(skeleton.hips[index]);
+      const knee = v(skeleton.knees[index]);
+      const ankle = v(skeleton.ankles[index]);
+      const toe = v(skeleton.toes[index]);
+      const thigh = knee.clone().sub(hip);
+      const shin = ankle.clone().sub(knee);
+      const front = hipFront.clone().addScaledVector(toe, 0.6);
+      this.set(`thigh${side}`, between(hip, knee, 0.5), thigh, front);
+      this.set(`shorts${side}`, between(hip, knee, 0.31), thigh, front);
+      this.set(`knee${side}`, knee, thigh, front);
+      this.set(`shin${side}`, between(knee, ankle, 0.56), shin, toe);
+      const sole = shin.clone().normalize();
+      const down = sole.addScaledVector(toe, -sole.dot(toe)).normalize();
+      this.set(
+        `boot${side}`,
+        ankle.clone().addScaledVector(toe, 0.055).addScaledVector(down, 0.035),
+        down.negate(),
+        toe,
+      );
+    });
+  }
+
+  dispose(): void {
+    this.geometries.forEach((geometry) => geometry.dispose());
+    this.materials.forEach((material) => material.dispose());
+  }
+}
