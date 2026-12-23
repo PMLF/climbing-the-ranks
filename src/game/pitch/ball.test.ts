@@ -37,6 +37,8 @@ describe("the flight of the ball", () => {
       const [, y, z] = flight.positionAt(t);
       expect(y).toBeGreaterThan(0.1);
       expect(z).toBeGreaterThan(-GOAL.depth - 0.1);
+      // Once in, it does not roll back out over the line.
+      if (t > flight.arrival + 0.1) expect(z).toBeLessThan(0);
     }
   });
 

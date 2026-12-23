@@ -1,25 +1,48 @@
-import { createServer } from "vite";
-import { chromium } from "@playwright/test";
+/**
+ * Draws a movement as a sheet of frames, to judge how natural it looks.
+ *
+ *   node scripts/contact-sheet/sheet.mjs OUT_DIR "name|from=-0.5&to=0.05&view=side" ...
+ *
+ * The striker by default; add x and y (where the ball crosses the line) for the keeper.
+ * `view` is side, front or behind; `n` is the number of frames. A development tool: it is not part of the game.
+ */
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-const S = process.argv[2];
-const v = await createServer({
-  root: ".",
+import { chromium } from "@playwright/test";
+import { createServer } from "vite";
+
+const [out, ...sheets] = process.argv.slice(2);
+if (!out || sheets.length === 0) {
+  console.error('Usage: node scripts/contact-sheet/sheet.mjs OUT_DIR "name|from=-0.5&to=0.05"');
+  process.exit(1);
+}
+
+const root = fileURLToPath(new URL("../..", import.meta.url));
+const server = await createServer({
+  root,
   configFile: false,
   logLevel: "error",
-  server: { port: 5199, host: "127.0.0.1" },
-  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  server: { host: "127.0.0.1" },
+  resolve: { alias: { "@": join(root, "src") } },
 });
-await v.listen();
-const b = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal"] });
-await Promise.all(
-  process.argv.slice(3).map(async (a) => {
-    const [name, qs] = a.split("|");
-    const p = await b.newPage({ viewport: { width: 1800, height: 700 } });
-    p.on("pageerror", (e) => console.log(name, String(e)));
-    await p.goto("http://127.0.0.1:5199/sheet.html?" + qs);
-    await p.waitForFunction(() => document.title === "done", null, { timeout: 30000 });
-    await p.locator("canvas").screenshot({ path: `${S}/art/${name}.png` });
-  }),
-);
-await b.close();
-await v.close();
+await server.listen();
+const base = server.resolvedUrls.local[0];
+// The same settings as the browser tests: see playwright.config.ts.
+const browser = await chromium.launch({
+  channel: process.env.PW_CHANNEL || undefined,
+  executablePath: process.env.PW_EXECUTABLE || undefined,
+});
+try {
+  for (const sheet of sheets) {
+    const [name, query] = sheet.split("|");
+    const page = await browser.newPage({ viewport: { width: 1800, height: 700 } });
+    page.on("pageerror", (error) => console.error(name, String(error)));
+    await page.goto(`${base}scripts/contact-sheet/sheet.html?${query}`);
+    await page.waitForFunction(() => document.title === "done", null, { timeout: 60_000 });
+    await page.locator("canvas").screenshot({ path: join(out, `${name}.png`) });
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}

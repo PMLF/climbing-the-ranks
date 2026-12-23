@@ -1,10 +1,13 @@
 import {
   BoxGeometry,
+  CanvasTexture,
   Group,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
+  PlaneGeometry,
   SphereGeometry,
+  SRGBColorSpace,
   Vector3,
   type BufferGeometry,
 } from "three";
@@ -38,14 +41,32 @@ function taper(geometry: BufferGeometry, amount: number, height: number): Buffer
 const box = (width: number, height: number, depth: number, radius: number) =>
   new RoundedBoxGeometry(width, height, depth, 3, radius);
 
+/** A shirt number, drawn once onto a small picture. */
+function numberPicture(number: number, color: string): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const pen = canvas.getContext("2d");
+  if (pen) {
+    pen.font = "800 120px system-ui, sans-serif";
+    pen.textAlign = "center";
+    pen.textBaseline = "middle";
+    pen.fillStyle = color;
+    pen.fillText(String(number), 64, 70);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
 /** A footballer built from rounded blocks and posed joint by joint. */
 export class Figure {
   readonly group = new Group();
   private readonly geometries = new Set<BufferGeometry>();
   private readonly materials: MeshStandardMaterial[] = [];
   private readonly parts: Record<string, Mesh> = {};
+  private readonly picture: CanvasTexture | null = null;
 
-  constructor(look: Look) {
+  constructor(look: Look, number?: number) {
     const material = (color: string) => {
       const made = new MeshStandardMaterial({ color, roughness: 0.82 });
       this.materials.push(made);
@@ -67,6 +88,13 @@ export class Figure {
     this.part("neck", box(0.13, 0.2, 0.13, 0.05), skin);
     this.part("head", box(0.27, 0.32, 0.29, 0.085), skin);
     this.part("hair", box(0.294, 0.18, 0.296, 0.075), hair);
+    if (number !== undefined) {
+      this.picture = numberPicture(number, look.trim);
+      const print = material("#ffffff");
+      Object.assign(print, { map: this.picture, transparent: true });
+      this.part("number", new PlaneGeometry(0.24, 0.24), print);
+      this.parts.number!.castShadow = false;
+    }
     const eye = new BoxGeometry(0.026, 0.04, 0.014);
     const upperArm = box(0.115, BONES.upperArm + 0.08, 0.115, 0.05);
     const sleeve = box(0.155, BONES.upperArm * 0.74 + 0.05, 0.155, 0.06);
@@ -123,6 +151,10 @@ export class Figure {
 
     this.set("torso", between(pelvis, chest, 0.6), up, chestFront);
     this.set("band", between(pelvis, chest, 0.78), up, chestFront);
+    if (this.parts.number) {
+      const back = between(pelvis, chest, 0.42).addScaledVector(chestFront, -0.136);
+      this.set("number", back, up, chestFront.clone().negate());
+    }
     this.set("hips", pelvis, v(skeleton.hipRight).cross(hipFront).negate(), hipFront);
     const head = v(skeleton.head);
     const neck = v(skeleton.neck);
@@ -174,6 +206,7 @@ export class Figure {
 
   dispose(): void {
     this.geometries.forEach((geometry) => geometry.dispose());
+    this.picture?.dispose();
     this.materials.forEach((material) => material.dispose());
   }
 }

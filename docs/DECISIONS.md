@@ -166,3 +166,21 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 **Why:** The owner is playing the game themself and wants richer dialogue, cause and effect and answers in their own words. Written careers are unchanged and make no calls. The model only writes: the engine rolls the dice, fixes the size of every change and refuses anything outside a short list of consequences. The server route takes a description of the game rather than a prompt, is off unless configured, and keeps the key out of the browser. It speaks the common OpenAI chat format with plain `fetch`, so the service can be changed in settings and no dependency is added.
 
 **Consequences:** Generated scenes can be less believable or consistent than written ones, and depend on a service's limits. A failed request can be retried or the scene skipped, so a save is never stuck. Pre-season, goodbyes, reunions and matches stay written.
+
+## 041. Key moments can be shown in 3D, with three.js
+
+**Why:** The owner wants to see a shot and have it move like a real one. three.js (MIT, no dependencies of its own) draws in the browser the game already runs in; a game engine would mean a second program and a large download. It is loaded only on the page that uses it. The version is pinned to 0.187.0 because 0.188.0 was two days old when it was added, and new releases are given time in case one is compromised.
+
+**Consequences:** The page needs WebGL 2 and says so when it is missing. The Content-Security-Policy is unchanged.
+
+## 042. Movements are worked out in code, not recorded
+
+**Why:** No animation files to find, license or download. A movement says where the hips, feet and hands go over time, and the body works out the rest with bones of fixed length. Tests check what makes a movement look wrong: sliding feet, stretched limbs, jumps, a foot that misses the ball. How natural it looks is still judged by eye, with `scripts/contact-sheet`.
+
+## 043. A shot is decided when it is taken; the picture only shows it
+
+**Why:** The same rule as the dice: the result comes from the seeded generator, so slow motion and replays always match and the game does not depend on how fast a device draws. The ring on the goal is exactly the area the ball can land in, and grows towards the corners, so the player sees the risk instead of being told about it.
+
+## 044. A local story model runs in llama.cpp, shut in by the macOS sandbox, instead of Ollama
+
+**Why:** Ollama is a background service with an open port and a downloader. llama.cpp is one program that can be started by hand, given one private socket and refused everything else. Details in `docs/STORY_MODEL.md`. It is an experiment and not connected to the game.

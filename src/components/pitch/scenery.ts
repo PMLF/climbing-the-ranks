@@ -8,7 +8,9 @@ import {
   BufferGeometry,
   Float32BufferAttribute,
   Matrix4,
+  type Material,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   RingGeometry,
@@ -17,6 +19,7 @@ import {
 } from "three";
 import { GOAL } from "@/game/pitch/ball";
 import { BALL_RADIUS } from "@/game/pitch/strike";
+import { distance, mix, type Vec } from "@/game/pitch/vec";
 import { createRng } from "@/game/rng";
 import { SCENERY } from "./looks";
 
@@ -65,7 +68,13 @@ export function buildPitch(): Group {
   return pitch;
 }
 
-export function buildGoal(): Group {
+export interface Goal {
+  group: Group;
+  /** Pushes the net back around a point, by up to `depth` metres. */
+  bulge: (at: Vec, depth: number) => void;
+}
+
+export function buildGoal(): Goal {
   const goal = new Group();
   const frame = flat(SCENERY.frame);
   const { halfWidth, height, depth, post } = GOAL;
@@ -79,17 +88,20 @@ export function buildGoal(): Group {
   bar(post * 2, height + post * 2, halfWidth + post, height / 2 + post);
   bar(halfWidth * 2, post * 2, 0, height + post);
 
+  const GAP = 0.2;
   const threads: number[] = [];
-  const thread = (...points: [number, number, number][]) => {
-    for (let i = 1; i < points.length; i++) threads.push(...points[i - 1]!, ...points[i]!);
+  // In short pieces, so that the net can give where the ball hits it.
+  const thread = (...points: Vec[]) => {
+    for (let i = 1; i < points.length; i++) {
+      const [from, to] = [points[i - 1]!, points[i]!];
+      const pieces = Math.max(1, Math.round(distance(from, to) / GAP));
+      for (let piece = 0; piece < pieces; piece++) {
+        threads.push(...mix(from, to, piece / pieces), ...mix(from, to, (piece + 1) / pieces));
+      }
+    }
   };
   const roof = 0.7;
-  const at = (x: number, t: number): [number, number, number] => [
-    x,
-    height * (1 - t),
-    -roof - (depth - roof) * t,
-  ];
-  const GAP = 0.2;
+  const at = (x: number, t: number): Vec => [x, height * (1 - t), -roof - (depth - roof) * t];
   const columns = Math.round((halfWidth * 2) / GAP);
   const rows = Math.round(height / GAP);
   for (let i = 0; i <= columns; i++) {
@@ -107,17 +119,65 @@ export function buildGoal(): Group {
     thread([halfWidth, height, -z], [halfWidth, 0, -z]);
   }
   const net = new BufferGeometry();
-  net.setAttribute("position", new Float32BufferAttribute(threads, 3));
-  goal.add(
-    new LineSegments(
-      net,
-      new LineBasicMaterial({ color: SCENERY.net, transparent: true, opacity: 0.55 }),
-    ),
+  const positions = new Float32BufferAttribute(threads, 3);
+  net.setAttribute("position", positions);
+  const mesh = new LineSegments(
+    net,
+    new LineBasicMaterial({ color: SCENERY.net, transparent: true, opacity: 0.55 }),
   );
-  return goal;
+  mesh.frustumCulled = false;
+  goal.add(mesh);
+
+  let slack = true;
+  const bulge = (at: Vec, push: number) => {
+    if (push === 0 && slack) return;
+    slack = push === 0;
+    for (let i = 0; i < positions.count; i++) {
+      const [x, y, z] = [threads[i * 3]!, threads[i * 3 + 1]!, threads[i * 3 + 2]!];
+      const near = Math.exp(-((x - at[0]) ** 2 + (y - at[1]) ** 2 + (z - at[2]) ** 2) / 0.6);
+      // The net is tied to the frame, so it gives more the further back it is.
+      const free = Math.min(1, -z / roof);
+      positions.setZ(i, z - push * near * free);
+    }
+    positions.needsUpdate = true;
+  };
+  return { group: goal, bulge };
 }
 
-export function buildStand(): Group {
+/** The roof over the stand, its posts and a row of floodlights along the front. */
+function roof(top: number, back: number): Mesh[] {
+  const dark = new MeshBasicMaterial({ color: SCENERY.roof });
+  const lit = new MeshBasicMaterial({ color: SCENERY.lamp, fog: false });
+  const box = (material: Material, size: Vec, at: Vec) => {
+    const mesh = new Mesh(new BoxGeometry(...size), material);
+    mesh.position.set(...at);
+    return mesh;
+  };
+  const under = top + 3.1;
+  const parts = [
+    box(dark, [96, top + 4, 0.4], [0, (top + 4) / 2, back - 0.6]),
+    box(dark, [96, 0.5, 9], [0, under + 0.25, back + 4]),
+    box(dark, [96, 0.9, 0.3], [0, under + 0.35, back + 8.6]),
+  ];
+  for (let x = -40; x <= 40; x += 16) {
+    parts.push(box(dark, [0.28, under, 0.28], [x, under / 2, back + 3]));
+  }
+  for (let x = -42; x <= 42; x += 3) {
+    parts.push(box(lit, [1.5, 0.3, 0.1], [x, under + 0.35, back + 8.8]));
+  }
+  return parts;
+}
+
+export interface Stand {
+  group: Group;
+  /** The crowd jumping, `since` seconds after a goal; 0 for sitting down. */
+  cheer: (since: number) => void;
+}
+
+/** The crowd jumps in this many groups, each a little out of step with the others. */
+const CROWD_GROUPS = 4;
+
+export function buildStand(): Stand {
   const stand = new Group();
   const BOARD = 4;
   for (let i = -10; i < 10; i++) {
@@ -126,7 +186,7 @@ export function buildStand(): Group {
     board.position.set((i + 0.5) * BOARD, 0.45, -5.5);
     stand.add(board);
   }
-  const ROWS = 8;
+  const ROWS = 12;
   const places: { x: number; y: number; z: number }[] = [];
   const rng = createRng(12);
   for (let row = 0; row < ROWS; row++) {
@@ -139,24 +199,32 @@ export function buildStand(): Group {
       if (rng.chance(0.86)) places.push({ x: x + rng.next() * 0.2, y: top, z });
     }
   }
-  const bodies = new InstancedMesh(
-    new BoxGeometry(0.42, 0.62, 0.3),
-    flat("#ffffff"),
-    places.length,
-  );
-  const heads = new InstancedMesh(
-    new BoxGeometry(0.23, 0.26, 0.23),
-    flat("#ffffff"),
-    places.length,
-  );
-  places.forEach(({ x, y, z }, i) => {
-    bodies.setMatrixAt(i, new Matrix4().makeTranslation(x, y + 0.31, z));
-    heads.setMatrixAt(i, new Matrix4().makeTranslation(x, y + 0.77, z));
-    bodies.setColorAt(i, new Color(rng.pick(SCENERY.crowd)));
-    heads.setColorAt(i, new Color(rng.pick(SCENERY.faces)));
+  stand.add(...roof(1.1 + ROWS * 0.62, -8 - ROWS * 0.95));
+  const body = new BoxGeometry(0.42, 0.62, 0.3);
+  const head = new BoxGeometry(0.23, 0.26, 0.23);
+  const cloth = flat("#ffffff");
+  const crowd = Array.from({ length: CROWD_GROUPS }, (_, index) => {
+    const group = new Group();
+    const own = places.filter((_place, i) => i % CROWD_GROUPS === index);
+    const bodies = new InstancedMesh(body, cloth, own.length);
+    const heads = new InstancedMesh(head, cloth, own.length);
+    own.forEach(({ x, y, z }, i) => {
+      bodies.setMatrixAt(i, new Matrix4().makeTranslation(x, y + 0.31, z));
+      heads.setMatrixAt(i, new Matrix4().makeTranslation(x, y + 0.77, z));
+      bodies.setColorAt(i, new Color(rng.pick(SCENERY.crowd)));
+      heads.setColorAt(i, new Color(rng.pick(SCENERY.faces)));
+    });
+    group.add(bodies, heads);
+    stand.add(group);
+    return group;
   });
-  stand.add(bodies, heads);
-  return stand;
+  const cheer = (since: number) => {
+    crowd.forEach((group, i) => {
+      const started = since - 0.12 - i * 0.07;
+      group.position.y = started > 0 ? Math.abs(Math.sin(started * (7 + i * 0.4))) * 0.32 : 0;
+    });
+  };
+  return { group: stand, cheer };
 }
 
 /** A white ball with the twelve dark patches of a classic football. */

@@ -1,4 +1,4 @@
-import { CATCH_DEPTH, CATCH_WIDTH, keeperReach } from "./ball";
+import { canSave, CATCH_DEPTH, CATCH_WIDTH, keeperReach } from "./ball";
 import { buildSkeleton, plantedFoot, type Foot, type Skeleton } from "./body";
 import { curve } from "./curve";
 import { add, clamp, combine, mix, normalise, scale, smooth, UP, type Vec } from "./vec";
@@ -17,6 +17,9 @@ export interface Save {
 /** The keeper reads the shot for this long before moving. */
 const REACTION = 0.16;
 
+/** How far from the ball the hands are when the keeper is beaten. */
+const FALL_SHORT = 0.5;
+
 /** From the hips to the hands, with the arms stretched past the head. */
 const REACH = 0.97;
 /** Hips no higher than this while the feet are on the ground. */
@@ -24,8 +27,9 @@ const TALL = 0.97;
 
 const breathe = (time: number) => Math.sin(time * 5) * 0.012;
 
-export function keeperPose(time: number, save: Save | null): Skeleton {
-  const ready = 0.8 + breathe(time);
+/** `clock` keeps the breathing going when `time` starts again for a new shot. */
+export function keeperPose(time: number, save: Save | null, clock = time): Skeleton {
+  const ready = 0.8 + breathe(clock);
   if (!save) return stance(ready, 0);
 
   const side = save.crossing[0] < 0 ? -1 : 1;
@@ -37,9 +41,10 @@ export function keeperPose(time: number, save: Save | null): Skeleton {
   const hop = Math.sin(Math.PI * clamp((time + 0.12) / 0.26, 0, 1)) * 0.05;
   if (t <= 0) return stance(ready, hop);
 
-  const reach = Math.min(wide, keeperReach(save.arrival));
-  // A ball out of reach is still dived for, just not touched.
-  const hands: Vec = [side * reach, clamp(save.crossing[1], 0.25, 2.35), CATCH_DEPTH];
+  // A ball out of reach is still dived for, but the hands clearly fall short of it.
+  const short = canSave(save.crossing, save.arrival) ? 0 : FALL_SHORT;
+  const reach = Math.max(0, Math.min(wide - short, keeperReach(save.arrival) - short / 2));
+  const hands: Vec = [side * reach, clamp(save.crossing[1] - short / 2, 0.25, 2.35), CATCH_DEPTH];
   const dive = smooth(reach, CATCH_WIDTH, CATCH_WIDTH + 0.6);
   return dive < 0.02 ? standing(t, hands, ready) : diving(t, hands, side, dive, ready, span);
 }
@@ -184,7 +189,8 @@ function diving(
     [pelvis, 1],
     [behind, 0.74],
     [[0, 0, 1], -0.1],
-    [UP, 0.24 * smooth(t, 0.4, 1) - 0.06 * flat],
+    // The legs come to rest on the grass once the fall is over.
+    [UP, 0.24 * smooth(t, 0.4, 1) - 0.06 * flat - 0.12 * smooth(t, LANDING, 2.3)],
   );
   const pointed = normalise(add(behind, [0, -0.1, 0.35]));
   const air = (ground: Foot, target: Vec, from: number, to: number): Foot => {

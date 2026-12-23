@@ -2,6 +2,7 @@
 
 Every image, font, icon, sound, dataset and notable dependency used by the project, with its licence and proof of the right to use it. Do not use club badges, brand logos, likenesses of real people, music or other third-party material without permission.
 
-| Asset or dependency | Source | Licence or permission | Notes |
-| ------------------- | ------ | --------------------- | ----- |
-| TODO(start)         |        |                       |       |
+| Asset or dependency | Source       | Licence or permission | Notes                                                                                                         |
+| ------------------- | ------------ | --------------------- | ------------------------------------------------------------------------------------------------------------- |
+| three               | npm, 0.187.0 | MIT                   | Draws the 3D shot. The players, stadium and ball are made in code: no models, textures or recorded animations |
+| Next.js, React, Zod | npm          | MIT                   | The app itself                                                                                                |

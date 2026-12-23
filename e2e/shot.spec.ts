@@ -1,0 +1,93 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const stage = (page: Page) => page.getByRole("application", { name: "The shot" });
+const RESULTS = /^(Goal!|Saved|Off the post|Off the bar|Wide|Over the bar)$/;
+
+/** Opens the shot, or skips the test where this browser cannot draw in 3D at all. */
+async function open(page: Page) {
+  await page.goto("/shot");
+  const missing = page.getByText("needs 3D graphics");
+  await expect(stage(page).or(missing)).toBeVisible();
+  test.skip(await missing.isVisible(), "No WebGL in this browser");
+}
+
+test.describe("the 3D shot", () => {
+  // Drawing in software, as test machines do, is slow.
+  test.slow();
+
+  test("can be aimed, taken and watched again with the keyboard alone", async ({ page }) => {
+    await open(page);
+    await stage(page).focus();
+    await expect(page.getByText("Mid-height, left", { exact: true })).toBeVisible();
+    for (let i = 0; i < 24; i++) await page.keyboard.press("ArrowRight");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
+    await expect(page.getByText("Low, right corner", { exact: true })).toBeVisible();
+
+    await page.keyboard.press("Space");
+    await expect(page.getByText("0 goals from 0")).toBeVisible();
+    await expect(page.getByRole("status")).toHaveText(RESULTS, { timeout: 30_000 });
+    const result = await page.getByRole("status").innerText();
+    await expect(page.getByText(/^[01] goals? from 1$/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Watch again" }).click({ timeout: 30_000 });
+    await expect(page.getByRole("status")).toHaveText(result);
+    await expect(page.getByText(/^[01] goals? from 1$/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Next shot" }).click();
+    await expect(page.getByRole("button", { name: "Shoot" })).toBeFocused();
+    await expect(page.getByRole("status")).toHaveText("");
+  });
+
+  test("is aimed by dragging back from the ball, or by tapping the goal", async ({ page }) => {
+    await open(page);
+    const box = (await stage(page).boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.6];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + box.width * 0.3, y + box.height * 0.25, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.getByText("High, left corner", { exact: true })).toBeVisible();
+    await expect(page.getByText("Risky")).toBeVisible();
+
+    // Straight down the middle of the picture is the middle of the goal.
+    let aimed = false;
+    for (let down = 0.3; down < 0.6 && !aimed; down += 0.03) {
+      await page.mouse.click(x, box.y + box.height * down);
+      aimed = await page.getByText("Low, centre", { exact: true }).isVisible();
+    }
+    expect(aimed).toBe(true);
+    await expect(page.getByText("Safe")).toBeVisible();
+  });
+
+  test("has no accessibility, console or CSP problems", async ({ page }) => {
+    const problems: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(message.text());
+    });
+    page.on("pageerror", (error) => problems.push(error.message));
+    await open(page);
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(results.violations).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  test("fits a small phone without sideways scrolling", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(wide).toBeLessThanOrEqual(320);
+    await expect(page.getByRole("button", { name: "Shoot" })).toBeInViewport();
+  });
+});
+
+test("the shot explains itself when the browser has no 3D graphics", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto("/shot");
+  await expect(page.getByText("needs 3D graphics")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to the game" })).toHaveAttribute("href", "/");
+});

@@ -41,13 +41,13 @@ export interface Flight {
 
 /** The furthest the keeper can get a hand, given how long the ball takes. */
 export function keeperReach(arrival: number): number {
-  return clamp(0.75 + (arrival - 0.32) * 4.6, 0.6, 2.75);
+  return clamp(0.75 + (arrival - 0.32) * 5, 0.6, 2.7);
 }
 
 export function canSave(crossing: Vec, arrival: number): boolean {
   const across = Math.abs(crossing[0]) / keeperReach(arrival);
   // High balls out wide are the hardest to get to.
-  const up = Math.max(0, crossing[1] - 1.3) / 1.6;
+  const up = Math.max(0, crossing[1] - 1.2) / 1.3;
   return Math.hypot(across, up) < 1;
 }
 
@@ -62,9 +62,15 @@ function outcome(crossing: Vec, arrival: number): Result {
   return canSave(crossing, arrival) ? "saved" : "goal";
 }
 
+const crossingOf = (shot: Shot): Vec => [shot.target.x, Math.max(BALL_RADIUS, shot.target.y), 0];
+const arrivalOf = (shot: Shot): number => distance(shot.from, crossingOf(shot)) / shot.speed;
+
+/** What a shot will come to, without working out its flight. */
+export const resultOf = (shot: Shot): Result => outcome(crossingOf(shot), arrivalOf(shot));
+
 export function fly(shot: Shot): Flight {
-  const target: Vec = [shot.target.x, Math.max(BALL_RADIUS, shot.target.y), 0];
-  const arrival = distance(shot.from, target) / shot.speed;
+  const target = crossingOf(shot);
+  const arrival = arrivalOf(shot);
   const pull: Vec = [shot.bend, GRAVITY, 0];
   const start = sub(scale(sub(target, shot.from), 1 / arrival), scale(pull, arrival / 2));
   const result = outcome(target, arrival);
@@ -124,7 +130,7 @@ function collide(result: Result, at: Vec, velocity: Vec): [Vec, Vec] {
     const back = -GOAL.depth + (y / GOAL.height) * 0.7;
     if (z < back) {
       z = back;
-      vz = Math.abs(vz) * 0.06;
+      vz = Math.abs(vz) * 0.025;
       vx *= 0.25;
       vy *= 0.4;
     }

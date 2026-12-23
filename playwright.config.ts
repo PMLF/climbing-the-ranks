@@ -2,6 +2,9 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const channel = process.env.PW_CHANNEL || undefined;
+// A Chromium that is already on the machine, for places where Playwright can't download one.
+const executablePath = process.env.PW_EXECUTABLE || undefined;
+const chromium = { channel, launchOptions: { executablePath } };
 
 export default defineConfig({
   testDir: "./e2e",
@@ -17,8 +20,8 @@ export default defineConfig({
   },
   projects: [
     // Set PW_CHANNEL=chrome to use an installed Chrome instead of downloading Chromium.
-    { name: "desktop-chromium", use: { ...devices["Desktop Chrome"], channel } },
-    { name: "mobile-chromium", use: { ...devices["Pixel 7"], channel } },
+    { name: "desktop-chromium", use: { ...devices["Desktop Chrome"], ...chromium } },
+    { name: "mobile-chromium", use: { ...devices["Pixel 7"], ...chromium } },
     // Firefox and WebKit (the Safari engine) run too, unless PW_CHROMIUM_ONLY=1
     // (for machines where only Chromium can be installed).
     ...(process.env.PW_CHROMIUM_ONLY

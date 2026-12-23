@@ -37,7 +37,14 @@ The model receives your career (including the name you gave your player) and wha
 | `npm run audit`           | Fail on high or critical dependency vulnerabilities           |
 | `npm run check:leftovers` | List scaffold placeholders that still need replacing          |
 
-Browser tests need a browser: run `npx playwright install chromium` once, or set `PW_CHANNEL=chrome` to use an installed Chrome.
+Browser tests need a browser: run `npx playwright install chromium` once, or set `PW_CHANNEL=chrome` to use an installed Chrome, or `PW_EXECUTABLE` to the path of a Chromium.
+
+To judge a movement frame by frame: `node scripts/contact-sheet/sheet.mjs OUT_DIR "kick|from=-0.3&to=0.3&view=side"`.
+
+## Prototypes
+
+- `/shot`: a shot from the edge of the box in 3D. Not linked from the game.
+- `scripts/story-model`: a story model that runs on the owner's Mac. See [`docs/STORY_MODEL.md`](docs/STORY_MODEL.md).
 
 ## Structure
 
