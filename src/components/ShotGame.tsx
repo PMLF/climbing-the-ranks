@@ -48,8 +48,6 @@ const TAP = 10;
 /** How much of the picture a full pull covers. */
 const FULL_PULL = { right: 0.38, down: 0.3 };
 
-const wantsLessMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 /** A shot that belongs to a match: taken once, and it counts. */
 export interface MatchShot {
   chance: Chance;
@@ -90,7 +88,6 @@ export function ShotGame({ match }: { match?: MatchShot }) {
         },
         onEnd: () => setPhase("over"),
       },
-      wantsLessMotion(),
       chance,
       cast,
     );

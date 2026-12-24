@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MOMENTS, type ShotSpot } from "../moments";
 import { createRng } from "../rng";
 import { GOAL } from "./ball";
 import { BONES, type Skeleton } from "./body";
@@ -104,5 +105,27 @@ describe("the dive", () => {
         else expect(off).toBeGreaterThan(0.2);
       }
     }
+  });
+});
+
+describe("the shots faced in matches", () => {
+  /** How often the ring is trusted at any moment in the first part of the flight and it is saved. */
+  const usual = (facing: ShotSpot) => {
+    const shares = [0, 0.1, 0.2, 0.3, 0.4].map((at) => {
+      const seeds = Array.from({ length: 120 }, (_, i) => i * 31 + 1);
+      const kept = seeds.filter((seed) => {
+        const faced = faceShot(createRng(seed), facing);
+        return decideDive(faced, { at, ...reading(faced, at, 0.9) }).saved;
+      });
+      return kept.length / seeds.length;
+    });
+    return shares.reduce((sum, share) => sum + share, 0) / shares.length;
+  };
+
+  it("are easier to save for a safe choice than for a balanced one, and never hopeless", () => {
+    const options = MOMENTS.flatMap((moment) => moment.options).filter(({ facing }) => facing);
+    const share = Object.fromEntries(options.map(({ risk, facing }) => [risk, usual(facing!)]));
+    expect(share.safe).toBeGreaterThan(share.balanced! + 0.05);
+    expect(share.balanced).toBeGreaterThan(0.6);
   });
 });

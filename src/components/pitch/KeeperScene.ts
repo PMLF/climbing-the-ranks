@@ -1,12 +1,4 @@
-import {
-  CircleGeometry,
-  DoubleSide,
-  type Fog,
-  Mesh,
-  MeshBasicMaterial,
-  RingGeometry,
-  Vector3,
-} from "three";
+import { CircleGeometry, DoubleSide, type Fog, Mesh, MeshBasicMaterial, RingGeometry } from "three";
 import { FIRST_READ, reading, type Dive, type Faced, type KeeperPlay } from "@/game/pitch/dive";
 import { keeperPose } from "@/game/pitch/keeper";
 import { STRIKE_START, strikePose } from "@/game/pitch/strike";
@@ -96,14 +88,6 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
     return { at: this.time, x: at.x, y: at.y };
   }
 
-  private onGoalLine({ x, y }: Pointed): Pointed | null {
-    const eye = this.camera.position;
-    const ray = new Vector3(x, y, 0.5).unproject(this.camera).sub(eye);
-    if (ray.z <= 0) return null;
-    const hit = eye.clone().addScaledVector(ray, -eye.z / ray.z);
-    return { x: hit.x, y: hit.y };
-  }
-
   protected settledAt(): number {
     return this.faced.arrival;
   }
@@ -124,7 +108,7 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
     rollTo(this.ball, ball);
     const since = time - faced.arrival;
     this.goal.bulge(ball, flight?.result === "goal" && since > 0 ? netGive(since) : 0);
-    for (const stand of this.stands) stand.cheer(play?.saved && since > 0 ? since : 0);
+    this.cheer(play?.saved ? since : 0);
     this.guide();
 
     // The nearest stand is where the camera is, but it is seen when watching again.

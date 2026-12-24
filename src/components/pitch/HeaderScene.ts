@@ -1,12 +1,4 @@
-import {
-  CircleGeometry,
-  DoubleSide,
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-  RingGeometry,
-  Vector3,
-} from "three";
+import { CircleGeometry, Group, Mesh, RingGeometry } from "three";
 import { aimAt, aimFromKey, spread, type Aim, type Chance } from "@/game/pitch/aim";
 import {
   CROSS_TIME,
@@ -22,9 +14,9 @@ import { keeperPose } from "@/game/pitch/keeper";
 import { strikePose } from "@/game/pitch/strike";
 import { clamp, mix, smooth } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
-import { SCENERY, type Cast } from "./looks";
+import type { Cast } from "./looks";
 import type { CameraShot } from "./PitchView";
-import { buildBall, buildGoal, netGive, rollTo } from "./scenery";
+import { buildBall, buildGoal, guideMaterial, netGive, rollTo } from "./scenery";
 import { TimedScene, type Pointed, type TimedEvents } from "./TimedScene";
 
 /** Slowed a little, to have time to choose a corner and a moment. */
@@ -71,19 +63,10 @@ export class HeaderScene extends TimedScene<Leap, Header> {
     this.run.rotation.y = Math.PI;
     this.run.add(this.player.group);
     this.wing.add(this.crosser.group);
-    const guide = () =>
-      new MeshBasicMaterial({
-        color: SCENERY.aim,
-        toneMapped: false,
-        fog: false,
-        side: DoubleSide,
-        transparent: true,
-        depthTest: false,
-      });
-    this.ring = new Mesh(new RingGeometry(0.33, 0.38, 48), guide());
-    this.disc = new Mesh(new CircleGeometry(0.33, 40), guide());
-    this.target = new Mesh(new RingGeometry(0.94, 1, 56), guide());
-    this.centre = new Mesh(new CircleGeometry(0.07, 20), guide());
+    this.ring = new Mesh(new RingGeometry(0.33, 0.38, 48), guideMaterial(true));
+    this.disc = new Mesh(new CircleGeometry(0.33, 40), guideMaterial(true));
+    this.target = new Mesh(new RingGeometry(0.94, 1, 56), guideMaterial(true));
+    this.centre = new Mesh(new CircleGeometry(0.07, 20), guideMaterial(true));
     this.scene.add(
       this.run,
       this.wing,
@@ -134,14 +117,6 @@ export class HeaderScene extends TimedScene<Leap, Header> {
     return { at: this.time, aim: this.aim };
   }
 
-  private onGoalLine({ x, y }: Pointed): Aim | null {
-    const eye = this.camera.position;
-    const ray = new Vector3(x, y, 0.5).unproject(this.camera).sub(eye);
-    if (ray.z >= 0) return null;
-    const hit = eye.clone().addScaledVector(ray, -eye.z / ray.z);
-    return { x: hit.x, y: hit.y };
-  }
-
   protected settledAt({ flight }: Header): number {
     return flight?.arrival ?? 0.3;
   }
@@ -165,7 +140,7 @@ export class HeaderScene extends TimedScene<Leap, Header> {
     const since = flight ? time - flight.arrival : 0;
     const scored = flight?.result === "goal" && since > 0;
     this.goal.bulge(ball, scored ? netGive(since) : 0);
-    for (const stand of this.stands) stand.cheer(scored ? since : 0);
+    this.cheer(scored ? since : 0);
 
     this.guide();
     const z = spot[2] - pose.pelvis[2];
@@ -180,7 +155,7 @@ export class HeaderScene extends TimedScene<Leap, Header> {
     // First the cross being hit, then round to the goal in time to choose a corner.
     // A phone held upright has no room for both players at once.
     const wide = this.aspect < 1 ? 17 : 8;
-    const turned = smooth(time, -CROSS_TIME - 0.25, -CROSS_TIME + 0.55);
+    const turned = this.still ? 1 : smooth(time, -CROSS_TIME - 0.25, -CROSS_TIME + 0.55);
     return {
       from: [spot[0] * 0.5 - 1.1, 2.9, Math.max(z, spot[2] - 0.5) + 8.6],
       at: mix([spot[0] + wide, 1.2, spot[2] - 2], [spot[0] * 0.25, 1.2, 0], turned),

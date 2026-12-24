@@ -1,12 +1,4 @@
-import {
-  CircleGeometry,
-  DoubleSide,
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-  RingGeometry,
-  Vector3,
-} from "three";
+import { CircleGeometry, Group, Mesh, RingGeometry, Vector3 } from "three";
 import { aimAt, aimFromKey, spread, type Aim } from "@/game/pitch/aim";
 import {
   attackBall,
@@ -27,9 +19,9 @@ import { NAMES, type Break, type Name } from "@/game/pitch/break";
 import { keeperPose } from "@/game/pitch/keeper";
 import { mix, smooth, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
-import { SCENERY, type Cast } from "./looks";
+import type { Cast } from "./looks";
 import type { CameraShot } from "./PitchView";
-import { buildBall, buildGoal, netGive, rollTo } from "./scenery";
+import { buildBall, buildGoal, guideMaterial, netGive, rollTo } from "./scenery";
 import { TimedScene, type Pointed, type TimedEvents } from "./TimedScene";
 
 /** Slowed a little, to have time to look up and choose. */
@@ -86,20 +78,11 @@ export class AttackScene extends TimedScene<Decision, Attack> {
     this.lines = Object.fromEntries(lines) as Record<Name, Group>;
     this.lastCall = on.lastChoice;
     this.keeper = new Figure(cast.keeper);
-    const guide = (over: boolean) =>
-      new MeshBasicMaterial({
-        color: SCENERY.aim,
-        toneMapped: false,
-        fog: false,
-        side: DoubleSide,
-        transparent: true,
-        depthTest: !over,
-      });
-    this.target = new Mesh(new RingGeometry(0.94, 1, 56), guide(true));
-    this.centre = new Mesh(new CircleGeometry(0.09, 20), guide(true));
-    this.free = new Mesh(new RingGeometry(0.62, 0.72, 48), guide(false));
-    this.space = new Mesh(new RingGeometry(1.05, 1.18, 56), guide(false));
-    this.fill = new Mesh(new CircleGeometry(1.05, 48), guide(false));
+    this.target = new Mesh(new RingGeometry(0.94, 1, 56), guideMaterial(true));
+    this.centre = new Mesh(new CircleGeometry(0.09, 20), guideMaterial(true));
+    this.free = new Mesh(new RingGeometry(0.62, 0.72, 48), guideMaterial(false));
+    this.space = new Mesh(new RingGeometry(1.05, 1.18, 56), guideMaterial(false));
+    this.fill = new Mesh(new CircleGeometry(1.05, 48), guideMaterial(false));
     for (const flat of [this.free, this.space, this.fill]) flat.rotation.x = -Math.PI / 2;
     this.scene.add(
       this.keeper.group,
@@ -162,14 +145,6 @@ export class AttackScene extends TimedScene<Decision, Attack> {
     return pass < through ? "pass" : "through";
   }
 
-  private onGoalLine({ x, y }: Pointed): Aim | null {
-    const eye = this.camera.position;
-    const ray = new Vector3(x, y, 0.5).unproject(this.camera).sub(eye);
-    if (ray.z >= 0) return null;
-    const hit = eye.clone().addScaledVector(ray, -eye.z / ray.z);
-    return { x: hit.x, y: hit.y };
-  }
-
   protected settledAt({ settled }: Attack): number {
     return settled;
   }
@@ -195,7 +170,7 @@ export class AttackScene extends TimedScene<Decision, Attack> {
     this.keeper.pose(keeperPose(since, since > 0 ? shot!.flight : null, this.clock));
     const inNet = shot?.flight.result === "goal" ? since - shot.flight.arrival : 0;
     this.goal.bulge(ball, inNet > 0 ? netGive(inNet) : 0);
-    for (const stand of this.stands) stand.cheer(Math.max(0, inNet));
+    this.cheer(inNet);
     this.guide();
     return this.watch(ball);
   }

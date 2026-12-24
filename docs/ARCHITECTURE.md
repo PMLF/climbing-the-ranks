@@ -34,11 +34,13 @@ The template starts with the core only. Each module below is added when a projec
 
 ## Data flow
 
-TODO(start): describe where data comes from, where it's stored and how it moves, once the project has any.
+The career lives in the browser's local storage and is checked with Zod whenever it is read or imported. Nothing is sent to a server, except in careers written by a model: there the game state and typed replies go to the story endpoint, and from it to the model that was set up.
 
 ## Game structure
 
 - `src/game/` is the game, with no screen code. `rng.ts` (seeded random numbers), `world.ts` (fixed clubs and countries), `calendar.ts`, `competitions.ts` (leagues, cups, super cups and European competitions, played from the seed), `season.ts` (what changes between seasons), `views.ts` (read-only questions the screens ask), `romance.ts` (partner story), `staff.ts` (who holds each club job, and sackings, moves and retirements), `player.ts`, `people.ts` (people created when met), `events.ts` and `scenes.ts` (story content as data), `stories/` (long branching storylines and one-off scenes), `farewell.ts` (goodbyes and reunions, written once and cast with whoever they concern), `dice.ts`, `story.ts` (picks scenes, rolls, applies effects), `match.ts`, `game.ts` (the weekly steps) and `state.ts` (the save, checked with Zod).
 - `characters.ts`, `dialogue.ts` and `preseason.ts` hold the people's depth, what they say and the pre-season chapters.
+- `src/game/pitch/` is what is played in 3D during matches, also with no screen code: how players move (`run.ts`, `strike.ts`, `kick.ts`, `tackle.ts`, `header.ts`, `keeper.ts`), the flight of the ball (`ball.ts`), aiming (`aim.ts`) and what comes of each play. `shots.ts` turns the player's attributes into how hard a play is, and its result into a match outcome. It is decided and saved before it is shown.
+- `src/components/pitch/` draws it with three.js: one scene for each kind of play, over a shared stadium (`PitchView.ts`) and, for those with a right moment, a shared clock (`TimedScene.ts`). `MatchMoment.tsx` is the full-screen dialog that opens during a match.
 - `src/components/` are the four screens (start, new career, play as a chat, season end). `LiveMatch.tsx` runs the on-screen match clock; the game itself has already decided what happens up to the next choice. `useReveal.ts` shows new story entries one at a time.
 - A save holds the seed and what changed. The world's results are replayed from the seed, so reloading never rerolls anything.

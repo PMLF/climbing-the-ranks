@@ -83,7 +83,10 @@ export function TimedGame<Input, Play>({
     make(on, {
       onDecide: (input) => {
         setPhase("acting");
-        return match ? match.take(input) : decide(input);
+        const play = match ? match.take(input) : decide(input);
+        // The match has moved on without this, so there is nothing to show.
+        if (!play) match?.onDone();
+        return play;
       },
       onResult: (play) => {
         const result = describe(play);
@@ -130,12 +133,12 @@ export function TimedGame<Input, Play>({
   }
 
   /** The moment a finger or button goes down counts, not when it comes up again. */
-  const pressed = () => {
-    if (phase === "running") act();
+  const pressed = (event: PointerEvent, choice?: string) => {
+    if (phase === "running" && event.button === 0) act(null, choice);
   };
 
   function touched(event: PointerEvent<HTMLDivElement>) {
-    if (phase !== "running" || !event.isPrimary) return;
+    if (phase !== "running" || !event.isPrimary || event.button !== 0) return;
     const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
     act({
       x: ((event.clientX - left) / width) * 2 - 1,
@@ -200,7 +203,7 @@ export function TimedGame<Input, Play>({
                 key={id}
                 type="button"
                 className={`${ui.buttonSecondary} ${styles.choice}`}
-                onPointerDown={() => act(null, id)}
+                onPointerDown={(event) => pressed(event, id)}
                 // Enter and Space; a pointer has already chosen by now.
                 onClick={() => act(null, id)}
                 aria-disabled={phase === "acting"}

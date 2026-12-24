@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   submitMoment,
@@ -26,35 +25,11 @@ import type { Position } from "@/game/player";
 import { hashSeed } from "@/game/rng";
 import type { Save } from "@/game/state";
 import { getClub } from "@/game/world";
+import { AttackGame, HeaderGame, KeeperGame, ShotGame, TackleGame } from "./games";
 import { castFor } from "./pitch/looks";
 import { useMomentChoice } from "./useMomentChoice";
 import styles from "./shot.module.css";
 import ui from "./ui.module.css";
-
-const ShotGame = dynamic(() => import("./ShotGame").then((module) => module.ShotGame), {
-  ssr: false,
-  loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
-});
-
-const TackleGame = dynamic(() => import("./TackleGame").then((module) => module.TackleGame), {
-  ssr: false,
-  loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
-});
-
-const KeeperGame = dynamic(() => import("./KeeperGame").then((module) => module.KeeperGame), {
-  ssr: false,
-  loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
-});
-
-const HeaderGame = dynamic(() => import("./HeaderGame").then((module) => module.HeaderGame), {
-  ssr: false,
-  loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
-});
-
-const AttackGame = dynamic(() => import("./AttackGame").then((module) => module.AttackGame), {
-  ssr: false,
-  loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
-});
 
 const SHIRT_NUMBER: Record<Position, number> = {
   GK: 1,

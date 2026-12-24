@@ -13,6 +13,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- In goal, a one on one gives more time to react, and a long shot less. The 3D moments respect a device set to less motion: no jumping crowd and no sweeping camera.
+
 - Scenes reviewed for how a footballer's life really works: three that did not make sense are gone (a mock court, a squad-wide food poisoning and a feud with a neighbour), and implausible details in others were rewritten. A game saved in the middle of a removed scene carries on.
 
 ### Added

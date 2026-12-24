@@ -122,6 +122,8 @@ export const isPlayable = (option: MomentOption): boolean =>
 export interface ShotSpot {
   right: number;
   out: number;
+  /** For a shot the player faces: how hard it is hit, in metres per second. */
+  speed?: number;
 }
 
 export interface Moment {
@@ -567,7 +569,8 @@ export const MOMENTS: readonly Moment[] = [
           "You stay big and save well.",
           "You smother his shot and the crowd roars.",
         ]),
-        facing: { right: 1.5, out: 16 },
+        // Placed, not blasted, so there is time to react.
+        facing: { right: 1.5, out: 16, speed: 18 },
       },
       option("close", "balanced", "pace", "Rush out and close the angle", [
         "He lifts it over you and scores.",
@@ -603,7 +606,7 @@ export const MOMENTS: readonly Moment[] = [
           "You read it early and push it round the post.",
           "You catch it in full flight, and your quick throw starts a move that ends in a goal.",
         ]),
-        facing: { right: -2, out: 22 },
+        facing: { right: -2, out: 22, speed: 28 },
       },
       option("off-line", "risky", "vision", "Creep off your line to cut the angle", [
         "He sees you off your line and lifts it over you.",

@@ -54,11 +54,10 @@ export class ShotScene extends PitchView {
   view: View = "behind";
   slow = false;
 
-  /** Throws when the browser cannot draw in 3D. `still` keeps the camera and idling quiet. */
+  /** Throws when the browser cannot draw in 3D. */
   constructor(
     canvas: HTMLCanvasElement,
     private readonly events: ShotEvents,
-    private readonly still: boolean,
     private readonly chance: Chance,
     cast: Cast,
   ) {
@@ -108,10 +107,8 @@ export class ShotScene extends PitchView {
 
   /** The spot on the goal line under a point of the canvas (-1 to 1 each way). */
   aimUnder(x: number, y: number): Aim | null {
-    const ray = new Vector3(x, y, 0.5).unproject(this.camera).sub(this.camera.position);
-    if (ray.z >= 0) return null;
-    const hit = this.camera.position.clone().addScaledVector(ray, -this.camera.position.z / ray.z);
-    return hit.y < -1 ? null : { x: hit.x, y: hit.y };
+    const hit = this.onGoalLine({ x, y });
+    return hit && hit.y >= -1 ? hit : null;
   }
 
   /** Plays a shot from the start; also used to watch it again. */
@@ -164,9 +161,7 @@ export class ShotScene extends PitchView {
     const since = flight ? time - flight.arrival : -1;
     const scored = flight?.result === "goal" && since > 0;
     this.goal.bulge(ball, scored ? netGive(since) : 0);
-    for (const stand of this.stands) {
-      stand.cheer(scored && !this.still ? since : 0);
-    }
+    this.cheer(scored ? since : 0);
 
     return this.cameraFor(time, ball);
   }

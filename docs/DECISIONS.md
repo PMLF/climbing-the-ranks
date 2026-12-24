@@ -222,3 +222,9 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 **Why:** With everyone always starting in the same places, the right moment for the ball in behind could be learnt by heart. Now the side the runner is on, how early the run gets past the last defender, how soon and from what angle the other defender arrives, and where everyone starts are drawn for each break, so that the moment has to be seen.
 
 **Consequences:** In a match the draw comes from the career's seed, so leaving and coming back shows the same break. The ranges are narrow enough that every break leaves time for all three choices and no completed pass rolls through a defender; the tests check this over many breaks. The texts and the help no longer say left or right.
+
+## 051. In goal, the safe choice faces the easier shot
+
+**Why:** A review compared playing each moment in 3D with rolling for it. Staying back in a one on one is labelled Safe but was much harder than the Balanced dive for a long shot, because the shot came from nearer at the same speed. A forward who is through now places the ball, and a long shot is struck hard, which is also how it tends to go.
+
+**Consequences:** A test keeps the safe one easier. The other moments were in line with their labels. In 3D a mistake costs less than a bad roll, because it does not lead to a goal at the other end, but a success is worth no more.

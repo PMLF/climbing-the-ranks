@@ -316,6 +316,12 @@ test("attacks can be practised by keyboard and touch, without accessibility, con
   await expect(page.getByText("Shot: mid-height, left corner")).toBeVisible();
   await page.keyboard.press("Space");
   await expect(page.getByRole("button", { name: /Through ball/ })).toBeVisible();
+  // Only the main button of a mouse plays.
+  await page.getByRole("button", { name: /^Pass/ }).click({ button: "right" });
+  await expect(page.getByRole("button", { name: /^Pass/ })).toHaveAttribute(
+    "aria-disabled",
+    "false",
+  );
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
     .analyze();

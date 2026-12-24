@@ -10,8 +10,10 @@ import {
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
+  Vector3,
   WebGLRenderer,
 } from "three";
+import type { Aim } from "@/game/pitch/aim";
 import { clamp, type Vec } from "@/game/pitch/vec";
 import { SCENERY } from "./looks";
 import { buildPitch, buildStand, type Stand } from "./scenery";
@@ -34,6 +36,8 @@ export abstract class PitchView {
   /** The one behind the goal comes first. */
   protected readonly stands: Stand[];
   protected aspect = 1;
+  /** For those who ask their device for less motion: a quiet crowd, and no sweeping camera. */
+  protected readonly still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** How wide the picture is, in degrees: on a phone held upright, and otherwise. */
   protected readonly across: readonly [number, number] = [33, 44];
   /** The least and most of it from top to bottom, whatever the shape of the screen. */
@@ -87,6 +91,21 @@ export abstract class PitchView {
     this.camera.lookAt(...at);
     this.renderer.render(this.scene, this.camera);
   };
+
+  /** `since` is how long ago there was something to cheer; before that it is negative. */
+  protected cheer(since: number): void {
+    for (const stand of this.stands) stand.cheer(this.still ? 0 : Math.max(0, since));
+  }
+
+  /** The point on the goal line under a point of the picture (-1 to 1 each way), if any. */
+  protected onGoalLine({ x, y }: { x: number; y: number }): Aim | null {
+    const eye = this.camera.position;
+    const ray = new Vector3(x, y, 0.5).unproject(this.camera).sub(eye);
+    const far = -eye.z / ray.z;
+    if (!(far > 0) || !Number.isFinite(far)) return null;
+    const hit = eye.clone().addScaledVector(ray, far);
+    return { x: hit.x, y: hit.y };
+  }
 
   private light(centre: number): void {
     this.scene.add(new HemisphereLight(SCENERY.skyLight, SCENERY.groundLight, 1.5));

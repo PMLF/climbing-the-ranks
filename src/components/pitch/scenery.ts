@@ -1,4 +1,5 @@
 import {
+  DoubleSide,
   BoxGeometry,
   Color,
   Group,
@@ -274,3 +275,14 @@ export function rollTo(ball: Mesh, to: Vec): void {
   }
   ball.position.copy(next);
 }
+
+/** For the rings and discs that show where and when. `over` draws them over the players. */
+export const guideMaterial = (over: boolean): MeshBasicMaterial =>
+  new MeshBasicMaterial({
+    color: SCENERY.aim,
+    toneMapped: false,
+    fog: false,
+    side: DoubleSide,
+    transparent: true,
+    depthTest: !over,
+  });
