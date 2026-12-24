@@ -1,9 +1,8 @@
 import { buildSkeleton, facing, lean, rightOf, type Body, type Foot, type Skeleton } from "./body";
 import { curve } from "./curve";
-import { hipJoint, runningHands, runningLeg } from "./run";
-import type { Step } from "./steps";
+import { blend, CYCLE, runningBody, SPEED } from "./jog";
 import { BALL_RADIUS } from "./strike";
-import { add, clamp, combine, mix, normalise, scale, smooth, UP, type Vec } from "./vec";
+import { add, clamp, combine, normalise, scale, smooth, UP, type Vec } from "./vec";
 
 /**
  * A sliding tackle on a forward running at goal with the ball. Everything runs towards +z;
@@ -13,10 +12,6 @@ import { add, clamp, combine, mix, normalise, scale, smooth, UP, type Vec } from
  * while it is away from his feet wins it; one that arrives while it is close takes the man.
  */
 
-const SPEED = 3.8;
-/** Both feet once. */
-const CYCLE = 0.66;
-const CONTACT = 0.19;
 /** From one touch of the ball to the next. */
 export const TOUCH_EVERY = CYCLE * 2;
 const FIRST_TOUCH = CYCLE * 0.5;
@@ -66,79 +61,6 @@ export function decideTackle(start: number | null, window: number): Tackle {
 export function timing(time: number, window: number): number {
   const off = offBest(time + SLIDE_TIME);
   return off <= window / 2 ? 1 : clamp(1 - (off - window / 2) / (TOUCH_EVERY / 2), 0, 0.99);
-}
-
-/* Running on and on, at a steady speed. */
-
-const HIP_BOUNCE = curve([
-  [0, 0.945],
-  [0.07, 0.9],
-  [0.19, 0.95],
-  [0.26, 0.965],
-  [0.33, 0.945],
-]);
-
-function runningBody(time: number, at: Vec): Body {
-  const stepsOf = (side: -1 | 1): Step[] => {
-    const offset = side === -1 ? 0 : CYCLE / 2;
-    const first = Math.floor((time - offset) / CYCLE) - 1;
-    return [0, 1, 2, 3].map((i) => {
-      const from = (first + i) * CYCLE + offset;
-      return { spot: [-0.05 * side, 0, from * SPEED + 0.21], yaw: 0, from, to: from + CONTACT };
-    });
-  };
-  const swing = Math.cos((2 * Math.PI * (time - CONTACT)) / CYCLE);
-  const half = CYCLE / 2;
-  const hips = (when: number): Vec => {
-    const beat = ((when % half) + half) % half;
-    return [0, HIP_BOUNCE(beat), when * SPEED];
-  };
-  const yaw = -6 * swing;
-  const legs = ([-1, 1] as const).map((side) =>
-    runningLeg(
-      stepsOf(side),
-      time,
-      (when) => hipJoint(hips(when), 0, side),
-      () => 1,
-    ),
-  );
-  const moved = (foot: Foot): Foot => ({ ankle: add(foot.ankle, at), toe: foot.toe });
-  return {
-    pelvis: add(hips(time), at),
-    pelvisYaw: yaw,
-    chestYaw: 13 * swing,
-    trunk: lean(12, 0, 0),
-    feet: [moved(legs[0]!), moved(legs[1]!)],
-    knees: [legs[0]!.knee, legs[1]!.knee],
-    hands: runningHands(swing, 1),
-    elbowsOut: 0.2,
-    lookAt: add([0, 0.6, time * SPEED + 5], at),
-  };
-}
-
-/** From one body to another, with the hands as points on the pitch. */
-function blend(from: Body, to: Body, own: { body: number; feet: readonly [number, number] }): Body {
-  const hands = buildSkeleton(from).hands;
-  const foot = (i: 0 | 1): Foot => ({
-    ankle: mix(from.feet[i].ankle, to.feet[i].ankle, own.feet[i]),
-    toe: normalise(mix(from.feet[i].toe, to.feet[i].toe, own.feet[i])),
-  });
-  const turn = (a: number, b: number) => a + (b - a) * own.body;
-  return {
-    pelvis: to.pelvis,
-    pelvisYaw: turn(from.pelvisYaw, to.pelvisYaw),
-    chestYaw: turn(from.chestYaw, to.chestYaw),
-    trunk: normalise(mix(from.trunk, to.trunk, own.body)),
-    hipTilt: turn(from.hipTilt ?? 0, to.hipTilt ?? 0),
-    feet: [foot(0), foot(1)],
-    knees: [
-      mix(from.knees[0], to.knees[0], own.feet[0]),
-      mix(from.knees[1], to.knees[1], own.feet[1]),
-    ],
-    reach: [mix(hands[0], to.reach![0], own.body), mix(hands[1], to.reach![1], own.body)],
-    elbowsOut: turn(from.elbowsOut ?? 0.6, 0.6),
-    lookAt: mix(from.lookAt, to.lookAt, own.body),
-  };
 }
 
 /* The ball. */

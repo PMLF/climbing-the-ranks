@@ -15,10 +15,12 @@ import { Figure } from "@/components/pitch/Figure";
 import { HOME_LOOK, KEEPER_LOOK } from "@/components/pitch/looks";
 import { buildBall } from "@/components/pitch/scenery";
 import { fly } from "@/game/pitch/ball";
+import { BEST, crossAt, decideHeader, headerFrom, headerPose } from "@/game/pitch/header";
 import { keeperPose } from "@/game/pitch/keeper";
 import { BALL_RADIUS, strikePose } from "@/game/pitch/strike";
 import { decideTackle, defenderPose, forwardPose, tackledBall } from "@/game/pitch/tackle";
 import type { Vec } from "@/game/pitch/vec";
+import { createRng } from "@/game/rng";
 
 const query = new URLSearchParams(location.search);
 const number = (name: string, fallback: number) => Number(query.get(name) ?? fallback);
@@ -66,6 +68,21 @@ const other = new Figure(KEEPER_LOOK);
 other.group.visible = tackle !== null;
 scene.add(other.group);
 
+/** With `header`, how many seconds early (below 0) or late the jump is. */
+const chance = headerFrom(0, 7.5, 0.5);
+const header = query.has("header")
+  ? decideHeader(
+      { at: BEST + number("header", 0), aim: { x: -2, y: 1 } },
+      0.2,
+      chance,
+      createRng(1),
+    )
+  : null;
+/** From the pitch to the player's own directions, in which the movement is worked out. */
+const own = ([x, y, z]: Vec): Vec => [chance.spot[0] - x, y, chance.spot[2] - z];
+const headed = (time: number): Vec =>
+  own(header?.flight && time > 0 ? header.flight.positionAt(time) : crossAt(time, chance));
+
 const target = { x: number("x", 0), y: number("y", 0) };
 const flight = keeper ? fly({ from: [1, BALL_RADIUS, 18], target, speed, bend: 0 }) : null;
 const OFFSETS = new Map<string, Vec>([
@@ -76,13 +93,16 @@ const OFFSETS = new Map<string, Vec>([
 
 for (let i = 0; i < frames; i++) {
   const time = from + ((to - from) * i) / Math.max(1, frames - 1);
-  const pose = tackle
-    ? defenderPose(time, tackle)
-    : flight
-      ? keeperPose(time, flight)
-      : strikePose(time);
+  const pose = header
+    ? headerPose(time, header, headed(time))
+    : tackle
+      ? defenderPose(time, tackle)
+      : flight
+        ? keeperPose(time, flight)
+        : strikePose(time);
   figure.pose(pose);
-  if (tackle) {
+  if (header) ball.position.set(...headed(time));
+  else if (tackle) {
     other.pose(forwardPose(time, tackle));
     ball.position.set(...tackledBall(time, tackle));
   } else if (flight) ball.position.set(...flight.positionAt(time));
@@ -94,6 +114,10 @@ for (let i = 0; i < frames; i++) {
   camera.position.set(x + dx, dy, z + dz);
   camera.lookAt(x, flight ? 1 : 0.85, z);
 
+  if (header && view === "side") {
+    camera.position.set(-5.6, 1.5, z);
+    camera.lookAt(0, 1.35, z);
+  }
   if (tackle && view === "side") {
     camera.fov = 34;
     camera.updateProjectionMatrix();

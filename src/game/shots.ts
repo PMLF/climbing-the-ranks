@@ -3,6 +3,7 @@ import type { MomentResult, ShotSpot } from "./moments";
 import { BALL_RADIUS } from "./pitch/strike";
 import type { Chance } from "./pitch/aim";
 import { GOAL, type Flight, type Result } from "./pitch/ball";
+import { BEST, headerFrom, type Header } from "./pitch/header";
 import type { KeeperPlay } from "./pitch/dive";
 import type { TackleResult } from "./pitch/tackle";
 import { clamp } from "./pitch/vec";
@@ -81,6 +82,48 @@ export const TACKLE_OUTCOME: Record<
     ],
   },
 };
+
+/** The jump to meet a cross: how steady the header is, and how long the good moment lasts. */
+export const crossOf = (at: ShotSpot, modifier: number): { chance: Chance; window: number } => ({
+  chance: headerFrom(at.right, at.out, clamp(2.7 - 0.17 * modifier, 1.3, 3.3)),
+  window: clamp(0.17 + 0.014 * modifier, 0.11, 0.3),
+});
+
+export const headerOutcome = (
+  { flight }: Header,
+  risk: Risk,
+): { result: MomentResult; rating: number } =>
+  flight ? shotOutcome(flight, risk) : { result: "lost", rating: MISSED_RATING };
+
+const MISSED_RATING = -0.4;
+
+/** One line for the match report. */
+export function tellHeader({ at, met, flight }: Header, rng: Rng): string {
+  if (at === null) return "You stay on the ground and the cross goes over your head.";
+  if (!flight) {
+    return at < BEST
+      ? "You jump too early and are on your way down when the ball comes over."
+      : "You jump too late and it is past you.";
+  }
+  const [x, y] = flight.crossing;
+  const side = x < 0 ? "left" : "right";
+  const where = Math.abs(x) < 0.8 ? "down the middle" : `towards the ${side} post`;
+  if (flight.result === "goal") {
+    return rng.pick([
+      `You climb highest and head it in, ${where}.`,
+      `Perfect jump, firm header, ${where}. You have scored.`,
+    ]);
+  }
+  if (flight.result === "saved") {
+    return met === "badly"
+      ? "You do not catch it properly, and the keeper picks it up."
+      : `A good header, ${where}, but the keeper gets to it.`;
+  }
+  if (flight.result === "post") return "It beats the keeper and comes back off the frame.";
+  return y > GOAL.height
+    ? "Your header goes over the bar."
+    : `Your header goes wide on the ${side}.`;
+}
 
 /** How well a keeper reads a shot, for a player's modifier: less is better. */
 export const blurFor = (modifier: number): number => clamp(0.9 - 0.055 * modifier, 0.55, 1.3);

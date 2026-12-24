@@ -223,3 +223,50 @@ test("saves can be practised, and have no accessibility, console or CSP problems
   expect(results.violations).toEqual([]);
   expect(problems).toEqual([]);
 });
+
+test("a header in a match is aimed and timed with the keyboard, and counts", async ({ page }) => {
+  test.slow();
+  await open(page, atMoment("ST", "head-back"));
+  const before = await goals(page);
+  await page.getByRole("button", { name: /Head it at goal.*you play it in 3D/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("application", { name: "The header" }).focus();
+  const aim = dialog.getByRole("status", { name: "Aim" });
+  await expect(aim).toHaveText("Mid-height, left");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowDown");
+  await expect(aim).toHaveText("Low, left corner");
+  await page.keyboard.press("Space");
+  await expect(dialog.getByRole("button", { name: "Jump", exact: true })).toBeVisible();
+  await page.keyboard.press("Space");
+  const told = dialog.getByRole("status").filter({ hasNotText: "corner" });
+  await expect(told).not.toBeEmpty({ timeout: 40_000 });
+  expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
+  await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 40_000 });
+  await expect(page.getByText(/Header · (Well timed|Badly timed|Missed)/)).toBeVisible();
+});
+
+test("headers can be practised, and have no accessibility, console or CSP problems", async ({
+  page,
+}) => {
+  test.slow();
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  await page.goto("/header");
+  const stage = page.getByRole("application", { name: "The header" });
+  const missing = page.getByText("needs 3D graphics");
+  await expect(stage.or(missing)).toBeVisible();
+  test.skip(await missing.isVisible(), "No WebGL in this browser");
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByText("It goes over you")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Again" }).click({ timeout: 40_000 });
+  await expect(page.getByText("0 scored from 1")).toBeVisible();
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+    .analyze();
+  expect(results.violations).toEqual([]);
+  expect(problems).toEqual([]);
+});

@@ -9,6 +9,7 @@ import {
   finishMatch,
   isFullTime,
   kickOff,
+  playHeader,
   playMoment,
   playSave,
   playShot,
@@ -18,6 +19,7 @@ import {
 import type { Role } from "./people";
 import type { Aim } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
+import type { Header, Leap } from "./pitch/header";
 import type { Dive, KeeperPlay } from "./pitch/dive";
 import type { Tackle } from "./pitch/tackle";
 import { PRESEASON, RETURNING } from "./preseason";
@@ -390,6 +392,18 @@ export function submitTackle(
   const draft = copy(save);
   const tackle = playTackle(draft, optionId, start);
   return tackle && { save: draft, tackle };
+}
+
+/** The same, for a cross headed at goal in 3D. */
+export function submitHeader(
+  save: Save,
+  optionId: string,
+  leap: Leap | null,
+): { save: Save; header: Header } | null {
+  if (save.phase !== "match" || !save.match) return null;
+  const draft = copy(save);
+  const header = playHeader(draft, optionId, leap);
+  return header && { save: draft, header };
 }
 
 /** The same, for a shot faced in goal in 3D. */

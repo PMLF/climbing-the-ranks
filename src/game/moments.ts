@@ -108,10 +108,15 @@ export interface MomentOption {
   tackle?: true;
   /** Set when the choice is facing a shot, which can be done in 3D: where it comes from. */
   facing?: ShotSpot;
+  /** Set when the choice is heading a cross at goal in 3D: where the ball is met. */
+  header?: ShotSpot;
 }
 
 export const isPlayable = (option: MomentOption): boolean =>
-  option.shotFrom !== undefined || option.tackle === true || option.facing !== undefined;
+  option.shotFrom !== undefined ||
+  option.tackle === true ||
+  option.facing !== undefined ||
+  option.header !== undefined;
 
 /** Metres to the right of the goal's middle, seen by the shooter, and out from the line. */
 export interface ShotSpot {
@@ -191,12 +196,15 @@ export const MOMENTS: readonly Moment[] = [
     title: "The cross",
     text: "The cross swings in from the right and you are the one it is aimed at.",
     options: [
-      option("head-back", "safe", "strength", "Head it back across goal", [
-        "You miss it completely and a defender clears upfield.",
-        "A weak header that a defender gets to first.",
-        "A tidy header that keeps the ball in the box.",
-        "Your header drops perfectly for a team-mate to score.",
-      ]),
+      {
+        ...option("head-back", "safe", "strength", "Head it at goal", [
+          "You miss it completely and a defender clears upfield.",
+          "A weak header, and it runs out for a corner.",
+          "A firm header that the keeper turns behind for a corner.",
+          "The keeper can only push your header out, and a team-mate scores.",
+        ]),
+        header: { right: 0.6, out: 7.5 },
+      },
       option("volley", "balanced", "technique", "Meet it on the volley", [
         "You scuff it and the keeper starts a quick counter that ends in a goal.",
         "It flies over the crossbar.",
@@ -389,6 +397,36 @@ export const MOMENTS: readonly Moment[] = [
         "He is level with you and finishes calmly. The flag stays down.",
         "The flag goes up and your team wins a free-kick.",
         "The flag goes up, and the quick free-kick starts a goal.",
+      ]),
+    ],
+  },
+  {
+    id: "corner-attack",
+    group: "DEF",
+    kind: "attack",
+    title: "Up for the corner",
+    text: "A corner from the right, and {coach} waves you forward. The ball comes over the first defender, straight to you.",
+    options: [
+      option("flick-on", "safe", "technique", "Flick it on for a team-mate", [
+        "You flick it straight out of play.",
+        "It comes off the top of your head and somebody boots it away.",
+        "A neat flick, and the ball stays in the box.",
+        "Your flick finds a team-mate at the far post, and he taps it in.",
+      ]),
+      {
+        ...option("attack-corner", "balanced", "strength", "Attack the ball and head it at goal", [
+          "You miss it, and with you out of position {opponent} run the length of the pitch and score.",
+          "You get under it and it goes over the bar.",
+          "The bar keeps your header out, but a team-mate puts in the rebound.",
+          "You rise above everyone and bury it.",
+        ]),
+        header: { right: -0.8, out: 6.8 },
+      },
+      option("peel-off", "risky", "pace", "Peel off to the back post and volley it", [
+        "You swing and miss, and {opponent} score at the other end before you are back.",
+        "The ball never reaches you, and you jog back.",
+        "Nobody follows you, and you side-foot it in.",
+        "You catch it on the full, into the roof of the net.",
       ]),
     ],
   },

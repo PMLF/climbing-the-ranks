@@ -2,9 +2,10 @@
 
 import dynamic from "next/dynamic";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
-import { submitMoment, submitSave, submitShot, submitTackle } from "@/game/game";
-import { facedShot, matchScore, shotChance, tackleChance } from "@/game/matchplay";
+import { submitMoment, submitHeader, submitSave, submitShot, submitTackle } from "@/game/game";
+import { crossFor, facedShot, matchScore, shotChance, tackleChance } from "@/game/matchplay";
 import type { Dive } from "@/game/pitch/dive";
+import type { Leap } from "@/game/pitch/header";
 import type { Position } from "@/game/player";
 import { hashSeed } from "@/game/rng";
 import type { Save } from "@/game/state";
@@ -24,6 +25,11 @@ const TackleGame = dynamic(() => import("./TackleGame").then((module) => module.
 });
 
 const KeeperGame = dynamic(() => import("./KeeperGame").then((module) => module.KeeperGame), {
+  ssr: false,
+  loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
+});
+
+const HeaderGame = dynamic(() => import("./HeaderGame").then((module) => module.HeaderGame), {
   ssr: false,
   loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
 });
@@ -53,8 +59,8 @@ class Fallback extends Component<{ children: ReactNode; instead: ReactNode }, { 
 }
 
 /**
- * A shot, a tackle or a save in the middle of a match, over the whole screen. `save` is the career as
- * it was when the chance came; the result is kept the moment it is decided.
+ * A shot, a header, a tackle or a save in the middle of a match, over the whole screen.
+ * `save` is the career as it was when the chance came; the result is kept the moment it is decided.
  */
 export function MatchMoment({
   save,
@@ -80,7 +86,8 @@ export function MatchMoment({
   const chance = shotChance(save, optionId);
   const window = tackleChance(save, optionId);
   const faced = facedShot(save, optionId);
-  if (!match || (!chance && window === null && !faced)) return null;
+  const cross = crossFor(save, optionId);
+  if (!match || (!chance && window === null && !faced && !cross)) return null;
   const [own, other] = [match.homeId, match.awayId].map((id) => getClub(id));
   const [ours, theirs] = match.playerSide === "home" ? [own!, other!] : [other!, own!];
   const score = matchScore(match);
@@ -111,9 +118,18 @@ export function MatchMoment({
     return made?.play ?? null;
   }
 
-  /** Closing the picture while the forward is running lets him go. */
+  function head(leap: Leap | null) {
+    const made = submitHeader(save, optionId, leap);
+    if (made) keep(made.save);
+    return made?.header ?? null;
+  }
+
+  /** Closing the picture while it is running lets the forward, or the cross, go by. */
   function closed() {
-    if (state === "started") tackle(null);
+    if (state === "started") {
+      if (cross) head(null);
+      else tackle(null);
+    }
     onClose();
   }
 
@@ -182,6 +198,17 @@ export function MatchMoment({
                 // It counts as a goal until there is a dive, so that leaving and coming back
                 // does not show where the ball goes.
                 onStart: () => dive(null),
+                onDone: onClose,
+              }}
+            />
+          ) : cross ? (
+            <HeaderGame
+              cross={cross}
+              match={{
+                cast,
+                caption,
+                take: head,
+                onStart: () => setState("started"),
                 onDone: onClose,
               }}
             />

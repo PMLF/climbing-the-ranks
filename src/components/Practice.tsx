@@ -19,9 +19,15 @@ const KeeperGame = dynamic(() => import("./KeeperGame").then((module) => module.
   loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
 });
 
+const HeaderGame = dynamic(() => import("./HeaderGame").then((module) => module.HeaderGame), {
+  ssr: false,
+  loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
+});
+
 const PAGES = {
   shot: { title: "Edge of the box", Game: ShotGame },
   tackle: { title: "Last man", Game: TackleGame },
+  header: { title: "In the air", Game: HeaderGame },
   save: { title: "In goal", Game: KeeperGame },
 } as const;
 

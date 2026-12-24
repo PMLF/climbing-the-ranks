@@ -45,6 +45,7 @@ export function TimedGame<Input, Play>({
   describe,
   onAgain,
   wide = false,
+  note,
 }: {
   match?: InMatch<Input, Play>;
   name: string;
@@ -59,6 +60,8 @@ export function TimedGame<Input, Play>({
   describe: (play: Play) => Result;
   /** Whether the picture is better kept from getting tall. */
   wide?: boolean;
+  /** Something to say next to the button, such as the aim in words. */
+  note?: string;
   /** For practice: before another go. */
   onAgain?: (scene: TimedScene<Input, Play>) => void;
 }) {
@@ -132,6 +135,7 @@ export function TimedGame<Input, Play>({
   }
 
   function keyed(event: KeyboardEvent) {
+    if (scene.current?.key(event.key)) return event.preventDefault();
     if (event.key !== " ") return;
     event.preventDefault();
     if (!event.repeat) act();
@@ -169,6 +173,13 @@ export function TimedGame<Input, Play>({
         </p>
       </div>
       <div className={styles.controls}>
+        {note === undefined ? null : (
+          <div className={styles.aim}>
+            <p className={styles.where} role="status" aria-label="Aim">
+              {note}
+            </p>
+          </div>
+        )}
         <div className={styles.actions}>
           {/* One button that changes its words, so keyboard focus stays on it. */}
           <button

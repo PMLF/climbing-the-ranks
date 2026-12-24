@@ -17,14 +17,18 @@ import { describeAim, riskOf, takeShot, type Aim, type Chance } from "./pitch/ai
 import type { Flight } from "./pitch/ball";
 import { createRng, hashSeed } from "./rng";
 import { decideTackle, type Tackle } from "./pitch/tackle";
+import { decideHeader, type Header, type Leap } from "./pitch/header";
 import { decideDive, faceShot, type Dive, type Faced, type KeeperPlay } from "./pitch/dive";
 import {
   blurFor,
   chanceFor,
+  crossOf,
+  headerOutcome,
   saveOutcome,
   shotOutcome,
   TACKLE_OUTCOME,
   tackleWindow,
+  tellHeader,
   tellSave,
   tellShot,
 } from "./shots";
@@ -430,6 +434,30 @@ export function playShot(draft: Save, optionId: string, aim: Aim): Flight | null
   });
   advanceMatch(draft);
   return flight;
+}
+
+/** The cross to head at goal and how well the player times a jump, or null for other choices. */
+export function crossFor(save: Save, optionId: string): { chance: Chance; window: number } | null {
+  const option = currentChoice(save, optionId)?.option;
+  return option?.header ? crossOf(option.header, momentModifier(save, option)) : null;
+}
+
+/** A header in place of a roll. `leap` is null if the player never jumped. */
+export function playHeader(draft: Save, optionId: string, leap: Leap | null): Header | null {
+  const choice = currentChoice(draft, optionId);
+  const cross = crossFor(draft, optionId);
+  if (!choice || !cross) return null;
+  const { match, entry } = choice;
+  const rng = createRng(hashSeed(draft.seed, "header", match.fixtureId, match.cursor));
+  const header = decideHeader(leap, cross.window, cross.chance, rng);
+  const risk = leap ? riskOf(leap.aim, cross.chance) : "safe";
+  const timing = { cleanly: "Well timed", badly: "Badly timed", missed: "Missed" }[header.met];
+  record(match, entry.minute, headerOutcome(header, risk), {
+    text: tellHeader(header, rng),
+    detail: `Header · ${timing}`,
+  });
+  advanceMatch(draft);
+  return header;
 }
 
 /** How long each good moment to slide in lasts, or null if the choice is no tackle. */

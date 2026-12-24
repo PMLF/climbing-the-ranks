@@ -35,6 +35,8 @@ function clothes({ primary, secondary }: Kit): Pick<Look, "shirt" | "trim" | "sh
 export interface Cast {
   player: Look;
   number: number;
+  /** Another player of the same team. */
+  mate: Look;
   keeper: Look;
   /** The player, when the player is the goalkeeper. */
   goalie: Look;
@@ -46,6 +48,7 @@ export interface Cast {
 export const PRACTICE_CAST: Cast = {
   player: HOME_LOOK,
   number: 9,
+  mate: { ...HOME_LOOK, skin: "#8a5a3c", hair: "#17120f" },
   keeper: KEEPER_LOOK,
   goalie: { ...KEEPER_LOOK, skin: HOME_LOOK.skin, hair: HOME_LOOK.hair },
   forward: {
@@ -92,6 +95,7 @@ export function castFor(own: Kit, other: Kit, number: number, faces: number): Ca
   return {
     player: { ...HOME_LOOK, ...clothes(own) },
     number,
+    mate: { ...HOME_LOOK, ...clothes(own), skin: "#8a5a3c", hair: "#17120f" },
     forward: { ...KEEPER_LOOK, gloves: undefined, ...clothes(away), skin },
     keeper: {
       ...KEEPER_LOOK,

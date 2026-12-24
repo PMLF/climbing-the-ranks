@@ -34,6 +34,8 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   /** When it is settled: the boot or the hands have got there, or the ball is in. */
   protected abstract settledAt(play: Play): number;
   protected abstract draw(passed: number): CameraShot;
+  /** How long before that a replay starts. */
+  protected readonly lead: number = 0.9;
   protected pace(): number {
     return 1;
   }
@@ -41,6 +43,12 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   /** Whether the player can act now, so that the guide should be shown. */
   protected get open(): boolean {
     return this.speed > 0 && !this.play;
+  }
+
+  /** Whether a key other than the one to act did something, such as moving the aim. */
+  key(name: string): boolean {
+    void name;
+    return false;
   }
 
   begin(): void {
@@ -65,7 +73,7 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   /** Shows it again, slowly, from shortly before the end. */
   replay(): void {
     if (!this.play) return;
-    this.time = this.settledAt(this.play) - 0.9;
+    this.time = this.settledAt(this.play) - this.lead;
     this.replaying = true;
     this.speed = REPLAY_SPEED;
   }

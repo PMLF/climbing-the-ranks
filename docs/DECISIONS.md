@@ -204,3 +204,9 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 **Why:** Keepers trade reach for certainty: whoever goes early gets to the corners but is guessing. A ring on the goal always holds the spot the ball is going to and closes in during the run-up and the flight. Attributes make the ring smaller from the start. The flight is shown at half speed until the dive, because at full speed nobody could react to a shot from 16 metres.
 
 **Consequences:** Which shot it is comes from the career seed, so it would be the same after a reload. For that reason a goal is recorded as soon as the run-up starts, and the dive replaces it. Leaving or reloading halfway therefore costs the goal. The tackle and the save share one screen (`TimedGame`) and one base scene (`TimedScene`).
+
+## 048. A header is a place to aim and a moment to jump
+
+**Why:** A cross asks for both at once: where to put it and when to go. A clean jump gives a firm header that lands inside the ring on the goal, by the same rules as a shot. A jump that is slightly off still meets the ball, but it is weaker and less accurate; one that is far off misses it. The circle in the air is full exactly when a jump would be clean. Attributes change both the ring and how long that moment lasts.
+
+**Consequences:** The last steps before the jump are stretched or shortened to fit the moment chosen, as players do, so the foot that pushes off can be either one. Leaving once the run has started counts as not jumping. "Head it back across goal" became "Head it at goal", so that the choice says what is played. The movement was worked out by hand and judged by eye: no measurements of headers were used.

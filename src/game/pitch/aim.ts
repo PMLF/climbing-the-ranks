@@ -22,6 +22,8 @@ export const SPOT: Vec = [0.8, BALL_RADIUS, 18];
 export interface Chance {
   spot: Vec;
   unsteady: number;
+  /** Set for a header: how fast it goes, in metres per second. */
+  speed?: number;
 }
 export const PRACTICE: Chance = { spot: SPOT, unsteady: 1 };
 
@@ -65,11 +67,11 @@ export function aimFromKey(aim: Aim, key: string): Aim | null {
 export const spread = (aim: Aim, { unsteady }: Chance): number =>
   unsteady * (0.35 + 0.55 * (Math.abs(aim.x) / GOAL.halfWidth) + 0.22 * (aim.y / GOAL.height));
 
-export const shotAt = (aim: Aim, { spot }: Chance): Shot => ({
+export const shotAt = (aim: Aim, { spot, speed }: Chance): Shot => ({
   from: spot,
   target: aim,
-  speed: SPEED,
-  bend: CURL,
+  speed: speed ?? SPEED,
+  bend: speed === undefined ? CURL : 0,
 });
 
 /** `turn` and `out` run from 0 to 1 and cover the ring evenly. */
