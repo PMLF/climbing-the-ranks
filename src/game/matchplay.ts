@@ -338,6 +338,7 @@ const RESULT_NOTES: Record<MomentResult, string> = {
   keep: "Possession kept",
   lost: "Possession lost",
   clear: "Danger cleared",
+  beaten: "You were beaten",
   concede: "They scored",
 };
 
@@ -347,6 +348,7 @@ const RESULT_TONE: Record<MomentResult, "goal" | "good" | "bad" | "neutral" | "c
   keep: "neutral",
   lost: "bad",
   clear: "good",
+  beaten: "bad",
   concede: "concede",
 };
 

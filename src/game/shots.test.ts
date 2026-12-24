@@ -150,10 +150,11 @@ describe("a tackle in a match", () => {
     expect(parseSave(JSON.parse(JSON.stringify({ ...save, match: foul })))).not.toBeNull();
   });
 
-  it("lets a goal in when nobody slides", () => {
+  it("costs rating, but no goal, when nobody slides", () => {
     const { save, optionId } = atChance(3, "tackle");
     const { match } = submitTackle(save, optionId, null)!.save;
-    expect(match!.addedAgainst).toBe(save.match!.addedAgainst + 1);
+    expect(match!.addedAgainst).toBe(save.match!.addedAgainst);
+    expect(match!.ratingDelta).toBeLessThan(save.match!.ratingDelta);
   });
 
   it("gives a stronger, fresher player more time, and is only for tackles", () => {

@@ -11,7 +11,7 @@ import type { Attribute, Position } from "./player";
 
 export type MomentGroup = "GK" | "DEF" | "MID" | "ATT";
 /** What kind of moment it is decides what each result means (see MOMENT_RESULTS). */
-export type MomentKind = "attack" | "build" | "defend";
+export type MomentKind = "attack" | "build" | "defend" | "save";
 
 export const POSITION_GROUP: Record<Position, MomentGroup> = {
   GK: "GK",
@@ -26,9 +26,12 @@ export const POSITION_GROUP: Record<Position, MomentGroup> = {
   ST: "ATT",
 };
 
-export type MomentResult = "goal" | "assist" | "keep" | "lost" | "clear" | "concede";
+export type MomentResult = "goal" | "assist" | "keep" | "lost" | "clear" | "beaten" | "concede";
 
-/** What happens, and how the player's match rating changes, for each kind, risk and roll. */
+/**
+ * What happens, and how the player's match rating changes, for each kind, risk and roll.
+ * Only a goalkeeper's mistake is a goal for the other side: anyone else's costs rating.
+ */
 export const MOMENT_RESULTS: Record<
   MomentKind,
   Record<Risk, Record<Tier, { result: MomentResult; rating: number }>>
@@ -41,13 +44,13 @@ export const MOMENT_RESULTS: Record<
       triumph: { result: "assist", rating: 0.9 },
     },
     balanced: {
-      disaster: { result: "concede", rating: -0.9 },
+      disaster: { result: "lost", rating: -0.9 },
       setback: { result: "lost", rating: -0.3 },
       success: { result: "assist", rating: 0.8 },
       triumph: { result: "goal", rating: 1.3 },
     },
     risky: {
-      disaster: { result: "concede", rating: -1.2 },
+      disaster: { result: "lost", rating: -1.2 },
       setback: { result: "lost", rating: -0.5 },
       success: { result: "goal", rating: 1.3 },
       triumph: { result: "goal", rating: 1.8 },
@@ -61,19 +64,39 @@ export const MOMENT_RESULTS: Record<
       triumph: { result: "keep", rating: 0.6 },
     },
     balanced: {
-      disaster: { result: "concede", rating: -0.7 },
+      disaster: { result: "lost", rating: -0.7 },
       setback: { result: "lost", rating: -0.3 },
       success: { result: "keep", rating: 0.6 },
       triumph: { result: "assist", rating: 1.0 },
     },
     risky: {
-      disaster: { result: "concede", rating: -1.1 },
+      disaster: { result: "lost", rating: -1.1 },
       setback: { result: "lost", rating: -0.5 },
       success: { result: "assist", rating: 1.1 },
       triumph: { result: "goal", rating: 1.6 },
     },
   },
   defend: {
+    safe: {
+      disaster: { result: "beaten", rating: -1.0 },
+      setback: { result: "keep", rating: -0.2 },
+      success: { result: "clear", rating: 0.4 },
+      triumph: { result: "clear", rating: 0.7 },
+    },
+    balanced: {
+      disaster: { result: "beaten", rating: -1.2 },
+      setback: { result: "keep", rating: -0.3 },
+      success: { result: "clear", rating: 0.7 },
+      triumph: { result: "assist", rating: 1.1 },
+    },
+    risky: {
+      disaster: { result: "beaten", rating: -1.6 },
+      setback: { result: "beaten", rating: -0.9 },
+      success: { result: "clear", rating: 1.0 },
+      triumph: { result: "assist", rating: 1.5 },
+    },
+  },
+  save: {
     safe: {
       disaster: { result: "concede", rating: -1.0 },
       setback: { result: "keep", rating: -0.2 },
@@ -181,7 +204,7 @@ export const MOMENTS: readonly Moment[] = [
         "technique",
         "Take a touch and place it",
         [
-          "The touch is heavy, the keeper smothers it and {opponent} break at pace and score.",
+          "The touch is heavy and the keeper smothers it before you can shoot.",
           "The keeper gets a hand to it. Corner.",
           "The keeper parries it and you pick out a team-mate, who scores from the rebound.",
           "A calm finish into the corner. The away end erupts.",
@@ -189,7 +212,7 @@ export const MOMENTS: readonly Moment[] = [
         SPOTS.through,
       ),
       option("chip", "risky", "composure", "Chip the keeper", [
-        "The chip floats straight to the keeper, who launches it for a counter-attack goal.",
+        "The chip floats straight into the keeper's arms. He has time to smile.",
         "You scoop it over the bar. Groans all round.",
         "The chip drops under the bar. Brilliant.",
         "A delicate chip, perfectly weighted. You wheel away to the corner flag.",
@@ -211,13 +234,13 @@ export const MOMENTS: readonly Moment[] = [
         "You wait for the defender, pass, and your team-mate scores.",
       ]),
       option("shoot", "balanced", "technique", "Shoot before they close you down", [
-        "The shot is blocked and {opponent} go straight up the other end and score.",
+        "The shot is blocked, with two team-mates waiting for a pass.",
         "The keeper sees it all the way.",
         "The keeper cannot hold your shot and a team-mate scores the rebound.",
         "You shoot across the keeper and into the far corner.",
       ]),
       option("through", "risky", "vision", "Play the ball in behind", [
-        "The last defender reads it, and {opponent} score from the long ball that follows.",
+        "The last defender reads it all the way and steps in to take the ball.",
         "The pass is a moment late. Offside.",
         "The ball in behind splits them, and you score from the return.",
         "A perfect pass, a perfect return, and you roll it into an empty goal.",
@@ -241,13 +264,13 @@ export const MOMENTS: readonly Moment[] = [
         header: { right: 0.6, out: 7.5 },
       },
       option("volley", "balanced", "technique", "Meet it on the volley", [
-        "You scuff it and the keeper starts a quick counter that ends in a goal.",
+        "You scuff it, and it trickles through to the keeper.",
         "It flies over the crossbar.",
         "You meet it sweetly and set up a team-mate for the rebound.",
         "A clean volley into the top corner.",
       ]),
       option("overhead", "risky", "pace", "Try an overhead kick", [
-        "You miss the ball and land hard. {opponent} sweep forward and score.",
+        "You miss the ball and land hard, flat on your back.",
         "A wild swing at the air. The crowd laughs.",
         "It loops in off the post. You cannot believe it.",
         "An overhead kick that will be played on loop for weeks.",
@@ -268,7 +291,7 @@ export const MOMENTS: readonly Moment[] = [
         "A quick one-two ends with a team-mate scoring.",
       ]),
       option("drive", "balanced", "pace", "Drive at the defence", [
-        "You are dispossessed and {opponent} break away to score.",
+        "You run straight into a tackle and end up on the grass without the ball.",
         "You run into traffic and lose the ball.",
         "You pull the defenders out of shape and lay it off for an easy finish.",
         "You beat two and thump it past the keeper.",
@@ -279,7 +302,7 @@ export const MOMENTS: readonly Moment[] = [
         "technique",
         "Hit it first time from distance",
         [
-          "It ricochets off a defender into a {opponent} counter-attack that ends in a goal.",
+          "It hits the nearest defender and bounces away to safety.",
           "It sails into the stands.",
           "It curls into the corner. The keeper had no chance.",
           "A thunderbolt. The keeper never moved.",
@@ -304,13 +327,13 @@ export const MOMENTS: readonly Moment[] = [
         "You draw the defender, pass, and your team-mate scores.",
       ]),
       option("shoot", "balanced", "technique", "Shoot from distance", [
-        "The shot hits a defender and {opponent} break the other way and score.",
+        "The shot hits the first defender and the break is over.",
         "You drag it wide with two team-mates waiting for the ball.",
         "The keeper pushes your shot out and a team-mate scores the rebound.",
         "You hit it early, low and hard, and it is in before the keeper is down.",
       ]),
       option("through", "risky", "vision", "Play the ball in behind", [
-        "It is cut out with your whole team going forward, and {opponent} score.",
+        "It is cut out, and your whole team has to turn and run back.",
         "The flag goes up. Offside.",
         "The ball in behind is perfect, comes back across goal and you tap it in.",
         "One pass takes out the defence, and you arrive to finish the move yourself.",
@@ -331,13 +354,13 @@ export const MOMENTS: readonly Moment[] = [
         "A crisp pass opens the pitch for the whole team.",
       ]),
       option("switch", "balanced", "vision", "Switch play to the far side", [
-        "The switch is overhit and {opponent} counter and score.",
+        "The switch goes straight to an {opponent} full-back, who brings it out.",
         "Slightly overhit; it runs out of play.",
         "A great diagonal that puts the winger in.",
         "A perfect long pass, and your winger crosses for an easy goal.",
       ]),
       option("killer", "risky", "technique", "Try the killer ball through the lines", [
-        "The ball is cut out and {opponent} score within seconds.",
+        "You pass it straight to an {opponent} midfielder. The crowd lets you know.",
         "It is a yard too long and runs out of play.",
         "The pass splits the defence and you set up a goal.",
         "You thread the pass, race on to the return and score.",
@@ -358,13 +381,13 @@ export const MOMENTS: readonly Moment[] = [
         "You win it and set a team-mate through for a quick attack.",
       ]),
       option("carry", "balanced", "pace", "Win it and carry it forward", [
-        "You lose it as you turn and {opponent} score from the break.",
+        "You lose it as you turn, and have to chase back forty yards.",
         "You carry it a few yards, then lose it.",
         "You drive through the midfield and keep the ball.",
         "You surge forward and pass for a goal.",
       ]),
       option("nutmeg", "risky", "technique", "Go for the flashy turn", [
-        "The turn fails and you are left sprawling as {opponent} score.",
+        "The turn fails, and you are left sprawling as {opponent} play on around you.",
         "You slip and the ball runs out.",
         "The turn leaves two players behind and your pass leads to a goal.",
         "You leave three players for dead, then slot it past the keeper yourself.",
@@ -385,13 +408,13 @@ export const MOMENTS: readonly Moment[] = [
         "You recycle it expertly and keep the pressure on.",
       ]),
       option("arrive", "balanced", "pace", "Arrive late at the edge of the box", [
-        "The ball is cleared and {opponent} break while you are out of place, and score.",
+        "The ball is cleared over your head, and you are out of place for the next attack.",
         "The ball does not come to you and the move breaks down.",
         "You pick up the cut-back and keep it alive.",
         "The cut-back falls to you and you lay it off for an easy finish.",
       ]),
       option("burst", "risky", "vision", "Make a bold run beyond the strikers", [
-        "You are caught offside, and {opponent} turn it into a goal.",
+        "You go far too soon, and the flag stops a move that was going somewhere.",
         "You are flagged offside and the move dies.",
         "You arrive perfectly and set up a team-mate for a goal.",
         "You arrive unmarked and slot it home.",
@@ -412,7 +435,7 @@ export const MOMENTS: readonly Moment[] = [
         "You find the full-back in space, and the next cross is headed in.",
       ]),
       option("second-cross", "balanced", "technique", "Float it back into the box", [
-        "It is straight at the keeper, whose quick throw starts a goal at the other end.",
+        "It goes straight to the keeper, who does not have to move.",
         "Too deep. It drifts out for a goal kick.",
         "It drops to the far post, where a team-mate scores.",
         "It drifts over everyone, keeper included, and in.",
@@ -423,7 +446,7 @@ export const MOMENTS: readonly Moment[] = [
         "composure",
         "Strike it through the crowd",
         [
-          "It hits the first shin and {opponent} run the length of the pitch to score.",
+          "It hits the first shin, and {opponent} clear it upfield.",
           "It is charged down.",
           "It goes through a forest of legs and in.",
           "It leaves your boot like a train and the net bulges.",
@@ -441,14 +464,14 @@ export const MOMENTS: readonly Moment[] = [
     text: "A long ball puts an {opponent} forward through. You are the last defender.",
     options: [
       option("jockey", "safe", "composure", "Stay on your feet and jockey him", [
-        "He wrong-foots you and scores.",
+        "He wrong-foots you and is through, but your keeper saves you.",
         "He gets a shot off, but the keeper saves.",
         "You stay with him until he runs out of room.",
         "You force him wide and take the ball away cleanly.",
       ]),
       {
         ...option("slide", "balanced", "strength", "Commit to a sliding tackle", [
-          "You miss, he rounds the keeper and scores.",
+          "You miss. He rounds the keeper too, and hits the post.",
           "You get a touch, but the ball runs loose for a corner.",
           "A perfectly timed tackle wins the ball.",
           "You win the ball and your team breaks away to score.",
@@ -456,8 +479,8 @@ export const MOMENTS: readonly Moment[] = [
         tackle: true,
       },
       option("step", "risky", "vision", "Step up to catch him offside", [
-        "He is onside and ends up through on goal. He scores.",
-        "He is level with you and finishes calmly. The flag stays down.",
+        "He is onside and through on goal, but puts it wide. You were lucky.",
+        "He is level with you and the flag stays down. Your keeper has to save.",
         "The flag goes up and your team wins a free-kick.",
         "The flag goes up, and the quick free-kick starts a goal.",
       ]),
@@ -478,7 +501,7 @@ export const MOMENTS: readonly Moment[] = [
       ]),
       {
         ...option("attack-corner", "balanced", "strength", "Attack the ball and head it at goal", [
-          "You miss it, and with you out of position {opponent} run the length of the pitch and score.",
+          "You miss it completely, and have to sprint all the way back.",
           "You get under it and it goes over the bar.",
           "The bar keeps your header out, but a team-mate puts in the rebound.",
           "You rise above everyone and bury it.",
@@ -486,7 +509,7 @@ export const MOMENTS: readonly Moment[] = [
         header: { right: -0.8, out: 6.8 },
       },
       option("peel-off", "risky", "pace", "Peel off to the back post and volley it", [
-        "You swing and miss, and {opponent} score at the other end before you are back.",
+        "You swing, miss and sit down. The keeper picks up the ball.",
         "The ball never reaches you, and you jog back.",
         "Nobody follows you, and you side-foot it in.",
         "You catch it on the full, into the roof of the net.",
@@ -501,20 +524,20 @@ export const MOMENTS: readonly Moment[] = [
     text: "{opponent} have a corner. {coach} has told you to pick up their biggest header.",
     options: [
       option("mark", "safe", "strength", "Stick tight to your man", [
-        "He wins the header and scores. You were a step behind.",
+        "You are a step behind. He wins the header and it hits the bar.",
         "He wins the header, but it goes wide.",
         "You stay with him and head it clear.",
         "You win the header outright and the ball is cleared far.",
       ]),
       option("attack-ball", "balanced", "strength", "Attack the ball", [
-        "You miss it and it drops for a simple finish.",
+        "You miss it, and a team-mate has to clear it off the line.",
         "You get a touch, but it falls to a dangerous player.",
         "You win the header and clear the danger.",
         "You win the header and it starts a quick counter that ends in a goal.",
       ]),
       option("zone", "risky", "vision", "Drop off and defend the space", [
-        "The ball drops into the space you left. A goal follows.",
-        "A scramble in the box ends with the ball bundled over the line.",
+        "The ball drops into the space you left, and only a great save keeps it out.",
+        "There is a scramble in the box before a team-mate hacks it away.",
         "You read the flick-on and clear it.",
         "You read it perfectly, intercept and start a break that ends in a goal.",
       ]),
@@ -534,7 +557,7 @@ export const MOMENTS: readonly Moment[] = [
         "You pick a clean pass that helps the move.",
       ]),
       option("overlap", "balanced", "pace", "Overlap and offer an option", [
-        "You are caught up the pitch and {opponent} counter into the gap and score.",
+        "You are caught up the pitch, and {opponent} attack the gap until a team-mate covers for you.",
         "You make the run but the pass is not played and the move breaks down.",
         "You get the ball and put a cross in.",
         "You overlap and deliver a cross that is headed in.",
@@ -545,7 +568,7 @@ export const MOMENTS: readonly Moment[] = [
         "technique",
         "Cut inside and shoot",
         [
-          "You lose the ball and {opponent} race away to score.",
+          "You lose the ball, and the captain has to stop the break with a foul.",
           "A weak shot that is blocked.",
           "You cut inside and play a pass that creates a goal.",
           "You cut inside and score a rare goal.",
@@ -558,7 +581,7 @@ export const MOMENTS: readonly Moment[] = [
   {
     id: "one-on-one-gk",
     group: "GK",
-    kind: "defend",
+    kind: "save",
     title: "One on one",
     text: "An {opponent} forward is through and bearing down on you.",
     options: [
@@ -589,7 +612,7 @@ export const MOMENTS: readonly Moment[] = [
   {
     id: "long-shot",
     group: "GK",
-    kind: "defend",
+    kind: "save",
     title: "The long shot",
     text: "The ball drops to an {opponent} midfielder twenty-five yards out, and there is nobody near him.",
     options: [
@@ -619,7 +642,7 @@ export const MOMENTS: readonly Moment[] = [
   {
     id: "cross-claim",
     group: "GK",
-    kind: "defend",
+    kind: "save",
     title: "The high ball",
     text: "A cross is swung in and {opponent} players are crowding the six-yard box.",
     options: [
@@ -646,7 +669,7 @@ export const MOMENTS: readonly Moment[] = [
   {
     id: "sweeper",
     group: "GK",
-    kind: "defend",
+    kind: "save",
     title: "Behind the line",
     text: "The ball is played over the top and you are far from your line, with a defender trailing.",
     options: [

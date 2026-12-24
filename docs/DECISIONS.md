@@ -227,4 +227,10 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 
 **Why:** A review compared playing each moment in 3D with rolling for it. Staying back in a one on one is labelled Safe but was much harder than the Balanced dive for a long shot, because the shot came from nearer at the same speed. A forward who is through now places the ball, and a long shot is struck hard, which is also how it tends to go.
 
-**Consequences:** A test keeps the safe one easier. The other moments were in line with their labels. In 3D a mistake costs less than a bad roll, because it does not lead to a goal at the other end, but a success is worth no more.
+**Consequences:** A test keeps the safe one easier. The other moments were in line with their labels.
+
+## 052. Only a goalkeeper's mistake is a goal for the other side
+
+**Why:** The owner does not want a failed moment to give the other team a goal, whether it is played in 3D or rolled for. Before, a bad roll could, and so could a missed tackle in 3D. Goalkeepers are the exception, because a shot that is not saved is a goal. This replaces what 045 and 049 say about bad rolls.
+
+**Consequences:** A mistake still costs match rating, more for a bigger risk, and the chance itself. Defenders who are beaten are saved by the keeper, the post or a team-mate. Matches are a little easier for outfield players who roll. A test keeps the table and the texts in line with this.

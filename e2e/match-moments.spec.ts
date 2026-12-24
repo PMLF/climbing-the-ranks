@@ -151,7 +151,7 @@ test("a tackle left unmade lets the forward through", async ({ page }) => {
   await page.getByRole("button", { name: "Start" }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText(/Sliding tackle · They scored/)).toBeVisible();
+  await expect(page.getByText(/Sliding tackle · You were beaten/)).toBeVisible();
 });
 
 test("the tackle can be practised, and has no accessibility, console or CSP problems", async ({

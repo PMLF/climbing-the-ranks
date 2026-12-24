@@ -30,7 +30,6 @@ const MISS_RATING: Record<Exclude<Result, "goal">, number> = {
   "off target": -0.4,
 };
 
-/** A shot never leads to a goal at the other end, unlike a bad roll; it just scores less often. */
 export function shotOutcome(
   { result }: Flight,
   risk: Risk,
@@ -74,12 +73,12 @@ export const TACKLE_OUTCOME: Record<
     ],
   },
   beaten: {
-    result: "concede",
+    result: "beaten",
     rating: -1.1,
-    note: "They scored",
+    note: "You were beaten",
     texts: [
-      "You never go in. He reaches the box and scores.",
-      "You run alongside him until it is too late, and he slots it home.",
+      "You never go in. He reaches the box and shoots, and your keeper has to save.",
+      "You run alongside him until it is too late. He shoots just wide.",
     ],
   },
 };
