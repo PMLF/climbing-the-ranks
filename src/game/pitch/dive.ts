@@ -1,0 +1,131 @@
+import type { Rng } from "../rng";
+import { fly, keeperReach, withinReach, type Flight, type Shot } from "./ball";
+import { curve } from "./curve";
+import { QUICKEST, type Save } from "./keeper";
+import { BALL_RADIUS } from "./strike";
+import { clamp, mix, type Vec } from "./vec";
+
+/**
+ * Facing a shot as the goalkeeper. Where it is going is read little by little: a ring on
+ * the goal always holds the spot, and closes in on it during the run-up and the flight.
+ * Diving early reaches further, diving late is surer. The player picks the moment.
+ *
+ * As everywhere on the pitch, x is to the right as seen by the shooter.
+ */
+
+export interface Faced {
+  shot: Shot;
+  /** Seconds from the strike to the goal line. */
+  arrival: number;
+  /** The ball as it comes, before anything is done about it. */
+  flight: Flight;
+  /** Where the middle of the ring starts, away from the truth, as a share of its size. */
+  doubt: { x: number; y: number };
+}
+
+/** Where to put the hands, and when it was decided. Seconds from the strike. */
+export interface Dive {
+  at: number;
+  x: number;
+  y: number;
+}
+
+export interface KeeperPlay {
+  saved: boolean;
+  flight: Flight;
+  save: Save;
+}
+
+const SPEED = 24;
+
+/** A shot on target, more often towards the corners than at the keeper. */
+export function faceShot(rng: Rng, spot: { right: number; out: number }): Faced {
+  const side = rng.chance(0.5) ? -1 : 1;
+  const target = { x: side * (0.3 + 2.8 * Math.sqrt(rng.next())), y: 0.2 + 1.8 * rng.next() };
+  const shot: Shot = {
+    from: [spot.right, BALL_RADIUS, spot.out],
+    target,
+    speed: SPEED,
+    bend: -3,
+  };
+  const turn = rng.next() * Math.PI * 2;
+  const out = 0.85 * Math.sqrt(rng.next());
+  const flight = fly(shot, false);
+  return {
+    shot,
+    flight,
+    arrival: flight.arrival,
+    doubt: { x: Math.cos(turn) * out, y: Math.sin(turn) * out },
+  };
+}
+
+const SHARPEN = curve([
+  [-1.4, 2.6],
+  [-0.5, 1.7],
+  [0, 1.1],
+  [0.3, 0.62],
+  [0.75, 0.2],
+]);
+/** The run-up is only read from here on. */
+export const FIRST_READ = -1.1;
+
+/** What the keeper can tell at a moment. `blur` is 1 for an average one; less is better. */
+export function reading(
+  faced: Faced,
+  time: number,
+  blur: number,
+): { x: number; y: number; r: number } {
+  const r = Math.max(0.2, SHARPEN(time) * blur);
+  const { target } = faced.shot;
+  return { x: target.x + faced.doubt.x * r, y: target.y + faced.doubt.y * r, r };
+}
+
+/** How near the hands have to be to the ball. */
+const GLOVES = 0.6;
+/** How far from the chest a ball can be stopped without a dive. */
+const BLOCK = 0.55;
+/** From leaving the ground to full stretch. Nobody hangs in the air for longer. */
+const DIVE_TIME = 0.56;
+/** A decision takes this long to reach the legs. */
+const SET_OFF = 0.04;
+const HOME: Vec = [0, 1.1, 0];
+
+/** The furthest the hands get towards a point when setting off at a given time. */
+function handsAt(dive: Dive, arrival: number): { hands: Vec; reach: number } {
+  // The same reach as the keeper of the shots the player takes, who sets off at 0.16.
+  const reach = keeperReach(Math.max(0, arrival - dive.at - SET_OFF) + 0.16);
+  const wanted: Vec = [clamp(dive.x, -3.4, 3.4), clamp(dive.y, 0.15, 2.4), 0];
+  let part = 1;
+  while (part > 0 && !withinReach(mix(HOME, wanted, part), reach)) part -= 0.02;
+  return { hands: mix(HOME, wanted, Math.max(0, part)), reach };
+}
+
+/** Decides it. `dive` is null if the keeper never moved. */
+export function decideDive(faced: Faced, dive: Dive | null): KeeperPlay {
+  const { shot, arrival } = faced;
+  const made = dive && dive.at < arrival ? dive : { at: arrival - 0.2, x: 0, y: HOME[1] };
+  const { hands } = handsAt(made, arrival);
+  const off = Math.hypot(hands[0] - shot.target.x, hands[1] - shot.target.y);
+  // Too late for a dive, only a ball close to the body can still be stopped.
+  const time = Math.max(0, arrival - made.at - SET_OFF);
+  const late = time < QUICKEST;
+  const near = Math.hypot(shot.target.x, shot.target.y - HOME[1]) < BLOCK;
+  const saved = off <= GLOVES && (!late || near);
+  return {
+    saved,
+    flight: fly(shot, saved),
+    save: {
+      crossing: [shot.target.x, shot.target.y, 0],
+      arrival,
+      dive: {
+        start: Math.max(made.at + SET_OFF, arrival - DIVE_TIME, 0.02),
+        // Close enough to save means the hands find the ball.
+        hands: saved
+          ? [shot.target.x, shot.target.y, 0]
+          : late
+            ? mix(HOME, hands, (0.6 * time) / QUICKEST)
+            : hands,
+      },
+    },
+  };
+}

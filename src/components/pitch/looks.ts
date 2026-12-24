@@ -36,6 +36,8 @@ export interface Cast {
   player: Look;
   number: number;
   keeper: Look;
+  /** The player, when the player is the goalkeeper. */
+  goalie: Look;
   /** An outfield player of the other team. */
   forward: Look;
   fans: readonly string[];
@@ -45,6 +47,7 @@ export const PRACTICE_CAST: Cast = {
   player: HOME_LOOK,
   number: 9,
   keeper: KEEPER_LOOK,
+  goalie: { ...KEEPER_LOOK, skin: HOME_LOOK.skin, hair: HOME_LOOK.hair },
   forward: {
     ...HOME_LOOK,
     ...clothes({ primary: "#c8102e", secondary: "#ffffff" }),
@@ -68,6 +71,13 @@ const CLASH = 130;
 const WHITE: Kit = { primary: "#ffffff", secondary: "#1b1f1d" };
 const BLACK: Kit = { primary: "#1b1f1d", secondary: "#ffffff" };
 
+/** The player in goal: a colour nobody else on the pitch wears. */
+function goalieIn(forward: string): Look {
+  const shirt = KEEPER_SHIRTS.find((color) => difference(color, forward) > CLASH)!;
+  const worn = { shirt, trim: shirt, socks: shirt };
+  return { ...KEEPER_LOOK, ...worn, skin: HOME_LOOK.skin, hair: HOME_LOOK.hair };
+}
+
 /** The player's club against another one. `faces` picks how the opponent looks. */
 export function castFor(own: Kit, other: Kit, number: number, faces: number): Cast {
   // Also not the colour of the grass, or of the dark stand behind the goal.
@@ -90,6 +100,7 @@ export function castFor(own: Kit, other: Kit, number: number, faces: number): Ca
       socks: shirt,
       skin,
     },
+    goalie: goalieIn(away.primary),
     fans: [own.primary, own.secondary, own.primary, "#66756c", "#aeb8b1"],
   };
 }

@@ -198,3 +198,9 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 **Why:** A defender should have something to do that is not aiming. The forward pushes the ball ahead and catches up with it, as a dribbler does, and the slide wins the ball while it is away from his feet. The circle on the grass is full exactly when a slide started then would win it. The player's modifier makes that moment longer or shorter, so attributes matter as much as in a roll. There is no luck in it, unlike the shot, because missing a well-timed tackle would feel unfair.
 
 **Consequences:** Someone with quick reactions can win most tackles; anyone who would rather not depend on them can roll. Leaving once the run has started counts as not tackling. The slide, the forward's jump and his fall were worked out by hand and judged by eye: no measurements of tackles were found.
+
+## 047. A save is a choice of when to dive
+
+**Why:** Keepers trade reach for certainty: whoever goes early gets to the corners but is guessing. A ring on the goal always holds the spot the ball is going to and closes in during the run-up and the flight. Attributes make the ring smaller from the start. The flight is shown at half speed until the dive, because at full speed nobody could react to a shot from 16 metres.
+
+**Consequences:** Which shot it is comes from the career seed, so it would be the same after a reload. For that reason a goal is recorded as soon as the run-up starts, and the dive replaces it. Leaving or reloading halfway therefore costs the goal. The tackle and the save share one screen (`TimedGame`) and one base scene (`TimedScene`).

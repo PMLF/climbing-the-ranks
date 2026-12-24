@@ -106,10 +106,12 @@ export interface MomentOption {
   shotFrom?: ShotSpot;
   /** Set when the choice is a sliding tackle, which can be timed in 3D instead of rolled. */
   tackle?: true;
+  /** Set when the choice is facing a shot, which can be done in 3D: where it comes from. */
+  facing?: ShotSpot;
 }
 
 export const isPlayable = (option: MomentOption): boolean =>
-  option.shotFrom !== undefined || option.tackle === true;
+  option.shotFrom !== undefined || option.tackle === true || option.facing !== undefined;
 
 /** Metres to the right of the goal's middle, seen by the shooter, and out from the line. */
 export interface ShotSpot {
@@ -459,12 +461,15 @@ export const MOMENTS: readonly Moment[] = [
     title: "One on one",
     text: "An {opponent} forward is through and bearing down on you.",
     options: [
-      option("hold-line", "safe", "composure", "Stay back and make yourself big", [
-        "He slots it past you. You hold the line, but he beats you.",
-        "He shoots, and it hits you but pops loose.",
-        "You stay big and save well.",
-        "You smother his shot and the crowd roars.",
-      ]),
+      {
+        ...option("hold-line", "safe", "composure", "Stay back and make yourself big", [
+          "He slots it past you. You hold the line, but he beats you.",
+          "He shoots, and it hits you but pops loose.",
+          "You stay big and save well.",
+          "You smother his shot and the crowd roars.",
+        ]),
+        facing: { right: 1.5, out: 16 },
+      },
       option("close", "balanced", "pace", "Rush out and close the angle", [
         "He lifts it over you and scores.",
         "You get a hand to it, and it runs wide for a corner.",
@@ -476,6 +481,36 @@ export const MOMENTS: readonly Moment[] = [
         "You bring him down and he scores the penalty.",
         "You win the ball brilliantly.",
         "You win the ball and your distribution creates a goal.",
+      ]),
+    ],
+  },
+  {
+    id: "long-shot",
+    group: "GK",
+    kind: "defend",
+    title: "The long shot",
+    text: "The ball drops to an {opponent} midfielder twenty-five yards out, and there is nobody near him.",
+    options: [
+      option("behind-it", "safe", "strength", "Get your body behind it", [
+        "It dips in front of you, squirms under your chest and goes in.",
+        "It bounces off you, but a defender hacks it away.",
+        "You take it in the chest and fall on it.",
+        "You hold it as if it were nothing, and the whole back line breathes out.",
+      ]),
+      {
+        ...option("set-dive", "balanced", "composure", "Set yourself and dive for it", [
+          "You go the wrong way and it goes in the other corner.",
+          "You get fingertips to it, and it runs out for a corner.",
+          "You read it early and push it round the post.",
+          "You catch it in full flight, and your quick throw starts a move that ends in a goal.",
+        ]),
+        facing: { right: -2, out: 22 },
+      },
+      option("off-line", "risky", "vision", "Creep off your line to cut the angle", [
+        "He sees you off your line and lifts it over you.",
+        "You are caught in two minds, and it drops in behind you.",
+        "The angle is gone, and he hits it straight at you.",
+        "You are on it before he can shoot, and your clearance sends the striker through to score.",
       ]),
     ],
   },

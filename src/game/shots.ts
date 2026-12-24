@@ -3,6 +3,7 @@ import type { MomentResult, ShotSpot } from "./moments";
 import { BALL_RADIUS } from "./pitch/strike";
 import type { Chance } from "./pitch/aim";
 import { GOAL, type Flight, type Result } from "./pitch/ball";
+import type { KeeperPlay } from "./pitch/dive";
 import type { TackleResult } from "./pitch/tackle";
 import { clamp } from "./pitch/vec";
 import type { Rng } from "./rng";
@@ -80,6 +81,37 @@ export const TACKLE_OUTCOME: Record<
     ],
   },
 };
+
+/** How well a keeper reads a shot, for a player's modifier: less is better. */
+export const blurFor = (modifier: number): number => clamp(0.9 - 0.055 * modifier, 0.55, 1.3);
+
+export function saveOutcome({ saved }: KeeperPlay): {
+  result: MomentResult;
+  rating: number;
+  note: string;
+} {
+  return saved
+    ? { result: "clear", rating: 0.8, note: "Saved" }
+    : { result: "concede", rating: -0.7, note: "They scored" };
+}
+
+/** One line for the match report, about a shot the player faced in goal. */
+export function tellSave({ saved, flight }: KeeperPlay, moved: boolean, rng: Rng): string {
+  const [x, y] = flight.crossing;
+  const wide = Math.abs(x) > 2 ? "in the corner" : "to the side";
+  const where = `${y < 0.8 ? "low" : y < 1.5 ? "waist-high" : "high"} ${wide}`;
+  if (saved) {
+    return rng.pick([
+      `You throw yourself at it, ${where}, and keep it out.`,
+      `Full stretch, ${where}, and you get your gloves to it.`,
+    ]);
+  }
+  if (!moved) return `It is past you before you move, ${where}.`;
+  return rng.pick([
+    `You dive, but it goes in ${where}.`,
+    `He puts it ${where}, and you cannot get there.`,
+  ]);
+}
 
 /** One line for the match report. */
 export function tellShot({ result, crossing: [x, y] }: Flight, rng: Rng): string {

@@ -19,7 +19,7 @@ import {
 } from "three";
 import { GOAL } from "@/game/pitch/ball";
 import { BALL_RADIUS } from "@/game/pitch/strike";
-import { distance, mix, type Vec } from "@/game/pitch/vec";
+import { distance, mix, smooth, type Vec } from "@/game/pitch/vec";
 import { createRng } from "@/game/rng";
 import { SCENERY } from "./looks";
 
@@ -256,4 +256,21 @@ export function buildBall(): Mesh {
   const ball = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
   ball.castShadow = true;
   return ball;
+}
+
+/** How far the net is pushed back after a goal: hit, then swinging to rest. */
+export const netGive = (since: number): number =>
+  0.42 * smooth(since, 0, 0.12) * Math.exp(-since * 1.8) * (0.75 + 0.25 * Math.cos(since * 14));
+
+/** Moves a ball, turning it as it goes: rolling on the grass, slowly in the air. */
+export function rollTo(ball: Mesh, to: Vec): void {
+  const next = new Vector3(...to);
+  const along = next.clone().sub(ball.position);
+  const moved = along.length();
+  const axis = new Vector3(0, 1, 0).cross(along.normalize());
+  if (moved > 0 && axis.lengthSq() > 0.001) {
+    const grounded = to[1] < BALL_RADIUS + 0.01;
+    ball.rotateOnWorldAxis(axis.normalize(), (moved / BALL_RADIUS) * (grounded ? 1 : 0.09));
+  }
+  ball.position.copy(next);
 }

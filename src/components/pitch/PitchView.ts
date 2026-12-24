@@ -31,14 +31,21 @@ const LONGEST_FRAME = 0.1;
 export abstract class PitchView {
   protected readonly scene = new Scene();
   protected readonly camera = new PerspectiveCamera(30, 1, 0.1, 120);
-  protected readonly stands: readonly Stand[];
+  /** The one behind the goal comes first. */
+  protected readonly stands: Stand[];
   protected aspect = 1;
+  /** How wide the picture is, in degrees: on a phone held upright, and otherwise. */
+  protected readonly across: readonly [number, number] = [33, 44];
+  /** The least and most of it from top to bottom, whatever the shape of the screen. */
+  protected readonly tall: readonly [number, number] = [24, 46];
   private readonly renderer: WebGLRenderer;
   private readonly resizer: ResizeObserver;
   private frame = 0;
   private last = 0;
 
-  /** Throws when the browser cannot draw in 3D. `centre` is how far out the light falls. */
+  /**
+   * Throws when the browser cannot draw in 3D. `centre` is how far out the light falls.
+   */
   constructor(
     private readonly canvas: HTMLCanvasElement,
     fans: readonly string[],
@@ -104,9 +111,9 @@ export abstract class PitchView {
     this.aspect = width / height;
     this.camera.aspect = this.aspect;
     // Wide enough for the whole goal on a phone, without going fish-eyed on a desktop.
-    const across = (this.aspect < 1 ? 33 : 44) * (Math.PI / 180);
+    const across = this.across[this.aspect < 1 ? 0 : 1] * (Math.PI / 180);
     const up = 2 * Math.atan(Math.tan(across / 2) / this.aspect);
-    this.camera.fov = clamp((up * 180) / Math.PI, 24, 46);
+    this.camera.fov = clamp((up * 180) / Math.PI, ...this.tall);
     this.camera.updateProjectionMatrix();
   }
 

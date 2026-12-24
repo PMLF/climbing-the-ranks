@@ -10,6 +10,7 @@ import {
   isFullTime,
   kickOff,
   playMoment,
+  playSave,
   playShot,
   playTackle,
   prepareMatch,
@@ -17,6 +18,7 @@ import {
 import type { Role } from "./people";
 import type { Aim } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
+import type { Dive, KeeperPlay } from "./pitch/dive";
 import type { Tackle } from "./pitch/tackle";
 import { PRESEASON, RETURNING } from "./preseason";
 import {
@@ -388,6 +390,18 @@ export function submitTackle(
   const draft = copy(save);
   const tackle = playTackle(draft, optionId, start);
   return tackle && { save: draft, tackle };
+}
+
+/** The same, for a shot faced in goal in 3D. */
+export function submitSave(
+  save: Save,
+  optionId: string,
+  dive: Dive | null,
+): { save: Save; play: KeeperPlay } | null {
+  if (save.phase !== "match" || !save.match) return null;
+  const draft = copy(save);
+  const play = playSave(draft, optionId, dive);
+  return play && { save: draft, play };
 }
 
 /** Step 4: the final whistle. */

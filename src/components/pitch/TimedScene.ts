@@ -1,0 +1,96 @@
+import { PitchView, type CameraShot } from "./PitchView";
+
+/** What the screen is asked, and told, while something with a right moment is played. */
+export interface TimedEvents<Input, Play> {
+  /** Decides what comes of it. The input is null if the player let the moment go by. */
+  onDecide: (input: Input | null) => Play | null;
+  onResult: (play: Play) => void;
+  /** Everything has come to rest. */
+  onEnd: () => void;
+}
+
+const RESULT_DELAY = 0.45;
+const REST = 1.5;
+const REPLAY_SPEED = 0.35;
+
+/**
+ * Something that runs by itself until the player picks the moment to act: a tackle or a
+ * save. Times are in seconds, each with its own zero.
+ */
+export abstract class TimedScene<Input, Play> extends PitchView {
+  protected time = 0;
+  protected play: Play | null = null;
+  /** Watching it again. */
+  protected replaying = false;
+  /** 0 while waiting to start, and once it is over. */
+  private speed = 0;
+  private announced = false;
+  protected abstract readonly events: TimedEvents<Input, Play>;
+  protected abstract readonly from: number;
+  /** The last moment to act. */
+  protected abstract lastCall: number;
+
+  protected abstract inputAt(point: Pointed | null): Input;
+  /** When it is settled: the boot or the hands have got there, or the ball is in. */
+  protected abstract settledAt(play: Play): number;
+  protected abstract draw(passed: number): CameraShot;
+  protected pace(): number {
+    return 1;
+  }
+
+  /** Whether the player can act now, so that the guide should be shown. */
+  protected get open(): boolean {
+    return this.speed > 0 && !this.play;
+  }
+
+  begin(): void {
+    this.reset();
+    this.speed = 1;
+  }
+
+  reset(): void {
+    this.time = this.from;
+    this.play = null;
+    this.announced = this.replaying = false;
+    this.speed = 0;
+  }
+
+  /** The player acts, pointing at the picture or not. Returns whether it was taken. */
+  act(point: Pointed | null): boolean {
+    if (!this.open) return false;
+    this.play = this.events.onDecide(this.inputAt(point));
+    return this.play !== null;
+  }
+
+  /** Shows it again, slowly, from shortly before the end. */
+  replay(): void {
+    if (!this.play) return;
+    this.time = this.settledAt(this.play) - 0.9;
+    this.replaying = true;
+    this.speed = REPLAY_SPEED;
+  }
+
+  protected step(passed: number): CameraShot {
+    const moved = passed * this.speed * (this.replaying ? 1 : this.pace());
+    this.time += moved;
+    if (this.open && this.time > this.lastCall) this.play = this.events.onDecide(null);
+    if (this.play && this.speed > 0) {
+      const settled = this.settledAt(this.play);
+      if (!this.announced && this.time > settled + RESULT_DELAY) {
+        this.announced = true;
+        this.events.onResult(this.play);
+      }
+      if (this.time > settled + RESULT_DELAY + REST) {
+        this.speed = 0;
+        this.events.onEnd();
+      }
+    }
+    return this.draw(moved);
+  }
+}
+
+/** A point of the picture, from -1 to 1 each way. */
+export interface Pointed {
+  x: number;
+  y: number;
+}

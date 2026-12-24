@@ -43,7 +43,7 @@ To judge a movement frame by frame: `node scripts/contact-sheet/sheet.mjs OUT_DI
 
 ## Prototypes
 
-- `/shot` and `/tackle`: practice for the 3D moments that come up in matches. Not linked from the game.
+- `/shot`, `/tackle` and `/save`: practice for the 3D moments that come up in matches. Not linked from the game.
 - `scripts/story-model`: a story model that runs on the owner's Mac. See [`docs/STORY_MODEL.md`](docs/STORY_MODEL.md).
 
 ## Structure

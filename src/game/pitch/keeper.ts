@@ -12,6 +12,8 @@ export interface Save {
   /** Where the ball crosses the line. */
   crossing: Vec;
   arrival: number;
+  /** Set when someone chose the dive: when it starts and where the hands end up. */
+  dive?: { start: number; hands: Vec };
 }
 
 /** The keeper reads the shot for this long before moving. */
@@ -32,22 +34,31 @@ export function keeperPose(time: number, save: Save | null, clock = time): Skele
   const ready = 0.8 + breathe(clock);
   if (!save) return stance(ready, 0);
 
-  const side = save.crossing[0] < 0 ? -1 : 1;
-  const wide = Math.abs(save.crossing[0]);
-  const start = Math.min(REACTION, save.arrival * 0.4);
-  const span = save.arrival - start;
+  const hands = save.dive ? handsOf(save.dive.hands) : bestHands(save);
+  const side = hands[0] < 0 ? -1 : 1;
+  const start = save.dive?.start ?? Math.min(REACTION, save.arrival * 0.4);
+  const span = Math.max(QUICKEST, save.arrival - start);
   /** 0 when the keeper starts to move, 1 when the ball arrives. */
   const t = (time - start) / span;
   const hop = Math.sin(Math.PI * clamp((time + 0.12) / 0.26, 0, 1)) * 0.05;
   if (t <= 0) return stance(ready, hop);
 
-  // A ball out of reach is still dived for, but the hands clearly fall short of it.
-  const short = canSave(save.crossing, save.arrival) ? 0 : FALL_SHORT;
-  const reach = Math.max(0, Math.min(wide - short, keeperReach(save.arrival) - short / 2));
-  const hands: Vec = [side * reach, clamp(save.crossing[1] - short / 2, 0.25, 2.35), CATCH_DEPTH];
-  const dive = smooth(reach, CATCH_WIDTH, CATCH_WIDTH + 0.6);
+  const dive = smooth(Math.abs(hands[0]), CATCH_WIDTH, CATCH_WIDTH + 0.6);
   return dive < 0.02 ? standing(t, hands, ready) : diving(t, hands, side, dive, ready, span);
 }
+
+const handsOf = ([x, y]: Vec): Vec => [x, clamp(y, 0.25, 2.35), CATCH_DEPTH];
+
+/** A ball out of reach is still dived for, but the hands clearly fall short of it. */
+function bestHands({ crossing, arrival }: Save): Vec {
+  const short = canSave(crossing, arrival) ? 0 : FALL_SHORT;
+  const wide = Math.abs(crossing[0]);
+  const reach = Math.max(0, Math.min(wide - short, keeperReach(arrival) - short / 2));
+  return handsOf([(crossing[0] < 0 ? -1 : 1) * reach, crossing[1] - short / 2, 0]);
+}
+
+/** A body cannot get across the goal in less time than this, however late it sets off. */
+export const QUICKEST = 0.31;
 
 const HOME: readonly [Vec, Vec] = [
   [0.3, 0, 0],

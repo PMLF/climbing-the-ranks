@@ -17,7 +17,17 @@ import { describeAim, riskOf, takeShot, type Aim, type Chance } from "./pitch/ai
 import type { Flight } from "./pitch/ball";
 import { createRng, hashSeed } from "./rng";
 import { decideTackle, type Tackle } from "./pitch/tackle";
-import { chanceFor, shotOutcome, TACKLE_OUTCOME, tackleWindow, tellShot } from "./shots";
+import { decideDive, faceShot, type Dive, type Faced, type KeeperPlay } from "./pitch/dive";
+import {
+  blurFor,
+  chanceFor,
+  saveOutcome,
+  shotOutcome,
+  TACKLE_OUTCOME,
+  tackleWindow,
+  tellSave,
+  tellShot,
+} from "./shots";
 import type { MatchReport, MatchState, Save } from "./state";
 import { competitionName, seasonFor, setupOf } from "./seasonData";
 import { ensurePeople, formModifier, renderSegments, renderText, type Segment } from "./story";
@@ -444,6 +454,38 @@ export function playTackle(draft: Save, optionId: string, start: number | null):
   if (tackle.result === "foul") booking(draft, entry.minute, "balanced");
   advanceMatch(draft);
   return tackle;
+}
+
+/**
+ * The shot the player has to face in goal and how well they read it, or null if the choice
+ * is something else. It is the same shot every time it is asked for.
+ */
+export function facedShot(save: Save, optionId: string): { faced: Faced; blur: number } | null {
+  const choice = currentChoice(save, optionId);
+  if (!choice?.option.facing) return null;
+  const { match, option } = choice;
+  const rng = createRng(hashSeed(save.seed, "faced", match.fixtureId, match.cursor));
+  return {
+    faced: faceShot(rng, option.facing!),
+    blur: blurFor(momentModifier(save, option)),
+  };
+}
+
+/** A save in place of a roll. `dive` is null if the keeper never moved. */
+export function playSave(draft: Save, optionId: string, dive: Dive | null): KeeperPlay | null {
+  const choice = currentChoice(draft, optionId);
+  const shot = facedShot(draft, optionId);
+  if (!choice || !shot) return null;
+  const { match, entry } = choice;
+  const rng = createRng(hashSeed(draft.seed, "save", match.fixtureId, match.cursor));
+  const play = decideDive(shot.faced, dive);
+  const outcome = saveOutcome(play);
+  record(match, entry.minute, outcome, {
+    text: tellSave(play, dive !== null, rng),
+    detail: `Facing a shot · ${outcome.note}`,
+  });
+  advanceMatch(draft);
+  return play;
 }
 
 /** Whether the player is on the pitch at a given minute. */

@@ -10,12 +10,12 @@ import {
 import { shotAt, SPOT, spread, type Aim, type Chance } from "@/game/pitch/aim";
 import { fly, type Flight } from "@/game/pitch/ball";
 import { keeperPose } from "@/game/pitch/keeper";
-import { BALL_RADIUS, STRIKE_START, strikePose } from "@/game/pitch/strike";
-import { clamp, distance, mix, smooth, type Vec } from "@/game/pitch/vec";
+import { STRIKE_START, strikePose } from "@/game/pitch/strike";
+import { clamp, mix, smooth, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
 import { SCENERY, type Cast } from "./looks";
 import { PitchView, type CameraShot } from "./PitchView";
-import { buildBall, buildGoal, type Goal } from "./scenery";
+import { buildBall, buildGoal, netGive, rollTo, type Goal } from "./scenery";
 
 /** Everything the screen can ask of the scene. Times are in seconds; the strike is at 0. */
 export interface ShotEvents {
@@ -50,7 +50,6 @@ export class ShotScene extends PitchView {
   private flight: Flight | null = null;
   private playing = false;
   private announced = false;
-  private lastBall: Vec;
 
   view: View = "behind";
   slow = false;
@@ -67,7 +66,6 @@ export class ShotScene extends PitchView {
     this.shooter = new Figure(cast.player, cast.number);
     this.keeper = new Figure(cast.keeper);
     const { spot } = chance;
-    this.lastBall = spot;
     // The strike is worked out with the ball at the origin, shooting towards +z.
     this.shooter.group.position.set(spot[0], 0, spot[2]);
     this.shooter.group.rotation.y = Math.PI + Math.atan2(spot[0], spot[2]);
@@ -130,7 +128,7 @@ export class ShotScene extends PitchView {
     this.playing = false;
     this.announced = false;
     this.time = STRIKE_START;
-    this.lastBall = this.chance.spot;
+    this.ball.position.set(...this.chance.spot);
     this.ball.rotation.set(0, 0, 0);
   }
 
@@ -161,8 +159,7 @@ export class ShotScene extends PitchView {
     this.keeper.pose(keeperPose(time, flight, clock));
 
     const ball = flight && time > 0 ? flight.positionAt(time) : this.chance.spot;
-    this.roll(ball);
-    this.ball.position.set(...ball);
+    rollTo(this.ball, ball);
 
     const since = flight ? time - flight.arrival : -1;
     const scored = flight?.result === "goal" && since > 0;
@@ -172,21 +169,6 @@ export class ShotScene extends PitchView {
     }
 
     return this.cameraFor(time, ball);
-  }
-
-  private roll(ball: Vec): void {
-    const moved = distance(ball, this.lastBall);
-    if (moved > 0) {
-      const along = new Vector3(...ball).sub(new Vector3(...this.lastBall)).normalize();
-      const axis = new Vector3(0, 1, 0).cross(along);
-      const grounded = ball[1] < BALL_RADIUS + 0.01;
-      // In the air a struck ball turns slowly; on the grass it rolls.
-      if (axis.lengthSq() > 0.001) {
-        const turn = (moved / BALL_RADIUS) * (grounded ? 1 : 0.09);
-        this.ball.rotateOnWorldAxis(axis.normalize(), turn);
-      }
-    }
-    this.lastBall = ball;
   }
 
   /** Further back and looking lower on narrow screens, so the goal and the shooter both fit. */
@@ -231,7 +213,3 @@ export class ShotScene extends PitchView {
     return { from: [x + 1.6, 1.6, 8.6 * back], at: [x, 1.1, 0] };
   }
 }
-
-/** How far the net is pushed back after a goal: hit, then swinging to rest. */
-const netGive = (since: number): number =>
-  0.42 * smooth(since, 0, 0.12) * Math.exp(-since * 1.8) * (0.75 + 0.25 * Math.cos(since * 14));

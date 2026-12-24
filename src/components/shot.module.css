@@ -59,6 +59,12 @@
   -webkit-user-select: none;
 }
 
+/* The goal is wide: on a phone held upright, more height would only add grass and sky. */
+.wide {
+  composes: stage;
+  max-height: 112vw;
+}
+
 .canvas {
   position: absolute;
   inset: 0;

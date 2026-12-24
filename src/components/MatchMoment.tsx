@@ -2,8 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
-import { submitMoment, submitShot, submitTackle } from "@/game/game";
-import { matchScore, shotChance, tackleChance } from "@/game/matchplay";
+import { submitMoment, submitSave, submitShot, submitTackle } from "@/game/game";
+import { facedShot, matchScore, shotChance, tackleChance } from "@/game/matchplay";
+import type { Dive } from "@/game/pitch/dive";
 import type { Position } from "@/game/player";
 import { hashSeed } from "@/game/rng";
 import type { Save } from "@/game/state";
@@ -18,6 +19,11 @@ const ShotGame = dynamic(() => import("./ShotGame").then((module) => module.Shot
 });
 
 const TackleGame = dynamic(() => import("./TackleGame").then((module) => module.TackleGame), {
+  ssr: false,
+  loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
+});
+
+const KeeperGame = dynamic(() => import("./KeeperGame").then((module) => module.KeeperGame), {
   ssr: false,
   loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
 });
@@ -47,7 +53,7 @@ class Fallback extends Component<{ children: ReactNode; instead: ReactNode }, { 
 }
 
 /**
- * A shot or a tackle in the middle of a match, over the whole screen. `save` is the career as
+ * A shot, a tackle or a save in the middle of a match, over the whole screen. `save` is the career as
  * it was when the chance came; the result is kept the moment it is decided.
  */
 export function MatchMoment({
@@ -73,7 +79,8 @@ export function MatchMoment({
   const match = save.match;
   const chance = shotChance(save, optionId);
   const window = tackleChance(save, optionId);
-  if (!match || (!chance && window === null)) return null;
+  const faced = facedShot(save, optionId);
+  if (!match || (!chance && window === null && !faced)) return null;
   const [own, other] = [match.homeId, match.awayId].map((id) => getClub(id));
   const [ours, theirs] = match.playerSide === "home" ? [own!, other!] : [other!, own!];
   const score = matchScore(match);
@@ -96,6 +103,12 @@ export function MatchMoment({
     const made = submitTackle(save, optionId, start);
     if (made) keep(made.save);
     return made?.tackle ?? null;
+  }
+
+  function dive(input: Dive | null) {
+    const made = submitSave(save, optionId, input);
+    if (made) keep(made.save);
+    return made?.play ?? null;
   }
 
   /** Closing the picture while the forward is running lets him go. */
@@ -159,10 +172,23 @@ export function MatchMoment({
                 onDone: onClose,
               }}
             />
+          ) : faced ? (
+            <KeeperGame
+              shot={faced}
+              match={{
+                cast,
+                caption,
+                take: dive,
+                // It counts as a goal until there is a dive, so that leaving and coming back
+                // does not show where the ball goes.
+                onStart: () => dive(null),
+                onDone: onClose,
+              }}
+            />
           ) : (
             <TackleGame
+              window={window!}
               match={{
-                window: window!,
                 cast,
                 caption,
                 take: tackle,

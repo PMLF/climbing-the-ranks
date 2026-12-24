@@ -44,8 +44,12 @@ export function keeperReach(arrival: number): number {
   return clamp(0.75 + (arrival - 0.32) * 5, 0.6, 2.7);
 }
 
-export function canSave(crossing: Vec, arrival: number): boolean {
-  const across = Math.abs(crossing[0]) / keeperReach(arrival);
+export const canSave = (crossing: Vec, arrival: number): boolean =>
+  withinReach(crossing, keeperReach(arrival));
+
+/** Whether hands that get `reach` metres to the side can get to a point on the goal line. */
+export function withinReach(crossing: Vec, reach: number): boolean {
+  const across = Math.abs(crossing[0]) / reach;
   // High balls out wide are the hardest to get to.
   const up = Math.max(0, crossing[1] - 1.2) / 1.3;
   return Math.hypot(across, up) < 1;
@@ -68,12 +72,13 @@ const arrivalOf = (shot: Shot): number => distance(shot.from, crossingOf(shot)) 
 /** What a shot will come to, without working out its flight. */
 export const resultOf = (shot: Shot): Result => outcome(crossingOf(shot), arrivalOf(shot));
 
-export function fly(shot: Shot): Flight {
+/** `saved` says how it ends when the keeper is played by someone, and not worked out here. */
+export function fly(shot: Shot, saved?: boolean): Flight {
   const target = crossingOf(shot);
   const arrival = arrivalOf(shot);
   const pull: Vec = [shot.bend, GRAVITY, 0];
   const start = sub(scale(sub(target, shot.from), 1 / arrival), scale(pull, arrival / 2));
-  const result = outcome(target, arrival);
+  const result = saved === undefined ? outcome(target, arrival) : saved ? "saved" : "goal";
   const held = result === "saved" && Math.abs(target[0]) < CATCH_WIDTH;
 
   const points: Vec[] = [shot.from];

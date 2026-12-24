@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { newGame, submitShot, submitTackle } from "./game";
+import { newGame, submitSave, submitShot, submitTackle } from "./game";
 import {
   kickOff,
   matchScore,
   matchView,
   playMoment,
+  facedShot,
   prepareMatch,
   shotChance,
   tackleChance,
@@ -42,8 +43,8 @@ function atChance(seed: number, position: Position = "ST"): { save: Save; option
   kickOff(save);
   for (;;) {
     const options = matchView(save)!.moment!.moment.options;
-    const shot = options.find(
-      position === "ST" ? (option) => option.shotFrom : (option) => option.tackle,
+    const shot = options.find((option) =>
+      position === "ST" ? option.shotFrom : position === "GK" ? option.facing : option.tackle,
     );
     if (shot) return { save, optionId: shot.id };
     playMoment(save, options[0].id);
@@ -149,5 +150,39 @@ describe("a tackle in a match", () => {
     expect(tackleChance(save, optionId)!).toBeGreaterThan(before);
     expect(submitTackle(save, "jockey", 1)).toBeNull();
     expect(submitShot(save, optionId, CORNER)).toBeNull();
+  });
+});
+
+describe("a save in a match", () => {
+  it("keeps the score when it is made, and lets a goal in when it is not", () => {
+    const { save, optionId } = atChance(4, "GK");
+    const { faced } = facedShot(save, optionId)!;
+    const { x, y } = faced.shot.target;
+    const made = submitSave(save, optionId, { at: -0.2, x, y })!;
+    expect(made.play.saved).toBe(true);
+    expect(made.save.match!.addedAgainst).toBe(save.match!.addedAgainst);
+    expect(made.save.match!.ratingDelta).toBeGreaterThan(save.match!.ratingDelta);
+
+    for (const dive of [null, { at: -0.2, x: -x - Math.sign(x), y }]) {
+      const beaten = submitSave(save, optionId, dive)!.save;
+      expect(beaten.match!.addedAgainst).toBe(save.match!.addedAgainst + 1);
+      expect(beaten.match!.ratingDelta).toBeLessThan(save.match!.ratingDelta);
+      expect(parseSave(JSON.parse(JSON.stringify(beaten)))).not.toBeNull();
+    }
+  });
+
+  it("faces the same shot however often it is asked, and only where there is one", () => {
+    const { save, optionId } = atChance(4, "GK");
+    expect(facedShot(save, optionId)!.faced.shot).toEqual(facedShot(save, optionId)!.faced.shot);
+    expect(submitShot(save, optionId, CORNER)).toBeNull();
+    const striker = atChance(3);
+    expect(submitSave(striker.save, striker.optionId, null)).toBeNull();
+  });
+
+  it("is easier to read for a calmer keeper", () => {
+    const { save, optionId } = atChance(4, "GK");
+    const before = facedShot(save, optionId)!.blur;
+    save.player.attributes.composure += 6;
+    expect(facedShot(save, optionId)!.blur).toBeLessThan(before);
   });
 });

@@ -177,3 +177,49 @@ test("the tackle can be practised, and has no accessibility, console or CSP prob
   expect(results.violations).toEqual([]);
   expect(problems).toEqual([]);
 });
+
+test("a save in a match counts, and leaving does not give a second look", async ({ page }) => {
+  test.slow();
+  await open(page, atMoment("GK", "set-dive"));
+  const before = await goals(page);
+  const choice = page.getByRole("button", { name: /you play it in 3D/ });
+  await choice.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("application", { name: "The save" }).focus();
+  await page.keyboard.press("Space");
+  await expect(dialog.getByRole("button", { name: "Dive", exact: true })).toBeVisible();
+  // Kept as a goal from the start, until there is a dive.
+  expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
+  await page.keyboard.press("Space");
+  await expect(dialog.getByRole("status")).toHaveText(/^(Saved!|Goal)$/, { timeout: 40_000 });
+  const words = await dialog.getByRole("status").textContent();
+  await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 40_000 });
+  const note = words === "Saved!" ? "Saved" : "They scored";
+  await expect(page.getByText(`Facing a shot · ${note}`)).toBeVisible();
+});
+
+test("saves can be practised, and have no accessibility, console or CSP problems", async ({
+  page,
+}) => {
+  test.slow();
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  await page.goto("/save");
+  const stage = page.getByRole("application", { name: "The save" });
+  const missing = page.getByText("needs 3D graphics");
+  await expect(stage.or(missing)).toBeVisible();
+  test.skip(await missing.isVisible(), "No WebGL in this browser");
+  await page.getByRole("button", { name: "Start" }).click();
+  await stage.click({ position: { x: 80, y: 120 } });
+  await expect(page.getByRole("status")).toHaveText(/^(Saved!|Goal)$/, { timeout: 60_000 });
+  await page.getByRole("button", { name: "Again" }).click({ timeout: 40_000 });
+  await expect(page.getByText(/^[01] saved from 1$/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+    .analyze();
+  expect(results.violations).toEqual([]);
+  expect(problems).toEqual([]);
+});
