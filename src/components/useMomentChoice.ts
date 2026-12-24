@@ -2,10 +2,10 @@ import { useCallback, useSyncExternalStore } from "react";
 import { canDraw } from "./canDraw";
 
 /**
- * Whether shots in matches are taken in 3D or rolled for. It belongs to this browser and
+ * Whether shots and tackles in matches are played in 3D or rolled for. It belongs to this browser and
  * not to the career, because it depends on the device.
  */
-const KEY = "climbing-the-ranks:shots";
+const KEY = "climbing-the-ranks:moments";
 const ROLLED = "rolled";
 
 let rolled: boolean | null = null;
@@ -29,8 +29,12 @@ function subscribe(callback: () => void): () => void {
   return () => listeners.delete(callback);
 }
 
-/** `able` is false where the browser cannot draw in 3D; shots are then always rolled for. */
-export function useShotChoice(): { in3d: boolean; able: boolean; choose: (in3d: boolean) => void } {
+/** `able` is false where the browser cannot draw in 3D; the dice are then always used. */
+export function useMomentChoice(): {
+  in3d: boolean;
+  able: boolean;
+  choose: (in3d: boolean) => void;
+} {
   const in3d = useSyncExternalStore(subscribe, read, () => false);
   const choose = useCallback((next: boolean) => {
     rolled = !next;

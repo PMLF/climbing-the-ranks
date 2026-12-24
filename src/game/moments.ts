@@ -104,7 +104,12 @@ export interface MomentOption {
   texts: Record<Tier, string>;
   /** Set when the choice is a shot at goal, which can be taken in 3D instead of rolled. */
   shotFrom?: ShotSpot;
+  /** Set when the choice is a sliding tackle, which can be timed in 3D instead of rolled. */
+  tackle?: true;
 }
+
+export const isPlayable = (option: MomentOption): boolean =>
+  option.shotFrom !== undefined || option.tackle === true;
 
 /** Metres to the right of the goal's middle, seen by the shooter, and out from the line. */
 export interface ShotSpot {
@@ -368,12 +373,15 @@ export const MOMENTS: readonly Moment[] = [
         "You stay with him until he runs out of room.",
         "You force him wide and take the ball away cleanly.",
       ]),
-      option("slide", "balanced", "strength", "Commit to a sliding tackle", [
-        "You miss, he rounds the keeper and scores.",
-        "You get a touch, but the ball runs loose for a corner.",
-        "A perfectly timed tackle wins the ball.",
-        "You win the ball and your team breaks away to score.",
-      ]),
+      {
+        ...option("slide", "balanced", "strength", "Commit to a sliding tackle", [
+          "You miss, he rounds the keeper and scores.",
+          "You get a touch, but the ball runs loose for a corner.",
+          "A perfectly timed tackle wins the ball.",
+          "You win the ball and your team breaks away to score.",
+        ]),
+        tackle: true,
+      },
       option("step", "risky", "vision", "Step up to catch him offside", [
         "He is onside and ends up through on goal. He scores.",
         "He is level with you and finishes calmly. The flag stays down.",

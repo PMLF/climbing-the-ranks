@@ -4,6 +4,7 @@
  *   node scripts/contact-sheet/sheet.mjs OUT_DIR "name|from=-0.5&to=0.05&view=side" ...
  *
  * The striker by default; add x and y (where the ball crosses the line) for the keeper.
+ * Add tackle (the time the slide starts) for a tackle, with the defender in green.
  * `view` is side, front or behind; `n` is the number of frames. A development tool: it is not part of the game.
  */
 import { join } from "node:path";

@@ -1,0 +1,126 @@
+import {
+  Color,
+  DirectionalLight,
+  Fog,
+  HemisphereLight,
+  InstancedMesh,
+  type Mesh,
+  type Object3D,
+  PCFShadowMap,
+  PerspectiveCamera,
+  Scene,
+  SRGBColorSpace,
+  WebGLRenderer,
+} from "three";
+import { clamp, type Vec } from "@/game/pitch/vec";
+import { SCENERY } from "./looks";
+import { buildPitch, buildStand, type Stand } from "./scenery";
+
+export interface CameraShot {
+  from: Vec;
+  at: Vec;
+}
+
+/** Longest step between two frames, so a hidden tab does not skip the action. */
+const LONGEST_FRAME = 0.1;
+
+/**
+ * The stadium at night, drawn over and over. Each thing that can be played adds its own
+ * players and says what happens in a frame. Owns the canvas until `dispose`.
+ */
+export abstract class PitchView {
+  protected readonly scene = new Scene();
+  protected readonly camera = new PerspectiveCamera(30, 1, 0.1, 120);
+  protected readonly stands: readonly Stand[];
+  protected aspect = 1;
+  private readonly renderer: WebGLRenderer;
+  private readonly resizer: ResizeObserver;
+  private frame = 0;
+  private last = 0;
+
+  /** Throws when the browser cannot draw in 3D. `centre` is how far out the light falls. */
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    fans: readonly string[],
+    centre: number,
+  ) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true });
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.scene.background = new Color(SCENERY.sky);
+    this.scene.fog = new Fog(SCENERY.sky, 34, 95);
+    this.light(centre);
+
+    const [behindGoal, side] = [buildStand(fans), buildStand(fans)];
+    // Along the touchline, facing the pitch.
+    side.group.position.set(-31, 0, 36);
+    side.group.rotation.y = Math.PI / 2;
+    this.stands = [behindGoal, side];
+    this.scene.add(buildPitch(), behindGoal.group, side.group);
+    this.resizer = new ResizeObserver(() => this.resize());
+  }
+
+  /** Called at the end of a constructor, once there is something to draw. */
+  protected start(): void {
+    this.resizer.observe(this.canvas);
+    this.resize();
+    this.frame = requestAnimationFrame(this.tick);
+  }
+
+  /** Moves everything on by `passed` seconds and returns where to watch from. */
+  protected abstract step(passed: number): CameraShot;
+
+  private readonly tick = (now: number): void => {
+    this.frame = requestAnimationFrame(this.tick);
+    const passed = Math.min(LONGEST_FRAME, this.last ? (now - this.last) / 1000 : 0);
+    this.last = now;
+    const { from, at } = this.step(passed);
+    this.camera.position.set(...from);
+    this.camera.lookAt(...at);
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  private light(centre: number): void {
+    this.scene.add(new HemisphereLight(SCENERY.skyLight, SCENERY.groundLight, 1.5));
+    const lamp = new DirectionalLight(SCENERY.light, 2.7);
+    lamp.position.set(-9, 20, centre + 10.5);
+    lamp.target.position.set(0, 0, centre);
+    lamp.castShadow = true;
+    Object.assign(lamp.shadow.camera, { left: -12, right: 12, top: 13, bottom: -13, far: 50 });
+    lamp.shadow.mapSize.set(2048, 2048);
+    lamp.shadow.normalBias = 0.03;
+    // From behind the goal, to lift the players off the background.
+    const rim = new DirectionalLight(SCENERY.skyLight, 0.9);
+    rim.position.set(12, 14, -14);
+    this.scene.add(lamp, lamp.target, rim);
+  }
+
+  private resize(): void {
+    const { clientWidth: width, clientHeight: height } = this.canvas;
+    if (width === 0 || height === 0) return;
+    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    this.renderer.setSize(width, height, false);
+    this.aspect = width / height;
+    this.camera.aspect = this.aspect;
+    // Wide enough for the whole goal on a phone, without going fish-eyed on a desktop.
+    const across = (this.aspect < 1 ? 33 : 44) * (Math.PI / 180);
+    const up = 2 * Math.atan(Math.tan(across / 2) / this.aspect);
+    this.camera.fov = clamp((up * 180) / Math.PI, 24, 46);
+    this.camera.updateProjectionMatrix();
+  }
+
+  dispose(): void {
+    cancelAnimationFrame(this.frame);
+    this.resizer.disconnect();
+    this.scene.traverse(release);
+    this.renderer.dispose();
+  }
+}
+
+function release(thing: Object3D): void {
+  if (thing instanceof InstancedMesh) thing.dispose();
+  const { geometry, material } = thing as Partial<Mesh>;
+  geometry?.dispose();
+  for (const one of Array.isArray(material) ? material : [material]) one?.dispose();
+}

@@ -39,7 +39,7 @@ export function buildPitch(): Group {
   const pitch = new Group();
   const [dark, light] = SCENERY.grass;
   const STRIPE = 5.5;
-  for (let i = -2; i < 9; i++) {
+  for (let i = -2; i < 16; i++) {
     pitch.add(ground(90, STRIPE, 0, (i + 0.5) * STRIPE, 0, i % 2 === 0 ? dark : light));
   }
   const line = (width: number, depth: number, x: number, z: number) =>

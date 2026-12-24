@@ -11,19 +11,19 @@ import {
   submitTraining,
 } from "../src/game/game";
 import { matchView } from "../src/game/matchplay";
-import { emptyPoints } from "../src/game/player";
+import { emptyPoints, type Position } from "../src/game/player";
 import type { Save } from "../src/game/state";
 
 const KEY = "climbing-the-ranks:save";
 
-/** A striker's career, played until a chance to shoot comes in the middle of a match. */
-function atChance(): Save {
+/** A career played until a moment with this choice comes in the middle of a match. */
+function atMoment(position: Position, optionId: string): Save {
   let save = newGame(
     {
       firstName: "Rui",
       lastName: "Teste",
       nationality: "Portugal",
-      position: "ST",
+      position,
       backgroundId: "academy",
       strengthId: "silky",
       flawId: "shy",
@@ -42,12 +42,12 @@ function atChance(): Save {
       const view = matchView(save);
       const options = view?.moment?.moment.options;
       if (!view?.state.kickedOff) save = submitKickOff(save);
-      else if (options?.some((option) => option.shotFrom)) return save;
+      else if (options?.some((option) => option.id === optionId)) return save;
       else if (options) save = submitMoment(save, options[0].id);
       else save = submitFullTime(save);
     }
   }
-  throw new Error("No chance to shoot in a whole career");
+  throw new Error("No such moment in a whole career");
 }
 
 const goals = (page: Page) =>
@@ -56,17 +56,17 @@ const goals = (page: Page) =>
     return { goals: match.goals as number, cursor: match.cursor as number };
   }, KEY);
 
-/** Opens the match and waits for the clock to reach the chance. */
-async function open(page: Page) {
+/** Opens the match and waits for the clock to reach the moment. */
+async function open(page: Page, save: Save) {
   await page.addInitScript(
     ([key, value]) => {
       if (!window.localStorage.getItem(key!)) window.localStorage.setItem(key!, value!);
     },
-    [KEY, JSON.stringify(atChance())],
+    [KEY, JSON.stringify(save)],
   );
   await page.goto("/play");
   await expect(page.getByRole("heading", { name: /′ ·/ })).toBeVisible({ timeout: 40_000 });
-  const setting = page.getByRole("checkbox", { name: "Take shots in 3D" });
+  const setting = page.getByRole("checkbox", { name: "Play key moments in 3D" });
   test.skip(!(await setting.isVisible()), "No WebGL in this browser");
   return setting;
 }
@@ -75,9 +75,9 @@ test.describe("a shot in a match", () => {
   test.slow();
 
   test("is taken in 3D, counts once, and the match goes on", async ({ page }) => {
-    await open(page);
+    await open(page, atMoment("ST", "shoot"));
     const before = await goals(page);
-    const choice = page.getByRole("button", { name: /you take it in 3D/ });
+    const choice = page.getByRole("button", { name: /you play it in 3D/ });
     await choice.click();
     const shot = page.getByRole("dialog");
     const stage = shot.getByRole("application", { name: "The shot" });
@@ -111,15 +111,69 @@ test.describe("a shot in a match", () => {
   });
 
   test("can be rolled for, once or always", async ({ page }) => {
-    const setting = await open(page);
+    const setting = await open(page, atMoment("ST", "shoot"));
     await setting.uncheck();
-    await expect(page.getByRole("button", { name: /you take it in 3D/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /you play it in 3D/ })).toHaveCount(0);
     await page.reload();
     await expect(setting).not.toBeChecked({ timeout: 40_000 });
     await setting.check();
-    await page.getByRole("button", { name: /you take it in 3D/ }).click();
+    await page.getByRole("button", { name: /you play it in 3D/ }).click();
     await page.getByRole("button", { name: "Roll instead" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText(/d20 \d+ .* against \d+/).last()).toBeVisible();
   });
+});
+
+test("a tackle in a match is timed with one key, and counts", async ({ page }) => {
+  test.slow();
+  await open(page, atMoment("CB", "slide"));
+  const before = await goals(page);
+  await page.getByRole("button", { name: /you play it in 3D/ }).click();
+  const tackle = page.getByRole("dialog");
+  const stage = tackle.getByRole("application", { name: "The tackle" });
+  await stage.focus();
+  await page.keyboard.press("Space");
+  await expect(tackle.getByRole("button", { name: "Tackle", exact: true })).toBeVisible();
+  await expect(tackle.getByRole("button", { name: "Back" })).toBeHidden();
+  await page.keyboard.press("Space");
+  expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
+  await expect(tackle.getByRole("status")).toHaveText(/^(Ball won!|Loose ball|Foul)$/, {
+    timeout: 40_000,
+  });
+  await tackle.getByRole("button", { name: "Play on" }).click({ timeout: 40_000 });
+  await expect(page.getByText(/Sliding tackle · (Ball won|Loose ball|Foul)/)).toBeVisible();
+});
+
+test("a tackle left unmade lets the forward through", async ({ page }) => {
+  test.slow();
+  await open(page, atMoment("CB", "slide"));
+  await page.getByRole("button", { name: /you play it in 3D/ }).click();
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText(/Sliding tackle · They scored/)).toBeVisible();
+});
+
+test("the tackle can be practised, and has no accessibility, console or CSP problems", async ({
+  page,
+}) => {
+  test.slow();
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  await page.goto("/tackle");
+  const stage = page.getByRole("application", { name: "The tackle" });
+  const missing = page.getByText("needs 3D graphics");
+  await expect(stage.or(missing)).toBeVisible();
+  test.skip(await missing.isVisible(), "No WebGL in this browser");
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByRole("status")).toHaveText("He is past you", { timeout: 60_000 });
+  await page.getByRole("button", { name: "Again" }).click({ timeout: 40_000 });
+  await expect(page.getByText("0 won from 1")).toBeVisible();
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+    .analyze();
+  expect(results.violations).toEqual([]);
+  expect(problems).toEqual([]);
 });

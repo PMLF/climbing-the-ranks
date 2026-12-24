@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { newGame, submitShot } from "./game";
-import { kickOff, matchScore, matchView, playMoment, prepareMatch, shotChance } from "./matchplay";
+import { newGame, submitShot, submitTackle } from "./game";
+import {
+  kickOff,
+  matchScore,
+  matchView,
+  playMoment,
+  prepareMatch,
+  shotChance,
+  tackleChance,
+} from "./matchplay";
 import { MOMENTS } from "./moments";
 import { chances, type Aim } from "./pitch/aim";
-import { emptyPoints } from "./player";
+import { decideTackle } from "./pitch/tackle";
+import { emptyPoints, type Position } from "./player";
 import { clubFixture } from "./seasonData";
 import { chanceFor } from "./shots";
 import { parseSave, type Save } from "./state";
@@ -12,13 +21,13 @@ const EDGE = { right: 0.8, out: 19 };
 const CORNER: Aim = { x: 2.7, y: 0.6 };
 
 /** A match of a striker that has run up to a chance to shoot. */
-function atChance(seed: number): { save: Save; optionId: string } {
+function atChance(seed: number, position: Position = "ST"): { save: Save; optionId: string } {
   const save = newGame(
     {
       firstName: "Test",
       lastName: "Player",
       nationality: "Portugal",
-      position: "ST",
+      position,
       backgroundId: "academy",
       strengthId: "silky",
       flawId: "shy",
@@ -33,7 +42,9 @@ function atChance(seed: number): { save: Save; optionId: string } {
   kickOff(save);
   for (;;) {
     const options = matchView(save)!.moment!.moment.options;
-    const shot = options.find((option) => option.shotFrom);
+    const shot = options.find(
+      position === "ST" ? (option) => option.shotFrom : (option) => option.tackle,
+    );
     if (shot) return { save, optionId: shot.id };
     playMoment(save, options[0].id);
   }
@@ -99,5 +110,44 @@ describe("a shot in a match", () => {
       const options = MOMENTS.filter((moment) => moment.group === group).flatMap((m) => m.options);
       expect(options.some((option) => option.shotFrom)).toBe(true);
     }
+  });
+});
+
+describe("a tackle in a match", () => {
+  /** A time to slide that ends as asked, for this player. */
+  const when = (save: Save, optionId: string, result: string) => {
+    const window = tackleChance(save, optionId)!;
+    for (let start = 0; ; start += 0.01) {
+      if (decideTackle(start, window).result === result) return start;
+    }
+  };
+
+  it("keeps them out when it is timed well, and costs a card when it is not", () => {
+    const { save, optionId } = atChance(3, "CB");
+    const won = submitTackle(save, optionId, when(save, optionId, "won"))!;
+    expect(won.tackle.result).toBe("won");
+    expect(won.save.match!.ratingDelta).toBeGreaterThan(save.match!.ratingDelta);
+    expect(won.save.match!.addedAgainst).toBe(save.match!.addedAgainst);
+
+    const foul = submitTackle(save, optionId, when(save, optionId, "foul"))!.save.match!;
+    expect(foul.booked).toBe(true);
+    expect(foul.ratingDelta).toBeLessThan(save.match!.ratingDelta);
+    expect(foul.log.some((line) => line.text === "You are booked.")).toBe(true);
+    expect(parseSave(JSON.parse(JSON.stringify({ ...save, match: foul })))).not.toBeNull();
+  });
+
+  it("lets a goal in when nobody slides", () => {
+    const { save, optionId } = atChance(3, "CB");
+    const { match } = submitTackle(save, optionId, null)!.save;
+    expect(match!.addedAgainst).toBe(save.match!.addedAgainst + 1);
+  });
+
+  it("gives a stronger, fresher player more time, and is only for tackles", () => {
+    const { save, optionId } = atChance(3, "CB");
+    const before = tackleChance(save, optionId)!;
+    save.player.attributes.strength += 6;
+    expect(tackleChance(save, optionId)!).toBeGreaterThan(before);
+    expect(submitTackle(save, "jockey", 1)).toBeNull();
+    expect(submitShot(save, optionId, CORNER)).toBeNull();
   });
 });

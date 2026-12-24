@@ -16,7 +16,8 @@ import { describePerson } from "./characters";
 import { describeAim, riskOf, takeShot, type Aim, type Chance } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
 import { createRng, hashSeed } from "./rng";
-import { chanceFor, shotOutcome, tellShot } from "./shots";
+import { decideTackle, type Tackle } from "./pitch/tackle";
+import { chanceFor, shotOutcome, TACKLE_OUTCOME, tackleWindow, tellShot } from "./shots";
 import type { MatchReport, MatchState, Save } from "./state";
 import { competitionName, seasonFor, setupOf } from "./seasonData";
 import { ensurePeople, formModifier, renderSegments, renderText, type Segment } from "./story";
@@ -419,6 +420,30 @@ export function playShot(draft: Save, optionId: string, aim: Aim): Flight | null
   });
   advanceMatch(draft);
   return flight;
+}
+
+/** How long each good moment to slide in lasts, or null if the choice is no tackle. */
+export function tackleChance(save: Save, optionId: string): number | null {
+  const option = currentChoice(save, optionId)?.option;
+  return option?.tackle ? tackleWindow(momentModifier(save, option)) : null;
+}
+
+/** A sliding tackle in place of a roll. `start` is when it was made, or null for never. */
+export function playTackle(draft: Save, optionId: string, start: number | null): Tackle | null {
+  const choice = currentChoice(draft, optionId);
+  const window = tackleChance(draft, optionId);
+  if (!choice || window === null) return null;
+  const { match, entry } = choice;
+  const rng = createRng(hashSeed(draft.seed, "tackle", match.fixtureId, match.cursor));
+  const tackle = decideTackle(start, window);
+  const outcome = TACKLE_OUTCOME[tackle.result];
+  record(match, entry.minute, outcome, {
+    text: rng.pick(outcome.texts),
+    detail: `Sliding tackle · ${outcome.note}`,
+  });
+  if (tackle.result === "foul") booking(draft, entry.minute, "balanced");
+  advanceMatch(draft);
+  return tackle;
 }
 
 /** Whether the player is on the pitch at a given minute. */

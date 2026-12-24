@@ -22,11 +22,22 @@ export const KEEPER_LOOK: Look = {
   gloves: "#f2f5f0",
 };
 
+interface Kit {
+  primary: string;
+  secondary: string;
+}
+
+function clothes({ primary, secondary }: Kit): Pick<Look, "shirt" | "trim" | "shorts" | "socks"> {
+  return { shirt: primary, trim: secondary, shorts: secondary, socks: primary };
+}
+
 /** Who is on the pitch, what they wear and whose supporters are behind the goal. */
 export interface Cast {
   player: Look;
   number: number;
   keeper: Look;
+  /** An outfield player of the other team. */
+  forward: Look;
   fans: readonly string[];
 }
 
@@ -34,13 +45,14 @@ export const PRACTICE_CAST: Cast = {
   player: HOME_LOOK,
   number: 9,
   keeper: KEEPER_LOOK,
+  forward: {
+    ...HOME_LOOK,
+    ...clothes({ primary: "#c8102e", secondary: "#ffffff" }),
+    skin: "#8a5a3c",
+    hair: "#17120f",
+  },
   fans: ["#1f7d52", "#aeb8b1", "#2c4a3b", "#66756c", "#a08f62"],
 };
-
-interface Kit {
-  primary: string;
-  secondary: string;
-}
 
 const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 
@@ -53,18 +65,8 @@ export const difference = (one: string, other: string): number => {
 /** Goalkeepers wear a colour of their own when their club's would clash. */
 const KEEPER_SHIRTS = ["#e0b13a", "#e8622c", "#8a4fc4"] as const;
 const CLASH = 130;
-
-export function wearing(kit: Kit, skin: string, hair: string): Look {
-  return {
-    ...HOME_LOOK,
-    shirt: kit.primary,
-    trim: kit.secondary,
-    shorts: kit.secondary,
-    socks: kit.primary,
-    skin,
-    hair,
-  };
-}
+const WHITE: Kit = { primary: "#ffffff", secondary: "#1b1f1d" };
+const BLACK: Kit = { primary: "#1b1f1d", secondary: "#ffffff" };
 
 /** The player's club against another one. `faces` picks how the opponent looks. */
 export function castFor(own: Kit, other: Kit, number: number, faces: number): Cast {
@@ -72,16 +74,21 @@ export function castFor(own: Kit, other: Kit, number: number, faces: number): Ca
   const behind = [own.primary, SCENERY.grass[1], SCENERY.stand];
   const clear = (shirt: string) => behind.every((color) => difference(shirt, color) > CLASH);
   const shirt = [other.primary, other.secondary, ...KEEPER_SHIRTS].find(clear) ?? KEEPER_SHIRTS[0];
-  const skins = SCENERY.faces;
+  const skin = SCENERY.faces[faces % SCENERY.faces.length]!;
+  // Two clubs in the same colour: the other one turns its kit around, or plays in white.
+  const away = [other, { primary: other.secondary, secondary: other.primary }, WHITE, BLACK].find(
+    (kit) => difference(kit.primary, own.primary) > CLASH,
+  )!;
   return {
-    player: wearing(own, HOME_LOOK.skin, HOME_LOOK.hair),
+    player: { ...HOME_LOOK, ...clothes(own) },
     number,
+    forward: { ...KEEPER_LOOK, gloves: undefined, ...clothes(away), skin },
     keeper: {
       ...KEEPER_LOOK,
       shirt,
       trim: shirt,
       socks: shirt,
-      skin: skins[faces % skins.length]!,
+      skin,
     },
     fans: [own.primary, own.secondary, own.primary, "#66756c", "#aeb8b1"],
   };

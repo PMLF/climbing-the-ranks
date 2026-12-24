@@ -14,6 +14,7 @@ import {
   weekPreview,
 } from "@/game/game";
 import { momentModifier } from "@/game/matchplay";
+import { isPlayable } from "@/game/moments";
 import {
   ATTRIBUTE_NAMES,
   INTENSITIES,
@@ -30,14 +31,14 @@ import { RiskTag, signed } from "./Dice";
 import { GeneratedReplies } from "./GeneratedReplies";
 import type { Live } from "./LiveMatch";
 import { Segments } from "./Profiles";
-import { useShotChoice } from "./useShotChoice";
+import { useMomentChoice } from "./useMomentChoice";
 import game from "./game.module.css";
 import styles from "./ui.module.css";
 
 type Update = (next: Save) => void;
 
-/** A shot about to be taken in 3D, with the career as it was when the chance came. */
-export interface Shot {
+/** A choice about to be played in 3D, with the career as it was when it came up. */
+export interface Played {
   save: Save;
   optionId: string;
   title: string;
@@ -182,15 +183,15 @@ function MatchControls({
   save,
   update,
   live,
-  onShot,
+  onPlay,
 }: {
   save: Save;
   update: Update;
   live: Live;
-  onShot: (shot: Shot) => void;
+  onPlay: (played: Played) => void;
 }) {
   const { moment, state } = live.view;
-  const shots = useShotChoice();
+  const play = useMomentChoice();
   if (live.atDecision && moment) {
     const minute = state.timeline[state.cursor]?.minute ?? live.minute;
     return (
@@ -208,22 +209,22 @@ function MatchControls({
             risk={option.risk}
             attribute={option.attribute}
             bonus={momentModifier(save, option)}
-            note={option.shotFrom && shots.in3d ? "you take it in 3D" : undefined}
+            note={isPlayable(option) && play.in3d ? "you play it in 3D" : undefined}
             onClick={() =>
-              option.shotFrom && shots.in3d
-                ? onShot({ save, optionId: option.id, title: option.label })
+              isPlayable(option) && play.in3d
+                ? onPlay({ save, optionId: option.id, title: option.label })
                 : update(submitMoment(save, option.id))
             }
           />
         ))}
-        {shots.able && moment.moment.options.some((option) => option.shotFrom) ? (
-          <label className={game.shotChoice}>
+        {play.able && moment.moment.options.some(isPlayable) ? (
+          <label className={game.momentChoice}>
             <input
               type="checkbox"
-              checked={shots.in3d}
-              onChange={(event) => shots.choose(event.target.checked)}
+              checked={play.in3d}
+              onChange={(event) => play.choose(event.target.checked)}
             />
-            Take shots in 3D
+            Play key moments in 3D
           </label>
         ) : null}
       </>
@@ -264,13 +265,13 @@ export function Composer({
   update,
   live,
   ready,
-  onShot,
+  onPlay,
 }: {
   save: Save;
   update: Update;
   live: Live | null;
   ready: boolean;
-  onShot: (shot: Shot) => void;
+  onPlay: (played: Played) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const settled = useRef(0);
@@ -307,7 +308,7 @@ export function Composer({
           ) : null}
           {save.phase === "training" ? <TrainingPlanner save={save} update={update} /> : null}
           {save.phase === "match" && live ? (
-            <MatchControls save={save} update={update} live={live} onShot={onShot} />
+            <MatchControls save={save} update={update} live={live} onPlay={onPlay} />
           ) : null}
           {save.phase === "result" ? (
             <div className={game.act}>

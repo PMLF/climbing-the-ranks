@@ -5,10 +5,19 @@ import { chatter, pastLine, PLAYER_LINES, reaction, type Mood } from "./dialogue
 import { QUIET_WEEK_LINES, getEvent, type StoryEvent } from "./events";
 import { farewellEvent } from "./farewell";
 import { selectInvolvement } from "./match";
-import { finishMatch, isFullTime, kickOff, playMoment, playShot, prepareMatch } from "./matchplay";
+import {
+  finishMatch,
+  isFullTime,
+  kickOff,
+  playMoment,
+  playShot,
+  playTackle,
+  prepareMatch,
+} from "./matchplay";
 import type { Role } from "./people";
 import type { Aim } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
+import type { Tackle } from "./pitch/tackle";
 import { PRESEASON, RETURNING } from "./preseason";
 import {
   INTENSITIES,
@@ -367,6 +376,18 @@ export function submitShot(
   const draft = copy(save);
   const flight = playShot(draft, optionId, aim);
   return flight && { save: draft, flight };
+}
+
+/** The same, for a tackle timed in 3D. */
+export function submitTackle(
+  save: Save,
+  optionId: string,
+  start: number | null,
+): { save: Save; tackle: Tackle } | null {
+  if (save.phase !== "match" || !save.match) return null;
+  const draft = copy(save);
+  const tackle = playTackle(draft, optionId, start);
+  return tackle && { save: draft, tackle };
 }
 
 /** Step 4: the final whistle. */

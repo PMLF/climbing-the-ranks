@@ -2,8 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
-import { submitMoment, submitShot } from "@/game/game";
-import { matchScore, shotChance } from "@/game/matchplay";
+import { submitMoment, submitShot, submitTackle } from "@/game/game";
+import { matchScore, shotChance, tackleChance } from "@/game/matchplay";
 import type { Position } from "@/game/player";
 import { hashSeed } from "@/game/rng";
 import type { Save } from "@/game/state";
@@ -13,6 +13,11 @@ import styles from "./shot.module.css";
 import ui from "./ui.module.css";
 
 const ShotGame = dynamic(() => import("./ShotGame").then((module) => module.ShotGame), {
+  ssr: false,
+  loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
+});
+
+const TackleGame = dynamic(() => import("./TackleGame").then((module) => module.TackleGame), {
   ssr: false,
   loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
 });
@@ -42,10 +47,10 @@ class Fallback extends Component<{ children: ReactNode; instead: ReactNode }, { 
 }
 
 /**
- * A shot at goal in the middle of a match, over the whole screen. `save` is the career as
- * it was when the chance came; the result is kept the moment the ball is struck.
+ * A shot or a tackle in the middle of a match, over the whole screen. `save` is the career as
+ * it was when the chance came; the result is kept the moment it is decided.
  */
-export function MatchShot({
+export function MatchMoment({
   save,
   optionId,
   title,
@@ -59,18 +64,45 @@ export function MatchShot({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [taken, setTaken] = useState(false);
+  /** Started: there is no going back. Kept: the result is in the career. */
+  const [state, setState] = useState<"open" | "started" | "kept">("open");
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
   }, []);
 
   const match = save.match;
   const chance = shotChance(save, optionId);
-  if (!match || !chance) return null;
+  const window = tackleChance(save, optionId);
+  if (!match || (!chance && window === null)) return null;
   const [own, other] = [match.homeId, match.awayId].map((id) => getClub(id));
   const [ours, theirs] = match.playerSide === "home" ? [own!, other!] : [other!, own!];
   const score = matchScore(match);
   const minute = match.timeline[match.cursor]?.minute ?? 0;
+
+  const cast = castFor(
+    ours.colors,
+    theirs.colors,
+    SHIRT_NUMBER[save.player.position],
+    hashSeed(save.seed, "opponent", theirs.id),
+  );
+  const caption = `${minute}′ · ${own!.short} ${score.home}–${score.away} ${other!.short}`;
+
+  function keep(next: Save) {
+    setState("kept");
+    update(next);
+  }
+
+  function tackle(start: number | null) {
+    const made = submitTackle(save, optionId, start);
+    if (made) keep(made.save);
+    return made?.tackle ?? null;
+  }
+
+  /** Closing the picture while the forward is running lets him go. */
+  function closed() {
+    if (state === "started") tackle(null);
+    onClose();
+  }
 
   function roll() {
     update(submitMoment(save, optionId));
@@ -82,7 +114,7 @@ export function MatchShot({
       ref={dialog}
       className={styles.overlay}
       aria-label={title}
-      onClose={onClose}
+      onClose={closed}
       // Keys pressed here must not reach the game behind.
       onKeyDown={(event) => event.stopPropagation()}
     >
@@ -90,7 +122,7 @@ export function MatchShot({
         <header className={styles.head}>
           <h2 className={styles.title}>{title}</h2>
           {/* Its space is kept, so the picture does not change size as the ball is struck. */}
-          <span className={taken ? styles.unseen : styles.ways}>
+          <span className={state === "open" ? styles.ways : styles.unseen}>
             <button type="button" className={ui.linkButton} onClick={roll}>
               Roll instead
             </button>
@@ -103,32 +135,42 @@ export function MatchShot({
           instead={
             <div className={styles.notice}>
               <p>The 3D picture could not be shown.</p>
-              <button type="button" className={ui.button} onClick={taken ? onClose : roll}>
-                {taken ? "Play on" : "Roll for it"}
+              <button
+                type="button"
+                className={ui.button}
+                onClick={state === "open" ? roll : closed}
+              >
+                {state === "open" ? "Roll for it" : "Play on"}
               </button>
             </div>
           }
         >
-          <ShotGame
-            match={{
-              chance,
-              cast: castFor(
-                ours.colors,
-                theirs.colors,
-                SHIRT_NUMBER[save.player.position],
-                hashSeed(save.seed, "keeper", theirs.id),
-              ),
-              caption: `${minute}′ · ${own!.short} ${score.home}–${score.away} ${other!.short}`,
-              take: (aim) => {
-                const shot = submitShot(save, optionId, aim);
-                if (!shot) return null;
-                setTaken(true);
-                update(shot.save);
-                return shot.flight;
-              },
-              onDone: onClose,
-            }}
-          />
+          {chance ? (
+            <ShotGame
+              match={{
+                chance,
+                cast,
+                caption,
+                take: (aim) => {
+                  const shot = submitShot(save, optionId, aim);
+                  if (shot) keep(shot.save);
+                  return shot?.flight ?? null;
+                },
+                onDone: onClose,
+              }}
+            />
+          ) : (
+            <TackleGame
+              match={{
+                window: window!,
+                cast,
+                caption,
+                take: tackle,
+                onStart: () => setState("started"),
+                onDone: onClose,
+              }}
+            />
+          )}
         </Fallback>
       </div>
     </dialog>

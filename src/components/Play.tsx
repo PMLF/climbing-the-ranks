@@ -6,12 +6,12 @@ import { SEASON_WEEKS } from "@/game/calendar";
 import { weekPreview } from "@/game/game";
 import { getClub } from "@/game/world";
 import { Badge } from "./ClubVisuals";
-import { Composer, type Shot } from "./Composer";
+import { Composer, type Played } from "./Composer";
 import { Feed } from "./Feed";
 import { Icon } from "./Icons";
 import { useLiveMatch } from "./LiveMatch";
 import { LiveMatchCard } from "./MatchCard";
-import { MatchShot } from "./MatchShot";
+import { MatchMoment } from "./MatchMoment";
 import { ProfileProvider } from "./Profiles";
 import { CupRuns, LeagueTable, News, PeopleList, PlayerCard } from "./Sidebar";
 import { useReveal } from "./useReveal";
@@ -70,8 +70,8 @@ export function Play() {
   const [tab, setTab] = useState<Tab>("story");
   const [left, setLeft] = useState<(typeof LEFT)[number]["id"]>("you");
   const [right, setRight] = useState<(typeof RIGHT)[number]["id"]>("table");
-  const [shot, setShot] = useState<Shot | null>(null);
-  const live = useLiveMatch(save, shot !== null);
+  const [played, setPlayed] = useState<Played | null>(null);
+  const live = useLiveMatch(save, played !== null);
   const { hidden, revealing, revealAll } = useReveal(save);
 
   if (save === undefined)
@@ -151,7 +151,7 @@ export function Play() {
             }
             liveKey={live ? `${live.view.state.fixtureId}-${live.lines.length}-${revealing}` : ""}
           />
-          <Composer save={save} update={update} live={live} ready={!revealing} onShot={setShot} />
+          <Composer save={save} update={update} live={live} ready={!revealing} onPlay={setPlayed} />
         </div>
 
         <aside className={`${game.rail} ${game.right} ${tab === "club" ? "" : game.hidden}`}>
@@ -182,7 +182,9 @@ export function Play() {
             </button>
           ))}
         </nav>
-        {shot ? <MatchShot {...shot} update={update} onClose={() => setShot(null)} /> : null}
+        {played ? (
+          <MatchMoment {...played} update={update} onClose={() => setPlayed(null)} />
+        ) : null}
       </main>
     </ProfileProvider>
   );

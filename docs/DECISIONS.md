@@ -192,3 +192,9 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 **Why:** The player's aim should matter, and so should who they have become: the same modifier that is added to a roll makes the ring on the goal smaller or larger. With the best aim an average player scores about four times in ten and a very good one about six, close to what a good roll gives. The result is saved before it is shown, and comes from the career's own seed, so closing the page does not give a second try. A miss never leads to a goal at the other end, as a bad roll can: that would feel like a punishment for something the player did not see.
 
 **Consequences:** Rolling stays as a choice for each shot and as a setting kept in the browser, not in the career, because it depends on the device. If the 3D part cannot load, the match goes on with a roll.
+
+## 046. A sliding tackle is a matter of timing, and the good moment is shown
+
+**Why:** A defender should have something to do that is not aiming. The forward pushes the ball ahead and catches up with it, as a dribbler does, and the slide wins the ball while it is away from his feet. The circle on the grass is full exactly when a slide started then would win it. The player's modifier makes that moment longer or shorter, so attributes matter as much as in a roll. There is no luck in it, unlike the shot, because missing a well-timed tackle would feel unfair.
+
+**Consequences:** Someone with quick reactions can win most tackles; anyone who would rather not depend on them can roll. Leaving once the run has started counts as not tackling. The slide, the forward's jump and his fall were worked out by hand and judged by eye: no measurements of tackles were found.

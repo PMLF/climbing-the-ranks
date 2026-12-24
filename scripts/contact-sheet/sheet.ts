@@ -17,6 +17,7 @@ import { buildBall } from "@/components/pitch/scenery";
 import { fly } from "@/game/pitch/ball";
 import { keeperPose } from "@/game/pitch/keeper";
 import { BALL_RADIUS, strikePose } from "@/game/pitch/strike";
+import { decideTackle, defenderPose, forwardPose, tackledBall } from "@/game/pitch/tackle";
 import type { Vec } from "@/game/pitch/vec";
 
 const query = new URLSearchParams(location.search);
@@ -57,6 +58,14 @@ const figure = new Figure(keeper ? KEEPER_LOOK : HOME_LOOK);
 const ball = buildBall();
 scene.add(figure.group, ball);
 
+/** With `tackle`, the time the slide starts, both players of a tackle are drawn. */
+const tackle = query.has("tackle")
+  ? decideTackle(number("tackle", 0), number("window", 0.35))
+  : null;
+const other = new Figure(KEEPER_LOOK);
+other.group.visible = tackle !== null;
+scene.add(other.group);
+
 const target = { x: number("x", 0), y: number("y", 0) };
 const flight = keeper ? fly({ from: [1, BALL_RADIUS, 18], target, speed, bend: 0 }) : null;
 const OFFSETS = new Map<string, Vec>([
@@ -67,9 +76,16 @@ const OFFSETS = new Map<string, Vec>([
 
 for (let i = 0; i < frames; i++) {
   const time = from + ((to - from) * i) / Math.max(1, frames - 1);
-  const pose = flight ? keeperPose(time, flight) : strikePose(time);
+  const pose = tackle
+    ? defenderPose(time, tackle)
+    : flight
+      ? keeperPose(time, flight)
+      : strikePose(time);
   figure.pose(pose);
-  if (flight) ball.position.set(...flight.positionAt(time));
+  if (tackle) {
+    other.pose(forwardPose(time, tackle));
+    ball.position.set(...tackledBall(time, tackle));
+  } else if (flight) ball.position.set(...flight.positionAt(time));
   else ball.position.set(0, BALL_RADIUS, Math.max(0, time) * 24);
 
   const camera = new PerspectiveCamera(flight ? 30 : 26, WIDTH / HEIGHT, 0.1, 100);
@@ -77,6 +93,13 @@ for (let i = 0; i < frames; i++) {
   const [dx, dy, dz] = flight ? [0, 1.5, 7.5] : OFFSETS.get(view)!;
   camera.position.set(x + dx, dy, z + dz);
   camera.lookAt(x, flight ? 1 : 0.85, z);
+
+  if (tackle && view === "side") {
+    camera.fov = 34;
+    camera.updateProjectionMatrix();
+    camera.position.set(-5.5, 1.7, z + 2.6);
+    camera.lookAt(0.4, 0.7, z);
+  }
 
   const left = (i % COLUMNS) * WIDTH;
   const bottom = (rows - 1 - Math.floor(i / COLUMNS)) * HEIGHT;

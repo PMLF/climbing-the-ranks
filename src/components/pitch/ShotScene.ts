@@ -1,21 +1,11 @@
 import {
-  Color,
-  DirectionalLight,
-  Fog,
-  HemisphereLight,
   InstancedMesh,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  type Object3D,
-  PCFShadowMap,
-  PerspectiveCamera,
   RingGeometry,
-  Scene,
   SphereGeometry,
-  SRGBColorSpace,
   Vector3,
-  WebGLRenderer,
 } from "three";
 import { shotAt, SPOT, spread, type Aim, type Chance } from "@/game/pitch/aim";
 import { fly, type Flight } from "@/game/pitch/ball";
@@ -24,7 +14,8 @@ import { BALL_RADIUS, STRIKE_START, strikePose } from "@/game/pitch/strike";
 import { clamp, distance, mix, smooth, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
 import { SCENERY, type Cast } from "./looks";
-import { buildBall, buildGoal, buildPitch, buildStand, type Goal, type Stand } from "./scenery";
+import { PitchView, type CameraShot } from "./PitchView";
+import { buildBall, buildGoal, type Goal } from "./scenery";
 
 /** Everything the screen can ask of the scene. Times are in seconds; the strike is at 0. */
 export interface ShotEvents {
@@ -41,86 +32,53 @@ const SLOW = 0.25;
 /** After the ball arrives: how long until the result is announced, and until it is over. */
 const RESULT_DELAY = 0.12;
 const REST = 2.1;
-/** Longest step between two frames, so a hidden tab does not skip the shot. */
-const LONGEST_FRAME = 0.1;
 const DOTS = 26;
 const IDLE_SWAY = 0.09;
 
-interface CameraShot {
-  from: Vec;
-  at: Vec;
-}
-
-/** Draws one shot: shooter, keeper, ball and stadium. Owns the canvas until `dispose`. */
-export class ShotScene {
-  private readonly renderer: WebGLRenderer;
-  private readonly scene = new Scene();
-  private readonly camera = new PerspectiveCamera(30, 1, 0.1, 120);
+/** Draws one shot: shooter, keeper, and ball. */
+export class ShotScene extends PitchView {
   private readonly shooter: Figure;
   private readonly keeper: Figure;
   private readonly ball = buildBall();
   private readonly goal: Goal = buildGoal();
-  private readonly stand: Stand;
-  private readonly sideStand: Stand;
   private readonly dots: InstancedMesh;
   private readonly ring: Mesh;
   private readonly centre: Mesh;
-  private readonly resizer: ResizeObserver;
 
-  private frame = 0;
-  private last = 0;
   private clock = 0;
   private time = STRIKE_START;
   private flight: Flight | null = null;
   private playing = false;
   private announced = false;
   private lastBall: Vec;
-  private aspect = 1;
 
   view: View = "behind";
   slow = false;
 
   /** Throws when the browser cannot draw in 3D. `still` keeps the camera and idling quiet. */
   constructor(
-    private readonly canvas: HTMLCanvasElement,
+    canvas: HTMLCanvasElement,
     private readonly events: ShotEvents,
     private readonly still: boolean,
     private readonly chance: Chance,
     cast: Cast,
   ) {
+    super(canvas, cast.fans, 9.5);
     this.shooter = new Figure(cast.player, cast.number);
     this.keeper = new Figure(cast.keeper);
-    this.stand = buildStand(cast.fans);
-    this.sideStand = buildStand(cast.fans);
     const { spot } = chance;
     this.lastBall = spot;
-    this.renderer = new WebGLRenderer({ canvas, antialias: true });
-    this.renderer.outputColorSpace = SRGBColorSpace;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFShadowMap;
-
-    const { scene } = this;
-    scene.background = new Color(SCENERY.sky);
-    scene.fog = new Fog(SCENERY.sky, 34, 95);
-    this.light();
     // The strike is worked out with the ball at the origin, shooting towards +z.
     this.shooter.group.position.set(spot[0], 0, spot[2]);
     this.shooter.group.rotation.y = Math.PI + Math.atan2(spot[0], spot[2]);
-
-    // Along the touchline, facing the pitch.
-    this.sideStand.group.position.set(-31, 0, 36);
-    this.sideStand.group.rotation.y = Math.PI / 2;
 
     const aim = new MeshBasicMaterial({ color: SCENERY.aim, toneMapped: false, fog: false });
     this.dots = new InstancedMesh(new SphereGeometry(1, 10, 8), aim, DOTS);
     this.dots.frustumCulled = false;
     this.ring = new Mesh(new RingGeometry(0.94, 1, 56), aim);
     this.centre = new Mesh(new RingGeometry(0, 0.07, 20), aim);
-    scene.add(
-      buildPitch(),
+    this.scene.add(
       this.goal.group,
-      this.stand.group,
-      this.sideStand.group,
       this.shooter.group,
       this.keeper.group,
       this.ball,
@@ -129,25 +87,7 @@ export class ShotScene {
       this.centre,
     );
 
-    this.resizer = new ResizeObserver(() => this.resize());
-    this.resizer.observe(canvas);
-    this.resize();
-    this.frame = requestAnimationFrame(this.tick);
-  }
-
-  private light(): void {
-    this.scene.add(new HemisphereLight(SCENERY.skyLight, SCENERY.groundLight, 1.5));
-    const lamp = new DirectionalLight(SCENERY.light, 2.7);
-    lamp.position.set(-9, 20, 20);
-    lamp.target.position.set(0, 0, 9.5);
-    lamp.castShadow = true;
-    Object.assign(lamp.shadow.camera, { left: -12, right: 12, top: 13, bottom: -13, far: 50 });
-    lamp.shadow.mapSize.set(2048, 2048);
-    lamp.shadow.normalBias = 0.03;
-    // From behind the goal, to lift the players off the background.
-    const rim = new DirectionalLight(SCENERY.skyLight, 0.9);
-    rim.position.set(12, 14, -14);
-    this.scene.add(lamp, lamp.target, rim);
+    this.start();
   }
 
   /** Shows where the shot would go, or hides it. */
@@ -194,14 +134,11 @@ export class ShotScene {
     this.ball.rotation.set(0, 0, 0);
   }
 
-  private readonly tick = (now: number): void => {
-    this.frame = requestAnimationFrame(this.tick);
-    const passed = Math.min(LONGEST_FRAME, this.last ? (now - this.last) / 1000 : 0);
-    this.last = now;
+  protected step(passed: number): CameraShot {
     if (!this.still || this.playing) this.clock += passed;
     if (this.playing) this.advance(passed * (this.slow ? SLOW : 1));
-    this.draw();
-  };
+    return this.draw();
+  }
 
   private advance(passed: number): void {
     const { arrival } = this.flight!;
@@ -216,7 +153,7 @@ export class ShotScene {
     }
   }
 
-  private draw(): void {
+  private draw(): CameraShot {
     const { time, flight, clock } = this;
     // Before the run-up: a slight sway, so nobody stands like a statue.
     const sway = flight || this.still ? 0 : ((1 - Math.cos(clock * 2.2)) / 2) * IDLE_SWAY;
@@ -230,14 +167,11 @@ export class ShotScene {
     const since = flight ? time - flight.arrival : -1;
     const scored = flight?.result === "goal" && since > 0;
     this.goal.bulge(ball, scored ? netGive(since) : 0);
-    for (const stand of [this.stand, this.sideStand]) {
+    for (const stand of this.stands) {
       stand.cheer(scored && !this.still ? since : 0);
     }
 
-    const { from, at } = this.cameraFor(time, ball);
-    this.camera.position.set(...from);
-    this.camera.lookAt(...at);
-    this.renderer.render(this.scene, this.camera);
+    return this.cameraFor(time, ball);
   }
 
   private roll(ball: Vec): void {
@@ -296,36 +230,8 @@ export class ShotScene {
     const x = clamp(ball[0] * 0.35, -1.4, 1.4);
     return { from: [x + 1.6, 1.6, 8.6 * back], at: [x, 1.1, 0] };
   }
-
-  private resize(): void {
-    const { clientWidth: width, clientHeight: height } = this.canvas;
-    if (width === 0 || height === 0) return;
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
-    this.renderer.setSize(width, height, false);
-    this.aspect = width / height;
-    this.camera.aspect = this.aspect;
-    // Wide enough for the whole goal on a phone, without going fish-eyed on a desktop.
-    const across = (this.aspect < 1 ? 33 : 44) * (Math.PI / 180);
-    const up = 2 * Math.atan(Math.tan(across / 2) / this.aspect);
-    this.camera.fov = clamp((up * 180) / Math.PI, 24, 46);
-    this.camera.updateProjectionMatrix();
-  }
-
-  dispose(): void {
-    cancelAnimationFrame(this.frame);
-    this.resizer.disconnect();
-    this.scene.traverse(release);
-    this.renderer.dispose();
-  }
 }
 
 /** How far the net is pushed back after a goal: hit, then swinging to rest. */
 const netGive = (since: number): number =>
   0.42 * smooth(since, 0, 0.12) * Math.exp(-since * 1.8) * (0.75 + 0.25 * Math.cos(since * 14));
-
-function release(thing: Object3D): void {
-  if (thing instanceof InstancedMesh) thing.dispose();
-  const { geometry, material } = thing as Partial<Mesh>;
-  geometry?.dispose();
-  for (const one of Array.isArray(material) ? material : [material]) one?.dispose();
-}

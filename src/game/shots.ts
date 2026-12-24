@@ -3,12 +3,13 @@ import type { MomentResult, ShotSpot } from "./moments";
 import { BALL_RADIUS } from "./pitch/strike";
 import type { Chance } from "./pitch/aim";
 import { GOAL, type Flight, type Result } from "./pitch/ball";
+import type { TackleResult } from "./pitch/tackle";
 import { clamp } from "./pitch/vec";
 import type { Rng } from "./rng";
 
 /**
- * Shots taken in 3D during a match: how the player's attributes change them, and what
- * they are worth. The aiming itself is in pitch/aim.
+ * Shots and tackles played in 3D during a match: how the player's attributes change them,
+ * and what they are worth. How they work is in pitch/aim and pitch/tackle.
  */
 
 /** How much each point of a roll's modifier steadies the shot. */
@@ -34,6 +35,51 @@ export function shotOutcome(
   if (result === "goal") return { result: "goal", rating: GOAL_RATING[risk] };
   return { result: "lost", rating: MISS_RATING[result] };
 }
+
+/** How many seconds of each touch are good enough to win the ball, for a player's modifier. */
+export const tackleWindow = (modifier: number): number => clamp(0.26 + 0.03 * modifier, 0.16, 0.5);
+
+export const TACKLE_OUTCOME: Record<
+  TackleResult,
+  { result: MomentResult; rating: number; note: string; texts: readonly string[] }
+> = {
+  won: {
+    result: "clear",
+    rating: 0.9,
+    note: "Ball won",
+    texts: [
+      "You wait for the heavy touch, slide in and take the ball cleanly.",
+      "A clean slide, ball first. He has to jump over you and keep running without it.",
+    ],
+  },
+  loose: {
+    result: "keep",
+    rating: 0.1,
+    note: "Loose ball",
+    texts: [
+      "You get a toe to it and the ball runs loose. A team-mate boots it away.",
+      "You poke it off his foot, but only just. It runs out for a throw-in.",
+    ],
+  },
+  foul: {
+    result: "keep",
+    rating: -0.6,
+    note: "Foul",
+    texts: [
+      "The ball is at his feet and you take the man. Free kick.",
+      "You mistime it and bring him down. The whistle goes at once.",
+    ],
+  },
+  beaten: {
+    result: "concede",
+    rating: -1.1,
+    note: "They scored",
+    texts: [
+      "You never go in. He reaches the box and scores.",
+      "You run alongside him until it is too late, and he slots it home.",
+    ],
+  },
+};
 
 /** One line for the match report. */
 export function tellShot({ result, crossing: [x, y] }: Flight, rng: Rng): string {

@@ -764,7 +764,7 @@
   color: var(--color-bad);
 }
 
-.shotChoice {
+.momentChoice {
   display: flex;
   gap: var(--space-2);
   align-items: center;
@@ -774,7 +774,7 @@
   font-size: var(--text-sm);
 }
 
-.shotChoice input {
+.momentChoice input {
   width: 1.1rem;
   height: 1.1rem;
   accent-color: var(--color-accent);
