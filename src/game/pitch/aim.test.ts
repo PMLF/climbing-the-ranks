@@ -8,6 +8,7 @@ import {
   describeAim,
   describeResult,
   FIRST_AIM,
+  PRACTICE,
   riskOf,
   spread,
   takeShot,
@@ -36,14 +37,16 @@ describe("aiming", () => {
 
 describe("the risk of a shot", () => {
   it("is safe at the keeper, balanced by the post and risky in the top corner", () => {
-    expect(riskOf({ x: 0.3, y: 0.8 })).toBe("safe");
-    expect(riskOf({ x: 3.1, y: 0.5 })).toBe("balanced");
-    expect(riskOf({ x: -3.2, y: 2.1 })).toBe("risky");
+    expect(riskOf({ x: 0.3, y: 0.8 }, PRACTICE)).toBe("safe");
+    expect(riskOf({ x: 3.1, y: 0.5 }, PRACTICE)).toBe("balanced");
+    expect(riskOf({ x: -3.2, y: 2.1 }, PRACTICE)).toBe("risky");
   });
 
   it("pays: the safest shots are saved and no shot is certain", () => {
-    expect(chances({ x: 0.3, y: 0.8 }).goal).toBeLessThan(0.05);
-    const best = Math.max(...[2.5, 2.8, 3.1, 3.4].map((x) => chances({ x, y: 0.5 }).goal));
+    expect(chances({ x: 0.3, y: 0.8 }, PRACTICE).goal).toBeLessThan(0.05);
+    const best = Math.max(
+      ...[2.5, 2.8, 3.1, 3.4].map((x) => chances({ x, y: 0.5 }, PRACTICE).goal),
+    );
     expect(best).toBeGreaterThan(0.4);
     expect(best).toBeLessThan(0.7);
   });
@@ -51,18 +54,18 @@ describe("the risk of a shot", () => {
   it("matches what happens when the shots are taken", () => {
     const aim = { x: 3, y: 0.6 };
     const rng = createRng(4);
-    const goals = Array.from({ length: 600 }, () => takeShot(aim, rng)).filter(
+    const goals = Array.from({ length: 600 }, () => takeShot(aim, rng, PRACTICE)).filter(
       (flight) => flight.result === "goal",
     );
-    expect(goals.length / 600).toBeCloseTo(chances(aim).goal, 1);
+    expect(goals.length / 600).toBeCloseTo(chances(aim, PRACTICE).goal, 1);
   });
 
   it("never sends the ball outside the ring that is shown", () => {
     const aim = { x: -2.6, y: 1.8 };
     const rng = createRng(9);
     for (let i = 0; i < 200; i++) {
-      const [x, y] = takeShot(aim, rng).crossing;
-      expect(Math.hypot(x - aim.x, y - aim.y)).toBeLessThanOrEqual(spread(aim) + 1e-9);
+      const [x, y] = takeShot(aim, rng, PRACTICE).crossing;
+      expect(Math.hypot(x - aim.x, y - aim.y)).toBeLessThanOrEqual(spread(aim, PRACTICE) + 1e-9);
     }
   });
 });

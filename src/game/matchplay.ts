@@ -1,4 +1,4 @@
-import { rollCheck } from "./dice";
+import { RISK_LABELS, rollCheck } from "./dice";
 import { settle, type Fixture } from "./competitions";
 import {
   MOMENT_RESULTS,
@@ -13,7 +13,10 @@ import { MATCH_ENERGY, attributeModifier, flawModifier } from "./player";
 import { say } from "./people";
 import { holderKey } from "./staff";
 import { describePerson } from "./characters";
+import { describeAim, riskOf, takeShot, type Aim, type Chance } from "./pitch/aim";
+import type { Flight } from "./pitch/ball";
 import { createRng, hashSeed } from "./rng";
+import { chanceFor, shotOutcome, tellShot } from "./shots";
 import type { MatchReport, MatchState, Save } from "./state";
 import { competitionName, seasonFor, setupOf } from "./seasonData";
 import { ensurePeople, formModifier, renderSegments, renderText, type Segment } from "./story";
@@ -330,14 +333,47 @@ export function momentModifier(save: Save, option: MomentOption): number {
   );
 }
 
-/** Applies the player's choice for the current key moment and plays on. */
-export function playMoment(draft: Save, optionId: string): boolean {
-  const match = draft.match;
-  if (!match || !match.kickedOff) return false;
+/** The key moment being decided now and one of its choices, or null. */
+function currentChoice(save: Save, optionId: string) {
+  const match = save.match;
+  if (!match?.kickedOff) return null;
   const entry = match.timeline[match.cursor];
   const moment = entry?.kind === "moment" && entry.momentId ? getMoment(entry.momentId) : undefined;
   const option = moment?.options.find((candidate) => candidate.id === optionId);
-  if (!entry || !moment || !option) return false;
+  return entry && moment && option ? { match, entry, moment, option } : null;
+}
+
+/** Adds what a decision led to: the score, the player's numbers and a line in the log. */
+function record(
+  match: MatchState,
+  minute: number,
+  { result, rating }: { result: MomentResult; rating: number },
+  line: { text: string; detail: string },
+): void {
+  if (result === "goal") {
+    match.addedFor += 1;
+    match.goals += 1;
+  } else if (result === "assist") {
+    match.addedFor += 1;
+    match.assists += 1;
+  } else if (result === "concede") {
+    match.addedAgainst += 1;
+  }
+  match.ratingDelta += rating;
+  match.log.push({
+    minute,
+    ...line,
+    icon: ["goal", "assist", "concede"].includes(result) ? "goal" : undefined,
+    tone: RESULT_TONE[result],
+  });
+  match.cursor += 1;
+}
+
+/** Applies the player's choice for the current key moment and plays on. */
+export function playMoment(draft: Save, optionId: string): boolean {
+  const choice = currentChoice(draft, optionId);
+  if (!choice) return false;
+  const { match, entry, moment, option } = choice;
 
   const rng = createRng(hashSeed(draft.seed, "moment", match.fixtureId, match.cursor));
   const roll = rollCheck(rng, momentModifier(draft, option), option.risk);
@@ -346,30 +382,43 @@ export function playMoment(draft: Save, optionId: string): boolean {
   const text = renderText(option.texts[roll.tier], draft, castKeys(draft), [moment.id, option.id], {
     opponentId,
   });
-  if (outcome.result === "goal") {
-    match.addedFor += 1;
-    match.goals += 1;
-  } else if (outcome.result === "assist") {
-    match.addedFor += 1;
-    match.assists += 1;
-  } else if (outcome.result === "concede") {
-    match.addedAgainst += 1;
-  }
-  match.ratingDelta += outcome.rating;
   const sign = roll.modifier >= 0 ? "+" : "−";
-  match.log.push({
-    minute: entry.minute,
+  const sum = `d20 ${roll.die} ${sign} ${Math.abs(roll.modifier)} = ${roll.total}`;
+  record(match, entry.minute, outcome, {
     text,
-    detail: `d20 ${roll.die} ${sign} ${Math.abs(roll.modifier)} = ${roll.total} against ${roll.difficulty} · ${RESULT_NOTES[outcome.result]}`,
-    icon: ["goal", "assist", "concede"].includes(outcome.result) ? "goal" : undefined,
-    tone: RESULT_TONE[outcome.result],
+    detail: `${sum} against ${roll.difficulty} · ${RESULT_NOTES[outcome.result]}`,
   });
-  match.cursor += 1;
   if (roll.tier === "disaster" && option.attribute === "strength") {
     booking(draft, entry.minute, option.risk);
   }
   advanceMatch(draft);
   return true;
+}
+
+/** Where a shot is taken from and how steady the player is, or null if the choice is no shot. */
+export function shotChance(save: Save, optionId: string): Chance | null {
+  const option = currentChoice(save, optionId)?.option;
+  return option?.shotFrom ? chanceFor(option.shotFrom, momentModifier(save, option)) : null;
+}
+
+/**
+ * Takes a shot at goal in place of rolling for it. The same shot always ends the same way,
+ * so leaving and coming back does not give a second try.
+ */
+export function playShot(draft: Save, optionId: string, aim: Aim): Flight | null {
+  const choice = currentChoice(draft, optionId);
+  const chance = shotChance(draft, optionId);
+  if (!choice || !chance) return null;
+  const { match, entry } = choice;
+  const rng = createRng(hashSeed(draft.seed, "shot", match.fixtureId, match.cursor));
+  const flight = takeShot(aim, rng, chance);
+  const risk = riskOf(aim, chance);
+  record(match, entry.minute, shotOutcome(flight, risk), {
+    text: tellShot(flight, rng),
+    detail: `Aimed ${describeAim(aim).toLowerCase()} · ${RISK_LABELS[risk]}`,
+  });
+  advanceMatch(draft);
+  return flight;
 }
 
 /** Whether the player is on the pitch at a given minute. */

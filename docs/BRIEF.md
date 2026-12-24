@@ -204,4 +204,4 @@ Game loop and save system only.
 69. In generated careers, what you did comes back later: facts are remembered and open storylines return.
 70. Generated dialogue is richer and can run for more than one answer.
 71. Some generated scenes let you answer in your own words; the dice still decide how it goes.
-72. Key moments of a match can be seen and played in 3D, with movement as realistic as possible and a simple look: rounded players, a night stadium, a plain crowd. No walking around in 3D outside matches. Being tried with one shot first; the owner judges how natural it looks before any other movement is made.
+72. Key moments of a match can be seen and played in 3D, with movement as realistic as possible and a simple look: rounded players, a night stadium, a plain crowd. No walking around in 3D outside matches. The shot is part of matches; the owner has approved the run and the strike and asked for other movements to follow. Each one is shown to the owner as a short video.

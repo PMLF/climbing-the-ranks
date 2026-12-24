@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { newGame, submitShot } from "./game";
+import { kickOff, matchScore, matchView, playMoment, prepareMatch, shotChance } from "./matchplay";
+import { MOMENTS } from "./moments";
+import { chances, type Aim } from "./pitch/aim";
+import { emptyPoints } from "./player";
+import { clubFixture } from "./seasonData";
+import { chanceFor } from "./shots";
+import { parseSave, type Save } from "./state";
+
+const EDGE = { right: 0.8, out: 19 };
+const CORNER: Aim = { x: 2.7, y: 0.6 };
+
+/** A match of a striker that has run up to a chance to shoot. */
+function atChance(seed: number): { save: Save; optionId: string } {
+  const save = newGame(
+    {
+      firstName: "Test",
+      lastName: "Player",
+      nationality: "Portugal",
+      position: "ST",
+      backgroundId: "academy",
+      strengthId: "silky",
+      flawId: "shy",
+      points: { ...emptyPoints(), technique: 5 },
+    },
+    "cd-tomar",
+    seed,
+  );
+  save.week = 3;
+  const { fixture, season } = clubFixture(save, 3)!;
+  prepareMatch(save, fixture, season, { involvement: "started", enterMinute: 0 });
+  kickOff(save);
+  for (;;) {
+    const options = matchView(save)!.moment!.moment.options;
+    const shot = options.find((option) => option.shotFrom);
+    if (shot) return { save, optionId: shot.id };
+    playMoment(save, options[0].id);
+  }
+}
+
+describe("a shot in a match", () => {
+  it("is steadier for a better, fresher player, and never certain", () => {
+    const goal = (modifier: number) => chances(CORNER, chanceFor(EDGE, modifier)).goal;
+    expect(goal(6)).toBeGreaterThan(goal(2));
+    expect(goal(2)).toBeGreaterThan(goal(-3));
+    expect(goal(-3)).toBeGreaterThan(0.2);
+    expect(goal(20)).toBeLessThan(0.75);
+
+    const { save, optionId } = atChance(1);
+    const fresh = shotChance(save, optionId)!.unsteady;
+    save.player.energy = 10;
+    expect(shotChance(save, optionId)!.unsteady).toBeGreaterThan(fresh);
+  });
+
+  it("counts: the score, the goals, the rating and the report follow what is shown", () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 60; seed++) {
+      const { save, optionId } = atChance(seed);
+      const minute = save.match!.timeline[save.match!.cursor]!.minute;
+      const shot = submitShot(save, optionId, CORNER)!;
+      const [before, after] = [save.match!, shot.save.match!];
+      const scored = shot.flight.result === "goal" ? 1 : 0;
+      seen.add(shot.flight.result);
+      expect(after.goals - before.goals).toBe(scored);
+      expect(after.addedFor - before.addedFor).toBe(scored);
+      expect(after.addedAgainst).toBe(before.addedAgainst);
+      expect(after.ratingDelta > before.ratingDelta).toBe(scored === 1);
+      const line = after.log[before.log.length]!;
+      expect(line.minute).toBe(minute);
+      expect(line.tone === "goal").toBe(scored === 1);
+      expect(line.detail).toMatch(/^Aimed low, right corner · (Safe|Balanced|Risky)$/);
+      expect(after.cursor).toBeGreaterThan(before.cursor);
+      expect(matchScore(after).home + matchScore(after).away).toBeGreaterThanOrEqual(scored);
+      expect(parseSave(JSON.parse(JSON.stringify(shot.save)))).not.toBeNull();
+    }
+    expect(seen).toContain("goal");
+    expect(seen).toContain("saved");
+  });
+
+  it("ends the same way every time, so starting again does not help", () => {
+    const { save, optionId } = atChance(4);
+    const [one, two] = [0, 1].map(() => submitShot(save, optionId, CORNER)!);
+    expect(one!.flight.crossing).toEqual(two!.flight.crossing);
+    expect(one!.save).toEqual(two!.save);
+  });
+
+  it("is refused where there is no chance to shoot", () => {
+    const { save, optionId } = atChance(2);
+    expect(submitShot(save, "square-dance", CORNER)).toBeNull();
+    const other = matchView(save)!.moment!.moment.options.find((option) => !option.shotFrom)!;
+    expect(submitShot(save, other.id, CORNER)).toBeNull();
+    const after = submitShot(save, optionId, CORNER)!.save;
+    expect(submitShot({ ...after, phase: "result" }, optionId, CORNER)).toBeNull();
+  });
+
+  it("can come to every outfield position", () => {
+    for (const group of ["ATT", "MID", "DEF"]) {
+      const options = MOMENTS.filter((moment) => moment.group === group).flatMap((m) => m.options);
+      expect(options.some((option) => option.shotFrom)).toBe(true);
+    }
+  });
+});

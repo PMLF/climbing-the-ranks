@@ -177,11 +177,12 @@ export interface Stand {
 /** The crowd jumps in this many groups, each a little out of step with the others. */
 const CROWD_GROUPS = 4;
 
-export function buildStand(): Stand {
+export function buildStand(fans: readonly string[]): Stand {
   const stand = new Group();
   const BOARD = 4;
+  const boards = [fans[0]!, SCENERY.boards[0], fans[1]!, SCENERY.boards[1]];
   for (let i = -10; i < 10; i++) {
-    const color = SCENERY.boards[(i + 20) % SCENERY.boards.length]!;
+    const color = boards[(i + 20) % boards.length]!;
     const board = new Mesh(new BoxGeometry(BOARD - 0.06, 0.9, 0.1), flat(color));
     board.position.set((i + 0.5) * BOARD, 0.45, -5.5);
     stand.add(board);
@@ -211,7 +212,7 @@ export function buildStand(): Stand {
     own.forEach(({ x, y, z }, i) => {
       bodies.setMatrixAt(i, new Matrix4().makeTranslation(x, y + 0.31, z));
       heads.setMatrixAt(i, new Matrix4().makeTranslation(x, y + 0.77, z));
-      bodies.setColorAt(i, new Color(rng.pick(SCENERY.crowd)));
+      bodies.setColorAt(i, new Color(rng.pick(fans)));
       heads.setColorAt(i, new Color(rng.pick(SCENERY.faces)));
     });
     group.add(bodies, heads);

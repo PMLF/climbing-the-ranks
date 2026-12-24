@@ -22,6 +22,71 @@ export const KEEPER_LOOK: Look = {
   gloves: "#f2f5f0",
 };
 
+/** Who is on the pitch, what they wear and whose supporters are behind the goal. */
+export interface Cast {
+  player: Look;
+  number: number;
+  keeper: Look;
+  fans: readonly string[];
+}
+
+export const PRACTICE_CAST: Cast = {
+  player: HOME_LOOK,
+  number: 9,
+  keeper: KEEPER_LOOK,
+  fans: ["#1f7d52", "#aeb8b1", "#2c4a3b", "#66756c", "#a08f62"],
+};
+
+interface Kit {
+  primary: string;
+  secondary: string;
+}
+
+const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+/** How different two colours look, roughly: 0 is the same. */
+export const difference = (one: string, other: string): number => {
+  const [a, b] = [channels(one), channels(other)];
+  return Math.hypot(...a.map((value, i) => value - b[i]!));
+};
+
+/** Goalkeepers wear a colour of their own when their club's would clash. */
+const KEEPER_SHIRTS = ["#e0b13a", "#e8622c", "#8a4fc4"] as const;
+const CLASH = 130;
+
+export function wearing(kit: Kit, skin: string, hair: string): Look {
+  return {
+    ...HOME_LOOK,
+    shirt: kit.primary,
+    trim: kit.secondary,
+    shorts: kit.secondary,
+    socks: kit.primary,
+    skin,
+    hair,
+  };
+}
+
+/** The player's club against another one. `faces` picks how the opponent looks. */
+export function castFor(own: Kit, other: Kit, number: number, faces: number): Cast {
+  // Also not the colour of the grass, or of the dark stand behind the goal.
+  const behind = [own.primary, SCENERY.grass[1], SCENERY.stand];
+  const clear = (shirt: string) => behind.every((color) => difference(shirt, color) > CLASH);
+  const shirt = [other.primary, other.secondary, ...KEEPER_SHIRTS].find(clear) ?? KEEPER_SHIRTS[0];
+  const skins = SCENERY.faces;
+  return {
+    player: wearing(own, HOME_LOOK.skin, HOME_LOOK.hair),
+    number,
+    keeper: {
+      ...KEEPER_LOOK,
+      shirt,
+      trim: shirt,
+      socks: shirt,
+      skin: skins[faces % skins.length]!,
+    },
+    fans: [own.primary, own.secondary, own.primary, "#66756c", "#aeb8b1"],
+  };
+}
+
 export const SCENERY = {
   sky: "#22343a",
   light: "#fbfff4",
@@ -34,8 +99,7 @@ export const SCENERY = {
   stand: "#1c2a24",
   roof: "#17221f",
   lamp: "#f6fbe9",
-  boards: ["#14804f", "#e8ece9", "#20402f", "#e0a72e"],
-  crowd: ["#1f7d52", "#aeb8b1", "#2c4a3b", "#66756c", "#a08f62"],
+  boards: ["#20402f", "#e0a72e"],
   faces: ["#a87f63", "#6b4a35", "#8f6748", "#b88f74"],
   ball: "#f7f8f5",
   ballPatch: "#1d2422",

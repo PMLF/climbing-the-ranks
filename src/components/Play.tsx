@@ -6,11 +6,12 @@ import { SEASON_WEEKS } from "@/game/calendar";
 import { weekPreview } from "@/game/game";
 import { getClub } from "@/game/world";
 import { Badge } from "./ClubVisuals";
-import { Composer } from "./Composer";
+import { Composer, type Shot } from "./Composer";
 import { Feed } from "./Feed";
 import { Icon } from "./Icons";
 import { useLiveMatch } from "./LiveMatch";
 import { LiveMatchCard } from "./MatchCard";
+import { MatchShot } from "./MatchShot";
 import { ProfileProvider } from "./Profiles";
 import { CupRuns, LeagueTable, News, PeopleList, PlayerCard } from "./Sidebar";
 import { useReveal } from "./useReveal";
@@ -69,7 +70,8 @@ export function Play() {
   const [tab, setTab] = useState<Tab>("story");
   const [left, setLeft] = useState<(typeof LEFT)[number]["id"]>("you");
   const [right, setRight] = useState<(typeof RIGHT)[number]["id"]>("table");
-  const live = useLiveMatch(save);
+  const [shot, setShot] = useState<Shot | null>(null);
+  const live = useLiveMatch(save, shot !== null);
   const { hidden, revealing, revealAll } = useReveal(save);
 
   if (save === undefined)
@@ -149,7 +151,7 @@ export function Play() {
             }
             liveKey={live ? `${live.view.state.fixtureId}-${live.lines.length}-${revealing}` : ""}
           />
-          <Composer save={save} update={update} live={live} ready={!revealing} />
+          <Composer save={save} update={update} live={live} ready={!revealing} onShot={setShot} />
         </div>
 
         <aside className={`${game.rail} ${game.right} ${tab === "club" ? "" : game.hidden}`}>
@@ -180,6 +182,7 @@ export function Play() {
             </button>
           ))}
         </nav>
+        {shot ? <MatchShot {...shot} update={update} onClose={() => setShot(null)} /> : null}
       </main>
     </ProfileProvider>
   );

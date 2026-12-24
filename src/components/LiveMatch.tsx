@@ -32,9 +32,10 @@ function resumeMinute(match: MatchState): number {
 
 /**
  * Runs the match clock. The game has already worked out what happens up to the next
- * decision; this reveals it minute by minute.
+ * decision; this reveals it minute by minute. `held` stops the clock while something else
+ * covers the match.
  */
-export function useLiveMatch(save: Save | null | undefined): Live | null {
+export function useLiveMatch(save: Save | null | undefined, held: boolean): Live | null {
   const view = save?.phase === "match" ? matchView(save) : null;
   const match = view?.state;
   const fixture = match?.fixtureId ?? "";
@@ -45,7 +46,7 @@ export function useLiveMatch(save: Save | null | undefined): Live | null {
   const entry = view?.moment && match ? match.timeline[match.cursor] : undefined;
   const target = entry ? entry.minute : 90;
   const kickedOff = match?.kickedOff ?? false;
-  const running = kickedOff && !paused && minute < target;
+  const running = kickedOff && !paused && !held && minute < target;
 
   useEffect(() => {
     if (!running) return;

@@ -5,8 +5,10 @@ import { chatter, pastLine, PLAYER_LINES, reaction, type Mood } from "./dialogue
 import { QUIET_WEEK_LINES, getEvent, type StoryEvent } from "./events";
 import { farewellEvent } from "./farewell";
 import { selectInvolvement } from "./match";
-import { finishMatch, isFullTime, kickOff, playMoment, prepareMatch } from "./matchplay";
+import { finishMatch, isFullTime, kickOff, playMoment, playShot, prepareMatch } from "./matchplay";
 import type { Role } from "./people";
+import type { Aim } from "./pitch/aim";
+import type { Flight } from "./pitch/ball";
 import { PRESEASON, RETURNING } from "./preseason";
 import {
   INTENSITIES,
@@ -353,6 +355,18 @@ export function submitMoment(save: Save, optionId: string): Save {
   if (save.phase !== "match" || !save.match) return save;
   const draft = copy(save);
   return playMoment(draft, optionId) ? draft : save;
+}
+
+/** The same, for a shot the player took in 3D. The flight is what there is to watch. */
+export function submitShot(
+  save: Save,
+  optionId: string,
+  aim: Aim,
+): { save: Save; flight: Flight } | null {
+  if (save.phase !== "match" || !save.match) return null;
+  const draft = copy(save);
+  const flight = playShot(draft, optionId, aim);
+  return flight && { save: draft, flight };
 }
 
 /** Step 4: the final whistle. */

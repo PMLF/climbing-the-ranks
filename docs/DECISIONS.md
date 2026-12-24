@@ -169,7 +169,7 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 
 ## 041. Key moments can be shown in 3D, with three.js
 
-**Why:** The owner wants to see a shot and have it move like a real one. three.js (MIT, no dependencies of its own) draws in the browser the game already runs in; a game engine would mean a second program and a large download. It is loaded only on the page that uses it. The version is pinned to 0.187.0 because 0.188.0 was two days old when it was added, and new releases are given time in case one is compromised.
+**Why:** The owner wants to see a shot and have it move like a real one. three.js (MIT, no dependencies of its own) draws in the browser the game already runs in; a game engine would mean a second program and a large download. It is loaded only when a shot is about to be taken. The version is pinned to 0.187.0 because 0.188.0 was two days old when it was added, and new releases are given time in case one is compromised.
 
 **Consequences:** The page needs WebGL 2 and says so when it is missing. The Content-Security-Policy is unchanged.
 
@@ -186,3 +186,9 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 ## 044. A local story model runs in llama.cpp, shut in by the macOS sandbox, instead of Ollama
 
 **Why:** Ollama is a background service with an open port and a downloader. llama.cpp is one program that can be started by hand, given one private socket and refused everything else. Details in `docs/STORY_MODEL.md`. It is an experiment and not connected to the game.
+
+## 045. In a match, a 3D shot replaces the roll, and is kept the moment the ball is struck
+
+**Why:** The player's aim should matter, and so should who they have become: the same modifier that is added to a roll makes the ring on the goal smaller or larger. With the best aim an average player scores about four times in ten and a very good one about six, close to what a good roll gives. The result is saved before it is shown, and comes from the career's own seed, so closing the page does not give a second try. A miss never leads to a goal at the other end, as a bad roll can: that would feel like a punishment for something the player did not see.
+
+**Consequences:** Rolling stays as a choice for each shot and as a setting kept in the browser, not in the career, because it depends on the device. If the 3D part cannot load, the match goes on with a roll.

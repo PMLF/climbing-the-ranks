@@ -17,13 +17,13 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { shotAt, SPOT, spread, type Aim } from "@/game/pitch/aim";
+import { shotAt, SPOT, spread, type Aim, type Chance } from "@/game/pitch/aim";
 import { fly, type Flight } from "@/game/pitch/ball";
 import { keeperPose } from "@/game/pitch/keeper";
 import { BALL_RADIUS, STRIKE_START, strikePose } from "@/game/pitch/strike";
 import { clamp, distance, mix, smooth, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
-import { HOME_LOOK, KEEPER_LOOK, SCENERY } from "./looks";
+import { SCENERY, type Cast } from "./looks";
 import { buildBall, buildGoal, buildPitch, buildStand, type Goal, type Stand } from "./scenery";
 
 /** Everything the screen can ask of the scene. Times are in seconds; the strike is at 0. */
@@ -56,12 +56,12 @@ export class ShotScene {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(30, 1, 0.1, 120);
-  private readonly shooter = new Figure(HOME_LOOK, 9);
-  private readonly keeper = new Figure(KEEPER_LOOK);
+  private readonly shooter: Figure;
+  private readonly keeper: Figure;
   private readonly ball = buildBall();
   private readonly goal: Goal = buildGoal();
-  private readonly stand: Stand = buildStand();
-  private readonly sideStand: Stand = buildStand();
+  private readonly stand: Stand;
+  private readonly sideStand: Stand;
   private readonly dots: InstancedMesh;
   private readonly ring: Mesh;
   private readonly centre: Mesh;
@@ -74,7 +74,7 @@ export class ShotScene {
   private flight: Flight | null = null;
   private playing = false;
   private announced = false;
-  private lastBall: Vec = SPOT;
+  private lastBall: Vec;
   private aspect = 1;
 
   view: View = "behind";
@@ -85,7 +85,15 @@ export class ShotScene {
     private readonly canvas: HTMLCanvasElement,
     private readonly events: ShotEvents,
     private readonly still: boolean,
+    private readonly chance: Chance,
+    cast: Cast,
   ) {
+    this.shooter = new Figure(cast.player, cast.number);
+    this.keeper = new Figure(cast.keeper);
+    this.stand = buildStand(cast.fans);
+    this.sideStand = buildStand(cast.fans);
+    const { spot } = chance;
+    this.lastBall = spot;
     this.renderer = new WebGLRenderer({ canvas, antialias: true });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
@@ -96,8 +104,8 @@ export class ShotScene {
     scene.fog = new Fog(SCENERY.sky, 34, 95);
     this.light();
     // The strike is worked out with the ball at the origin, shooting towards +z.
-    this.shooter.group.position.set(SPOT[0], 0, SPOT[2]);
-    this.shooter.group.rotation.y = Math.PI + Math.atan2(SPOT[0], SPOT[2]);
+    this.shooter.group.position.set(spot[0], 0, spot[2]);
+    this.shooter.group.rotation.y = Math.PI + Math.atan2(spot[0], spot[2]);
 
     // Along the touchline, facing the pitch.
     this.sideStand.group.position.set(-31, 0, 36);
@@ -146,17 +154,17 @@ export class ShotScene {
   setAim(aim: Aim | null): void {
     for (const thing of [this.dots, this.ring, this.centre]) thing.visible = aim !== null;
     if (!aim) return;
-    const flight = fly(shotAt(aim));
+    const flight = fly(shotAt(aim, this.chance));
     const matrix = new Matrix4();
     for (let i = 0; i < DOTS; i++) {
       const at = flight.positionAt((flight.arrival * (i + 1.4)) / (DOTS + 1.4));
       // Slightly bigger further away, so the far end stays visible on a phone.
-      const size = 0.028 + 0.0022 * (SPOT[2] - at[2]);
+      const size = 0.028 + 0.0022 * (this.chance.spot[2] - at[2]);
       this.dots.setMatrixAt(i, matrix.makeScale(size, size, size).setPosition(...at));
     }
     this.dots.instanceMatrix.needsUpdate = true;
     this.ring.position.set(aim.x, aim.y, 0.14);
-    this.ring.scale.setScalar(spread(aim));
+    this.ring.scale.setScalar(spread(aim, this.chance));
     this.centre.position.set(aim.x, aim.y, 0.14);
   }
 
@@ -182,7 +190,7 @@ export class ShotScene {
     this.playing = false;
     this.announced = false;
     this.time = STRIKE_START;
-    this.lastBall = SPOT;
+    this.lastBall = this.chance.spot;
     this.ball.rotation.set(0, 0, 0);
   }
 
@@ -215,7 +223,7 @@ export class ShotScene {
     this.shooter.pose(strikePose(time + sway));
     this.keeper.pose(keeperPose(time, flight, clock));
 
-    const ball = flight && time > 0 ? flight.positionAt(time) : SPOT;
+    const ball = flight && time > 0 ? flight.positionAt(time) : this.chance.spot;
     this.roll(ball);
     this.ball.position.set(...ball);
 
@@ -258,9 +266,21 @@ export class ShotScene {
     const striking: Vec = [1 - 0.5 * narrow, 2.9 + 0.5 * narrow, 29 + narrow];
     const scoring: Vec = [0.5, 2.1, 12.5 + 3 * narrow];
     return {
-      from: mix(mix(waiting, striking, run), scoring, near),
-      at: mix([0, 0.6 - 0.4 * narrow, 6], [0, 1.25 + 0.7 * narrow, 0], near),
+      from: mix(this.around(mix(waiting, striking, run)), scoring, near),
+      at: mix(this.around([0, 0.6 - 0.4 * narrow, 6]), [0, 1.25 + 0.7 * narrow, 0], near),
     };
+  }
+
+  /** The cameras are placed for the practice spot; this carries them to the spot in use. */
+  private around(point: Vec): Vec {
+    const { spot } = this.chance;
+    const turn = Math.atan2(spot[0], spot[2]) - Math.atan2(SPOT[0], SPOT[2]);
+    const [right, out] = [point[0] - SPOT[0], point[2] - SPOT[2]];
+    return [
+      spot[0] + right * Math.cos(turn) + out * Math.sin(turn),
+      point[1],
+      spot[2] - right * Math.sin(turn) + out * Math.cos(turn),
+    ];
   }
 
   /** Level with one of the players, to see how they move. */
@@ -271,7 +291,7 @@ export class ShotScene {
       const hips = strikePose(this.time).pelvis;
       const at = this.shooter.group.localToWorld(new Vector3(...hips));
       const z = at.z - 0.35;
-      return { from: [SPOT[0] + 6.6 * back, 1.35, z], at: [at.x, 0.95, z] };
+      return { from: [at.x + 6.6 * back, 1.35, z], at: [at.x, 0.95, z] };
     }
     const x = clamp(ball[0] * 0.35, -1.4, 1.4);
     return { from: [x + 1.6, 1.6, 8.6 * back], at: [x, 1.1, 0] };

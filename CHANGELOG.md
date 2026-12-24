@@ -6,7 +6,9 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
-- A prototype of a shot in 3D, at `/shot` and not linked from the game: drag back from the ball to aim, see where it could land, shoot, and watch it again in slow motion or from beside the striker or the keeper. Also works with a keyboard or by tapping. The run-up follows measurements of real runners.
+- Shots at goal in matches can be taken in 3D: you aim and strike, your attributes, energy and form decide how close the ball lands to where you aim, and the result counts. Kits, crowd and score are those of the match. The dice are still there for one shot or for all of them, and are used by themselves where the browser cannot draw in 3D.
+- A chance to shoot for midfielders: the loose clearance.
+- Practice for the 3D shot, at `/shot` and not linked from the game: drag back from the ball to aim, see where it could land, shoot, and watch it again in slow motion or from beside the striker or the keeper. Also works with a keyboard or by tapping. The run-up follows measurements of real runners.
 - Choose how a new career is told: the written scenes, or scenes a language model writes as you play. Generated careers remember what you did, bring unfinished business back, hold longer conversations and sometimes let you answer in your own words. Needs a model set up on the server (see the README).
 
 ### Changed

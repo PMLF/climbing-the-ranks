@@ -102,6 +102,14 @@ export interface MomentOption {
   attribute: Attribute;
   /** Texts for disaster, setback, success and triumph. They must fit the result table. */
   texts: Record<Tier, string>;
+  /** Set when the choice is a shot at goal, which can be taken in 3D instead of rolled. */
+  shotFrom?: ShotSpot;
+}
+
+/** Metres to the right of the goal's middle, seen by the shooter, and out from the line. */
+export interface ShotSpot {
+  right: number;
+  out: number;
 }
 
 export interface Moment {
@@ -119,9 +127,19 @@ function option(
   attribute: Attribute,
   label: string,
   [disaster, setback, success, triumph]: [string, string, string, string],
+  shotFrom?: ShotSpot,
 ): MomentOption {
-  return { id, label, risk, attribute, texts: { disaster, setback, success, triumph } };
+  const texts = { disaster, setback, success, triumph };
+  return { id, label, risk, attribute, texts, ...(shotFrom && { shotFrom }) };
 }
+
+/** Where on the pitch the shots are taken from. */
+const SPOTS = {
+  through: { right: -1.2, out: 17 },
+  edge: { right: 0.8, out: 19 },
+  inside: { right: 4.5, out: 18 },
+  dropped: { right: -3, out: 18 },
+} as const;
 
 export const MOMENTS: readonly Moment[] = [
   // Attackers: winger, striker, attacking midfielder.
@@ -138,12 +156,19 @@ export const MOMENTS: readonly Moment[] = [
         "A neat square ball keeps the attack alive.",
         "You square it perfectly and your team-mate taps it in.",
       ]),
-      option("place", "balanced", "technique", "Take a touch and place it", [
-        "The touch is heavy, the keeper smothers it and {opponent} break at pace and score.",
-        "The keeper gets a hand to it. Corner.",
-        "The keeper parries it and you pick out a team-mate, who scores from the rebound.",
-        "A calm finish into the corner. The away end erupts.",
-      ]),
+      option(
+        "place",
+        "balanced",
+        "technique",
+        "Take a touch and place it",
+        [
+          "The touch is heavy, the keeper smothers it and {opponent} break at pace and score.",
+          "The keeper gets a hand to it. Corner.",
+          "The keeper parries it and you pick out a team-mate, who scores from the rebound.",
+          "A calm finish into the corner. The away end erupts.",
+        ],
+        SPOTS.through,
+      ),
       option("chip", "risky", "composure", "Chip the keeper", [
         "The chip floats straight to the keeper, who launches it for a counter-attack goal.",
         "You scoop it over the bar. Groans all round.",
@@ -198,12 +223,19 @@ export const MOMENTS: readonly Moment[] = [
         "You pull the defenders out of shape and lay it off for an easy finish.",
         "You beat two and thump it past the keeper.",
       ]),
-      option("shoot", "risky", "technique", "Hit it first time from distance", [
-        "It ricochets off a defender into a {opponent} counter-attack that ends in a goal.",
-        "It sails into the stands.",
-        "It curls into the corner. The keeper had no chance.",
-        "A thunderbolt. The keeper never moved.",
-      ]),
+      option(
+        "shoot",
+        "risky",
+        "technique",
+        "Hit it first time from distance",
+        [
+          "It ricochets off a defender into a {opponent} counter-attack that ends in a goal.",
+          "It sails into the stands.",
+          "It curls into the corner. The keeper had no chance.",
+          "A thunderbolt. The keeper never moved.",
+        ],
+        SPOTS.edge,
+      ),
     ],
   },
   // Midfielders: central and defensive.
@@ -288,6 +320,40 @@ export const MOMENTS: readonly Moment[] = [
       ]),
     ],
   },
+  {
+    id: "loose-clearance",
+    group: "MID",
+    kind: "attack",
+    title: "The loose clearance",
+    text: "{opponent} only half clear a cross and the ball rolls out to you on the edge of the box.",
+    options: [
+      option("lay-off", "safe", "vision", "Lay it off and keep them pinned back", [
+        "The pass is short and {opponent} finally get out.",
+        "The pass is blocked and the pressure eases.",
+        "You find the full-back and the attack goes on.",
+        "You find the full-back in space, and the next cross is headed in.",
+      ]),
+      option("second-cross", "balanced", "technique", "Float it back into the box", [
+        "It is straight at the keeper, whose quick throw starts a goal at the other end.",
+        "Too deep. It drifts out for a goal kick.",
+        "It drops to the far post, where a team-mate scores.",
+        "It drifts over everyone, keeper included, and in.",
+      ]),
+      option(
+        "strike",
+        "risky",
+        "composure",
+        "Strike it through the crowd",
+        [
+          "It hits the first shin and {opponent} run the length of the pitch to score.",
+          "It is charged down.",
+          "It goes through a forest of legs and in.",
+          "It leaves your boot like a train and the net bulges.",
+        ],
+        SPOTS.dropped,
+      ),
+    ],
+  },
   // Defenders: full-backs and centre-backs.
   {
     id: "one-on-one-defend",
@@ -362,12 +428,19 @@ export const MOMENTS: readonly Moment[] = [
         "You get the ball and put a cross in.",
         "You overlap and deliver a cross that is headed in.",
       ]),
-      option("cut-in", "risky", "technique", "Cut inside and shoot", [
-        "You lose the ball and {opponent} race away to score.",
-        "A weak shot that is blocked.",
-        "You cut inside and play a pass that creates a goal.",
-        "You cut inside and score a rare goal.",
-      ]),
+      option(
+        "cut-in",
+        "risky",
+        "technique",
+        "Cut inside and shoot",
+        [
+          "You lose the ball and {opponent} race away to score.",
+          "A weak shot that is blocked.",
+          "You cut inside and play a pass that creates a goal.",
+          "You cut inside and score a rare goal.",
+        ],
+        SPOTS.inside,
+      ),
     ],
   },
   // Goalkeepers.

@@ -15,6 +15,36 @@
   font-size: var(--text-lg);
 }
 
+/* During a match the shot covers the whole screen. */
+.overlay {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ways {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.unseen {
+  composes: ways;
+  visibility: hidden;
+}
+
 .stage {
   position: relative;
   flex: 1;

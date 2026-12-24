@@ -18,6 +18,13 @@ export interface Aim {
 
 /** Where the ball is placed: just outside the arc, a little right of the middle. */
 export const SPOT: Vec = [0.8, BALL_RADIUS, 18];
+/** Where a shot is taken from, and how steady the player is: 1 is average, less is better. */
+export interface Chance {
+  spot: Vec;
+  unsteady: number;
+}
+export const PRACTICE: Chance = { spot: SPOT, unsteady: 1 };
+
 const SPEED = 25;
 /** A right-footed shot with the instep curls a little to the left. */
 const CURL = -3;
@@ -55,33 +62,38 @@ export function aimFromKey(aim: Aim, key: string): Aim | null {
 }
 
 /** How far from the aim the ball can end up: more for the corners, most for the top ones. */
-export const spread = (aim: Aim): number =>
-  0.35 + 0.55 * (Math.abs(aim.x) / GOAL.halfWidth) + 0.22 * (aim.y / GOAL.height);
+export const spread = (aim: Aim, { unsteady }: Chance): number =>
+  unsteady * (0.35 + 0.55 * (Math.abs(aim.x) / GOAL.halfWidth) + 0.22 * (aim.y / GOAL.height));
 
-export const shotAt = (aim: Aim): Shot => ({ from: SPOT, target: aim, speed: SPEED, bend: CURL });
+export const shotAt = (aim: Aim, { spot }: Chance): Shot => ({
+  from: spot,
+  target: aim,
+  speed: SPEED,
+  bend: CURL,
+});
 
 /** `turn` and `out` run from 0 to 1 and cover the ring evenly. */
-function landing(aim: Aim, turn: number, out: number): Aim {
-  const far = spread(aim) * Math.sqrt(out);
+function landing(aim: Aim, chance: Chance, turn: number, out: number): Aim {
+  const far = spread(aim, chance) * Math.sqrt(out);
   return {
     x: aim.x + Math.cos(turn * Math.PI * 2) * far,
     y: Math.max(BALL_RADIUS, aim.y + Math.sin(turn * Math.PI * 2) * far),
   };
 }
 
-export const takeShot = (aim: Aim, rng: Rng): Flight =>
-  fly(shotAt(landing(aim, rng.next(), rng.next())));
+export const takeShot = (aim: Aim, rng: Rng, chance: Chance): Flight =>
+  fly(shotAt(landing(aim, chance, rng.next(), rng.next()), chance));
 
 const SAMPLES = 160;
 const GOLDEN = (1 + Math.sqrt(5)) / 2;
 
 /** The share of shots at this aim that go in, and that miss the target altogether. */
-export function chances(aim: Aim): { goal: number; miss: number } {
+export function chances(aim: Aim, chance: Chance): { goal: number; miss: number } {
   let goal = 0;
   let miss = 0;
   for (let i = 0; i < SAMPLES; i++) {
-    const spot = landing(aim, (i * GOLDEN) % 1, (i + 0.5) / SAMPLES);
-    const result = resultOf(shotAt(spot));
+    const spot = landing(aim, chance, (i * GOLDEN) % 1, (i + 0.5) / SAMPLES);
+    const result = resultOf(shotAt(spot, chance));
     if (result === "goal") goal++;
     else if (result !== "saved") miss++;
   }
@@ -89,8 +101,8 @@ export function chances(aim: Aim): { goal: number; miss: number } {
 }
 
 /** The game's usual three words, by how likely the ball is to miss the target. */
-export function riskOf(aim: Aim): Risk {
-  const { miss } = chances(aim);
+export function riskOf(aim: Aim, chance: Chance): Risk {
+  const { miss } = chances(aim, chance);
   if (miss < 0.05) return "safe";
   return miss < 0.3 ? "balanced" : "risky";
 }
