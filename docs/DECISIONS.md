@@ -177,6 +177,8 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 
 **Why:** No animation files to find, license or download. A movement says where the hips, feet and hands go over time, and the body works out the rest with bones of fixed length. Tests check what makes a movement look wrong: sliding feet, stretched limbs, jumps, a foot that misses the ball. How natural it looks is still judged by eye, with `scripts/contact-sheet`.
 
+**Reference:** The run's leg angles, contact times and arm swing, and the lean into the kick, were measured from the Carnegie Mellon motion capture database (runs 09_01 and 35_17, football kicks 10_03 and 11_01; free to use). Only the measurements are used: no recorded movement is in the project.
+
 ## 043. A shot is decided when it is taken; the picture only shows it
 
 **Why:** The same rule as the dice: the result comes from the seeded generator, so slow motion and replays always match and the game does not depend on how fast a device draws. The ring on the goal is exactly the area the ball can land in, and grows towards the corners, so the player sees the risk instead of being told about it.

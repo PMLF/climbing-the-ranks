@@ -75,6 +75,8 @@ export interface Body {
   hands?: Pair<Vec>;
   /** Hands as points on the pitch, instead of `hands`. */
   reach?: Pair<Vec>;
+  /** How far the elbows stick out: about 0.2 when running, 0.6 (the default) for balance. */
+  elbowsOut?: number;
   lookAt: Vec;
 }
 
@@ -123,7 +125,11 @@ export function buildSkeleton(body: Body): Skeleton {
     const target = body.reach
       ? hand
       : combine([chest, 1], [chestRight, hand[0]], [up, hand[1]], [chestForward, hand[2]]);
-    const hint = combine([up, -0.7], [chestRight, 0.6 * side], [chestForward, -0.8]);
+    const hint = combine(
+      [up, -0.7],
+      [chestRight, (body.elbowsOut ?? 0.6) * side],
+      [chestForward, -0.8],
+    );
     const arm = bend(shoulder, target, BONES.upperArm, BONES.foreArm, hint);
     return { shoulder, elbow: arm.joint, hand: arm.end };
   });

@@ -250,15 +250,15 @@ export class ShotScene {
   /** Further back and looking lower on narrow screens, so the goal and the shooter both fit. */
   private cameraFor(time: number, ball: Vec): CameraShot {
     if (this.flight && this.view !== "behind") return this.closeCamera(ball);
-    // Follows the ball in, so the save or the goal is seen from nearer.
+    // Comes forward with the run-up, then follows the ball in to see the save or the goal.
+    const run = this.flight && !this.still ? smooth(time, STRIKE_START + 0.4, 0.1) : 0;
     const near = this.flight && !this.still ? smooth(time, 0.05, 1.5) : 0;
     const narrow = clamp((1.25 - this.aspect) / 0.7, 0, 1);
+    const waiting: Vec = [-0.2 - 0.2 * narrow, 3.2 + 0.4 * narrow, 31.5 + 1.5 * narrow];
+    const striking: Vec = [1 - 0.5 * narrow, 2.9 + 0.5 * narrow, 29 + narrow];
+    const scoring: Vec = [0.5, 2.1, 12.5 + 3 * narrow];
     return {
-      from: mix(
-        [1 - 0.5 * narrow, 2.9 + 0.5 * narrow, 29 + narrow],
-        [0.5, 2.1, 12.5 + 3 * narrow],
-        near,
-      ),
+      from: mix(mix(waiting, striking, run), scoring, near),
       at: mix([0, 0.6 - 0.4 * narrow, 6], [0, 1.25 + 0.7 * narrow, 0], near),
     };
   }
@@ -267,8 +267,11 @@ export class ShotScene {
   private closeCamera(ball: Vec): CameraShot {
     const back = clamp(1.3 / this.aspect, 1, 1.7);
     if (this.view === "striker") {
-      const z = SPOT[2] + 1.1;
-      return { from: [SPOT[0] + 7.2 * back, 1.4, z], at: [SPOT[0], 0.95, z] };
+      // Runs along the touchline side by side with the player.
+      const hips = strikePose(this.time).pelvis;
+      const at = this.shooter.group.localToWorld(new Vector3(...hips));
+      const z = at.z - 0.35;
+      return { from: [SPOT[0] + 6.6 * back, 1.35, z], at: [at.x, 0.95, z] };
     }
     const x = clamp(ball[0] * 0.35, -1.4, 1.4);
     return { from: [x + 1.6, 1.6, 8.6 * back], at: [x, 1.1, 0] };

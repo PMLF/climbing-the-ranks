@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ANKLE, BONES, type Skeleton } from "./body";
+import { ANKLE, BONES, facing, type Skeleton } from "./body";
 import { BALL_RADIUS, STRIKE_END, STRIKE_START, STRIKE_STEPS, strikePose } from "./strike";
-import { distance, dot, normalise, sub, type Vec } from "./vec";
+import { add, combine, distance, dot, normalise, scale, sub, type Vec } from "./vec";
 
 const STEP = 1 / 240;
 const times: number[] = [];
@@ -13,6 +13,14 @@ const bones: [string, number, (s: Skeleton, i: 0 | 1) => number][] = [
   ["upper arm", BONES.upperArm, (s, i) => distance(s.shoulders[i], s.elbows[i])],
   ["forearm", BONES.foreArm, (s, i) => distance(s.elbows[i], s.hands[i])],
 ];
+
+const flat = (at: Vec): Vec => [at[0], 0, at[2]];
+const facingToes = (yaw: number): Vec => scale(facing(yaw), 0.12);
+const kneeBend = (s: Skeleton, i: 0 | 1): number => {
+  const thigh = normalise(sub(s.knees[i], s.hips[i]));
+  const shin = normalise(sub(s.ankles[i], s.knees[i]));
+  return (Math.acos(dot(thigh, shin)) * 180) / Math.PI;
+};
 
 describe("the shot", () => {
   it("keeps every bone the same length", () => {
@@ -26,15 +34,48 @@ describe("the shot", () => {
     }
   });
 
-  it("never slides a foot that is flat on the grass", () => {
+  it("never slides or lifts a foot that is on the grass", () => {
+    // The heel or the ball of the foot, whichever carries the weight, stays where it landed.
+    const sole = (time: number, side: 0 | 1, ahead: number): Vec => {
+      const { ankles, toes } = strikePose(time);
+      const toe = normalise(toes[side]);
+      const below = normalise(sub([0, -1, 0], scale(toe, -toe[1])));
+      return combine([ankles[side], 1], [toe, ahead], [below, ANKLE]);
+    };
     const sides = [STRIKE_STEPS.left, STRIKE_STEPS.right] as const;
     sides.forEach((steps, side) => {
       for (const step of steps) {
-        const flat = times.filter((t) => t > step.from + 0.08 && t < step.to - 0.18);
-        const spots = flat.map((t) => strikePose(t).ankles[side as 0 | 1]);
-        for (const spot of spots) expect(distance(spot, spots[0]!)).toBeLessThan(0.012);
+        const down = times.filter((t) => t > step.from + 0.06 && t < step.to);
+        for (const t of down) {
+          const off = distance(sole(t, side as 0 | 1, 0.12), add(step.spot, facingToes(step.yaw)));
+          expect(off, `${side} at ${t.toFixed(2)}`).toBeLessThan(0.02);
+        }
       }
     });
+  });
+
+  it("runs like people do: short contacts, landing near the body, heels folding up behind", () => {
+    const running = [STRIKE_STEPS.left[2]!, STRIKE_STEPS.right[2]!];
+    running.forEach((step, side) => {
+      const index = side as 0 | 1;
+      expect(step.to - step.from).toBeLessThan(0.23);
+      const landing = strikePose(step.from);
+      expect(distance(flat(landing.ankles[index]), flat(landing.pelvis))).toBeLessThan(0.32);
+      const folded = times
+        .filter((t) => t > step.from - 0.4 && t < step.from)
+        .map((t) => kneeBend(strikePose(t), index));
+      expect(Math.max(...folded)).toBeGreaterThan(95);
+      expect(Math.max(...folded)).toBeLessThan(125);
+    });
+  });
+
+  it("never stops or stutters between setting off and the kick", () => {
+    const speeds = times
+      .filter((t) => t > -2 && t < -0.05)
+      .map((t) => distance(flat(strikePose(t + STEP).pelvis), flat(strikePose(t).pelvis)) / STEP);
+    expect(Math.min(...speeds)).toBeGreaterThan(1);
+    expect(Math.max(...speeds)).toBeLessThan(4.5);
+    speeds.slice(1).forEach((speed, i) => expect(Math.abs(speed - speeds[i]!)).toBeLessThan(0.12));
   });
 
   it("keeps the feet out of the ground", () => {
