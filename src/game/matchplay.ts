@@ -1,3 +1,4 @@
+import { breakFrom, type Break } from "./pitch/break";
 import {
   CHOICES,
   decideAttack,
@@ -478,17 +479,23 @@ export function attackSkill(save: Save): Skill | null {
   return skillFor({ pass: pass!, shoot: shoot!, through: through! });
 }
 
+/** How everyone runs in the attack being decided now. It is the same however often it is asked. */
+export function attackSetup({ seed, match }: Save): Break | null {
+  return match && breakFrom(createRng(hashSeed(seed, "break", match.fixtureId, match.cursor)));
+}
+
 /** The whole attack in place of a roll. `decision` is null if the player never chose. */
 export function playAttack(draft: Save, decision: Decision | null): Attack | null {
   const skill = attackSkill(draft);
+  const on = attackSetup(draft);
   const choice = currentChoice(draft, decision?.choice ?? "pass");
-  if (!skill || !choice) return null;
+  if (!skill || !on || !choice) return null;
   const { match, entry } = choice;
   const rng = createRng(hashSeed(draft.seed, "attack", match.fixtureId, match.cursor));
-  const attack = decideAttack(decision, skill, rng);
+  const attack = decideAttack(on, decision, skill, rng);
   const { ending, shot } = attack;
   if (decision && shot && (ending === "goal" || ending === "missed")) {
-    const risk = riskOf(decision.aim, shotFrom(decision.at, skill.unsteady));
+    const risk = riskOf(decision.aim, shotFrom(on, decision.at, skill.unsteady));
     record(match, entry.minute, shotOutcome(shot.flight, risk), {
       text: tellShot(shot.flight, rng),
       detail: `Shot on the break · Aimed ${describeAim(decision.aim).toLowerCase()}`,

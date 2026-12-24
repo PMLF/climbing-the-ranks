@@ -144,8 +144,8 @@ export const ATTACK_OUTCOME: Record<
     rating: 0.3,
     note: "Pass completed",
     texts: [
-      "You find the free player on the left and the attack goes on.",
-      "A simple pass to the left, on the run, and your team keeps the ball.",
+      "You find the free player and the attack goes on.",
+      "A simple pass to the side, on the run, and your team keeps the ball.",
     ],
   },
   assist: {

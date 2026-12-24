@@ -13,8 +13,6 @@ import {
   CHOICES,
   inBehind,
   isOffside,
-  LAST_CHOICE,
-  NAMES,
   placeOf,
   poseOf,
   shotFrom,
@@ -23,9 +21,9 @@ import {
   type Attack,
   type Choice,
   type Decision,
-  type Name,
   type Skill,
 } from "@/game/pitch/attack";
+import { NAMES, type Break, type Name } from "@/game/pitch/break";
 import { keeperPose } from "@/game/pitch/keeper";
 import { mix, smooth, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
@@ -43,6 +41,7 @@ const NEAR = 0.3;
 /** Running at the defence and choosing what to do, watched from behind the player. */
 export class AttackScene extends TimedScene<Decision, Attack> {
   private readonly figures: Record<Name, Figure>;
+  private readonly lines: Record<Name, Group>;
   private readonly keeper: Figure;
   private readonly ball = buildBall();
   private readonly goal = buildGoal();
@@ -55,7 +54,7 @@ export class AttackScene extends TimedScene<Decision, Attack> {
   private readonly fill: Mesh;
   private clock = 0;
   protected readonly from = LEAD_IN;
-  protected readonly lastCall = LAST_CHOICE;
+  protected lastCall: number;
   protected override readonly across = [50, 50] as const;
   protected override readonly tall = [28, 60] as const;
 
@@ -63,6 +62,7 @@ export class AttackScene extends TimedScene<Decision, Attack> {
     canvas: HTMLCanvasElement,
     protected readonly events: TimedEvents<Decision, Attack>,
     private readonly skill: Skill,
+    private on: Break,
     private aim: Aim,
     /** Called when the arrow keys move the aim. */
     private readonly onAim: (aim: Aim) => void,
@@ -77,14 +77,14 @@ export class AttackScene extends TimedScene<Decision, Attack> {
       closer: new Figure(cast.forward, 4),
       last: new Figure({ ...cast.forward, hair: cast.player.hair }, 5),
     };
-    for (const name of NAMES) {
-      const { at, turn } = placeOf(name);
+    const lines = NAMES.map((name) => {
       const line = new Group();
-      line.position.set(...at);
-      line.rotation.y = turn;
       line.add(this.figures[name].group);
       this.scene.add(line);
-    }
+      return [name, line] as const;
+    });
+    this.lines = Object.fromEntries(lines) as Record<Name, Group>;
+    this.lastCall = on.lastChoice;
     this.keeper = new Figure(cast.keeper);
     const guide = (over: boolean) =>
       new MeshBasicMaterial({
@@ -111,8 +111,20 @@ export class AttackScene extends TimedScene<Decision, Attack> {
       this.space,
       this.fill,
     );
-    this.reset();
+    this.serve(on);
     this.start();
+  }
+
+  /** Another one, for practice. */
+  serve(on: Break): void {
+    this.on = on;
+    this.lastCall = on.lastChoice;
+    for (const name of NAMES) {
+      const { at, turn } = placeOf(on, name);
+      this.lines[name].position.set(...at);
+      this.lines[name].rotation.y = turn;
+    }
+    this.reset();
   }
 
   override key(name: string): boolean {
@@ -133,10 +145,10 @@ export class AttackScene extends TimedScene<Decision, Attack> {
       const seen = new Vector3(x, y, z).project(this.camera);
       return Math.hypot((seen.x - point.x) * this.aspect, seen.y - point.y);
     };
-    const [mx, , mz] = spotOf("mate", this.time);
-    const [rx, , rz] = spotOf("runner", this.time);
+    const [mx, , mz] = spotOf(this.on, "mate", this.time);
+    const [rx, , rz] = spotOf(this.on, "runner", this.time);
     const pass = away([mx, 1, mz]);
-    const through = Math.min(away([rx, 1, rz]), away(inBehind(this.time)));
+    const through = Math.min(away([rx, 1, rz]), away(inBehind(this.on, this.time)));
     const goal = this.onGoalLine(point);
     if (goal && Math.abs(goal.x) < 4.4 && goal.y > -0.3 && goal.y < 3.4) {
       // The goal is far away and small, so it comes first unless someone is right there.
@@ -175,8 +187,8 @@ export class AttackScene extends TimedScene<Decision, Attack> {
   protected draw(passed: number): CameraShot {
     this.clock += passed;
     const { time, play } = this;
-    for (const name of NAMES) this.figures[name].pose(poseOf(name, time, play));
-    const ball = attackBall(time, play);
+    for (const name of NAMES) this.figures[name].pose(poseOf(this.on, name, time, play));
+    const ball = attackBall(this.on, time, play);
     rollTo(this.ball, ball);
     const shot = play?.shot ?? null;
     const since = shot ? time - shot.struck : -1;
@@ -190,11 +202,11 @@ export class AttackScene extends TimedScene<Decision, Attack> {
 
   private watch(ball: Vec): CameraShot {
     const { time, play } = this;
-    const [, , z] = spotOf("player", time, play);
+    const [, , z] = spotOf(this.on, "player", time, play);
     const back = this.aspect < 1 ? 10 : 9;
     const behind: CameraShot = {
-      from: [0.2, 4.4, z + back],
-      at: [0.3, this.aspect < 1 ? 1.9 : 0.9, z - 9],
+      from: [0.2 * this.on.side, 4.4, z + back],
+      at: [0.3 * this.on.side, this.aspect < 1 ? 1.9 : 0.9, z - 9],
     };
     if (!play?.kick) return behind;
     // After the pass, the picture goes with the ball.
@@ -212,17 +224,19 @@ export class AttackScene extends TimedScene<Decision, Attack> {
     const waiting = !this.play;
     this.target.visible = this.centre.visible = waiting;
     this.free.visible = waiting;
-    this.space.visible = this.fill.visible = waiting && !isOffside(time);
+    this.space.visible = this.fill.visible = waiting && !isOffside(this.on, time);
     if (!waiting) return;
     this.target.position.set(aim.x, aim.y, 0.14);
-    this.target.scale.setScalar(spread(aim, shotFrom(Math.max(0, time), this.skill.unsteady)));
+    this.target.scale.setScalar(
+      spread(aim, shotFrom(this.on, Math.max(0, time), this.skill.unsteady)),
+    );
     this.centre.position.set(aim.x, aim.y, 0.14);
-    const [mx, , mz] = spotOf("mate", time);
+    const [mx, , mz] = spotOf(this.on, "mate", time);
     this.free.position.set(mx, 0.012, mz);
-    const [x, , z] = inBehind(time);
+    const [x, , z] = inBehind(this.on, time);
     this.space.position.set(x, 0.012, z);
     this.fill.position.set(x, 0.01, z);
-    const good = throughTiming(time, this.skill.window);
+    const good = throughTiming(this.on, time, this.skill.window);
     this.fill.scale.setScalar(Math.max(0.01, open ? good : 0));
     Object.assign(this.fill.material, { opacity: good === 1 ? 0.95 : 0.35 });
   }

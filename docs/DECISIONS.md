@@ -216,3 +216,9 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 **Why:** The owner asked for moments where the player can opt for a safe pass, a shot or a riskier pass. Choosing from a list and then playing the choice would take the decision out of the play, so the whole moment is played: the three options stay open until a defender arrives. Each one changes as the run goes on, and the picture shows it. The safe pass always arrives, and is worth more once the defender has been drawn in. The shot gets easier from nearer. The ball in behind is the best chance of a goal, but only just before the runner passes the last defender: earlier it is cut out, later it is offside.
 
 **Consequences:** Such a moment has one way in ("Run at them") in 3D, and its three options to roll for without it; there is no "Roll instead" inside, because there would be three things to roll. Losing the ball never leads to a goal at the other end, as with shots. Everyone runs in a straight line at a steady speed, which keeps offside exact and testable. The body takes up part of the last stride before a kick, so a planted foot can slide a little; the alternative was hips that lurch forward.
+
+## 050. No two breaks are the same
+
+**Why:** With everyone always starting in the same places, the right moment for the ball in behind could be learnt by heart. Now the side the runner is on, how early the run gets past the last defender, how soon and from what angle the other defender arrives, and where everyone starts are drawn for each break, so that the moment has to be seen.
+
+**Consequences:** In a match the draw comes from the career's seed, so leaving and coming back shows the same break. The ranges are narrow enough that every break leaves time for all three choices and no completed pass rolls through a defender; the tests check this over many breaks. The texts and the help no longer say left or right.

@@ -11,6 +11,7 @@ import {
   submitTackle,
 } from "@/game/game";
 import {
+  attackSetup,
   attackSkill,
   crossFor,
   facedShot,
@@ -238,6 +239,7 @@ export function MatchMoment({
             />
           ) : skill ? (
             <AttackGame
+              on={attackSetup(save)!}
               skill={skill}
               match={{
                 cast,

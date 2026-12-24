@@ -5,6 +5,7 @@ import {
   matchScore,
   matchView,
   playMoment,
+  attackSetup,
   attackSkill,
   crossFor,
   facedShot,
@@ -14,7 +15,7 @@ import {
 } from "./matchplay";
 import { MOMENTS } from "./moments";
 import { chances, type Aim } from "./pitch/aim";
-import { LEVEL, type Choice } from "./pitch/attack";
+import type { Choice } from "./pitch/attack";
 import { WIND_UP } from "./pitch/kick";
 import { BEST } from "./pitch/header";
 import { decideTackle } from "./pitch/tackle";
@@ -269,8 +270,8 @@ function atBreak(seed: number, position: Position): Save {
 }
 
 describe("an attack in a match", () => {
-  const ON_TIME = LEVEL - WIND_UP - 0.05;
-  const take = (save: Save, choice: Choice, at = ON_TIME) =>
+  const onTime = (save: Save) => attackSetup(save)!.level - WIND_UP - 0.05;
+  const take = (save: Save, choice: Choice, at = onTime(save)) =>
     submitAttack(save, { choice, at, aim: CORNER })!;
 
   it.each(["ST", "CM"] as const)("comes up for a %s and counts for what it was", (position) => {
