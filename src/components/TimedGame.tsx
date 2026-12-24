@@ -9,7 +9,9 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
+import type { Risk } from "@/game/dice";
 import { canDraw } from "./canDraw";
+import { RiskTag } from "./Dice";
 import type { Cast } from "./pitch/looks";
 import type { Pointed, TimedEvents, TimedScene } from "./pitch/TimedScene";
 import styles from "./shot.module.css";
@@ -44,13 +46,14 @@ export function TimedGame<Input, Play>({
   decide,
   describe,
   onAgain,
+  choices,
   wide = false,
   note,
 }: {
   match?: InMatch<Input, Play>;
   name: string;
   /** What the button says while there is something to do. */
-  verb: string;
+  verb?: string;
   help: string;
   /** For practice: what the number of good ones is called. */
   tally: string;
@@ -60,12 +63,15 @@ export function TimedGame<Input, Play>({
   describe: (play: Play) => Result;
   /** Whether the picture is better kept from getting tall. */
   wide?: boolean;
+  /** Set when there is more than one thing to do: a button for each, in place of `verb`. */
+  choices?: readonly { id: string; label: string; risk: Risk }[];
   /** Something to say next to the button, such as the aim in words. */
   note?: string;
   /** For practice: before another go. */
   onAgain?: (scene: TimedScene<Input, Play>) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const scene = useRef<TimedScene<Input, Play> | null>(null);
   const [supported] = useState(canDraw);
   const [phase, setPhase] = useState<Phase>("waiting");
@@ -98,14 +104,17 @@ export function TimedGame<Input, Play>({
     };
   }, []);
 
-  function act(point: Pointed | null = null) {
+  function act(point: Pointed | null = null, choice?: string) {
     if (!scene.current) return;
     if (phase === "waiting") {
       match?.onStart();
       scene.current.begin();
       setPhase("running");
-    } else if (phase === "running") scene.current.act(point);
-    else if (phase === "over" || phase === "replaying") {
+      // The button that was pressed goes away.
+      if (choices) stage.current?.focus({ preventScroll: true });
+    } else if (phase === "running") {
+      if (point || choice || !choices) scene.current.act(point, choice);
+    } else if (phase === "over" || phase === "replaying") {
       if (match) return match.onDone();
       onAgain?.(scene.current);
       scene.current.reset();
@@ -136,6 +145,8 @@ export function TimedGame<Input, Play>({
 
   function keyed(event: KeyboardEvent) {
     if (scene.current?.key(event.key)) return event.preventDefault();
+    const chosen = choices?.[Number(event.key) - 1];
+    if (chosen && phase === "running") return act(null, chosen.id);
     if (event.key !== " ") return;
     event.preventDefault();
     if (!event.repeat) act();
@@ -154,10 +165,12 @@ export function TimedGame<Input, Play>({
 
   const shown = phase === "over" || phase === "replaying";
   const won = results.filter(({ good }) => good).length;
+  const choosing = choices && (phase === "running" || phase === "acting") ? choices : null;
   const label = shown ? (match ? "Play on" : "Again") : phase === "waiting" ? "Start" : verb;
   return (
     <>
       <div
+        ref={stage}
         className={wide ? styles.wide : styles.stage}
         role="application"
         aria-label={name}
@@ -180,18 +193,37 @@ export function TimedGame<Input, Play>({
             </p>
           </div>
         )}
-        <div className={styles.actions}>
-          {/* One button that changes its words, so keyboard focus stays on it. */}
-          <button
-            type="button"
-            className={ui.button}
-            onPointerDown={pressed}
-            onClick={phase === "running" ? undefined : () => act()}
-            onKeyDown={keyed}
-            aria-disabled={phase === "acting"}
-          >
-            {label}
-          </button>
+        <div className={choosing ? styles.choices : styles.actions}>
+          {choosing ? (
+            choosing.map(({ id, label, risk }) => (
+              <button
+                key={id}
+                type="button"
+                className={`${ui.buttonSecondary} ${styles.choice}`}
+                onPointerDown={() => act(null, id)}
+                // Enter and Space; a pointer has already chosen by now.
+                onClick={() => act(null, id)}
+                aria-disabled={phase === "acting"}
+              >
+                {label}
+                <RiskTag risk={risk} />
+              </button>
+            ))
+          ) : (
+            <>
+              {/* One button that changes its words, so keyboard focus stays on it. */}
+              <button
+                type="button"
+                className={ui.button}
+                onPointerDown={pressed}
+                onClick={phase === "running" ? undefined : () => act()}
+                onKeyDown={keyed}
+                aria-disabled={phase === "acting"}
+              >
+                {label}
+              </button>
+            </>
+          )}
           {shown ? (
             <button
               type="button"

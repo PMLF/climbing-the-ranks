@@ -2,15 +2,31 @@
 
 import dynamic from "next/dynamic";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
-import { submitMoment, submitHeader, submitSave, submitShot, submitTackle } from "@/game/game";
-import { crossFor, facedShot, matchScore, shotChance, tackleChance } from "@/game/matchplay";
+import {
+  submitMoment,
+  submitAttack,
+  submitHeader,
+  submitSave,
+  submitShot,
+  submitTackle,
+} from "@/game/game";
+import {
+  attackSkill,
+  crossFor,
+  facedShot,
+  matchScore,
+  shotChance,
+  tackleChance,
+} from "@/game/matchplay";
 import type { Dive } from "@/game/pitch/dive";
+import type { Decision } from "@/game/pitch/attack";
 import type { Leap } from "@/game/pitch/header";
 import type { Position } from "@/game/player";
 import { hashSeed } from "@/game/rng";
 import type { Save } from "@/game/state";
 import { getClub } from "@/game/world";
 import { castFor } from "./pitch/looks";
+import { useMomentChoice } from "./useMomentChoice";
 import styles from "./shot.module.css";
 import ui from "./ui.module.css";
 
@@ -30,6 +46,11 @@ const KeeperGame = dynamic(() => import("./KeeperGame").then((module) => module.
 });
 
 const HeaderGame = dynamic(() => import("./HeaderGame").then((module) => module.HeaderGame), {
+  ssr: false,
+  loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
+});
+
+const AttackGame = dynamic(() => import("./AttackGame").then((module) => module.AttackGame), {
   ssr: false,
   loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
 });
@@ -82,12 +103,15 @@ export function MatchMoment({
     if (!dialog.current?.open) dialog.current?.showModal();
   }, []);
 
+  const { choose } = useMomentChoice();
+
   const match = save.match;
   const chance = shotChance(save, optionId);
   const window = tackleChance(save, optionId);
   const faced = facedShot(save, optionId);
   const cross = crossFor(save, optionId);
-  if (!match || (!chance && window === null && !faced && !cross)) return null;
+  const skill = attackSkill(save);
+  if (!match || (!chance && window === null && !faced && !cross && !skill)) return null;
   const [own, other] = [match.homeId, match.awayId].map((id) => getClub(id));
   const [ours, theirs] = match.playerSide === "home" ? [own!, other!] : [other!, own!];
   const score = matchScore(match);
@@ -124,17 +148,26 @@ export function MatchMoment({
     return made?.header ?? null;
   }
 
+  function attack(decision: Decision | null) {
+    const made = submitAttack(save, decision);
+    if (made) keep(made.save);
+    return made?.attack ?? null;
+  }
+
   /** Closing the picture while it is running lets the forward, or the cross, go by. */
   function closed() {
     if (state === "started") {
-      if (cross) head(null);
+      if (skill) attack(null);
+      else if (cross) head(null);
       else tackle(null);
     }
     onClose();
   }
 
   function roll() {
-    update(submitMoment(save, optionId));
+    // There are three choices to roll for, so they are offered instead.
+    if (skill) choose(false);
+    else update(submitMoment(save, optionId));
     onClose();
   }
 
@@ -152,9 +185,11 @@ export function MatchMoment({
           <h2 className={styles.title}>{title}</h2>
           {/* Its space is kept, so the picture does not change size as the ball is struck. */}
           <span className={state === "open" ? styles.ways : styles.unseen}>
-            <button type="button" className={ui.linkButton} onClick={roll}>
-              Roll instead
-            </button>
+            {skill ? null : (
+              <button type="button" className={ui.linkButton} onClick={roll}>
+                Roll instead
+              </button>
+            )}
             <button type="button" className={ui.linkButton} onClick={onClose}>
               Back
             </button>
@@ -198,6 +233,17 @@ export function MatchMoment({
                 // It counts as a goal until there is a dive, so that leaving and coming back
                 // does not show where the ball goes.
                 onStart: () => dive(null),
+                onDone: onClose,
+              }}
+            />
+          ) : skill ? (
+            <AttackGame
+              skill={skill}
+              match={{
+                cast,
+                caption,
+                take: attack,
+                onStart: () => setState("started"),
                 onDone: onClose,
               }}
             />

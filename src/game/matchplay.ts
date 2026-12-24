@@ -1,3 +1,11 @@
+import {
+  CHOICES,
+  decideAttack,
+  shotFrom,
+  type Attack,
+  type Decision,
+  type Skill,
+} from "./pitch/attack";
 import { RISK_LABELS, rollCheck } from "./dice";
 import { settle, type Fixture } from "./competitions";
 import {
@@ -20,6 +28,8 @@ import { decideTackle, type Tackle } from "./pitch/tackle";
 import { decideHeader, type Header, type Leap } from "./pitch/header";
 import { decideDive, faceShot, type Dive, type Faced, type KeeperPlay } from "./pitch/dive";
 import {
+  ATTACK_OUTCOME,
+  skillFor,
   blurFor,
   chanceFor,
   crossOf,
@@ -458,6 +468,41 @@ export function playHeader(draft: Save, optionId: string, leap: Leap | null): He
   });
   advanceMatch(draft);
   return header;
+}
+
+/** What the player can do with the attack being decided now, or null for other moments. */
+export function attackSkill(save: Save): Skill | null {
+  const choices = CHOICES.map((id) => currentChoice(save, id));
+  if (!choices[0]?.moment.onTheBreak) return null;
+  const [pass, shoot, through] = choices.map((choice) => momentModifier(save, choice!.option));
+  return skillFor({ pass: pass!, shoot: shoot!, through: through! });
+}
+
+/** The whole attack in place of a roll. `decision` is null if the player never chose. */
+export function playAttack(draft: Save, decision: Decision | null): Attack | null {
+  const skill = attackSkill(draft);
+  const choice = currentChoice(draft, decision?.choice ?? "pass");
+  if (!skill || !choice) return null;
+  const { match, entry } = choice;
+  const rng = createRng(hashSeed(draft.seed, "attack", match.fixtureId, match.cursor));
+  const attack = decideAttack(decision, skill, rng);
+  const { ending, shot } = attack;
+  if (decision && shot && (ending === "goal" || ending === "missed")) {
+    const risk = riskOf(decision.aim, shotFrom(decision.at, skill.unsteady));
+    record(match, entry.minute, shotOutcome(shot.flight, risk), {
+      text: tellShot(shot.flight, rng),
+      detail: `Shot on the break · Aimed ${describeAim(decision.aim).toLowerCase()}`,
+    });
+  } else if (ending !== "goal" && ending !== "missed") {
+    const outcome = ATTACK_OUTCOME[ending];
+    const how = { pass: "Pass", through: "Through ball", shoot: "Shot" };
+    record(match, entry.minute, outcome, {
+      text: rng.pick(outcome.texts),
+      detail: attack.choice ? `${how[attack.choice]} · ${outcome.note}` : outcome.note,
+    });
+  }
+  advanceMatch(draft);
+  return attack;
 }
 
 /** How long each good moment to slide in lasts, or null if the choice is no tackle. */

@@ -194,6 +194,8 @@ function MatchControls({
   const play = useMomentChoice();
   if (live.atDecision && moment) {
     const minute = state.timeline[state.cursor]?.minute ?? live.minute;
+    // Choosing is part of playing this one, so there is one way in.
+    const whole = moment.moment.onTheBreak && play.in3d;
     return (
       <>
         <Ask
@@ -202,7 +204,21 @@ function MatchControls({
         <p style={{ margin: 0 }}>
           <Segments segments={moment.segments} />
         </p>
-        {moment.moment.options.map((option) => (
+        {whole ? (
+          <button
+            type="button"
+            className={`${styles.option} ${styles.stacked}`}
+            onClick={() =>
+              onPlay({ save, optionId: moment.moment.options[0].id, title: moment.moment.title })
+            }
+          >
+            <span className={styles.optionLabel}>Run at them</span>
+            <span className={styles.optionHint}>
+              Pass, shoot or play it in behind: choose on the run · you play it in 3D
+            </span>
+          </button>
+        ) : null}
+        {(whole ? [] : moment.moment.options).map((option) => (
           <Choice
             key={option.id}
             label={option.label}
@@ -217,7 +233,7 @@ function MatchControls({
             }
           />
         ))}
-        {play.able && moment.moment.options.some(isPlayable) ? (
+        {play.able && (moment.moment.onTheBreak || moment.moment.options.some(isPlayable)) ? (
           <label className={game.momentChoice}>
             <input
               type="checkbox"

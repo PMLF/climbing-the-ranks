@@ -19,21 +19,25 @@ const HIP_BOUNCE = curve([
   [0.33, 0.945],
 ]);
 
-/** Running on and on along +z, with the left foot landing at time 0. */
-export function runningBody(time: number, at: Vec): Body {
+/**
+ * Running on and on along +z, with the left foot landing at time 0. Shorter strides, with a
+ * `stretch` under 1, are a slower run.
+ */
+export function runningBody(time: number, at: Vec, stretch = 1): Body {
+  const speed = SPEED * stretch;
   const stepsOf = (side: -1 | 1): Step[] => {
     const offset = side === -1 ? 0 : CYCLE / 2;
     const first = Math.floor((time - offset) / CYCLE) - 1;
     return [0, 1, 2, 3].map((i) => {
       const from = (first + i) * CYCLE + offset;
-      return { spot: [-0.05 * side, 0, from * SPEED + 0.21], yaw: 0, from, to: from + CONTACT };
+      return { spot: [-0.05 * side, 0, from * speed + 0.21], yaw: 0, from, to: from + CONTACT };
     });
   };
   const swing = Math.cos((2 * Math.PI * (time - CONTACT)) / CYCLE);
   const half = CYCLE / 2;
   const hips = (when: number): Vec => {
     const beat = ((when % half) + half) % half;
-    return [0, HIP_BOUNCE(beat), when * SPEED];
+    return [0, HIP_BOUNCE(beat), when * speed];
   };
   const yaw = -6 * swing;
   const legs = ([-1, 1] as const).map((side) =>
@@ -54,7 +58,7 @@ export function runningBody(time: number, at: Vec): Body {
     knees: [legs[0]!.knee, legs[1]!.knee],
     hands: runningHands(swing, 1),
     elbowsOut: 0.2,
-    lookAt: add([0, 0.6, time * SPEED + 5], at),
+    lookAt: add([0, 0.6, time * speed + 5], at),
   };
 }
 
@@ -65,6 +69,7 @@ export function blend(
   own: { body: number; feet: readonly [number, number] },
 ): Body {
   const hands = buildSkeleton(from).hands;
+  const reach = to.reach ?? buildSkeleton(to).hands;
   const foot = (i: 0 | 1): Foot => ({
     ankle: mix(from.feet[i].ankle, to.feet[i].ankle, own.feet[i]),
     toe: normalise(mix(from.feet[i].toe, to.feet[i].toe, own.feet[i])),
@@ -81,7 +86,7 @@ export function blend(
       mix(from.knees[0], to.knees[0], own.feet[0]),
       mix(from.knees[1], to.knees[1], own.feet[1]),
     ],
-    reach: [mix(hands[0], to.reach![0], own.body), mix(hands[1], to.reach![1], own.body)],
+    reach: [mix(hands[0], reach[0], own.body), mix(hands[1], reach[1], own.body)],
     elbowsOut: turn(from.elbowsOut ?? 0.6, 0.6),
     lookAt: mix(from.lookAt, to.lookAt, own.body),
   };

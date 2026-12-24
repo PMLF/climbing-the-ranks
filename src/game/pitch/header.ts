@@ -13,7 +13,7 @@ import {
 import { curve } from "./curve";
 import { blend, CYCLE, runningBody, SPEED } from "./jog";
 import { BALL_RADIUS } from "./strike";
-import { add, clamp, mix, normalise, smooth, type Vec } from "./vec";
+import { add, clamp, join, mix, normalise, smooth, type Vec } from "./vec";
 
 /**
  * Heading a cross at goal. Time 0 is when the ball gets to the place where it can be met;
@@ -102,18 +102,6 @@ const LEAVES_AT = 0.97;
 const LANDS_AT = 0.92;
 /** How long the body is in the air. */
 const AIR = (LIFT + Math.sqrt(LIFT * LIFT + 2 * -GRAVITY * (LEAVES_AT - LANDS_AT))) / -GRAVITY;
-
-/** Joins two moving points without a jerk. Slopes are per second. */
-function join(t: number, span: number, a: number, slopeA: number, b: number, slopeB: number) {
-  const s = clamp(t / span, 0, 1);
-  const [s2, s3] = [s * s, s * s * s];
-  return (
-    a * (2 * s3 - 3 * s2 + 1) +
-    slopeA * span * (s3 - 2 * s2 + s) +
-    b * (3 * s2 - 2 * s3) +
-    slopeB * span * (s3 - s2)
-  );
-}
 
 /** The run as if nobody jumped: the time of the left foot's landing is 0 on the gait's clock. */
 const FIRST_STEP = -RISE - PUSH;
@@ -252,15 +240,13 @@ export function headerPose(time: number, header: Header | null, ball: Vec): Skel
     hands: hands(since, snap),
     lookAt: ball,
   };
-  const still = buildSkeleton(jumping).hands;
   const leaving = (index: 0 | 1) =>
     index === push ? smooth(since, 0, 0.16) : smooth(since, -0.14, 0.12);
   return buildSkeleton({
-    ...blend(
-      since <= 0 ? run : left,
-      { ...jumping, reach: still },
-      { body: smooth(own, 0, GATHER), feet: [leaving(0), leaving(1)] },
-    ),
+    ...blend(since <= 0 ? run : left, jumping, {
+      body: smooth(own, 0, GATHER),
+      feet: [leaving(0), leaving(1)],
+    }),
     lookAt: ball,
   });
 }

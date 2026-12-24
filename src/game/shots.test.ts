@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { newGame, submitHeader, submitSave, submitShot, submitTackle } from "./game";
+import { newGame, submitAttack, submitHeader, submitSave, submitShot, submitTackle } from "./game";
 import {
   kickOff,
   matchScore,
   matchView,
   playMoment,
+  attackSkill,
   crossFor,
   facedShot,
   prepareMatch,
@@ -13,6 +14,8 @@ import {
 } from "./matchplay";
 import { MOMENTS } from "./moments";
 import { chances, type Aim } from "./pitch/aim";
+import { LEVEL, type Choice } from "./pitch/attack";
+import { WIND_UP } from "./pitch/kick";
 import { BEST } from "./pitch/header";
 import { decideTackle } from "./pitch/tackle";
 import { emptyPoints, type Position } from "./player";
@@ -234,5 +237,87 @@ describe("a header in a match", () => {
     expect(submitShot(save, optionId, CORNER)).toBeNull();
     const shot = atChance(3);
     expect(submitHeader(shot.save, shot.optionId, null)).toBeNull();
+  });
+});
+
+/** A match that has run up to an attack that is played as a whole. */
+function atBreak(seed: number, position: Position): Save {
+  const save = newGame(
+    {
+      firstName: "Test",
+      lastName: "Player",
+      nationality: "Portugal",
+      position,
+      backgroundId: "academy",
+      strengthId: "silky",
+      flawId: "shy",
+      points: { ...emptyPoints(), technique: 5 },
+    },
+    "cd-tomar",
+    seed,
+  );
+  save.week = 3;
+  const { fixture, season } = clubFixture(save, 3)!;
+  prepareMatch(save, fixture, season, { involvement: "started", enterMinute: 0 });
+  kickOff(save);
+  for (;;) {
+    const moment = matchView(save)?.moment?.moment;
+    if (!moment) return atBreak(seed + 100, position);
+    if (moment.onTheBreak) return save;
+    playMoment(save, moment.options[0].id);
+  }
+}
+
+describe("an attack in a match", () => {
+  const ON_TIME = LEVEL - WIND_UP - 0.05;
+  const take = (save: Save, choice: Choice, at = ON_TIME) =>
+    submitAttack(save, { choice, at, aim: CORNER })!;
+
+  it.each(["ST", "CM"] as const)("comes up for a %s and counts for what it was", (position) => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 25; seed++) {
+      const save = atBreak(seed, position);
+      for (const choice of ["pass", "shoot", "through"] as const) {
+        const { save: after, attack } = take(save, choice);
+        const [was, now] = [save.match!, after.match!];
+        expect(now.cursor).toBeGreaterThan(was.cursor);
+        expect(now.goals - was.goals).toBe(attack.ending === "goal" ? 1 : 0);
+        expect(now.assists - was.assists).toBe(attack.ending === "assist" ? 1 : 0);
+        const line = now.log.find(({ detail }) => /Pass|Shot|Through/.test(detail ?? ""))!;
+        expect(line.text).not.toBe("");
+        seen.add(attack.ending);
+      }
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(["goal", "missed", "kept", "assist"]));
+  });
+
+  it("ends the same way every time, and survives saving", () => {
+    const save = atBreak(3, "ST");
+    const once = take(save, "through").save;
+    expect(take(save, "through").save.match).toEqual(once.match);
+    expect(parseSave(JSON.parse(JSON.stringify(once)))).not.toBeNull();
+  });
+
+  it("is lost when nothing is chosen, without a goal at the other end", () => {
+    const save = atBreak(4, "CM");
+    const { save: after, attack } = submitAttack(save, null)!;
+    expect(attack.ending).toBe("tackled");
+    expect(after.match!.addedAgainst).toBe(save.match!.addedAgainst);
+  });
+
+  it("can still be rolled for, and is not offered for other moments", () => {
+    const save = atBreak(5, "ST");
+    expect(attackSkill(save)).not.toBeNull();
+    expect(playMoment(save, "through")).toBe(true);
+    const { save: other } = atChance(5);
+    expect(attackSkill(other)).toBeNull();
+    expect(submitAttack(other, null)).toBeNull();
+  });
+
+  it("has the three choices in order wherever it comes up", () => {
+    for (const moment of MOMENTS.filter(({ onTheBreak }) => onTheBreak)) {
+      expect(moment.options.map(({ id }) => id)).toEqual(["pass", "shoot", "through"]);
+      expect(moment.options.map(({ risk }) => risk)).toEqual(["safe", "balanced", "risky"]);
+    }
   });
 });

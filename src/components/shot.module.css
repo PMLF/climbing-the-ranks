@@ -145,6 +145,20 @@
   flex: 1;
 }
 
+.choices {
+  composes: actions;
+}
+
+/* The label over its risk, so that three fit side by side on a phone. */
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: center;
+  padding-inline: var(--space-2);
+  touch-action: manipulation;
+}
+
 .actions button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
@@ -256,5 +270,9 @@
 
   .actions {
     min-width: 17rem;
+  }
+
+  .choices {
+    min-width: 27rem;
   }
 }

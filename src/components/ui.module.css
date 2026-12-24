@@ -160,6 +160,14 @@
   grid-row: 1 / span 2;
 }
 
+.stacked {
+  grid-template-columns: 1fr;
+}
+
+.stacked > .optionHint {
+  grid-area: auto;
+}
+
 .risk {
   display: inline-flex;
   gap: var(--space-1);

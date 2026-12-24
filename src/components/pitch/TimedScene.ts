@@ -30,12 +30,15 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   /** The last moment to act. */
   protected abstract lastCall: number;
 
-  protected abstract inputAt(point: Pointed | null): Input;
+  protected abstract inputAt(point: Pointed | null, choice?: string): Input | null;
   /** When it is settled: the boot or the hands have got there, or the ball is in. */
   protected abstract settledAt(play: Play): number;
   protected abstract draw(passed: number): CameraShot;
   /** How long before that a replay starts. */
   protected readonly lead: number = 0.9;
+  protected replayFrom(play: Play): number {
+    return this.settledAt(play) - this.lead;
+  }
   protected pace(): number {
     return 1;
   }
@@ -63,17 +66,22 @@ export abstract class TimedScene<Input, Play> extends PitchView {
     this.speed = 0;
   }
 
-  /** The player acts, pointing at the picture or not. Returns whether it was taken. */
-  act(point: Pointed | null): boolean {
+  /**
+   * The player acts, pointing at the picture or not, or making one of several choices.
+   * Returns whether it was taken: pointing at nothing in particular is not.
+   */
+  act(point: Pointed | null, choice?: string): boolean {
     if (!this.open) return false;
-    this.play = this.events.onDecide(this.inputAt(point));
+    const input = this.inputAt(point, choice);
+    if (input === null) return false;
+    this.play = this.events.onDecide(input);
     return this.play !== null;
   }
 
   /** Shows it again, slowly, from shortly before the end. */
   replay(): void {
     if (!this.play) return;
-    this.time = this.settledAt(this.play) - this.lead;
+    this.time = this.replayFrom(this.play);
     this.replaying = true;
     this.speed = REPLAY_SPEED;
   }

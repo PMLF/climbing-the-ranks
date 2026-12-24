@@ -53,3 +53,22 @@ export function bend(
     end: add(from, scale(along, reach)),
   };
 }
+
+/** Joins two moving points without a jerk. Slopes are per second. */
+export function join(
+  t: number,
+  span: number,
+  a: number,
+  slopeA: number,
+  b: number,
+  slopeB: number,
+): number {
+  const s = clamp(t / span, 0, 1);
+  const [s2, s3] = [s * s, s * s * s];
+  return (
+    a * (2 * s3 - 3 * s2 + 1) +
+    slopeA * span * (s3 - 2 * s2 + s) +
+    b * (3 * s2 - 2 * s3) +
+    slopeB * span * (s3 - s2)
+  );
+}

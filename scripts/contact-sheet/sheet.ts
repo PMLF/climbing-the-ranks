@@ -15,7 +15,9 @@ import { Figure } from "@/components/pitch/Figure";
 import { HOME_LOOK, KEEPER_LOOK } from "@/components/pitch/looks";
 import { buildBall } from "@/components/pitch/scenery";
 import { fly } from "@/game/pitch/ball";
+import { buildSkeleton } from "@/game/pitch/body";
 import { BEST, crossAt, decideHeader, headerFrom, headerPose } from "@/game/pitch/header";
+import { ballAtFeet, kickerBody, struckAt } from "@/game/pitch/kick";
 import { keeperPose } from "@/game/pitch/keeper";
 import { BALL_RADIUS, strikePose } from "@/game/pitch/strike";
 import { decideTackle, defenderPose, forwardPose, tackledBall } from "@/game/pitch/tackle";
@@ -83,6 +85,18 @@ const own = ([x, y, z]: Vec): Vec => [chance.spot[0] - x, y, chance.spot[2] - z]
 const headed = (time: number): Vec =>
   own(header?.flight && time > 0 ? header.flight.positionAt(time) : crossAt(time, chance));
 
+/** With `kick`, a run with the ball that ends in a shot, or in a pass with `inside`. */
+const kick = query.has("kick")
+  ? { time: number("kick", 1.5), yaw: number("yaw", 0), inside: query.has("inside") }
+  : null;
+const jogging = (time: number) => time * number("rate", 1);
+function kicked(time: number): Vec {
+  if (time <= kick!.time) return ballAtFeet(time, jogging, kick);
+  const [x, y, z] = struckAt(jogging, kick!);
+  const [angle, far] = [(kick!.yaw * Math.PI) / 180, (time - kick!.time) * 12];
+  return [x - Math.sin(angle) * far, y, z + Math.cos(angle) * far];
+}
+
 const target = { x: number("x", 0), y: number("y", 0) };
 const flight = keeper ? fly({ from: [1, BALL_RADIUS, 18], target, speed, bend: 0 }) : null;
 const OFFSETS = new Map<string, Vec>([
@@ -93,15 +107,18 @@ const OFFSETS = new Map<string, Vec>([
 
 for (let i = 0; i < frames; i++) {
   const time = from + ((to - from) * i) / Math.max(1, frames - 1);
-  const pose = header
-    ? headerPose(time, header, headed(time))
-    : tackle
-      ? defenderPose(time, tackle)
-      : flight
-        ? keeperPose(time, flight)
-        : strikePose(time);
+  const pose = kick
+    ? buildSkeleton(kickerBody(time, jogging, kick))
+    : header
+      ? headerPose(time, header, headed(time))
+      : tackle
+        ? defenderPose(time, tackle)
+        : flight
+          ? keeperPose(time, flight)
+          : strikePose(time);
   figure.pose(pose);
-  if (header) ball.position.set(...headed(time));
+  if (kick) ball.position.set(...kicked(time));
+  else if (header) ball.position.set(...headed(time));
   else if (tackle) {
     other.pose(forwardPose(time, tackle));
     ball.position.set(...tackledBall(time, tackle));

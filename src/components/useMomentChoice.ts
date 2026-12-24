@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { canDraw } from "./canDraw";
 
 /**
- * Whether shots, headers, tackles and saves in matches are played in 3D or rolled for. It belongs to this browser and
+ * Whether shots, headers, attacks, tackles and saves in matches are played in 3D or rolled for. It belongs to this browser and
  * not to the career, because it depends on the device.
  */
 const KEY = "climbing-the-ranks:moments";

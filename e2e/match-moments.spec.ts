@@ -270,3 +270,61 @@ test("headers can be practised, and have no accessibility, console or CSP proble
   expect(results.violations).toEqual([]);
   expect(problems).toEqual([]);
 });
+
+test("an attack in a match is one choice made on the run, and counts", async ({ page }) => {
+  test.slow();
+  await open(page, atMoment("CM", "through"));
+  const before = await goals(page);
+  // Without 3D the three choices are there to roll for.
+  const in3d = page.getByRole("checkbox", { name: "Play key moments in 3D" });
+  await in3d.uncheck();
+  await expect(page.getByRole("button", { name: /Play the ball in behind/ })).toBeVisible();
+  await in3d.check();
+  await expect(page.getByRole("button", { name: /Play the ball in behind/ })).toBeHidden();
+  await page.getByRole("button", { name: /Run at them.*you play it in 3D/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Start" }).click();
+  await expect(dialog.getByRole("application", { name: "The attack" })).toBeFocused();
+  await dialog.getByRole("button", { name: /^Pass/ }).click();
+  const told = dialog.getByRole("status").filter({ hasNotText: "Shot:" });
+  await expect(told).toHaveText(/Good pass|Goal! You set it up|The keeper saves it/, {
+    timeout: 40_000,
+  });
+  expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
+  await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 40_000 });
+  await expect(
+    page.getByText(/Pass · (Pass completed|You set up a goal|Chance made)/),
+  ).toBeVisible();
+});
+
+test("attacks can be practised by keyboard and touch, without accessibility, console or CSP problems", async ({
+  page,
+}) => {
+  test.slow();
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  await page.goto("/attack");
+  const stage = page.getByRole("application", { name: "The attack" });
+  const missing = page.getByText("needs 3D graphics");
+  await expect(stage.or(missing)).toBeVisible();
+  test.skip(await missing.isVisible(), "No WebGL in this browser");
+  await stage.focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByText("Shot: mid-height, left corner")).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", { name: /Through ball/ })).toBeVisible();
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+    .analyze();
+  expect(results.violations).toEqual([]);
+  // Nothing was chosen, so the defender gets there.
+  await expect(page.getByText("Tackled")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Again" }).click({ timeout: 40_000 });
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.keyboard.press("2");
+  await expect(page.getByText(/scored from 2/)).toBeVisible({ timeout: 60_000 });
+  expect(problems).toEqual([]);
+});

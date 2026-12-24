@@ -9,6 +9,7 @@ import {
   finishMatch,
   isFullTime,
   kickOff,
+  playAttack,
   playHeader,
   playMoment,
   playSave,
@@ -19,6 +20,7 @@ import {
 import type { Role } from "./people";
 import type { Aim } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
+import type { Attack, Decision } from "./pitch/attack";
 import type { Header, Leap } from "./pitch/header";
 import type { Dive, KeeperPlay } from "./pitch/dive";
 import type { Tackle } from "./pitch/tackle";
@@ -404,6 +406,17 @@ export function submitHeader(
   const draft = copy(save);
   const header = playHeader(draft, optionId, leap);
   return header && { save: draft, header };
+}
+
+/** The same, for an attack played in 3D, where the choice is made on the run. */
+export function submitAttack(
+  save: Save,
+  decision: Decision | null,
+): { save: Save; attack: Attack } | null {
+  if (save.phase !== "match" || !save.match) return null;
+  const draft = copy(save);
+  const attack = playAttack(draft, decision);
+  return attack && { save: draft, attack };
 }
 
 /** The same, for a shot faced in goal in 3D. */

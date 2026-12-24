@@ -60,6 +60,10 @@ async function createCareer(page: Page) {
       return array;
     };
   });
+  // Whole weeks are rolled for here; playing moments in 3D is tested in match-moments.
+  await page.addInitScript(() => {
+    window.localStorage.setItem("climbing-the-ranks:moments", "rolled");
+  });
   await page.goto("/");
   await page.getByRole("link", { name: "New career" }).click();
   await page.getByLabel("First name").fill("Rui");

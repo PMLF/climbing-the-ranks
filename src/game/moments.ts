@@ -131,6 +131,11 @@ export interface Moment {
   title: string;
   text: string;
   options: [MomentOption, MomentOption, MomentOption];
+  /**
+   * Set when all of it can be played in 3D, choosing on the run. The options are then `pass`,
+   * `shoot` and `through`, in that order.
+   */
+  onTheBreak?: true;
 }
 
 function option(
@@ -186,6 +191,34 @@ export const MOMENTS: readonly Moment[] = [
         "You scoop it over the bar. Groans all round.",
         "The chip drops under the bar. Brilliant.",
         "A delicate chip, perfectly weighted. You wheel away to the corner flag.",
+      ]),
+    ],
+  },
+  {
+    id: "on-the-break",
+    group: "ATT",
+    kind: "attack",
+    title: "On the break",
+    text: "{opponent} lose the ball with everyone forward. You run at the last two defenders with a team-mate on each side.",
+    onTheBreak: true,
+    options: [
+      option("pass", "safe", "vision", "Pass to the free player", [
+        "The pass is cut out and the chance is gone.",
+        "You pass too early and {opponent} have time to get back.",
+        "You find the free player and the attack goes on.",
+        "You wait for the defender, pass, and your team-mate scores.",
+      ]),
+      option("shoot", "balanced", "technique", "Shoot before they close you down", [
+        "The shot is blocked and {opponent} go straight up the other end and score.",
+        "The keeper sees it all the way.",
+        "The keeper cannot hold your shot and a team-mate scores the rebound.",
+        "You shoot across the keeper and into the far corner.",
+      ]),
+      option("through", "risky", "vision", "Play the ball in behind", [
+        "The last defender reads it, and {opponent} score from the long ball that follows.",
+        "The pass is a moment late. Offside.",
+        "The ball in behind splits them, and you score from the return.",
+        "A perfect pass, a perfect return, and you roll it into an empty goal.",
       ]),
     ],
   },
@@ -254,6 +287,34 @@ export const MOMENTS: readonly Moment[] = [
     ],
   },
   // Midfielders: central and defensive.
+  {
+    id: "three-on-two",
+    group: "MID",
+    kind: "attack",
+    title: "Three against two",
+    text: "You win the ball and suddenly there is grass ahead of you. Two team-mates run with you, and {opponent} have only two defenders back.",
+    onTheBreak: true,
+    options: [
+      option("pass", "safe", "vision", "Pass to the free player", [
+        "The pass is behind your team-mate and the break is over.",
+        "The pass is slow and {opponent} have time to get back.",
+        "You find the free player and the attack goes on.",
+        "You draw the defender, pass, and your team-mate scores.",
+      ]),
+      option("shoot", "balanced", "technique", "Shoot from distance", [
+        "The shot hits a defender and {opponent} break the other way and score.",
+        "You drag it wide with two team-mates waiting for the ball.",
+        "The keeper pushes your shot out and a team-mate scores the rebound.",
+        "You hit it early, low and hard, and it is in before the keeper is down.",
+      ]),
+      option("through", "risky", "vision", "Play the ball in behind", [
+        "It is cut out with your whole team going forward, and {opponent} score.",
+        "The flag goes up. Offside.",
+        "The ball in behind is perfect, comes back across goal and you tap it in.",
+        "One pass takes out the defence, and you arrive to finish the move yourself.",
+      ]),
+    ],
+  },
   {
     id: "pass-lane",
     group: "MID",

@@ -24,7 +24,13 @@ const HeaderGame = dynamic(() => import("./HeaderGame").then((module) => module.
   loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
 });
 
+const AttackGame = dynamic(() => import("./AttackGame").then((module) => module.AttackGame), {
+  ssr: false,
+  loading: () => <p className={styles.notice}>Getting the pitch ready...</p>,
+});
+
 const PAGES = {
+  attack: { title: "On the break", Game: AttackGame },
   shot: { title: "Edge of the box", Game: ShotGame },
   tackle: { title: "Last man", Game: TackleGame },
   header: { title: "In the air", Game: HeaderGame },

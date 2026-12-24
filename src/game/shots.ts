@@ -2,6 +2,7 @@ import type { Risk } from "./dice";
 import type { MomentResult, ShotSpot } from "./moments";
 import { BALL_RADIUS } from "./pitch/strike";
 import type { Chance } from "./pitch/aim";
+import type { Choice, Ending, Skill } from "./pitch/attack";
 import { GOAL, type Flight, type Result } from "./pitch/ball";
 import { BEST, headerFrom, type Header } from "./pitch/header";
 import type { KeeperPlay } from "./pitch/dive";
@@ -124,6 +125,75 @@ export function tellHeader({ at, met, flight }: Header, rng: Rng): string {
     ? "Your header goes over the bar."
     : `Your header goes wide on the ${side}.`;
 }
+
+/** What a player can do on the break, from the modifiers of the three choices. */
+export const skillFor = (modifiers: Record<Choice, number>): Skill => ({
+  unsteady: clamp(1.5 - PER_POINT * modifiers.shoot, 0.8, 2),
+  window: clamp(0.36 + 0.02 * modifiers.through, 0.24, 0.56),
+  finish: clamp(0.6 + 0.02 * modifiers.through, 0.45, 0.8),
+  support: clamp(0.26 + 0.015 * modifiers.pass, 0.14, 0.42),
+});
+
+/** A shot is told and rated as any other. */
+export const ATTACK_OUTCOME: Record<
+  Exclude<Ending, "goal" | "missed">,
+  { result: MomentResult; rating: number; note: string; texts: readonly string[] }
+> = {
+  kept: {
+    result: "keep",
+    rating: 0.3,
+    note: "Pass completed",
+    texts: [
+      "You find the free player on the left and the attack goes on.",
+      "A simple pass to the left, on the run, and your team keeps the ball.",
+    ],
+  },
+  assist: {
+    result: "assist",
+    rating: 1.1,
+    note: "You set up a goal",
+    texts: [
+      "Your pass is right in the stride of a team-mate, who shoots low into the corner.",
+      "You draw the defence in, let the ball go at the right moment and a team-mate scores.",
+    ],
+  },
+  "mate saved": {
+    result: "keep",
+    rating: 0.4,
+    note: "Chance made",
+    texts: [
+      "Your pass puts a team-mate clear, but the keeper saves the shot.",
+      "A lovely pass, and only the keeper stops it becoming a goal.",
+    ],
+  },
+  "cut out": {
+    result: "lost",
+    rating: -0.4,
+    note: "Pass cut out",
+    texts: [
+      "You play it too soon and the last defender steps across to cut it out.",
+      "The run has not started yet, and your pass goes straight to a defender.",
+    ],
+  },
+  offside: {
+    result: "lost",
+    rating: -0.3,
+    note: "Offside",
+    texts: [
+      "The pass is a moment too late. The flag goes up.",
+      "Your team-mate is already behind the defence when you play it. Offside.",
+    ],
+  },
+  tackled: {
+    result: "lost",
+    rating: -0.5,
+    note: "Tackled",
+    texts: [
+      "You wait too long and the defender takes the ball off you.",
+      "You are still making up your mind when the tackle comes in.",
+    ],
+  },
+};
 
 /** How well a keeper reads a shot, for a player's modifier: less is better. */
 export const blurFor = (modifier: number): number => clamp(0.9 - 0.055 * modifier, 0.55, 1.3);

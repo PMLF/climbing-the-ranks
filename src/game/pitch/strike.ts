@@ -1,4 +1,13 @@
-import { BONES, buildSkeleton, facing, lean, place, rightOf, type Skeleton } from "./body";
+import {
+  BONES,
+  buildSkeleton,
+  facing,
+  lean,
+  place,
+  rightOf,
+  type Body,
+  type Skeleton,
+} from "./body";
 import { curve } from "./curve";
 import { hipJoint, runningHands, runningLeg, type RunningLeg } from "./run";
 import { footAt, type Step } from "./steps";
@@ -268,6 +277,8 @@ const POINT = curve([
 
 /** Where the ankle has to be for the instep to meet the middle of the ball. */
 const CONTACT = place(0.04, 0.15, -0.195);
+/** The same for the inside of the foot, as in a pass. */
+const INSIDE_CONTACT = place(0, 0.12, -0.19);
 
 function hipsAt(time: number): Vec {
   const height = scale(UP, HIP_HEIGHT(time));
@@ -277,13 +288,14 @@ function hipsAt(time: number): Vec {
 
 const hipTilt = (time: number) => -LEAN_RIGHT(time) * 0.6;
 
-function swingLeg(time: number): RunningLeg {
+/** `inside` is a pass: a shorter swing, with the foot turned out. */
+function swingLeg(time: number, inside: boolean): RunningLeg {
   const yaw = SWING_YAW(time);
   const forward = facing(yaw);
   const out = radians(SWING_OUT(time));
   const down = combine([UP, -Math.cos(out)], [rightOf(yaw), Math.sin(out)]);
-  const thigh = radians(THIGH(time));
-  const shin = thigh - radians(KNEE(time));
+  const thigh = radians(THIGH(time) * (inside ? 0.55 : 1));
+  const shin = thigh - radians(KNEE(time) * (inside ? 0.6 : 1));
   const across = normalise(
     add(rightOf(HIP_YAW(time)), scale(UP, Math.tan(radians(hipTilt(time))))),
   );
@@ -297,29 +309,32 @@ function swingLeg(time: number): RunningLeg {
   );
   // The foot is square to the shin when relaxed and in line with it when pointed.
   const front = combine([down, -Math.sin(shin)], [forward, Math.cos(shin)]);
-  const point = radians(POINT(time));
+  const point = radians(POINT(time) * (inside ? 0.2 : 1));
+  const toe = combine([front, Math.cos(point)], [shinDown, Math.sin(point)]);
+  const open = inside ? smooth(time, -0.3, -0.08) * (1 - smooth(time, 0.2, 0.45)) : 0;
   return {
     ankle,
-    toe: combine([front, Math.cos(point)], [shinDown, Math.sin(point)]),
+    toe: normalise(mix(toe, add(facing(yaw + 72), scale(UP, 0.12)), open)),
     // Which way the knee points: along the thigh, and forward when the leg is straight.
     knee: combine([down, Math.cos(thigh)], [forward, Math.sin(thigh)], [front, 0.3]),
   };
 }
 
-const MISS = sub(CONTACT, swingLeg(0).ankle);
+const MISS = sub(CONTACT, swingLeg(0, false).ankle);
+const INSIDE_MISS = sub(INSIDE_CONTACT, swingLeg(0, true).ankle);
 
 const legInRun = (steps: readonly Step[], side: -1 | 1, time: number): RunningLeg =>
   runningLeg(steps, time, (at) => hipJoint(hipsAt(at), HIP_YAW(at), side), EFFORT);
 
 const LANDED = 0.52;
 
-function strikingFoot(time: number): RunningLeg {
+function strikingFoot(time: number, inside: boolean): RunningLeg {
   if (time <= RELEASE) return legInRun(RIGHT_RUN, 1, time);
   const relaxed = add(facing(HIP_YAW(time)), scale(UP, 0.1));
   if (time >= LANDED) return { ...footAt(RIGHT, time), knee: relaxed };
-  const swing = swingLeg(time);
+  const swing = swingLeg(time, inside);
   const guide = smooth(time, -0.17, 0) * (1 - smooth(time, 0, 0.16));
-  const ankle = add(swing.ankle, scale(MISS, guide));
+  const ankle = add(swing.ankle, scale(inside ? INSIDE_MISS : MISS, guide));
   const own = smooth(time, RELEASE, -0.2) * (1 - smooth(time, 0.34, LANDED));
   // Before and after the swing the foot leaves, and returns to, its place on the grass.
   const ground =
@@ -398,14 +413,17 @@ const RIGHT_HAND = {
   ]),
 };
 
-export function strikePose(time: number): Skeleton {
+export const strikePose = (time: number): Skeleton => buildSkeleton(strikeBody(time));
+
+/** The same as a body, to join with other movements. `inside` is a pass along the grass. */
+export function strikeBody(time: number, inside = false): Body {
   const standing = standingFoot(time);
-  const striking = strikingFoot(time);
+  const striking = strikingFoot(time, inside);
   // The run leans along its own line; the lean at the ball is measured from the target line.
   const leanYaw = headingAt(RUN(Math.min(time, PLANT.from))) * (1 - smooth(time, -0.4, 0));
   const ball: Vec = [0, BALL_RADIUS, 0];
   const goal: Vec = [0, 1.2, 14];
-  return buildSkeleton({
+  return {
     pelvis: hipsAt(time),
     pelvisYaw: HIP_YAW(time),
     chestYaw: CHEST_YAW(time),
@@ -416,7 +434,7 @@ export function strikePose(time: number): Skeleton {
     hands: handsAt(time),
     elbowsOut: 0.2 + 0.4 * smooth(time, -0.5, -0.2),
     lookAt: mix(ball, goal, smooth(time, 0.08, 0.45)),
-  });
+  };
 }
 
 /** Used by tests: the times each foot is on the grass. */
