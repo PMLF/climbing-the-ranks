@@ -2,15 +2,16 @@ import type { Season } from "./competitions";
 import { bondBetween } from "./characters";
 import { createPerson, personKey, type Person, type Role } from "./people";
 import { createRng, hashSeed } from "./rng";
-import { tableOf } from "./season";
+import { standings } from "./season";
 import type { Save } from "./state";
 import {
-  CLUBS,
   COUNTRIES,
   WORLD_SEED,
   clubsInDivision,
+  countryName,
   getClub,
-  getCountry,
+  leagueClubs,
+  ratingIn,
   type ClubStates,
 } from "./world";
 
@@ -46,7 +47,7 @@ export function personAt(save: Save, role: SeatRole, clubId: string): Person {
       worldSeed: WORLD_SEED,
       saveSeed: save.seed,
       clubId,
-      clubCountryName: getCountry(getClub(clubId).country).name,
+      clubCountryName: countryName(getClub(clubId).country),
       playerNationality: save.player.nationality,
       playerLastName: save.player.lastName,
     })
@@ -108,13 +109,14 @@ function replace(draft: Save, leavers: Leaver[], tag: string): Changes {
   }
 
   // People the player knows find somewhere else to go, or stop.
+  const inLeagues = leagueClubs(draft.clubStates);
   for (const { person, leaver } of known) {
     const rng = createRng(hashSeed(draft.seed, "move", tag, person.key));
-    const rating = (id: string) => draft.clubStates[id]?.rating ?? 50;
-    const options = CLUBS.filter((club) => {
+    const from = ratingIn(draft.clubStates, leaver.clubId);
+    const options = inLeagues.filter((club) => {
       if (club.id === leaver.clubId) return false;
       if (draft.people[holderKey(draft, leaver.role, club.id)]) return false;
-      const gap = rating(club.id) - rating(leaver.clubId);
+      const gap = club.rating - from;
       return leaver.fate === "sacked" ? gap <= 0 && gap >= -20 : Math.abs(gap) <= 10;
     });
     const destination =
@@ -154,15 +156,15 @@ function replace(draft: Save, leavers: Leaver[], tag: string): Changes {
 function finishes(season: Season, states: ClubStates) {
   const result = new Map<string, { under: number; relegated: boolean; last: boolean }>();
   for (const country of COUNTRIES) {
-    for (const division of [1, 2] as const) {
+    for (const { tier: division, down } of country.divisions) {
       const expected = clubsInDivision(country.id, division, states)
         .sort((a, b) => b.rating - a.rating)
         .map((club) => club.id);
-      const table = tableOf(season, states, country.id, division);
+      const table = standings(season, country.id, division);
       table.forEach((row, index) => {
         result.set(row.clubId, {
           under: index - expected.indexOf(row.clubId),
-          relegated: division === 1 && index >= table.length - 2,
+          relegated: index >= table.length - down,
           last: index === table.length - 1,
         });
       });
@@ -181,7 +183,7 @@ function summerFate(
   if (role === "coach") {
     if (age !== null && age >= 64) return "retired";
     if (finish?.relegated && chance(0.7)) return "sacked";
-    if ((finish?.under ?? 0) >= 4 && chance(0.45)) return "sacked";
+    if ((finish?.under ?? 0) >= 7 && chance(0.45)) return "sacked";
     return chance(0.06) ? "moved" : null;
   }
   if (role === "journalist") return chance(0.07) ? "moved" : null;
@@ -255,7 +257,7 @@ export function summerTurnover(
   const brewing = draft.departures;
   draft.departures = [];
   let goodbye: Departure | null = null;
-  for (const club of CLUBS) {
+  for (const club of leagueClubs(before)) {
     for (const role of SEAT_ROLES) {
       const rng = createRng(hashSeed(draft.seed, "turnover", draft.season, club.id, role));
       const met = draft.people[holderKey(draft, role, club.id)];
@@ -289,12 +291,15 @@ export function summerTurnover(
 export function midSeasonSackings(draft: Save, season: Season): Changes {
   const leavers: Leaver[] = [];
   for (const country of COUNTRIES) {
-    for (const division of [1, 2] as const) {
-      const table = tableOf(season, draft.clubStates, country.id, division);
+    for (const { tier } of country.divisions) {
+      const table = standings(season, country.id, tier);
       table.forEach((row, index) => {
         const rng = createRng(hashSeed(draft.seed, "sacking", draft.season, row.clubId));
         const met = draft.people[holderKey(draft, "coach", row.clubId)];
-        const shaky = row.clubId === draft.clubId && met?.twist === "under-pressure" && index >= 5;
+        const shaky =
+          row.clubId === draft.clubId &&
+          met?.twist === "under-pressure" &&
+          index >= table.length / 2;
         const bottom = index === table.length - 1;
         if ((shaky && rng.chance(0.85)) || (bottom && rng.chance(0.4))) {
           leavers.push({ clubId: row.clubId, role: "coach", fate: "sacked" });

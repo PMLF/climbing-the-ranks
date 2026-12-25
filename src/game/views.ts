@@ -1,9 +1,11 @@
-import { CUP_WEEKS, SEASON_WEEKS, seasonLabel } from "./calendar";
+import { SEASON_WEEKS, seasonLabel } from "./calendar";
 import {
-  CHAMPIONS_CUP,
-  EUROPA_CUP,
-  buildTable,
+  EUROPEAN_CUPS,
+  PHASE_DIRECT,
+  PHASE_PLAYOFF,
   fixturesInWeek,
+  isEuropean,
+  tableIn,
   type Fixture,
   type MatchResult,
   type Season,
@@ -11,11 +13,19 @@ import {
 } from "./competitions";
 import { describePerson } from "./characters";
 import { getTeam } from "./national/nations";
-import { nextWorld, tableOf, zonesFor, type Zone } from "./season";
+import { isOutside, nextWorld, standings, tableIdOf, zonesOf, type Zone } from "./season";
 import { personAt } from "./staff";
 import { competitionName, seasonFor, setupOf } from "./seasonData";
 import type { PersonRecord, Save } from "./state";
-import { clubIn, divisionName, getClub, type CountryId } from "./world";
+import {
+  clubIn,
+  divisionName,
+  getClub,
+  homeCountry,
+  isAbroad,
+  ratingIn,
+  type EuropeanCup,
+} from "./world";
 
 /** Read-only questions the screens ask about a career. */
 
@@ -38,21 +48,20 @@ export function playedThrough(save: Save): number {
 
 export type StandingRow = TableRow & { club: string; isYou: boolean; zone: Zone };
 
-export function tableFor(
+/** The league table a club is in now, or null for clubs whose league is not played. */
+export function tableOfClub(
   save: Save,
-  country: CountryId,
-  division: 1 | 2,
-): { name: string; rows: StandingRow[] } {
+  clubId: string,
+): { name: string; rows: StandingRow[] } | null {
+  const club = clubIn(save.clubStates, clubId);
+  if (isAbroad(club)) return null;
   const season = seasonFor(save, playedThrough(save));
-  const rows = tableOf(season, save.clubStates, country, division);
-  const zones = zonesFor(
-    rows.map((row) => row.clubId),
-    division,
-    season.winners[`cup-${country}`] ?? null,
-  );
+  const id = tableIdOf(season, save.clubStates, clubId);
+  if (!id) return null;
+  const zones = zonesOf(season, save.clubStates, homeCountry(club), club.division, id);
   return {
-    name: divisionName(country, division),
-    rows: rows.map((row, index) => ({
+    name: season.names[id] ?? id,
+    rows: tableIn(season, id).map((row, index) => ({
       ...row,
       club: getClub(row.clubId).name,
       isYou: row.clubId === save.clubId,
@@ -62,17 +71,16 @@ export function tableFor(
 }
 
 export function leagueTable(save: Save): { name: string; rows: StandingRow[] } {
-  const club = clubIn(save.clubStates, save.clubId);
-  return tableFor(save, club.country, club.division);
+  return tableOfClub(save, save.clubId) ?? { name: "", rows: [] };
 }
 
-/** Where a club stands in its league right now. */
+/** Where a club stands in its league right now, if its league is played. */
 export function clubStanding(
   save: Save,
   clubId: string,
-): { division: string; position: number; clubs: number; played: number; points: number } {
-  const club = clubIn(save.clubStates, clubId);
-  const table = tableFor(save, club.country, club.division);
+): { division: string; position: number; clubs: number; played: number; points: number } | null {
+  const table = tableOfClub(save, clubId);
+  if (!table) return null;
   const index = table.rows.findIndex((row) => row.clubId === clubId);
   const row = table.rows[index];
   return {
@@ -85,26 +93,25 @@ export function clubStanding(
 }
 
 /** The ids of the competitions a club plays in this season, apart from its league. */
-function cupIds(save: Save, clubId: string): string[] {
-  const { country } = getClub(clubId);
-  const superCups = Object.entries(save.superCups)
-    .filter(([, clubs]) => clubs.includes(clubId))
-    .map(([id]) => id);
-  const europe = save.europe.champions.includes(clubId)
-    ? [CHAMPIONS_CUP]
-    : save.europe.europa.includes(clubId)
-      ? [EUROPA_CUP]
-      : [];
-  return [...superCups, `cup-${country}`, ...europe];
+function cupIds(save: Save, clubId: string, season: Season): string[] {
+  const invited = Object.keys(save.invited).filter((id) => save.invited[id]!.includes(clubId));
+  const domestic = Object.keys(season.entries).filter((id) => clubId in season.entries[id]!);
+  const europe = (Object.keys(EUROPEAN_CUPS) as EuropeanCup[]).filter((id) =>
+    save.europe[id].includes(clubId),
+  );
+  const extra = season.fixtures
+    .filter((fixture) => /-play(offs|out)$/.test(fixture.competition) && involves(fixture, clubId))
+    .map((fixture) => fixture.competition);
+  return [...invited, ...domestic, ...europe, ...new Set(extra)];
 }
 
 /** The competitions a club is in this season, by name. */
 export function clubCompetitions(save: Save, clubId: string): string[] {
   const club = clubIn(save.clubStates, clubId);
-  const season = seasonFor(save, 0);
+  const season = seasonFor(save, playedThrough(save));
   return [
-    divisionName(club.country, club.division),
-    ...cupIds(save, clubId).map((id) => season.names[id] ?? id),
+    ...(isAbroad(club) ? [] : [divisionName(club.country, club.division)]),
+    ...cupIds(save, clubId, season).map((id) => season.names[id] ?? id),
   ];
 }
 
@@ -112,6 +119,9 @@ export function clubCompetitions(save: Save, clubId: string): string[] {
 export function peopleAtClub(save: Save, clubId: string): PersonRecord[] {
   return Object.values(save.people).filter((person) => person.clubId === clubId);
 }
+
+/** The week the last 16 of the European competitions starts. */
+const LAST_16_WEEK = 29;
 
 const involves = (fixture: Fixture, clubId: string) =>
   fixture.home === clubId || fixture.away === clubId;
@@ -126,40 +136,26 @@ function runIn(season: Season, id: string, clubId: string) {
     (fixture) => fixture.decider !== "none" && season.results[fixture.id]?.winner !== clubId,
   );
   const stage = (lost ?? own.at(-1))?.roundName.split(",")[0] ?? null;
-  const phase = season.fixtures.filter((fixture) => fixture.competition === id);
-  const knockoutsDrawn = phase.some((fixture) => fixture.roundName.startsWith("Play-off"));
-  const inKnockouts = phase.some(
-    (fixture) => fixture.decider !== "none" && involves(fixture, clubId),
-  );
-  const semiDirect = phase.some(
-    (fixture) => fixture.roundName.startsWith("Semi-final") && involves(fixture, clubId),
-  );
-  const european = id === CHAMPIONS_CUP || id === EUROPA_CUP;
-  // In Europe, finishing seventh or eighth means no knockout tie at all.
-  const outInPhase = european && knockoutsDrawn && !inKnockouts && !semiDirect && !lost;
-  const topTwoWaiting =
-    european &&
-    outInPhase &&
-    buildTable(
-      [
-        ...new Set(
-          phase.filter((f) => f.roundName.startsWith("League")).flatMap((f) => [f.home, f.away]),
-        ),
-      ],
-      phase.filter((f) => f.roundName.startsWith("League")),
-      season.results,
-    )
-      .slice(0, 2)
-      .some((row) => row.clubId === clubId);
+  const phase = isEuropean(id) ? tableIn(season, id) : [];
+  const place = phase.findIndex((row) => row.clubId === clubId) + 1;
+  const phaseOver = isEuropean(id) && season.throughWeek >= lastPhaseWeek(season, id);
   return {
     own,
     stage,
     winner: season.winners[id] === clubId,
-    lostFinal: lost?.roundName === "Final",
-    out: Boolean(lost) || (outInPhase && !topTwoWaiting),
-    outInPhase: outInPhase && !topTwoWaiting,
+    lostFinal: lost?.roundName.startsWith("Final") ?? false,
+    out: Boolean(lost) || (phaseOver && place > PHASE_PLAYOFF),
+    outInPhase: phaseOver && place > PHASE_PLAYOFF,
+    waitingForLast16: phaseOver && place <= PHASE_DIRECT,
   };
 }
+
+const lastPhaseWeek = (season: Season, id: string): number =>
+  Math.max(
+    ...season.fixtures
+      .filter((fixture) => fixture.competition === id && fixture.roundName.startsWith("League"))
+      .map((fixture) => fixture.week),
+  );
 
 export interface CompetitionRun {
   id: string;
@@ -174,14 +170,16 @@ export interface CompetitionRun {
 export function competitionRuns(save: Save): CompetitionRun[] {
   const week = playedThrough(save);
   const season = seasonFor(save, week);
-  return cupIds(save, save.clubId).map((id) => {
+  return cupIds(save, save.clubId, season).map((id) => {
     const run = runIn(season, id, save.clubId);
-    const european = id === CHAMPIONS_CUP || id === EUROPA_CUP;
+    const entry = season.entries[id]?.[save.clubId] ?? 0;
     const upcoming = season.fixtures.find(
       (fixture) =>
         fixture.competition === id && involves(fixture, save.clubId) && fixture.week > week,
     );
-    const nextCupWeek = id.startsWith("cup-") ? CUP_WEEKS.find((w) => w > week) : undefined;
+    const nextWeek = season.dates[id]?.find(
+      (date) => date > week && date >= entry && !(run.waitingForLast16 && date < LAST_16_WEEK),
+    );
     const status = run.winner
       ? "Winners"
       : run.lostFinal
@@ -190,13 +188,9 @@ export function competitionRuns(save: Save): CompetitionRun[] {
           ? "Knocked out"
           : upcoming
             ? `Next: week ${upcoming.week}`
-            : nextCupWeek
-              ? `Next round: week ${nextCupWeek}`
+            : nextWeek
+              ? `${entry > week ? "You come in" : "Next round"}: week ${nextWeek}`
               : "Waiting for the next round";
-    const phase = season.fixtures.filter(
-      (fixture) => fixture.competition === id && fixture.roundName.startsWith("League phase"),
-    );
-    const entrants = id === CHAMPIONS_CUP ? save.europe.champions : save.europe.europa;
     return {
       id,
       name: season.names[id] ?? id,
@@ -205,12 +199,13 @@ export function competitionRuns(save: Save): CompetitionRun[] {
         round: fixture.roundName,
         text: scoreText(fixture, season.results[fixture.id] as MatchResult),
       })),
-      table: european
-        ? buildTable(entrants, phase, season.results).map((row, index) => ({
+      table: isEuropean(id)
+        ? tableIn(season, id).map((row, index) => ({
             ...row,
             club: getClub(row.clubId).name,
             isYou: row.clubId === save.clubId,
-            zone: index < 2 ? "champions" : index < 6 ? "europa" : "relegation",
+            zone:
+              index < PHASE_DIRECT ? "champions" : index < PHASE_PLAYOFF ? "playoff" : "relegation",
           }))
         : null,
     };
@@ -226,6 +221,8 @@ export interface SeasonSummary {
   /** Each cup the club played in, with how it ended. */
   competitions: { id: string; name: string; result: string }[];
   movement: "Promoted" | "Relegated" | null;
+  /** The club has dropped out of the leagues, so the player has to find another. */
+  outside: boolean;
   /** Where the club plays in Europe next season, if anywhere. */
   nextEurope: string | null;
 }
@@ -234,16 +231,19 @@ export interface SeasonSummary {
 export function seasonSummary(save: Save): SeasonSummary {
   const season = seasonFor(save, SEASON_WEEKS);
   const club = clubIn(save.clubStates, save.clubId);
-  const table = tableOf(season, save.clubStates, club.country, club.division);
+  const table = standings(season, homeCountry(club).id, club.division);
   const row = table.findIndex((entry) => entry.clubId === club.id);
   const next = nextWorld(season, save.clubStates, setupOf(save).seed);
+  const cup = (Object.keys(EUROPEAN_CUPS) as EuropeanCup[]).find((id) =>
+    next.europe[id].includes(club.id),
+  );
   return {
     season: seasonLabel(save.startYear),
     divisionName: divisionName(club.country, club.division),
     position: row + 1,
     clubs: table.length,
     points: table[row]?.points ?? 0,
-    competitions: cupIds(save, club.id).map((id) => {
+    competitions: cupIds(save, club.id, season).map((id) => {
       const run = runIn(season, id, club.id);
       return {
         id,
@@ -262,11 +262,8 @@ export function seasonSummary(save: Save): SeasonSummary {
       : next.relegated.includes(club.id)
         ? "Relegated"
         : null,
-    nextEurope: next.europe.champions.includes(club.id)
-      ? "Champions Cup"
-      : next.europe.europa.includes(club.id)
-        ? "Europa Cup"
-        : null,
+    outside: isOutside(next.clubs, club.id),
+    nextEurope: cup ? EUROPEAN_CUPS[cup] : null,
   };
 }
 
@@ -293,7 +290,7 @@ export function reunions(save: Save, opponentId: string): string[] {
 export function headlines(save: Save, week: number): string[] {
   if (week < 1) return [];
   const season = seasonFor(save, week);
-  const rating = (id: string) => save.clubStates[id]?.rating ?? 50;
+  const rating = (id: string) => ratingIn(save.clubStates, id);
   const notable = fixturesInWeek(season, week)
     .filter((fixture) => !involves(fixture, save.clubId) && season.results[fixture.id])
     .map((fixture) => {
@@ -307,7 +304,10 @@ export function headlines(save: Save, week: number): string[] {
       const loser = winner === fixture.home ? fixture.away : fixture.home;
       const upset = winner ? rating(loser) - rating(winner) : 0;
       const margin = Math.abs(result.home - result.away);
-      return { fixture, result, upset, score: upset * 2 + margin * 3 + (result.penalties ? 4 : 0) };
+      // Big clubs make bigger news.
+      const fame = (rating(fixture.home) + rating(fixture.away)) / 4;
+      const score = upset * 2 + margin * 3 + (result.penalties ? 4 : 0) + fame;
+      return { fixture, result, upset, score };
     })
     .sort((a, b) => b.score - a.score || a.fixture.id.localeCompare(b.fixture.id))
     .slice(0, 4);

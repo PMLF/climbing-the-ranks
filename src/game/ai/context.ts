@@ -6,7 +6,7 @@ import { getTeam } from "../national/nations";
 import { createRng, hashSeed } from "../rng";
 import type { Save } from "../state";
 import { ensurePeople, relationshipOf } from "../story";
-import { getClub, getCountry } from "../world";
+import { clubIn, countryName, tierWords } from "../world";
 import { SEEDS, type Seed } from "./seeds";
 import type { StoryContext } from "./schema";
 
@@ -110,7 +110,7 @@ export function threadText(thread: NonNullable<Save["story"]>["threads"][number]
 
 /** Everything the model is told about the career. */
 export function buildContext(save: Save): StoryContext {
-  const club = getClub(save.clubId);
+  const club = clubIn(save.clubStates, save.clubId);
   return {
     player: {
       name: save.player.name,
@@ -118,7 +118,7 @@ export function buildContext(save: Save): StoryContext {
       position: POSITION_NAMES[save.player.position],
       nationality: save.player.nationality,
     },
-    club: `${club.name}, ${getCountry(club.country).name}, ${club.division === 1 ? "first" : "second"} division, level ${club.rating} of 100`,
+    club: `${club.name}, ${countryName(club.country)}, ${tierWords(club.division)}, level ${club.rating} of 100`,
     when: `${seasonLabel(save.startYear)} season, week ${save.week} of ${SEASON_WEEKS} (${weekDate(save.startYear, save.week)})`,
     condition: condition(save),
     recentMatches: recentMatches(save),

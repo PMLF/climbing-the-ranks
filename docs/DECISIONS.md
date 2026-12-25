@@ -246,3 +246,35 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 **Why:** Moving club fixtures to make room would change the results of careers already saved. The breaks come after weeks 8, 15, 33 and 40 instead, as [the real calendar now has them](https://thesportingpage.com/international-break-2026-four-match-window-explained/): four matches in one autumn window, two in November and two in March. Seasons alternate between a Nations Cup and qualifying for a summer tournament, of the continent and of the world in turn.
 
 **Consequences:** The season of the player's own nation is worked out from the career's seed and the matches the player took part in; nothing else is saved. Groups are smaller than the real ones. The names are generic, as with clubs. A continent with few nations here has eight at its finals, not sixteen. Caps count apart from the club season. National managers and captains change every few seasons.
+
+## 055. Real clubs under altered names
+
+**Why:** The owner wants to recognise the clubs. So the leagues have the real clubs of 2026/27, with names such as "Man UFC" and "Sport Lisbonera", and their colours. There are still no badges, sponsors, makers' marks, real competition names or real people.
+
+**Consequences:** An altered name in the club's own colours is still a risk if the game is published: trademarks also cover what people can confuse with them. For a private, personal game that risk is small. Before publishing, get advice from a lawyer, or go back to fictional clubs by changing the files in `src/game/clubs/`, which hold every name and kit. Careers saved before this cannot go on, because their clubs no longer exist; the start screen says so. The lists come from the leagues' pages and the press in 2026. The clubs below the leagues, who come up when others go down, are a selection.
+
+## 056. Home and away kits from short descriptions
+
+**Why:** Over 400 teams need two kits each. A line such as "red white stripes black" gives the shirt, its pattern, the shorts and the socks, and both the drawn kit and the 3D player are made from it.
+
+**Consequences:** The home side wears its own kit. Visitors do too, unless the shirts are too alike; then they wear the away kit, and plain white or black if that clashes as well. About 25 away kits are those announced for 2026/27. The others are the colours each club usually wears away, from general knowledge, not checked one by one.
+
+## 057. Competitions as they are, with a few shortcuts
+
+**Why:** The owner asked for the real formats. The leagues have their real sizes, play-offs and numbers of clubs going up and down. The English second division has the new play-offs for third to eighth, the Italian one skips its play-offs or its survival tie when the gap in points is big, and in Portugal the third from bottom defends its place. The third Portuguese division is played in two series, then in a promotion and a survival phase. Reserve teams cannot reach the first division or their own club's, and do not play in cups. In Europe there are three competitions of 36, with a league phase, a play-off for places 9 to 24, and two-legged ties up to the final.
+
+**Consequences:** What is simpler than in real life: the early rounds of the Spanish and Portuguese cups, before the bigger clubs come in, are shorter; there are no European qualifying rounds, so clubs that would play them start in the league phase; pots go by the clubs' level, not by UEFA's ranking; and clubs from other countries get in by level, because their leagues are not played. The rules of the third Portuguese division are those of 2024/25; the text for 2026/27 was not found.
+
+Who meets whom by place in the draw comes from two fixed tables, found once by a search and checked by the tests. The clubs are then placed in them by lot, so that none meets one of its own country.
+
+## 058. Two matches in a week
+
+**Why:** With 38 or 46 league matches, cups and Europe, one match a week no longer fits in the 40 weeks of a season. A week now has a weekend and a midweek, each with its own match. When a cup tie falls on a matchday, the league match moves to the next midweek both clubs have free, as in real life.
+
+**Consequences:** Training and story still come once a week, so a season has as many decisions as before and more matches. A match costs less energy than it did. National breaks now come after weeks 7, 13, 30 and 40. A round that depends on the weekend's result is only announced once that result is known.
+
+## 059. Matches are simulated once per season
+
+**Why:** A season has about 5,500 matches and is worked out again whenever the player's own result changes something. Simulated scores depend only on the season's seed, the match and the clubs, so they are kept while the season lasts.
+
+**Consequences:** Working out a whole season went from about 50 to 8 milliseconds after the first time, on the machine used for development. A test compares the kept answers with fresh ones.

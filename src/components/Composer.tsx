@@ -120,8 +120,8 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
     <>
       <Ask focusKey={`training-${save.week}`}>Plan your training</Ask>
       <p className={game.note}>
-        {preview.match
-          ? `Next: ${preview.match.home} v ${preview.match.away}`
+        {preview.matches.length > 0
+          ? `This week: ${preview.matches.map((match) => `${match.home} v ${match.away}`).join(", then ")}`
           : "No match this week"}
         {save.injuredUntil >= save.week ? ` · injured until week ${save.injuredUntil}` : ""}
       </p>

@@ -1,3 +1,4 @@
+import { BREAKS } from "../calendar";
 import { describe, expect, it } from "vitest";
 import {
   currentScene,
@@ -155,7 +156,7 @@ describe("the call-up", () => {
     let checked = 0;
     for (const club of CLUBS.filter((entry) => entry.division === 2)) {
       for (const nationality of ["Portugal", "Spain", "Cape Verde", "Mozambique"]) {
-        const save = readyForCallUp(3, { nationality, week: 15, clubId: club.id });
+        const save = readyForCallUp(3, { nationality, week: BREAKS.november, clubId: club.id });
         // Even a star with a long history.
         save.stats.ratingTotal = save.stats.rated * 9;
         save.national.caps = 50;
@@ -170,7 +171,11 @@ describe("the call-up", () => {
 
   it("does not look at second divisions at all for a big nation's newcomers", () => {
     for (const club of CLUBS.filter((entry) => entry.division === 2)) {
-      const save = readyForCallUp(4, { nationality: "Portugal", week: 15, clubId: club.id });
+      const save = readyForCallUp(4, {
+        nationality: "Portugal",
+        week: BREAKS.november,
+        clubId: club.id,
+      });
       save.stats.ratingTotal = save.stats.rated * 9;
       expect(failed(save), club.name).toContain("club");
     }
@@ -180,10 +185,12 @@ describe("the call-up", () => {
     const at = (nationality: string, value: number, average: number) => {
       // A second-division club that wins.
       const club = CLUBS.filter((entry) => entry.division === 2).find((entry) => {
-        const { rows } = leagueTable(readyForCallUp(3, { week: 15, clubId: entry.id }));
+        const { rows } = leagueTable(
+          readyForCallUp(3, { week: BREAKS.november, clubId: entry.id }),
+        );
         return rows[0]?.clubId === entry.id && rows[0].won / rows[0].played >= 0.5;
       })!;
-      const save = readyForCallUp(3, { nationality, week: 15, clubId: club.id });
+      const save = readyForCallUp(3, { nationality, week: BREAKS.november, clubId: club.id });
       for (const attribute of ATTRIBUTES) save.player.attributes[attribute] = value;
       save.stats.ratingTotal = save.stats.rated * average;
       return failed(save);
@@ -200,7 +207,7 @@ describe("the call-up", () => {
 
   it("trusts an established international for longer", () => {
     const save = readyForCallUp();
-    save.stats.minutes = 90 * 2;
+    save.stats.minutes = 90 * 3;
     for (const attribute of ["pace", "strength", "technique"] as const) {
       save.player.attributes[attribute] = 14;
     }
@@ -238,18 +245,18 @@ describe("away with the national team", () => {
     const start = readyForCallUp();
     const called = nextWeek(start);
     expect(currentScene(called)?.event.id).toBe("nt-first-call");
-    expect(called.week).toBe(8);
+    expect(called.week).toBe(BREAKS.autumn);
     const { save, matches } = playBreak(called);
     expect(matches).toBe(4);
     expect(save.national.played).toBe(4);
-    expect(save.week).toBe(9);
+    expect(save.week).toBe(BREAKS.autumn + 1);
     expect(save.phase).toBe("training");
     // Caps are not club appearances.
     expect(save.stats).toEqual(start.stats);
     expect(Object.keys(save.national.overrides)).toHaveLength(save.national.caps);
     expect(save.overrides).toEqual({});
     // It does not come round twice.
-    expect(breakAfter({ ...save, week: 8 })).toBeNull();
+    expect(breakAfter({ ...save, week: BREAKS.autumn })).toBeNull();
   });
 
   it("gives the same story again after a reload", () => {
@@ -320,16 +327,16 @@ describe("away with the national team", () => {
 
 describe("staying at home", () => {
   it("passes without a word for a player nobody is thinking of", () => {
-    const save = readyForCallUp(5, { clubId: "cd-elvas" });
+    const save = readyForCallUp(5, { clubId: "torrense-sc" });
     const next = nextWeek(save);
-    expect(next.week).toBe(9);
+    expect(next.week).toBe(BREAKS.autumn + 1);
     expect(next.national.played).toBe(4);
     expect(JSON.stringify(next.feed)).not.toContain("name their squad");
   });
 
   it("says why to someone who was close, and that they are being watched", () => {
     const save = readyForCallUp();
-    save.injuredUntil = 9;
+    save.injuredUntil = BREAKS.autumn + 1;
     const next = nextWeek(save);
     expect(JSON.stringify(next.feed)).toContain("You are not in it: you are injured.");
     expect(next.scheduled.map((entry) => entry.eventId)).toEqual(["nt-watched"]);
@@ -371,7 +378,7 @@ describe("what the screen shows", () => {
     const after = nationalView(save);
     expect(after.matches).toHaveLength(4);
     expect(after.group.rows).toHaveLength(4);
-    expect(after.next).toBe("The next squad is named after week 15.");
+    expect(after.next).toBe("The next squad is named after week 13.");
     expect(groupPlace(save, after.nation.id)).toMatch(/^[1-4] of 4/);
     const done = { ...save, national: { ...save.national, played: WINDOWS[2].to } };
     expect(nationalView(done).group.status).toMatch(/qualified|out/);

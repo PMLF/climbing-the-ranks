@@ -1,26 +1,32 @@
 /**
- * The season calendar, close to a real European season: it starts in August, has a
- * summer and a January transfer window, league matches at weekends and cup and
- * continental matches in other weeks. One "week" is one turn of the game.
+ * The season calendar, close to the real one of 2026/27. One "week" is one turn of the game:
+ * it starts with a weekend and may have matches in midweek too. Club football stops for the
+ * national teams between weeks, so those breaks have dates but no number.
  */
 
 export const SEASON_WEEKS = 40;
 
-/** The season opens with the super cups: domestic first, then the European one. */
-export const SUPER_CUP_WEEK = 1;
-export const EUROPEAN_SUPER_CUP_WEEK = 2;
+/** When a match is played: a week, and whether at the weekend or in the days after it. */
+export interface Slot {
+  week: number;
+  midweek: boolean;
+}
 
-/** 18 league matchdays, every second week from the third. */
-export const LEAGUE_WEEKS: readonly number[] = Array.from({ length: 18 }, (_, i) => 3 + i * 2);
+export const weekend = (week: number): Slot => ({ week, midweek: false });
+export const midweek = (week: number): Slot => ({ week, midweek: true });
+export const inOrder = (a: Slot, b: Slot): number =>
+  a.week - b.week || Number(a.midweek) - Number(b.midweek);
 
-/** Domestic cup rounds: preliminary round, last 16, quarter-finals, semi-finals, final. */
-export const CUP_WEEKS: readonly number[] = [4, 10, 14, 30, 38];
+/** Matchdays: every weekend from one week to another, but some, plus a few midweeks. */
+export function matchdays(from: number, to: number, except: number[], midweeks: number[]): Slot[] {
+  const weekends = Array.from({ length: to - from + 1 }, (_, i) => from + i).filter(
+    (week) => !except.includes(week),
+  );
+  return [...weekends.map(weekend), ...midweeks.map(midweek)].sort(inOrder);
+}
 
-/** The Champions Cup and Europa Cup: six league-phase games, then the knockouts. */
-export const LEAGUE_PHASE_WEEKS: readonly number[] = [6, 8, 12, 16, 18, 22];
-export const PLAYOFF_WEEKS: readonly [number, number] = [26, 28];
-export const SEMI_FINAL_WEEKS: readonly [number, number] = [32, 34];
-export const EUROPEAN_FINAL_WEEK = 40;
+/** The weeks after which club football stops for the national teams. */
+export const BREAKS = { autumn: 7, november: 13, march: 30, summer: SEASON_WEEKS } as const;
 
 export const SUMMER_WINDOW = { from: 1, to: 4 } as const;
 export const WINTER_WINDOW = { from: 21, to: 24 } as const;
@@ -49,7 +55,8 @@ const MONTHS = [
 
 /** The week's first day (the season starts on 8 August) as a readable date. */
 export function weekDate(startYear: number, week: number): string {
-  const date = new Date(Date.UTC(startYear, 7, 8 + (week - 1) * 7));
+  const breaks = Object.values(BREAKS).filter((after) => after < week).length;
+  const date = new Date(Date.UTC(startYear, 7, 8 + (week - 1 + breaks) * 7));
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()] ?? ""} ${date.getUTCFullYear()}`;
 }
 

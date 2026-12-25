@@ -6,6 +6,10 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- The real clubs, under names you can recognise: 230 clubs in ten divisions, down to the fourth in England and the third in Portugal, with their colours and an away kit each. National teams have away kits too. Visitors change when the colours are too alike, on the match card and in 3D, where shirts now have stripes, hoops, halves and coloured sleeves.
+- The real competition formats: full leagues with play-offs, the rounds of each country's cups, the English and Portuguese league cups, four-club super cups in Spain and Italy, and a third European competition, the Conference Cup. All three start with a league phase of 36 clubs.
+- Weeks with two matches, one at the weekend and one in midweek.
+
 - The national team. Club football stops in the autumn, in November and in March, and squads are named. You are called up if you play regularly and well for a good first-division club that wins, at the level your country needs. Quality and form make up for each other. Smaller countries also look at second-division clubs that win; bigger ones almost never do. Away with your country there are scenes with its manager and captain, a debut to win, a Nations Cup one season, and qualifying with a summer tournament the next. The new Country panel shows what the manager looks at, where you fall short, your caps and the group. Saved careers carry on and get national teams from the next break.
 - Shots at goal in matches can be taken in 3D: you aim and strike, your attributes, energy and form decide how close the ball lands to where you aim, and the result counts. Kits, crowd and score are those of the match. A defender's sliding tackle can be played too: time it for when the forward has pushed the ball away from his feet, or give away a foul and a card. A goalkeeper faces shots from behind the goal: a ring shows where the ball may go and closes in, and the choice is when to dive. Goalkeepers also have a new moment, a long shot. Forwards can head a cross at goal, and defenders a corner, which is a new moment for them: choose where to head it and jump when the circle in the air is full. Forwards and midfielders have a new moment, a break against two defenders, where you choose while running: a safe pass, a shot, or a risky ball in behind that has to be played before the runner is offside. No two breaks are the same: the sides, the defenders and the right moment change. The dice are still there for one moment or for all of them, and are used by themselves where the browser cannot draw in 3D.
 - A chance to shoot for midfielders: the loose clearance.
@@ -14,6 +18,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- Careers saved before the real clubs cannot go on. The start screen says so.
+- Matches cost less energy, now that there are more of them. National squads are named after weeks 7, 13, 30 and 40.
 - In goal, a one on one gives more time to react, and a long shot less. The 3D moments respect a device set to less motion: no jumping crowd and no sweeping camera.
 - A failed moment no longer gives the other team a goal, rolled or in 3D, unless you are the goalkeeper. It still costs match rating.
 - Scenes reviewed for how a footballer's life really works: three that did not make sense are gone (a mock court, a squad-wide food poisoning and a feud with a neighbour), and implausible details in others were rewritten. A game saved in the middle of a removed scene carries on.

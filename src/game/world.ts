@@ -1,321 +1,274 @@
+import { matchdays, type Slot } from "./calendar";
+import { ABROAD, ABROAD_COUNTRIES, type AbroadId } from "./clubs/abroad";
+import { ENGLAND } from "./clubs/england";
+import { ITALY } from "./clubs/italy";
+import { kit, type Kit } from "./clubs/kits";
+import { PORTUGAL } from "./clubs/portugal";
+import { SPAIN } from "./clubs/spain";
+
 /**
- * The fixed world: four countries, each with a first and second division of 10 clubs.
- * It is identical in every save. Countries and cities are real; clubs are fictional.
- *
- * Leagues are not equally strong (as in real life): a country's `strength` sets the
- * rating of its clubs. Within a division, clubs are listed strongest first.
- * NOTE: club names still need a manual check against real clubs before any release.
+ * The world as every career finds it: the leagues of four countries as they are in 2026/27.
+ * Clubs stand for real ones under names of our own, in the colours the real ones wear.
+ * There are no badges, sponsors or real people. `clubs/` holds the lists.
  */
 
 /** Seed of the fixed world. Club people are made from it, so they are the same in every save. */
 export const WORLD_SEED = 1998;
 
+/** A country whose leagues are played. */
 export type CountryId = "ENG" | "ESP" | "ITA" | "POR";
+
+export interface Division {
+  tier: number;
+  name: string;
+  clubs: number;
+  /** Clubs that go straight up. */
+  up: number;
+  /** Clubs that go straight down. */
+  down: number;
+  matchdays: readonly Slot[];
+}
 
 export interface Country {
   id: CountryId;
   name: string;
-  /** Rating of an average first-division club. Higher means a stronger league. */
+  /** Level of an average first-division club. Higher means a stronger league. */
   strength: number;
-  firstDivision: string;
-  secondDivision: string;
+  /** First division first. */
+  divisions: readonly Division[];
   cup: string;
+  leagueCup: string | null;
+  superCup: string;
+  /** Places in Europe: champions, then the league's own share of the other two. */
+  europe: { champions: number; europa: number; conference: number };
 }
 
-export interface Club {
-  id: string;
-  name: string;
-  /** Three letters for the badge, from the place name. */
-  short: string;
-  /** Kit and badge colours, fixed for the club. */
-  colors: { primary: string; secondary: string };
-  pattern: KitPattern;
-  country: CountryId;
-  division: 1 | 2;
-  /** Overall team quality, roughly 40 to 90. */
-  rating: number;
-}
+/** Midweeks without European matches or cup ties in the way. */
+const FREE = [2, 4, 7, 9, 13, 15, 17, 19, 20, 25, 28, 31, 34];
+const ENGLISH_LOWER = matchdays(2, 36, [13, 16, 21, 26], [...FREE, 10, 29]);
+
+/**
+ * The third Portuguese division is played in two series of ten. The first four of each then
+ * meet in a promotion phase, and the others play in two groups to stay up.
+ */
+export const SERIES = {
+  first: matchdays(1, 22, [6, 10, 14, 17], []),
+  promotion: matchdays(24, 37, [], []),
+  survival: matchdays(24, 37, [26, 29, 32, 35], []),
+} as const;
 
 export const COUNTRIES: readonly Country[] = [
   {
     id: "ENG",
     name: "England",
-    strength: 76,
-    firstDivision: "English First Division",
-    secondDivision: "English Second Division",
+    strength: 79,
+    divisions: [
+      {
+        tier: 1,
+        name: "English First Division",
+        clubs: 20,
+        up: 0,
+        down: 3,
+        matchdays: matchdays(3, 40, [21, 26, 29, 31, 32, 34, 38], [4, 15, 19, 20, 25, 28, 37]),
+      },
+      {
+        tier: 2,
+        name: "English Second Division",
+        clubs: 24,
+        up: 2,
+        down: 3,
+        matchdays: matchdays(2, 36, [21, 26], FREE),
+      },
+      {
+        tier: 3,
+        name: "English Third Division",
+        clubs: 24,
+        up: 2,
+        down: 4,
+        matchdays: ENGLISH_LOWER,
+      },
+      {
+        tier: 4,
+        name: "English Fourth Division",
+        clubs: 24,
+        up: 3,
+        down: 2,
+        matchdays: ENGLISH_LOWER,
+      },
+    ],
     cup: "English Cup",
+    leagueCup: "English League Cup",
+    superCup: "English Super Cup",
+    europe: { champions: 5, europa: 1, conference: 0 },
   },
   {
     id: "ESP",
     name: "Spain",
-    strength: 72,
-    firstDivision: "Spanish First Division",
-    secondDivision: "Spanish Second Division",
+    strength: 76,
+    divisions: [
+      {
+        tier: 1,
+        name: "Spanish First Division",
+        clubs: 20,
+        up: 0,
+        down: 3,
+        matchdays: matchdays(2, 40, [25, 35], [37]),
+      },
+      {
+        tier: 2,
+        name: "Spanish Second Division",
+        clubs: 22,
+        up: 2,
+        down: 4,
+        matchdays: matchdays(2, 37, [], [4, 7, 9, 13, 31, 34]),
+      },
+    ],
     cup: "Spanish Cup",
+    leagueCup: null,
+    superCup: "Spanish Super Cup",
+    europe: { champions: 5, europa: 1, conference: 1 },
   },
   {
     id: "ITA",
     name: "Italy",
-    strength: 69,
-    firstDivision: "Italian First Division",
-    secondDivision: "Italian Second Division",
+    strength: 76,
+    divisions: [
+      {
+        tier: 1,
+        name: "Italian First Division",
+        clubs: 20,
+        up: 0,
+        down: 3,
+        matchdays: matchdays(3, 40, [], []),
+      },
+      {
+        tier: 2,
+        name: "Italian Second Division",
+        clubs: 20,
+        up: 2,
+        down: 3,
+        matchdays: matchdays(3, 37, [], [7, 20, 31]),
+      },
+    ],
     cup: "Italian Cup",
+    leagueCup: null,
+    superCup: "Italian Super Cup",
+    europe: { champions: 4, europa: 1, conference: 1 },
   },
   {
     id: "POR",
     name: "Portugal",
-    strength: 60,
-    firstDivision: "Portuguese First Division",
-    secondDivision: "Portuguese Second Division",
+    strength: 65,
+    divisions: [
+      {
+        tier: 1,
+        name: "Portuguese First Division",
+        clubs: 18,
+        up: 0,
+        down: 2,
+        matchdays: matchdays(2, 38, [10, 14, 17], []),
+      },
+      {
+        tier: 2,
+        name: "Portuguese Second Division",
+        clubs: 18,
+        up: 2,
+        down: 2,
+        matchdays: matchdays(2, 38, [6, 10, 14, 17], [31]),
+      },
+      {
+        tier: 3,
+        name: "Portuguese Third Division",
+        clubs: 20,
+        up: 2,
+        down: 4,
+        matchdays: SERIES.first,
+      },
+    ],
     cup: "Portuguese Cup",
+    leagueCup: "Portuguese League Cup",
+    superCup: "Portuguese Super Cup",
+    europe: { champions: 3, europa: 1, conference: 1 },
   },
 ];
 
-/**
- * Club names by country, first division then second, strongest first. They follow how
- * clubs are really named in each country (FC, SC, CD, União, Utd, CF, AC, US and so on).
- */
-const CLUB_NAMES: Record<CountryId, { first: string[]; second: string[] }> = {
-  ENG: {
-    first: [
-      "Lincoln Utd",
-      "Exeter Rovers",
-      "AFC Chester",
-      "Durham Town",
-      "Winchester Albion",
-      "Canterbury Athletic",
-      "Lancaster Wanderers",
-      "Salisbury Borough",
-      "Carlisle Rangers",
-      "Gloucester County",
-    ],
-    second: [
-      "Hereford Utd",
-      "Wakefield Athletic",
-      "Stafford Town",
-      "AFC Bath",
-      "Truro Rovers",
-      "Ripon Albion",
-      "Wells Borough",
-      "Ely Utd",
-      "Lichfield Wanderers",
-      "Worcester County",
-    ],
-  },
-  ESP: {
-    first: [
-      "Real Segovia CF",
-      "UD Cuenca",
-      "Atlético Ávila",
-      "Deportivo Soria",
-      "Racing Teruel",
-      "SD Cáceres",
-      "CF Ourense",
-      "Real Palencia",
-      "CD Guadalajara",
-      "Unión Zamora",
-    ],
-    second: [
-      "UD Ponferrada Sur",
-      "CD Aranda",
-      "SD Astorga",
-      "CF Plasencia",
-      "Racing Tudela",
-      "Atlético Calatayud",
-      "Deportivo Monzón",
-      "Real Tomelloso",
-      "CD Linares Norte",
-      "UD Motril",
-    ],
-  },
-  ITA: {
-    first: [
-      "AC Asti",
-      "US Lodi",
-      "Virtus Pavia",
-      "SSC Viterbo",
-      "Rieti Calcio",
-      "FC Pesaro",
-      "Unione Teramo",
-      "AS Savona",
-      "AC Imola",
-      "US Aosta",
-    ],
-    second: [
-      "Virtus Bolzano",
-      "US Cuneo",
-      "AS Gorizia",
-      "AC Pistoia",
-      "Unione Foligno",
-      "AC Sulmona",
-      "FC Tortona",
-      "SSC Fano",
-      "US Chieti Nord",
-      "AS Cesenatico",
-    ],
-  },
-  POR: {
-    first: [
-      "FC Évora",
-      "SC Santarém",
-      "União Setúbal",
-      "CD Tomar",
-      "GD Abrantes",
-      "Académico Guarda",
-      "Desportivo Bragança",
-      "SC Peniche",
-      "FC Lagos",
-      "CF Mirandela",
-    ],
-    second: [
-      "AD Beja",
-      "UD Portalegre",
-      "CD Elvas",
-      "SC Lamego",
-      "FC Sines",
-      "CD Covilhã",
-      "Atlético Barcelos",
-      "União Viseu",
-      "CD Montijo",
-      "AD Lourinhã",
-    ],
-  },
-};
-
-/** Words that start or end a club name without being the place: dropped for short names. */
-const NAME_FILLER = new Set([
-  "fc",
-  "cf",
-  "sc",
-  "cd",
-  "ud",
-  "sd",
-  "gd",
-  "ad",
-  "ac",
-  "as",
-  "us",
-  "ssc",
-  "afc",
-  "utd",
-  "real",
-  "atletico",
-  "deportivo",
-  "racing",
-  "union",
-  "unione",
-  "virtus",
-  "desportivo",
-  "academico",
-  "uniao",
-  "town",
-  "rovers",
-  "albion",
-  "athletic",
-  "wanderers",
-  "borough",
-  "rangers",
-  "county",
-  "calcio",
-  "norte",
-  "sur",
-  "nord",
-]);
-
-/** A colour pair for a kit and badge. Both are readable against each other. */
-interface Palette {
-  primary: string;
-  secondary: string;
+export interface Club {
+  id: string;
+  name: string;
+  /** Three letters for the badge. */
+  short: string;
+  /** What the club wears at home, which also colours its badge, and away. */
+  home: Kit;
+  away: Kit;
+  country: CountryId | AbroadId;
+  /**
+   * The tier the club plays in, from 1. One more than its country's last tier means below
+   * the leagues in the game. Clubs from other countries are at 0.
+   */
+  division: number;
+  /** Overall team quality, roughly 35 to 92. */
+  rating: number;
+  /** How far north the club is, in degrees, where a division is split by region. */
+  latitude?: number;
 }
-
-const PALETTES: readonly Palette[] = [
-  { primary: "#c8102e", secondary: "#ffffff" },
-  { primary: "#0b3d91", secondary: "#ffffff" },
-  { primary: "#1b7f3b", secondary: "#ffffff" },
-  { primary: "#f5c400", secondary: "#111111" },
-  { primary: "#111111", secondary: "#ffffff" },
-  { primary: "#7a1f3d", secondary: "#8ecae6" },
-  { primary: "#f26a1b", secondary: "#111111" },
-  { primary: "#10264d", secondary: "#e0b100" },
-  { primary: "#6cb4ee", secondary: "#ffffff" },
-  { primary: "#5b2a86", secondary: "#ffffff" },
-  { primary: "#ffffff", secondary: "#c8102e" },
-  { primary: "#1b7f3b", secondary: "#f5c400" },
-  { primary: "#c8102e", secondary: "#111111" },
-  { primary: "#0b3d91", secondary: "#c8102e" },
-  { primary: "#0f766e", secondary: "#ffffff" },
-  { primary: "#111111", secondary: "#c8102e" },
-  { primary: "#7f1d1d", secondary: "#f5c400" },
-  { primary: "#ffffff", secondary: "#0b3d91" },
-  { primary: "#f5c400", secondary: "#0b3d91" },
-  { primary: "#64748b", secondary: "#ffffff" },
-];
-
-export const KIT_PATTERNS = ["solid", "stripes", "hoops", "halves", "sash"] as const;
-export type KitPattern = (typeof KIT_PATTERNS)[number];
-
-/** Rating offsets from the division base, strongest club first. */
-const FIRST_OFFSETS = [10, 7, 4, 2, 0, -2, -4, -6, -9, -12];
-const SECOND_OFFSETS = [6, 4, 2, 1, 0, -1, -2, -3, -4, -6];
-/** How much weaker a second division is than the first of the same country. */
-const SECOND_DIVISION_GAP = 16;
 
 function slug(name: string): string {
   return name
-    .normalize("NFD")
+    .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
 }
 
-/** The three letters on a badge: the first letters of the place in the name. */
-export function shortName(name: string): string {
-  const words = name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .split(/\s+/)
-    .filter((word) => !NAME_FILLER.has(word.toLowerCase()));
-  const place = words[0] ?? name;
-  return place.slice(0, 3).toUpperCase();
-}
+const rows = (text: string) => text.split("\n").map((line) => line.split("|"));
 
-function buildClubs(): Club[] {
-  const clubs: Club[] = [];
-  for (const country of COUNTRIES) {
-    const names = CLUB_NAMES[country.id];
-    const entries = [
-      ...names.first.map((name, index) => ({ name, division: 1 as const, index })),
-      ...names.second.map((name, index) => ({ name, division: 2 as const, index })),
-    ];
-    for (const entry of entries) {
-      const base =
-        entry.division === 1
-          ? country.strength + (FIRST_OFFSETS[entry.index] ?? 0)
-          : country.strength - SECOND_DIVISION_GAP + (SECOND_OFFSETS[entry.index] ?? 0);
-      clubs.push({
-        id: slug(entry.name),
-        name: entry.name,
-        short: shortName(entry.name),
-        colors: { primary: "", secondary: "" },
-        pattern: "solid",
-        country: country.id,
-        division: entry.division,
-        rating: base,
-      });
-    }
-  }
-  // Every club gets its own colours and pattern: no two clubs share both.
-  return clubs.map((club, index) => ({
-    ...club,
-    colors: { ...(PALETTES[(index * 3) % PALETTES.length] as Palette) },
-    pattern: KIT_PATTERNS[Math.floor(index / PALETTES.length) % KIT_PATTERNS.length] as KitPattern,
+const LISTS: Record<CountryId, readonly string[]> = {
+  ENG: ENGLAND,
+  ESP: SPAIN,
+  ITA: ITALY,
+  POR: PORTUGAL,
+};
+
+/** Every club of the four countries, those just below their leagues included. */
+export const CLUBS: readonly Club[] = COUNTRIES.flatMap((country) =>
+  LISTS[country.id].flatMap((text, index) =>
+    rows(text).map(([name = "", short = "", rating, home = "", away = "", latitude]): Club => ({
+      id: slug(name),
+      name,
+      short,
+      home: kit(home),
+      away: kit(away),
+      country: country.id,
+      division: index + 1,
+      rating: Number(rating),
+      ...(latitude ? { latitude: Number(latitude) } : {}),
+    })),
+  ),
+);
+
+const abroad = (text: string): Club[] =>
+  rows(text).map(([name = "", short = "", rating, country, home = "", away = ""]) => ({
+    id: slug(name),
+    name,
+    short,
+    home: kit(home),
+    away: kit(away),
+    country: country as AbroadId,
+    division: 0,
+    rating: Number(rating),
   }));
-}
 
-export const CLUBS: readonly Club[] = buildClubs();
+const ABROAD_LISTS = {
+  champions: abroad(ABROAD.champions),
+  europa: abroad(ABROAD.europa),
+  conference: abroad(ABROAD.conference),
+};
 
-const clubById = new Map(CLUBS.map((club) => [club.id, club]));
+/** Clubs from other countries, met only in Europe. */
+export const ABROAD_CLUBS: readonly Club[] = Object.values(ABROAD_LISTS).flat();
+
+const clubById = new Map([...CLUBS, ...ABROAD_CLUBS].map((club) => [club.id, club]));
 
 export function getClub(id: string): Club {
   const club = clubById.get(id);
@@ -323,20 +276,45 @@ export function getClub(id: string): Club {
   return club;
 }
 
+/** The reserve teams, and the club each belongs to. They follow rules of their own. */
+const PARENTS: Record<string, string> = {
+  "donostia-b": "real-donostia",
+  "celta-olivico-b": "celta-olivico",
+  "sport-lisbonera-b": "sport-lisbonera",
+  "sporting-lisboeta-b": "sporting-lisboeta",
+  "fc-portuense-b": "fc-portuense",
+  "vitoria-vimaranense-b": "vitoria-vimaranense",
+};
+export const parentOf = (id: string): string | null => PARENTS[id] ?? null;
+
 export function getCountry(id: CountryId): Country {
   const country = COUNTRIES.find((entry) => entry.id === id);
   if (!country) throw new Error(`Unknown country: ${id}`);
   return country;
 }
 
+/** Whether a club's own league is played in the game. */
+export const isAbroad = (club: Pick<Club, "division">): boolean => club.division === 0;
+
+/** The country of a club of ours, for when it is known not to come from abroad. */
+export function homeCountry(club: Club): Country {
+  return getCountry(club.country as CountryId);
+}
+
+export function countryName(id: Club["country"]): string {
+  return id in ABROAD_COUNTRIES
+    ? ABROAD_COUNTRIES[id as AbroadId]
+    : getCountry(id as CountryId).name;
+}
+
 /** Division identifiers look like "ENG-1". */
-export function divisionId(country: CountryId, division: 1 | 2): string {
+export function divisionId(country: Club["country"], division: number): string {
   return `${country}-${division}`;
 }
 
 /** What changes about a club from season to season. */
 export interface ClubState {
-  division: 1 | 2;
+  division: number;
   rating: number;
 }
 export type ClubStates = Record<string, ClubState>;
@@ -353,66 +331,115 @@ export function clubIn(states: ClubStates, id: string): Club {
   return { ...getClub(id), ...states[id] };
 }
 
+export const ratingIn = (states: ClubStates, id: string): number =>
+  states[id]?.rating ?? getClub(id).rating;
+
 export function clubsInDivision(
   country: CountryId,
-  division: 1 | 2,
+  division: number,
   states: ClubStates = initialClubStates(),
 ): Club[] {
-  return CLUBS.filter((club) => club.country === country)
-    .map((club) => clubIn(states, club.id))
-    .filter((club) => club.division === division);
+  return CLUBS.filter(
+    (club) => club.country === country && (states[club.id] ?? club).division === division,
+  ).map((club) => clubIn(states, club.id));
 }
 
-export function clubsInCountry(country: CountryId): Club[] {
-  return CLUBS.filter((club) => club.country === country);
+/** Every club that plays in one of the leagues of the game this season. */
+export function leagueClubs(states: ClubStates): Club[] {
+  return CLUBS.map((club) => clubIn(states, club.id)).filter(
+    (club) => club.division <= homeCountry(club).divisions.length,
+  );
 }
 
-export function divisionName(country: CountryId, division: 1 | 2): string {
-  const entry = getCountry(country);
-  return division === 1 ? entry.firstDivision : entry.secondDivision;
+export function divisionName(country: Club["country"], division: number): string {
+  if (division === 0) return countryName(country);
+  const { divisions, name } = getCountry(country as CountryId);
+  return divisions[division - 1]?.name ?? `Below the ${name} leagues`;
 }
+
+const TIERS = ["first", "second", "third", "fourth"];
+/** "first division", for running text. */
+export const tierWords = (division: number): string =>
+  `${TIERS[division - 1] ?? "non-league"} division`;
 
 export interface Europe {
   champions: string[];
   europa: string[];
+  conference: string[];
 }
+export type EuropeanCup = keyof Europe;
 
-/** The two clubs in each super cup, by competition id. */
-export type SuperCups = Record<string, [string, string]>;
+/** The clubs a competition has asked for by name, by competition id: super cups and the like. */
+export type Invited = Record<string, string[]>;
 
-/** Each country's first division, strongest first. */
-function strongest(country: CountryId): Club[] {
-  return clubsInDivision(country, 1).sort((a, b) => b.rating - a.rating);
-}
+const ids = (clubs: Club[]) => clubs.map((club) => club.id);
 
-/**
- * Who plays in Europe in a career's first season, when there are no results yet: the two
- * strongest of each country go to the Champions Cup, the next two to the Europa Cup.
- */
+/** Who is in Europe when a career begins: the clubs that really are, in 2026/27. */
 export function initialEurope(): Europe {
-  const champions: string[] = [];
-  const europa: string[] = [];
-  for (const country of COUNTRIES) {
-    const ranked = strongest(country.id);
-    champions.push(...ranked.slice(0, 2).map((club) => club.id));
-    europa.push(...ranked.slice(2, 4).map((club) => club.id));
-  }
-  return { champions, europa };
+  return {
+    champions: [
+      "gunners-london",
+      "man-sky-city",
+      "man-ufc",
+      "birmingham-villans",
+      "merseyside-reds",
+      "fc-barcelones",
+      "real-madrileno",
+      "atletico-madrileno",
+      "villareal-submarinos",
+      "sevilla-verdiblanco",
+      "inter-nerazzurra",
+      "napoli-partenopea",
+      "roma-giallorossa",
+      "como-lariana",
+      "fc-portuense",
+      "sporting-lisboeta",
+      ...ids(ABROAD_LISTS.champions),
+    ],
+    europa: [
+      "palace-eagles",
+      "bournemouth-cherries",
+      "wearside-black-cats",
+      "real-donostia",
+      "celta-olivico",
+      "milano-rossonera",
+      "juventu-torino",
+      "sport-lisbonera",
+      "torrense-sc",
+      ...ids(ABROAD_LISTS.europa),
+    ],
+    conference: [
+      "brighton-seagulls",
+      "getafe-azulon",
+      "atalanta-orobica",
+      "sporting-bracarense",
+      ...ids(ABROAD_LISTS.conference),
+    ],
+  };
 }
 
-/** The first season's super cups, again by strength. */
-export function initialSuperCups(): SuperCups {
-  const cups: SuperCups = {};
-  const best: { champions: Club[]; europa: Club[] } = { champions: [], europa: [] };
-  for (const country of COUNTRIES) {
-    const [first, second, third] = strongest(country.id);
-    if (first && second) cups[`super-${country.id}`] = [first.id, second.id];
-    if (first) best.champions.push(first);
-    if (third) best.europa.push(third);
-  }
-  const top = (clubs: Club[]) => [...clubs].sort((a, b) => b.rating - a.rating)[0];
-  const holders = top(best.champions);
-  const others = top(best.europa);
-  if (holders && others) cups["super-europe"] = [holders.id, others.id];
-  return cups;
+/** The first season's super cups, and who is in the Portuguese league cup. */
+export function initialInvited(): Invited {
+  return {
+    "super-ENG": ["gunners-london", "man-sky-city"],
+    "super-ESP": ["fc-barcelones", "real-madrileno", "real-donostia", "atletico-madrileno"],
+    "super-ITA": [
+      "inter-nerazzurra",
+      "napoli-partenopea",
+      "lazio-biancoceleste",
+      "roma-giallorossa",
+    ],
+    "super-POR": ["fc-portuense", "torrense-sc"],
+    "super-europe": ["paris-saint-g", "birmingham-villans"],
+    "league-cup-POR": [
+      "fc-portuense",
+      "sporting-lisboeta",
+      "sport-lisbonera",
+      "sporting-bracarense",
+      "famalicense-fc",
+      "gil-galo-fc",
+      "maritimo-verde-rubro",
+      "academico-viseense",
+    ],
+  };
 }

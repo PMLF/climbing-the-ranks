@@ -8,7 +8,7 @@ import { WORLD_SEED } from "./world";
 const context = {
   worldSeed: WORLD_SEED,
   saveSeed: 1,
-  clubId: "cd-tomar",
+  clubId: "torrense-sc",
   clubCountryName: "Portugal",
   playerNationality: "Portugal",
   playerLastName: "Teste",

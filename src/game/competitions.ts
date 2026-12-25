@@ -1,39 +1,42 @@
-import {
-  CUP_WEEKS,
-  EUROPEAN_FINAL_WEEK,
-  EUROPEAN_SUPER_CUP_WEEK,
-  LEAGUE_PHASE_WEEKS,
-  LEAGUE_WEEKS,
-  PLAYOFF_WEEKS,
-  SEMI_FINAL_WEEKS,
-  SUPER_CUP_WEEK,
-} from "./calendar";
+import { midweek, SEASON_WEEKS, weekend, type Slot } from "./calendar";
+import { drawPhase } from "./europe";
 import { createRng, hashSeed } from "./rng";
 import {
   COUNTRIES,
-  clubsInCountry,
+  SERIES,
   clubsInDivision,
   divisionId,
-  divisionName,
+  getClub,
+  parentOf,
+  ratingIn,
   type ClubStates,
+  type Country,
+  type CountryId,
   type Europe,
-  type SuperCups,
+  type EuropeanCup,
+  type Invited,
 } from "./world";
 
 /** Home advantage in rating points. */
 const HOME_ADVANTAGE = 4;
 
-export const CHAMPIONS_CUP = "champions";
-export const EUROPA_CUP = "europa";
 export const EUROPEAN_SUPER_CUP = "super-europe";
-export const CHAMPIONS_CUP_NAME = "Champions Cup";
-export const EUROPA_CUP_NAME = "Europa Cup";
+export const EUROPEAN_CUPS: Record<EuropeanCup, string> = {
+  champions: "Champions Cup",
+  europa: "Europa Cup",
+  conference: "Conference Cup",
+};
+export const isEuropean = (id: string): id is EuropeanCup => id in EUROPEAN_CUPS;
 
 export interface Fixture {
   id: string;
-  /** A division id, "cup-XXX", "super-XXX", "champions" or "europa". */
+  /** What it belongs to: a league or one of its phases, play-offs, a cup or Europe. */
   competition: string;
   week: number;
+  /** Played in midweek, after the weekend of the same week. */
+  midweek?: boolean;
+  /** On neutral ground, as finals are. */
+  neutral?: boolean;
   roundName: string;
   home: string;
   away: string;
@@ -57,7 +60,7 @@ export interface SeasonSetup {
   seed: number;
   clubs: ClubStates;
   europe: Europe;
-  superCups: SuperCups;
+  invited: Invited;
 }
 
 /** Results the player decided by playing a match, by fixture id. They replace the simulation. */
@@ -70,6 +73,18 @@ export interface Season {
   fixtures: Fixture[];
   names: Record<string, string>;
   winners: Record<string, string>;
+  /** Who is in each league table, by competition id, with any points brought along. */
+  tables: Record<string, Table>;
+  /** The weeks a cup is played in, by competition id. */
+  dates: Record<string, number[]>;
+  /** The week each club comes into a domestic cup, by competition id. */
+  entries: Record<string, Record<string, number>>;
+}
+
+export interface Table {
+  clubs: string[];
+  /** Points from an earlier phase, by club. */
+  carried?: Record<string, number>;
 }
 
 /** Plays one match between two ratings. The seed decides the result. */
@@ -77,15 +92,16 @@ export function simulateMatch(
   seed: number,
   homeRating: number,
   awayRating: number,
+  neutral = false,
 ): { home: number; away: number } {
   const rng = createRng(seed);
-  const diff = homeRating - awayRating + HOME_ADVANTAGE;
+  const diff = homeRating - awayRating + (neutral ? 0 : HOME_ADVANTAGE);
   const homeAverage = 1.35 * Math.exp(diff / 40);
   const awayAverage = 1.1 * Math.exp(-diff / 40);
   return { home: rng.poisson(homeAverage), away: rng.poisson(awayAverage) };
 }
 
-const ratingOf = (setup: SeasonSetup, id: string): number => setup.clubs[id]?.rating ?? 50;
+const ratingOf = (setup: SeasonSetup, id: string): number => ratingIn(setup.clubs, id);
 
 function shootOut(
   setup: SeasonSetup,
@@ -144,7 +160,12 @@ export function roundRobin(clubIds: string[]): [string, string][][] {
 }
 
 /** Double round-robin schedule for one division. */
-export function leagueFixtures(seed: number, competition: string, clubIds: string[]): Fixture[] {
+export function leagueFixtures(
+  seed: number,
+  competition: string,
+  clubIds: string[],
+  slots: readonly Slot[],
+): Fixture[] {
   const rng = createRng(hashSeed(seed, "league", competition));
   const rounds = roundRobin(rng.shuffle(clubIds));
   const both = [...rounds, ...rounds.map((r) => r.map(([h, a]) => [a, h] as [string, string]))];
@@ -152,7 +173,7 @@ export function leagueFixtures(seed: number, competition: string, clubIds: strin
     matches.map(([home, away], i): Fixture => ({
       id: `${competition}-r${round + 1}-${i}`,
       competition,
-      week: LEAGUE_WEEKS[round] as number,
+      ...slots[round]!,
       roundName: `Matchday ${round + 1}`,
       home,
       away,
@@ -176,11 +197,21 @@ export function buildTable(
   clubIds: string[],
   fixtures: Fixture[],
   results: Record<string, MatchResult>,
+  carried: Record<string, number> = {},
 ): TableRow[] {
   const rows = new Map<string, TableRow>(
     clubIds.map((clubId) => [
       clubId,
-      { clubId, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, points: 0 },
+      {
+        clubId,
+        played: 0,
+        won: 0,
+        drawn: 0,
+        lost: 0,
+        goalsFor: 0,
+        goalsAgainst: 0,
+        points: carried[clubId] ?? 0,
+      },
     ]),
   );
   for (const fixture of fixtures) {
@@ -218,20 +249,102 @@ export function buildTable(
   );
 }
 
+/** A domestic cup round: who joins, how many are left after it and who plays at home. */
+interface CupRound {
+  name: string;
+  at: Slot | Legs;
+  joins?: string[];
+  /** Clubs left once it is over. If there are too many byes to give, the weakest play. */
+  left: number;
+  host?: "weaker" | "stronger";
+}
+
+/** The two matches of a tie. */
+type Legs = readonly [Slot, Slot];
+
+/** The dates of the European competitions. */
+const PHASE_WEEKS: Record<EuropeanCup, number[]> = {
+  champions: [5, 8, 10, 12, 14, 16, 22, 23],
+  europa: [5, 8, 10, 12, 14, 16, 22, 23],
+  conference: [8, 10, 12, 14, 16, 17],
+};
+const legs = (first: number, second: number): Legs => [midweek(first), midweek(second)];
+const KNOCKOUTS = [
+  { id: "playoff", name: "Play-off", at: legs(26, 27) },
+  { id: "last16", name: "Last 16", at: legs(29, 30) },
+  { id: "quarter", name: "Quarter-final", at: legs(32, 33) },
+  { id: "semi", name: "Semi-final", at: legs(35, 36) },
+] as const;
+const FINAL_WEEKS: Record<EuropeanCup, number> = { champions: 40, europa: 39, conference: 39 };
+
+/** Goes straight to the last 16, plays off for it, or is out. */
+export const PHASE_DIRECT = 8;
+export const PHASE_PLAYOFF = 24;
+
+/** The gaps in points that make the Italian second division skip its play-offs. */
+const NO_PLAYOFFS = 14;
+const NO_PLAYOUT = 4;
+
+/** Reserve teams cannot reach the first division, or play in the same one as their club. */
+export function mayGoUp(clubs: ClubStates, id: string, division: number): boolean {
+  const parent = parentOf(id);
+  return !parent || (division > 1 && (clubs[parent]?.division ?? 1) < division);
+}
+
+/**
+ * What can be worked out once for a world and used for every week of its season: the league
+ * fixtures, and how a match goes when the player has no part in it.
+ */
+export interface Memory {
+  fixtures: Map<string, Fixture[]>;
+  scores: Map<string, { home: number; away: number }>;
+}
+const newMemory = (): Memory => ({ fixtures: new Map(), scores: new Map() });
+
+function remembered<T>(known: Map<string, T>, key: string, work: () => T): T {
+  const found = known.get(key);
+  if (found) return found;
+  const made = work();
+  known.set(key, made);
+  return made;
+}
+
+/** Days in order: the weekend of a week, then its midweek. */
+const slotNumber = ({ week, midweek }: Pick<Fixture, "week" | "midweek">): number =>
+  week * 2 + (midweek ? 1 : 0);
+const sharesClub = (a: Fixture, b: Fixture): boolean =>
+  a.home === b.home || a.home === b.away || a.away === b.home || a.away === b.away;
+
 /** Plays a season's matches as they come due, keeping the results. */
 class Playing {
   readonly results: Record<string, MatchResult> = {};
   readonly fixtures: Fixture[] = [];
   readonly names: Record<string, string> = {};
   readonly winners: Record<string, string> = {};
+  readonly tables: Record<string, Table> = {};
+  readonly dates: Record<string, number[]> = {};
+  readonly entries: Record<string, Record<string, number>> = {};
 
   constructor(
     readonly setup: SeasonSetup,
     readonly throughWeek: number,
     private readonly overrides: Overrides,
+    private readonly memory: Memory,
   ) {}
 
-  /** Adds fixtures and plays those whose week has come. Returns their results. */
+  /** The clubs with a cup tie or a European match on a day. */
+  private readonly ties = new Map<number, Set<string>>();
+
+  /** Notes who is busy with the matches so far, which are those of the cups. */
+  noteTies(): void {
+    for (const fixture of this.fixtures) {
+      const slot = slotNumber(fixture);
+      const clubs = this.ties.get(slot) ?? new Set();
+      this.ties.set(slot, clubs.add(fixture.home).add(fixture.away));
+    }
+  }
+
+  /** Adds fixtures and plays those whose week has come. */
   play(fixtures: Fixture[]): void {
     for (const fixture of fixtures) {
       this.fixtures.push(fixture);
@@ -242,195 +355,563 @@ class Playing {
         settle(
           this.setup,
           fixture,
-          simulateMatch(
-            hashSeed(this.setup.seed, "match", fixture.id),
-            ratingOf(this.setup, fixture.home),
-            ratingOf(this.setup, fixture.away),
+          // Who meets in a cup can still change, so the clubs are part of the key.
+          remembered(this.memory.scores, `${fixture.id} ${fixture.home} ${fixture.away}`, () =>
+            simulateMatch(
+              hashSeed(this.setup.seed, "match", fixture.id),
+              ratingOf(this.setup, fixture.home),
+              ratingOf(this.setup, fixture.away),
+              fixture.neutral,
+            ),
           ),
           this.results,
         );
     }
   }
 
-  superCup(id: string, name: string, week: number): void {
-    this.names[id] = name;
-    const clubs = this.setup.superCups[id];
-    if (!clubs || week > this.throughWeek) return;
-    const [home, away] = clubs;
+  private winnerOf(fixture: Fixture): string {
+    return this.results[fixture.id]!.winner!;
+  }
+
+  private draw(...what: (string | number)[]) {
+    return createRng(hashSeed(this.setup.seed, ...what));
+  }
+
+  /** One match in which somebody goes through. */
+  private single(
+    competition: string,
+    id: string,
+    roundName: string,
+    at: Slot,
+    home: string,
+    away: string,
+    neutral = false,
+  ): string | null {
+    if (at.week > this.throughWeek) return null;
     const fixture: Fixture = {
-      id: `${id}-final`,
-      competition: id,
-      week,
-      roundName: "Final",
+      id: `${competition}-${id}`,
+      competition,
+      ...at,
+      ...(neutral ? { neutral } : {}),
+      roundName,
       home,
       away,
       decider: "single",
     };
     this.play([fixture]);
-    this.winners[id] = this.results[fixture.id]?.winner as string;
+    return this.winnerOf(fixture);
   }
 
-  /** The domestic cup: single matches, drawn round by round. */
-  cup(id: string, name: string, entrants: string[]): void {
-    this.names[id] = name;
-    const roundNames = ["Preliminary round", "Last 16", "Quarter-final", "Semi-final", "Final"];
-    let alive = [...entrants];
-    for (let round = 0; round < CUP_WEEKS.length; round++) {
-      const week = CUP_WEEKS[round] as number;
-      if (week > this.throughWeek) return;
-      let waiting: string[] = [];
-      let playing = alive;
-      if (round === 0) {
-        // The eight weakest play a preliminary round; the other twelve wait.
-        const ranked = [...alive].sort(
-          (a, b) => ratingOf(this.setup, a) - ratingOf(this.setup, b) || a.localeCompare(b),
-        );
-        playing = ranked.slice(0, 8);
-        waiting = ranked.slice(8);
-      }
-      const drawn = createRng(hashSeed(this.setup.seed, "draw", id, round)).shuffle(playing);
-      const ties: Fixture[] = [];
-      for (let i = 0; i + 1 < drawn.length; i += 2) {
-        ties.push({
-          id: `${id}-r${round}-${i / 2}`,
-          competition: id,
-          week,
-          roundName: roundNames[round] as string,
-          home: drawn[i] as string,
-          away: drawn[i + 1] as string,
-          decider: "single",
-        });
-      }
-      this.play(ties);
-      alive = [...waiting, ...ties.map((tie) => this.results[tie.id]?.winner as string)];
-    }
-    this.winners[id] = alive[0] as string;
+  private final(competition: string, at: Slot, clubs: (string | null)[]): void {
+    const [home, away] = clubs;
+    if (!home || !away) return;
+    const winner = this.single(competition, "final", "Final", at, home, away, true);
+    if (winner) this.winners[competition] = winner;
   }
 
-  /** A two-legged tie; `top` plays the second leg at home. */
+  /** A two-legged tie; `top` plays the second leg at home. Null until it is over. */
   private tie(
+    competition: string,
     id: string,
     roundName: string,
-    weeks: readonly [number, number],
+    at: Legs,
     top: string,
     other: string,
   ): string | null {
+    if (at[0].week > this.throughWeek) return null;
     const first: Fixture = {
-      id: `${id}-leg1`,
-      competition: id.split(":")[0] as string,
-      week: weeks[0],
+      id: `${competition}-${id}-leg1`,
+      competition,
+      ...at[0],
       roundName: `${roundName}, first leg`,
       home: other,
       away: top,
       decider: "none",
     };
     const second: Fixture = {
-      id: `${id}-leg2`,
-      competition: first.competition,
-      week: weeks[1],
+      id: `${competition}-${id}-leg2`,
+      competition,
+      ...at[1],
       roundName: `${roundName}, second leg`,
       home: top,
       away: other,
       decider: "second-leg",
       firstLeg: first.id,
     };
-    if (weeks[0] > this.throughWeek) return null;
     this.play([first, second]);
     return this.results[second.id]?.winner ?? null;
   }
 
+  /** The clubs of a league or one of its phases, first to last. */
+  ranking(id: string): string[] {
+    return tableIn(this, id).map((row) => row.clubId);
+  }
+
   /**
-   * A European competition for eight clubs, shaped like the Champions League: everyone
-   * plays six league-phase games in one table; the top two go straight to the semi-finals,
-   * third to sixth play off for the other two places, and the last two go out.
+   * League matches on the day of a cup tie move to the next midweek both clubs have free,
+   * before the last matchday. The cups are played first, so their ties are known. A day is
+   * only certain once its week has come, and a match is not played before that.
    */
-  european(id: string, name: string, entrants: string[]): void {
+  private postponed(fixtures: Fixture[], last: Slot): Fixture[] {
+    const placed = [...fixtures];
+    fixtures.forEach((fixture, index) => {
+      const { home, away } = fixture;
+      const inCup = (slot: number) =>
+        Boolean(this.ties.get(slot)?.has(home) || this.ties.get(slot)?.has(away));
+      if (!inCup(slotNumber(fixture))) return;
+      const taken = new Set(
+        placed.filter((other) => sharesClub(other, fixture)).map((other) => slotNumber(other)),
+      );
+      for (let week = fixture.week; week <= last.week; week++) {
+        const slot = midweek(week);
+        const number = slotNumber(slot);
+        if (number <= slotNumber(fixture) || number > slotNumber(last)) continue;
+        if (taken.has(number) || inCup(number)) continue;
+        placed[index] = { ...fixture, ...slot };
+        return;
+      }
+    });
+    return placed;
+  }
+
+  /** A league, or a phase of one. Returns whether it is over. */
+  league(
+    id: string,
+    name: string,
+    clubs: string[],
+    slots: readonly Slot[],
+    carried?: Record<string, number>,
+  ): boolean {
     this.names[id] = name;
-    if (entrants.length < 8) return;
-    const drawn = createRng(hashSeed(this.setup.seed, "league-phase", id)).shuffle(entrants);
-    const phase = roundRobin(drawn)
-      .slice(0, LEAGUE_PHASE_WEEKS.length)
-      .flatMap((matches, round) =>
+    this.tables[id] = { clubs, ...(carried ? { carried } : {}) };
+    const fixtures = remembered(this.memory.fixtures, `${id} ${clubs.join(" ")}`, () =>
+      leagueFixtures(this.setup.seed, id, clubs, slots),
+    );
+    this.play(this.postponed(fixtures, slots.at(-1)!));
+    return slots.at(-1)!.week <= this.throughWeek;
+  }
+
+  /** Two clubs meet once; four play semi-finals first. */
+  superCup(id: string, name: string, at: readonly Slot[]): void {
+    this.names[id] = name;
+    this.dates[id] = at.map((slot) => slot.week);
+    const clubs = this.setup.invited[id] ?? [];
+    const [one, two, three, four] = clubs;
+    if (!one || !two) return;
+    if (!three || !four) return this.final(id, at.at(-1)!, [one, two]);
+    this.final(id, at[1]!, [
+      this.single(id, "semi-a", "Semi-final", at[0]!, one, four, true),
+      this.single(id, "semi-b", "Semi-final", at[0]!, two, three, true),
+    ]);
+  }
+
+  /** A domestic cup, drawn round by round. */
+  cup(id: string, name: string, rounds: CupRound[]): void {
+    this.names[id] = name;
+    const level = (club: string) => {
+      const division = this.setup.clubs[club]?.division ?? 1;
+      return ratingOf(this.setup, club) - division * 1000;
+    };
+    const slots = rounds.map(({ at }): readonly Slot[] => ("week" in at ? [at] : at));
+    this.dates[id] = slots.flat().map((slot) => slot.week);
+    this.entries[id] = Object.fromEntries(
+      rounds.flatMap((round, i) => (round.joins ?? []).map((club) => [club, slots[i]![0]!.week])),
+    );
+    let alive: string[] = [];
+    for (const [index, round] of rounds.entries()) {
+      alive.push(...(round.joins ?? []));
+      const [first, second] = slots[index] as [Slot, Slot?];
+      if (first.week > this.throughWeek) return;
+      const ties = alive.length - round.left;
+      if (ties <= 0) continue;
+      const ranked = [...alive].sort((a, b) => level(a) - level(b) || a.localeCompare(b));
+      const drawn = this.draw("draw", id, index).shuffle(ranked.slice(0, ties * 2));
+      const through: string[] = ranked.slice(ties * 2);
+      for (let i = 0; i + 1 < drawn.length; i += 2) {
+        let [home, away] = [drawn[i]!, drawn[i + 1]!];
+        const homeIsStronger = level(home) > level(away);
+        if (round.host && homeIsStronger !== (round.host === "stronger")) {
+          [home, away] = [away, home];
+        }
+        if (round.left === 1) return this.final(id, first, [home, away]);
+        const key = `r${index}-${i / 2}`;
+        const winner = second
+          ? this.tie(id, key, round.name, [first, second], home, away)
+          : this.single(id, key, round.name, first, home, away);
+        if (winner) through.push(winner);
+      }
+      // Between two legs nobody knows yet who goes on.
+      if (through.length < round.left) return;
+      alive = through;
+    }
+  }
+
+  /**
+   * A European competition: the league phase, a play-off for places 9 to 24, and two-legged
+   * ties up to a final on neutral ground. The bracket is fixed by the places in the table.
+   */
+  european(id: EuropeanCup): void {
+    this.names[id] = EUROPEAN_CUPS[id];
+    const clubs = this.setup.europe[id];
+    if (clubs.length === 0) return;
+    const entrants = clubs.map((club) => ({
+      id: club,
+      rating: ratingOf(this.setup, club),
+      country: getClub(club).country,
+    }));
+    this.tables[id] = { clubs };
+    const weeks = PHASE_WEEKS[id];
+    const ties = KNOCKOUTS.flatMap(({ at }) => at.map((slot) => slot.week));
+    this.dates[id] = [...weeks, ...ties, FINAL_WEEKS[id]];
+    const phase = remembered(this.memory.fixtures, id, () =>
+      drawPhase(this.setup.seed, id, entrants).flatMap((matches, round) =>
         matches.map(([home, away], i): Fixture => ({
-          id: `${id}:phase-${round + 1}-${i}`,
+          id: `${id}-phase-${round + 1}-${i}`,
           competition: id,
-          week: LEAGUE_PHASE_WEEKS[round] as number,
+          ...midweek(weeks[round]!),
           roundName: `League phase, game ${round + 1}`,
           home,
           away,
           decider: "none",
         })),
-      );
+      ),
+    );
     this.play(phase);
-    if (this.throughWeek < (LEAGUE_PHASE_WEEKS.at(-1) as number)) return;
+    if (weeks.at(-1)! > this.throughWeek) return;
 
-    const seeds = buildTable(entrants, phase, this.results).map((row) => row.clubId);
-    const [one, two, three, four, five, six] = seeds as [
-      string,
-      string,
-      string,
-      string,
-      string,
-      string,
-    ];
-    const upper = this.tie(`${id}:playoff-a`, "Play-off", PLAYOFF_WEEKS, three, six);
-    const lower = this.tie(`${id}:playoff-b`, "Play-off", PLAYOFF_WEEKS, four, five);
-    if (!upper || !lower) return;
-    const left = this.tie(`${id}:semi-a`, "Semi-final", SEMI_FINAL_WEEKS, one, lower);
-    const right = this.tie(`${id}:semi-b`, "Semi-final", SEMI_FINAL_WEEKS, two, upper);
-    if (!left || !right || EUROPEAN_FINAL_WEEK > this.throughWeek) return;
-    const final: Fixture = {
-      id: `${id}:final`,
-      competition: id,
-      week: EUROPEAN_FINAL_WEEK,
-      roundName: "Final",
-      home: left,
-      away: right,
-      decider: "single",
+    const seeds = this.ranking(id);
+    const knockout = (round: number, pairs: [string, string][]): string[] | null => {
+      const { id: key, name, at } = KNOCKOUTS[round]!;
+      const winners = pairs.map(([top, other], i) =>
+        this.tie(id, `${key}-${i + 1}`, name, at, top, other),
+      );
+      return winners.includes(null) ? null : (winners as string[]);
     };
-    this.play([final]);
-    this.winners[id] = this.results[final.id]?.winner as string;
+    const eight = Array.from({ length: 8 }, (_, i) => i);
+    const playoffs = knockout(
+      0,
+      eight.map((i) => [seeds[15 - i]!, seeds[16 + i]!]),
+    );
+    if (!playoffs) return;
+    const last16 = knockout(
+      1,
+      eight.map((i) => [seeds[i]!, playoffs[i]!]),
+    );
+    if (!last16) return;
+    const last8 = knockout(
+      2,
+      [
+        [0, 7],
+        [3, 4],
+        [1, 6],
+        [2, 5],
+      ].map(([a, b]) => [last16[a!]!, last16[b!]!]),
+    );
+    if (!last8) return;
+    const last4 = knockout(3, [
+      [last8[0]!, last8[1]!],
+      [last8[2]!, last8[3]!],
+    ]);
+    if (last4) this.final(id, midweek(FINAL_WEEKS[id]), last4);
+  }
+
+  /** The clubs of a league that may go up, best first, after those who already have. */
+  private contenders(tier: number, order: string[], up: number): string[] {
+    return order.filter((club) => mayGoUp(this.setup.clubs, club, tier - 1)).slice(up);
+  }
+
+  /** Semi-finals over two legs and a final, for clubs placed best first. */
+  private fourUp(id: string, clubs: (string | null)[], semis: Legs, last: Slot | Legs): void {
+    const [one, two, three, four] = clubs;
+    if (!one || !two || !three || !four) return;
+    const left = this.tie(id, "semi-a", "Semi-final", semis, one, four);
+    const right = this.tie(id, "semi-b", "Semi-final", semis, two, three);
+    if (!left || !right) return;
+    if ("week" in last) return this.final(id, last, [left, right]);
+    // The better placed club has the second leg at home.
+    const [top, other] = clubs.indexOf(left) < clubs.indexOf(right) ? [left, right] : [right, left];
+    const winner = this.tie(id, "final", "Final", last, top, other);
+    if (winner) this.winners[id] = winner;
+  }
+
+  /** The play-offs that follow a finished league, by the rules of its country. */
+  private playoffs(country: Country, tier: number): void {
+    const league = divisionId(country.id, tier);
+    const id = `${league}-playoffs`;
+    const { up, name } = country.divisions[tier - 1]!;
+    const order = this.ranking(league);
+    const clubs = this.contenders(tier, order, up);
+    this.names[id] = `${name} play-offs`;
+
+    if (league === "ENG-2") {
+      const [three, fourth, five, six, seven, eight] = clubs as [string, ...string[]];
+      const out = [
+        this.single(id, "first-a", "Eliminator", weekend(37), five!, eight!),
+        this.single(id, "first-b", "Eliminator", weekend(37), six!, seven!),
+      ];
+      // Third meets the lowest placed club still in it.
+      const left = out.filter((club) => club !== null);
+      left.sort((a, b) => clubs.indexOf(a) - clubs.indexOf(b));
+      this.fourUp(
+        id,
+        [three, fourth!, left[0] ?? null, left[1] ?? null],
+        [midweek(38), weekend(39)],
+        weekend(40),
+      );
+    } else if (league === "ENG-3" || league === "ENG-4") {
+      this.fourUp(id, clubs, legs(37, 38), weekend(39));
+    } else if (league === "ESP-2") {
+      this.fourUp(id, clubs, [weekend(38), midweek(38)], [weekend(39), weekend(40)]);
+    } else if (league === "ITA-2") {
+      const points = new Map(tableIn(this, league).map((row) => [row.clubId, row.points]));
+      const gap = (a: string, b: string) => points.get(a)! - points.get(b)!;
+      const [three, fourth, five, six, seven, eight] = clubs as [string, ...string[]];
+      if (gap(three, fourth!) >= NO_PLAYOFFS) this.winners[id] = three;
+      else {
+        const out = [
+          this.single(id, "first-a", "Preliminary round", weekend(38), five!, eight!),
+          this.single(id, "first-b", "Preliminary round", weekend(38), six!, seven!),
+        ];
+        const left = out.filter((club) => club !== null);
+        left.sort((a, b) => clubs.indexOf(a) - clubs.indexOf(b));
+        this.fourUp(
+          id,
+          [three, fourth!, left[0] ?? null, left[1] ?? null],
+          [midweek(38), weekend(39)],
+          [midweek(39), weekend(40)],
+        );
+      }
+      const survival = `${league}-playout`;
+      this.names[survival] = `${name} survival play-off`;
+      const [safe, lower] = order.slice(-5) as [string, string];
+      if (gap(safe, lower) > NO_PLAYOUT) this.winners[survival] = safe;
+      else {
+        const stays = this.tie(survival, "tie", "Tie", [weekend(39), midweek(39)], safe, lower);
+        if (stays) this.winners[survival] = stays;
+      }
+    }
+  }
+
+  /** In Portugal the third from bottom defends its place against third of the tier below. */
+  private defend(country: Country, tier: number): void {
+    const league = divisionId(country.id, tier);
+    const below = divisionId(country.id, tier + 1);
+    const { down, name } = country.divisions[tier - 1]!;
+    const id = `${league}-playoffs`;
+    this.names[id] = `${name} play-off`;
+    const holder = this.ranking(league).at(-down - 1)!;
+    const lower = tier + 1 === 3 ? this.ranking("POR-3-up") : this.ranking(below);
+    const { up } = country.divisions[tier]!;
+    const challenger = this.contenders(tier + 1, lower, up)[0]!;
+    const winner = this.tie(id, "tie", "Tie", [weekend(39), midweek(39)], holder, challenger);
+    if (winner) this.winners[id] = winner;
+  }
+
+  /** The third Portuguese division: two series, then a promotion and a survival phase. */
+  private seriesLeague(country: Country): boolean {
+    const { name } = country.divisions[2]!;
+    const clubs = clubsInDivision(country.id, 3, this.setup.clubs).sort(
+      (a, b) => (b.latitude ?? 0) - (a.latitude ?? 0) || a.id.localeCompare(b.id),
+    );
+    const half = clubs.length / 2;
+    const series = [
+      { id: "north", name: "North", clubs: clubs.slice(0, half) },
+      { id: "south", name: "South", clubs: clubs.slice(half) },
+    ];
+    let over = true;
+    for (const part of series) {
+      const own = part.clubs.map((club) => club.id);
+      const done = this.league(`POR-3-${part.id}`, `${name}, ${part.name}`, own, SERIES.first);
+      over = over && done;
+    }
+    if (!over) return false;
+    const tops = series.flatMap((part) => this.ranking(`POR-3-${part.id}`).slice(0, 4));
+    const finished = this.league("POR-3-up", `${name}, promotion phase`, tops, SERIES.promotion);
+    if (finished) this.winners["POR-3"] = this.ranking("POR-3-up")[0]!;
+    for (const part of series) {
+      const rest = this.ranking(`POR-3-${part.id}`).slice(4);
+      // The better they did, the more points they bring along.
+      const carried = Object.fromEntries(rest.map((club, i) => [club, rest.length - i]));
+      this.league(
+        `POR-3-stay-${part.id}`,
+        `${name}, ${part.name}, survival phase`,
+        rest,
+        SERIES.survival,
+        carried,
+      );
+    }
+    return finished;
+  }
+
+  /** Every league of a country, and what is decided after them. */
+  leagues(country: Country): void {
+    const over = country.divisions.map(({ tier, name, matchdays }) => {
+      const id = divisionId(country.id, tier);
+      this.names[id] = name;
+      if (id === "POR-3") return this.seriesLeague(country);
+      const clubs = clubsInDivision(country.id, tier, this.setup.clubs).map((club) => club.id);
+      const done = this.league(id, name, clubs, matchdays);
+      if (done) this.winners[id] = this.ranking(id)[0]!;
+      return done;
+    });
+    country.divisions.forEach(({ tier }, index) => {
+      if (country.id === "POR") {
+        if (over[index] && over[index + 1]) this.defend(country, tier);
+      } else if (tier > 1 && over[index]) this.playoffs(country, tier);
+    });
+  }
+
+  /** The clubs of some divisions that play in cups: all but the reserve teams. */
+  private cupClubs(country: CountryId, ...tiers: number[]): string[] {
+    return tiers
+      .flatMap((tier) => clubsInDivision(country, tier, this.setup.clubs))
+      .map((club) => club.id)
+      .filter((club) => !parentOf(club));
+  }
+
+  englishCups(country: Country): void {
+    const { europe } = this.setup;
+    const busy = new Set([...europe.champions, ...europe.europa, ...europe.conference]);
+    const top = this.cupClubs("ENG", 1);
+    const late = top.filter((club) => busy.has(club));
+    const lower = this.cupClubs("ENG", 2, 3, 4);
+    this.superCup("super-ENG", country.superCup, [weekend(2)]);
+    this.cup("cup-ENG", country.cup, [
+      { name: "First round", at: weekend(13), joins: this.cupClubs("ENG", 3, 4, 5), left: 40 },
+      { name: "Second round", at: weekend(16), left: 20 },
+      { name: "Third round", at: weekend(21), joins: this.cupClubs("ENG", 1, 2), left: 32 },
+      { name: "Fourth round", at: weekend(26), left: 16 },
+      { name: "Fifth round", at: weekend(29), left: 8 },
+      { name: "Quarter-final", at: weekend(32), left: 4 },
+      { name: "Semi-final", at: weekend(34), left: 2 },
+      { name: "Final", at: weekend(38), left: 1 },
+    ]);
+    // Clubs in Europe come in at the third round, so how many others are needed varies.
+    const others = 32 - late.length;
+    const early = top.filter((club) => !busy.has(club));
+    const first = others * 2 - early.length;
+    this.cup("league-cup-ENG", country.leagueCup!, [
+      { name: "Preliminary round", at: weekend(1), joins: lower, left: first * 2 },
+      { name: "First round", at: midweek(1), left: first },
+      { name: "Second round", at: midweek(3), joins: early, left: others },
+      { name: "Third round", at: midweek(6), joins: late, left: 16 },
+      { name: "Fourth round", at: midweek(11), left: 8 },
+      { name: "Quarter-final", at: midweek(18), left: 4 },
+      { name: "Semi-final", at: [midweek(21), midweek(24)], left: 2 },
+      { name: "Final", at: weekend(31), left: 1 },
+    ]);
+  }
+
+  spanishCups(country: Country): void {
+    this.superCup("super-ESP", country.superCup, [midweek(24), weekend(25)]);
+    const late = this.setup.invited["super-ESP"] ?? [];
+    const early = this.cupClubs("ESP", 1, 2, 3).filter((club) => !late.includes(club));
+    this.cup("cup-ESP", country.cup, [
+      { name: "Second round", at: midweek(11), joins: early, left: 28, host: "weaker" },
+      { name: "Last 32", at: midweek(18), joins: late, left: 16, host: "weaker" },
+      { name: "Last 16", at: midweek(20), left: 8, host: "weaker" },
+      { name: "Quarter-final", at: midweek(21), left: 4, host: "weaker" },
+      { name: "Semi-final", at: [midweek(25), midweek(28)], left: 2 },
+      { name: "Final", at: weekend(35), left: 1 },
+    ]);
+  }
+
+  italianCups(country: Country): void {
+    const strongest = (clubs: string[]) =>
+      [...clubs].sort((a, b) => ratingOf(this.setup, b) - ratingOf(this.setup, a));
+    const top = strongest(this.cupClubs("ITA", 1));
+    const second = strongest(this.cupClubs("ITA", 2));
+    const third = strongest(this.cupClubs("ITA", 3)).slice(0, 4);
+    this.superCup("super-ITA", country.superCup, [midweek(18), midweek(19)]);
+    const early = [...second.slice(16), ...third];
+    const middle = [...top.slice(8), ...second.slice(0, 16)];
+    this.cup("cup-ITA", country.cup, [
+      { name: "Preliminary round", at: weekend(1), joins: early, left: 4, host: "stronger" },
+      { name: "First round", at: weekend(2), joins: middle, left: 16, host: "stronger" },
+      { name: "Second round", at: midweek(4), left: 8, host: "stronger" },
+      { name: "Last 16", at: midweek(15), joins: top.slice(0, 8), left: 8, host: "stronger" },
+      { name: "Quarter-final", at: midweek(25), left: 4, host: "stronger" },
+      { name: "Semi-final", at: [midweek(28), midweek(34)], left: 2 },
+      { name: "Final", at: midweek(37), left: 1 },
+    ]);
+  }
+
+  portugueseCups(country: Country): void {
+    const lower = this.cupClubs("POR", 2, 3, 4);
+    this.superCup("super-POR", country.superCup, [weekend(1)]);
+    this.cup("cup-POR", country.cup, [
+      { name: "Second round", at: weekend(6), joins: lower, left: 28 },
+      { name: "Third round", at: weekend(10), left: 14 },
+      { name: "Fourth round", at: weekend(14), joins: this.cupClubs("POR", 1), left: 16 },
+      { name: "Fifth round", at: weekend(17), left: 8 },
+      { name: "Quarter-final", at: midweek(25), left: 4 },
+      { name: "Semi-final", at: midweek(34), left: 2 },
+      { name: "Final", at: weekend(40), left: 1 },
+    ]);
+    const id = "league-cup-POR";
+    this.names[id] = country.leagueCup!;
+    this.dates[id] = [11, 20, 21];
+    const clubs = this.setup.invited[id] ?? [];
+    if (clubs.length < 8) return;
+    const last = [0, 1, 2, 3].map((i) =>
+      this.single(id, `quarter-${i}`, "Quarter-final", midweek(11), clubs[i]!, clubs[7 - i]!),
+    );
+    const [one, two, three, four] = last;
+    if (!one || !two || !three || !four) return;
+    this.final(id, midweek(21), [
+      this.single(id, "semi-a", "Semi-final", midweek(20), one, four, true),
+      this.single(id, "semi-b", "Semi-final", midweek(20), two, three, true),
+    ]);
   }
 }
+
+/** The table of a league, of one of its phases, or of a European league phase. */
+export function tableIn(
+  season: Pick<Season, "fixtures" | "results" | "tables">,
+  id: string,
+): TableRow[] {
+  const table = season.tables[id];
+  if (!table) return [];
+  const own = season.fixtures.filter(
+    (fixture) => fixture.competition === id && fixture.decider === "none" && !isLeg(fixture),
+  );
+  return buildTable(table.clubs, own, season.results, table.carried);
+}
+
+const isLeg = (fixture: Fixture): boolean => fixture.id.endsWith("-leg1");
 
 /** Plays the whole world up to the end of the given week. */
 export function playSeason(
   setup: SeasonSetup,
   throughWeek: number,
   overrides: Overrides = {},
+  memory: Memory = newMemory(),
 ): Season {
-  const season = new Playing(setup, throughWeek, overrides);
-  for (const country of COUNTRIES) {
-    for (const division of [1, 2] as const) {
-      const id = divisionId(country.id, division);
-      season.names[id] = divisionName(country.id, division);
-      const clubs = clubsInDivision(country.id, division, setup.clubs).map((club) => club.id);
-      season.play(leagueFixtures(setup.seed, id, clubs));
-      if (throughWeek >= (LEAGUE_WEEKS.at(-1) as number)) {
-        const own = season.fixtures.filter((fixture) => fixture.competition === id);
-        season.winners[id] = buildTable(clubs, own, season.results)[0]?.clubId as string;
-      }
-    }
-    season.superCup(`super-${country.id}`, country.cup.replace("Cup", "Super Cup"), SUPER_CUP_WEEK);
-    season.cup(
-      `cup-${country.id}`,
-      country.cup,
-      clubsInCountry(country.id).map((club) => club.id),
-    );
-  }
-  season.superCup(EUROPEAN_SUPER_CUP, "European Super Cup", EUROPEAN_SUPER_CUP_WEEK);
-  season.european(CHAMPIONS_CUP, CHAMPIONS_CUP_NAME, setup.europe.champions);
-  season.european(EUROPA_CUP, EUROPA_CUP_NAME, setup.europe.europa);
-  const { results, fixtures, names, winners } = season;
-  return { throughWeek, results, fixtures, names, winners };
+  const season = new Playing(setup, Math.min(throughWeek, SEASON_WEEKS), overrides, memory);
+  const cups: Record<CountryId, (country: Country) => void> = {
+    ENG: (country) => season.englishCups(country),
+    ESP: (country) => season.spanishCups(country),
+    ITA: (country) => season.italianCups(country),
+    POR: (country) => season.portugueseCups(country),
+  };
+  for (const country of COUNTRIES) cups[country.id](country);
+  season.superCup(EUROPEAN_SUPER_CUP, "European Super Cup", [midweek(1)]);
+  for (const id of Object.keys(EUROPEAN_CUPS) as EuropeanCup[]) season.european(id);
+  season.noteTies();
+  for (const country of COUNTRIES) season.leagues(country);
+  const { results, fixtures, names, winners, tables, dates, entries } = season;
+  return { throughWeek, results, fixtures, names, winners, tables, dates, entries };
 }
 
-/** Every fixture played in a given week. */
+/** Every fixture in a given week, in the order they are played. */
 export function fixturesInWeek(season: Season, week: number): Fixture[] {
-  return season.fixtures.filter((fixture) => fixture.week === week);
+  return season.fixtures
+    .filter((fixture) => fixture.week === week)
+    .sort((a, b) => Number(a.midweek ?? false) - Number(b.midweek ?? false));
 }
 
 const seasonCache = new Map<string, Season>();
+const memories = new Map<string, Memory>();
 
 /** The same as `playSeason`, remembering the last few answers. */
 export function getSeason(
@@ -442,12 +923,14 @@ export function getSeason(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, result]) => `${id}=${result.home}-${result.away}`)
     .join(",");
-  const world = hashSeed(JSON.stringify([setup.clubs, setup.europe, setup.superCups]));
+  const world = hashSeed(JSON.stringify([setup.clubs, setup.europe, setup.invited]));
   const key = `${setup.seed}:${world}:${throughWeek}:${decided}`;
   const cached = seasonCache.get(key);
   if (cached) return cached;
   if (seasonCache.size > 12) seasonCache.clear();
-  const season = playSeason(setup, throughWeek, overrides);
+  const id = `${setup.seed}:${world}`;
+  if (!memories.has(id) && memories.size > 2) memories.clear();
+  const season = playSeason(setup, throughWeek, overrides, remembered(memories, id, newMemory));
   seasonCache.set(key, season);
   return season;
 }

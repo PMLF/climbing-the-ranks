@@ -21,7 +21,7 @@ import {
   overallRating,
 } from "@/game/player";
 import type { Save } from "@/game/state";
-import { getClub } from "@/game/world";
+import { getClub, tierWords } from "@/game/world";
 import { Badge } from "./ClubVisuals";
 import { Meter, toneFor } from "./Meter";
 import { Avatar, ClubLink, PersonName, PersonRow } from "./Profiles";
@@ -121,8 +121,8 @@ export function PlayerCard({ save }: { save: Save }) {
                 </span>
                 <div className={`${styles.muted} ${styles.small}`}>
                   {year.position}
-                  {ordinal(year.position)} in division {year.division} · {year.appearances} apps,{" "}
-                  {year.goals} goals, {year.assists} assists
+                  {ordinal(year.position)} in the {tierWords(year.division)} · {year.appearances}{" "}
+                  apps, {year.goals} goals, {year.assists} assists
                 </div>
               </li>
             ))}
@@ -187,7 +187,11 @@ const ZONE_WORDS: Record<Exclude<Zone, null>, string> = {
   champion: "League title",
   champions: "Champions Cup",
   europa: "Europa Cup",
+  conference: "Conference Cup",
   promotion: "Promotion",
+  playoff: "Promotion play-off",
+  phase: "Promotion phase",
+  playout: "Survival play-off",
   relegation: "Relegation",
 };
 
@@ -262,8 +266,8 @@ export function LeagueTable({ save }: { save: Save }) {
 
 /** In a European league phase the places mean different things. */
 const PHASE_WORDS = {
-  champions: "Straight to the semi-finals",
-  europa: "Play-off",
+  champions: "Straight to the last 16",
+  playoff: "Play-off",
   relegation: "Out",
 };
 

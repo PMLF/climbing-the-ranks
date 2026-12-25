@@ -7,8 +7,8 @@ import { createRng, hashSeed } from "./rng";
 import type { Save } from "./state";
 import { isTransferWindow, SEASON_WEEKS, WINTER_WINDOW } from "./calendar";
 import { getTeam, nationOf } from "./national/nations";
-import { clubFixture } from "./seasonData";
-import { CLUBS, getClub, getCountry, WORLD_SEED } from "./world";
+import { clubFixtures } from "./seasonData";
+import { countryName, getClub, leagueClubs, ratingIn, WORLD_SEED } from "./world";
 import { describePerson } from "./characters";
 
 /**
@@ -47,12 +47,12 @@ function meetsRequirements(save: Save, event: StoryEvent): boolean {
   if (!need) return true;
   if (need.minAge !== undefined && save.player.age < need.minAge) return false;
   if (need.maxAge !== undefined && save.player.age > need.maxAge) return false;
-  if (need.abroad && getCountry(getClub(save.clubId).country).name === save.player.nationality) {
+  if (need.abroad && countryName(getClub(save.clubId).country) === save.player.nationality) {
     return false;
   }
   if (
     need.newLanguage &&
-    sharesLanguage(getCountry(getClub(save.clubId).country).name, save.player.nationality)
+    sharesLanguage(countryName(getClub(save.clubId).country), save.player.nationality)
   ) {
     return false;
   }
@@ -94,13 +94,13 @@ const REUNION_ROLES: readonly Role[] = ["coach", "captain", "rival", "friend"];
 
 /** Someone from the past in this week's opposition, if they have not met again yet. */
 function reunion(draft: Save): Scene | null {
-  const found = clubFixture(draft, draft.week);
-  if (!found) return null;
-  const { home, away } = found.fixture;
-  const opponent = home === draft.clubId ? away : home;
+  const opponents = clubFixtures(draft, draft.week).fixtures.map(({ home, away }) =>
+    home === draft.clubId ? away : home,
+  );
   const old = Object.values(draft.people).find(
     (person) =>
-      person.clubId === opponent &&
+      person.clubId &&
+      opponents.includes(person.clubId) &&
       person.metAt &&
       person.status !== "retired" &&
       REUNION_ROLES.includes(person.role) &&
@@ -182,7 +182,7 @@ export function ensurePeople(draft: Save, roles: readonly Role[]): Partial<Recor
         worldSeed: WORLD_SEED,
         saveSeed: draft.seed,
         clubId: draft.clubId,
-        clubCountryName: getCountry(club.country).name,
+        clubCountryName: countryName(club.country),
         playerNationality: draft.player.nationality,
         playerAge: draft.player.age,
         partnerCount: draft.partnerCount,
@@ -308,12 +308,11 @@ function clamp(value: number, min: number, max: number): number {
 
 /** Picks the club a transfer leads to. Returns null if there is nowhere to go. */
 export function chooseTransferTarget(save: Save, direction: "up" | "down"): string | null {
-  const rating = (id: string) => save.clubStates[id]?.rating ?? 50;
-  const current = rating(save.clubId);
+  const current = ratingIn(save.clubStates, save.clubId);
   const rng = createRng(hashSeed(save.seed, "transfer", save.season, save.week));
-  const options = CLUBS.filter((club) => {
+  const options = leagueClubs(save.clubStates).filter((club) => {
     if (club.id === save.clubId) return false;
-    const gap = rating(club.id) - current;
+    const gap = club.rating - current;
     return direction === "up" ? gap >= 3 && gap <= 16 : gap <= -3 && gap >= -16;
   });
   if (options.length === 0) return null;

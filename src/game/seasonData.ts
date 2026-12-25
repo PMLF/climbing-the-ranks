@@ -14,7 +14,7 @@ export function setupOf(save: Save): SeasonSetup {
     seed: hashSeed(save.seed, "season", save.season),
     clubs: save.clubStates,
     europe: save.europe,
-    superCups: save.superCups,
+    invited: save.invited,
   };
 }
 
@@ -27,11 +27,22 @@ export function competitionName(season: Pick<Season, "names">, fixture: Fixture)
   return season.names[fixture.competition] ?? fixture.competition;
 }
 
-/** The player's club fixture in a week, if there is one. */
-export function clubFixture(save: Save, week: number): { fixture: Fixture; season: Season } | null {
+/** The player's club's matches in a week, in the order they are played. */
+export function clubFixtures(
+  save: Save,
+  week: number,
+  clubId: string = save.clubId,
+): { fixtures: Fixture[]; season: Season } {
   const season = seasonFor(save, week);
-  const fixture = fixturesInWeek(season, week).find(
-    (entry) => entry.home === save.clubId || entry.away === save.clubId,
+  const fixtures = fixturesInWeek(season, week).filter(
+    (entry) => entry.home === clubId || entry.away === clubId,
   );
+  return { fixtures, season };
+}
+
+/** The next match of the week still to be played, if there is one. */
+export function nextFixture(save: Save): { fixture: Fixture; season: Season } | null {
+  const { fixtures, season } = clubFixtures(save, save.week);
+  const fixture = fixtures[save.weekMatches.length];
   return fixture ? { fixture, season } : null;
 }

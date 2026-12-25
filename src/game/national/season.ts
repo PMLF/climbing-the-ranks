@@ -1,3 +1,4 @@
+import { BREAKS } from "../calendar";
 import {
   buildTable,
   roundRobin,
@@ -21,10 +22,10 @@ import { getNation, NATIONS, type Nation } from "./nations";
  */
 
 export const WINDOWS = [
-  { id: "autumn", name: "September and October", afterWeek: 8, from: 1, to: 4 },
-  { id: "november", name: "November", afterWeek: 15, from: 5, to: 6 },
-  { id: "march", name: "March", afterWeek: 33, from: 7, to: 8 },
-  { id: "summer", name: "June", afterWeek: 40, from: 9, to: 14 },
+  { id: "autumn", name: "September and October", afterWeek: BREAKS.autumn, from: 1, to: 4 },
+  { id: "november", name: "November", afterWeek: BREAKS.november, from: 5, to: 6 },
+  { id: "march", name: "March", afterWeek: BREAKS.march, from: 7, to: 8 },
+  { id: "summer", name: "June", afterWeek: BREAKS.summer, from: 9, to: 14 },
 ] as const;
 export type Window = (typeof WINDOWS)[number];
 export type WindowId = Window["id"];
@@ -77,11 +78,9 @@ export function nationalSeason(setup: NationalSetup, overrides: Overrides = {}):
   const seed = hashSeed(setup.seed, "national", setup.startYear);
   const ratings: SeasonSetup = {
     seed,
-    clubs: Object.fromEntries(
-      NATIONS.map(({ id, rating }) => [id, { division: 1 as const, rating }]),
-    ),
-    europe: { champions: [], europa: [] },
-    superCups: {},
+    clubs: Object.fromEntries(NATIONS.map(({ id, rating }) => [id, { division: 1, rating }])),
+    europe: { champions: [], europa: [], conference: [] },
+    invited: {},
   };
   const draw = (...what: (string | number)[]) => createRng(hashSeed(seed, ...what));
   const world = (setup.startYear + 1) % 4 !== 0;

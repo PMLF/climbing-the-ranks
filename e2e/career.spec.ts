@@ -31,7 +31,7 @@ function finishedSeason(): Save {
       flawId: "shy",
       points: { ...emptyPoints(), vision: 5 },
     },
-    "cd-elvas",
+    "torrense-sc",
     5,
   );
   for (let guard = 0; save.phase !== "done" && guard < 600; guard++) {
@@ -319,7 +319,7 @@ function goodbyeDay(): Save {
       flawId: "shy",
       points: { ...emptyPoints(), vision: 5 },
     },
-    "cd-elvas",
+    "torrense-sc",
     5,
   );
   ensurePeople(save, ["friend", "coach"]);

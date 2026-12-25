@@ -20,8 +20,8 @@ A realistic, text-based football career RPG where your decisions and dice rolls 
 
 - Character creation: name, nationality (any country in the world), position (GK, RB, CB, LB, CDM, CM, CAM, LW, RW, ST), background, attribute points, strengths and one flaw. Position affects attributes, rivals for the shirt, match moments and story events. Age 17.
 - First club: take one of **three offers** shaped by your character, or **choose freely** from any of the clubs. Bigger clubs are harder: playing time depends on how good you are compared with the squad.
-- A world of several countries with leagues of different strength (stronger and weaker leagues, as in real life) and clubs of better and worse quality than yours. Portugal, England, Spain and Italy, two divisions each, 10 clubs per division (80 clubs). Offers come from second divisions.
-- Club names are realistic, fictional names built on real cities of each country.
+- A world of several countries with leagues of different strength (stronger and weaker leagues, as in real life) and clubs of better and worse quality than yours. England (four divisions), Spain and Italy (two each) and Portugal (three), with the real clubs and numbers of clubs of 2026/27: 230 in the leagues. Offers come from the lowest division of the chosen country.
+- Clubs are the real ones under altered names, close enough to tell which is which ("Man UFC", "Sport Lisbonera"). Changed by the owner on 2026-12-25; before that they were fictional.
 - Fixed starting world: the same clubs, rivalries, finances and club staff in every save. From there each save evolves its own way.
 - **People are created when you meet them.** Nobody gets a profile until your paths cross. A person is made at the start of the game or later in the story, and the list grows as your career does: teammates, coaches, referees at your matches, family, a partner, best friends, your agent, brand people, journalists, rivals. Each has a personality, strengths, flaws and a way of speaking. Club people (staff, teammates, referees, journalists) are generated from a fixed world seed, so the same club has the same coach in every save. Your family, partner, friends and agent come from the save's own seed.
 - **Relevance follows your life.** Only the people you interact with are developed. Everyone else exists as a name and a rating, enough for match and table simulation.
@@ -35,7 +35,7 @@ A realistic, text-based football career RPG where your decisions and dice rolls 
 - **Dice checks:** a d20 roll plus your attributes, form and relationship with the person involved, against the option's difficulty. Four results: disaster, setback, success, triumph. Even a disaster moves the story on rather than ending it.
 - About 40 story events and 2 multi-step story arcs, adapted by each character's personality, plus a shuffled deck of off-pitch life events (family, money, media, health) and quiet weeks, so no week is ever empty.
 - **Calendar close to real life:** a season from August to May, a transfer window in summer and another in January, midweek cup matches and a winter slowdown.
-- **Competitions** (superseded in detail by requirements 55 to 57): the league (18 matches), a **domestic cup** for all 20 clubs of a country (knockout, single match, so a lower club can beat a bigger one), and a **continental competition** for the clubs that qualify. Qualification is deliberately tight: from each country's first division only the top 2 enter the main continental competition, and places 3 and 4 enter a second one. With four leagues that is eight clubs each, a knockout of three rounds. The qualifiers are chosen when the save is created, as the strongest clubs of each country, so they run from the first season. A club that reaches them in your first season is playable in them too.
+- **Competitions** (superseded by requirement 74): the league (18 matches), a **domestic cup** for all 20 clubs of a country (knockout, single match, so a lower club can beat a bigger one), and a **continental competition** for the clubs that qualify. Qualification is deliberately tight: from each country's first division only the top 2 enter the main continental competition, and places 3 and 4 enter a second one. With four leagues that is eight clubs each, a knockout of three rounds. The qualifiers are chosen when the save is created, as the strongest clubs of each country, so they run from the first season. A club that reaches them in your first season is playable in them too.
 - One season, one transfer window with a possible move, and an end-of-season summary.
 
 ### Keeping it simple (four screens)
@@ -72,7 +72,7 @@ Mobile first from 320 px to wide desktop, portrait and landscape. Current and pr
 
 ## 6. Content and assets
 
-All text is written during development by the AI assistant; the owner reviews it and does not write. Every person met in the game has a profile (personality, strengths, flaws, way of speaking), and scenes are assembled from those profiles, so any club can be fully developed without hand-writing each one. Names fit the person's country. No art: type, colour and simple symbols. Countries and cities are real; clubs and people are fictional, with names checked against real ones. No badges, real competition names or likenesses. Content is structured data, validated automatically (no broken branches or unreachable events).
+All text is written during development by the AI assistant; the owner reviews it and does not write. Every person met in the game has a profile (personality, strengths, flaws, way of speaking), and scenes are assembled from those profiles, so any club can be fully developed without hand-writing each one. Names fit the person's country. No art: type, colour and simple symbols. Countries and cities are real; clubs are the real ones under altered names, in their real colours; people are fictional. No badges, real competition names or likenesses. Content is structured data, validated automatically (no broken branches or unreachable events).
 
 ## 7. Tech stack
 
@@ -187,10 +187,10 @@ Game loop and save system only.
 52. Partners: meeting someone from age 18, being together, moving in, engagement and marriage, with break-ups possible.
 53. The pause button is at the top right of the match card, with "Paused" beside it; clicking things does not make the screen jump.
 54. Pop-ups match the rest of the game's design.
-55. European competitions shaped like the Champions League with fewer clubs: the Champions Cup and the Europa Cup, each with eight clubs.
+55. European competitions shaped like the Champions League: the Champions Cup and the Europa Cup. (Superseded by requirement 74.)
 56. Promotion and relegation, domestic super cups and a European super cup.
-57. Champions Cup: 1st and 2nd. Europa Cup: 3rd and the cup winner, or 4th if the cup winner already qualified through the league.
-58. League tables mark the title in gold, Champions Cup places in blue, Europa Cup places in brick and relegation in red.
+57. (Superseded by requirement 74: the real number of places of each country.)
+58. League tables mark the title in gold, Champions Cup places in blue, Europa Cup places in brick, Conference Cup places and promotion in green, promotion play-offs in blue, survival play-offs in amber and relegation in red.
 59. Seasons carry on without limit until the player retires.
 60. Living clubs: managers are sacked, players move and retire, and the people the player knows keep their history wherever they go.
 61. A move by someone the player knows is shown as a horizontal card: the person, a green arrow, and the new club's badge and name.
@@ -206,3 +206,5 @@ Game loop and save system only.
 71. Some generated scenes let you answer in your own words; the dice still decide how it goes.
 72. Key moments of a match can be seen and played in 3D, with movement as realistic as possible and a simple look: rounded players, a night stadium, a plain crowd. No walking around in 3D outside matches. The shot, the pass, the header, the sliding tackle and the goalkeeper's save are part of matches; the owner has approved the run and the strike and asked for other movements to follow. Each one is shown to the owner as a short video. The owner also wants moments where the choice between a safe pass, a shot and a riskier pass is made in the play itself.
 73. The national team: only players who stand out or have a name are called up, from good clubs, as in real life. Someone at a second-division club with few wins is never called up. In the end the best players available are called up, by quality or by form, so a country with fewer good players calls up more modest ones. Competitions are similar to the real ones, with generic names.
+74. The real clubs, under names that make clear which club is which. First and second divisions of the countries in the game, the Portuguese leagues down to the third and the English down to the fourth. Competitions have their real formats: leagues, play-offs, cups and European qualification.
+75. Kits as in real life, with away kits.

@@ -1,5 +1,5 @@
 import { skipRemovedScene } from "./game";
-import { parseSave, type Save } from "./state";
+import { SAVE_VERSION, parseSave, type Save } from "./state";
 
 /**
  * Saves live in the browser's local storage. Every read and write is wrapped, because
@@ -8,7 +8,7 @@ import { parseSave, type Save } from "./state";
  */
 const KEY = "climbing-the-ranks:save";
 /** Imported files larger than this are refused. */
-export const MAX_IMPORT_BYTES = 1_000_000;
+export const MAX_IMPORT_BYTES = 3_000_000;
 
 /** Kept in memory too, so a game still works for the visit if storage is blocked. */
 let memory: string | null = null;
@@ -46,6 +46,25 @@ export function parseRawSave(raw: string | null): Save | null {
     return null;
   }
 }
+
+/** Whether a career comes from before the game had the clubs it has now. */
+function isOutdated(data: unknown): boolean {
+  if (typeof data !== "object" || data === null || !("version" in data)) return false;
+  return typeof data.version === "number" && data.version < SAVE_VERSION;
+}
+
+/** The same, for the career this browser holds. */
+export function hasOutdatedSave(raw: string | null): boolean {
+  if (!raw) return false;
+  try {
+    return isOutdated(JSON.parse(raw));
+  } catch {
+    return false;
+  }
+}
+
+export const OUTDATED =
+  "That career is from an older version of the game, with other clubs and leagues, so it cannot go on.";
 
 export function loadSave(): Save | null {
   return parseRawSave(readRawSave());
@@ -88,6 +107,7 @@ export function importSave(text: string): { save: Save } | { error: string } {
     return { error: "That file is not a valid save." };
   }
   const save = parseSave(data);
+  if (!save && isOutdated(data)) return { error: OUTDATED };
   if (!save) return { error: "That file is not a save from this game, or it is damaged." };
   return { save: skipRemovedScene(save) };
 }

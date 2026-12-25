@@ -3,11 +3,13 @@
 import { submitKickOff, weekPreview } from "@/game/game";
 import { clubStanding, reunions } from "@/game/views";
 import { isInternational } from "@/game/matchplay";
+import { kitsFor, type Kit as Outfit } from "@/game/clubs/kits";
 import { getTeam } from "@/game/national/nations";
 import { groupPlace } from "@/game/national/view";
 import { holderKey } from "@/game/staff";
 import { createRng, hashSeed } from "@/game/rng";
 import type { MatchReport, MatchState, Save } from "@/game/state";
+import { countryName, getClub } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import type { Live } from "./LiveMatch";
 import { ClubLink, PersonName } from "./Profiles";
@@ -30,18 +32,23 @@ function Board({
   kits?: boolean;
   notes?: Record<string, string>;
 }) {
-  const team = (id: string) => (
+  const worn = kitsFor(getTeam(homeId), getTeam(awayId));
+  const team = (id: string, kit: Outfit) => (
     <div className={game.team}>
-      {kits ? <Kit club={getTeam(id)} size={56} /> : <Badge club={getTeam(id)} size={44} />}
+      {kits ? (
+        <Kit club={getTeam(id)} worn={kit} size={52} />
+      ) : (
+        <Badge club={getTeam(id)} size={44} />
+      )}
       <ClubLink clubId={id} badge={false} />
       {notes?.[id] ? <span className={`${styles.muted} ${styles.small}`}>{notes[id]}</span> : null}
     </div>
   );
   return (
     <div className={game.board}>
-      {team(homeId)}
+      {team(homeId, worn.home)}
       <div>{centre}</div>
-      {team(awayId)}
+      {team(awayId, worn.away)}
     </div>
   );
 }
@@ -86,6 +93,7 @@ function Preview({ save, state, onStart }: { save: Save; state: MatchState; onSt
   const position = (clubId: string) => {
     if (abroad) return groupPlace(save, clubId);
     const standing = clubStanding(save, clubId);
+    if (!standing) return countryName(getClub(clubId).country);
     return standing.played > 0 ? `${standing.position} of ${standing.clubs}` : "First match";
   };
   const coach = save.people[holderKey(save, abroad ? "selector" : "coach")];
@@ -153,7 +161,7 @@ function Events({ lines }: { lines: Line[] }) {
   );
 }
 
-/** The week's match as one card: the preview, then the live match inside it. */
+/** A match of the week as one card: the preview, then the live match inside it. */
 export function LiveMatchCard({
   save,
   live,

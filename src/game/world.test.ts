@@ -1,95 +1,140 @@
 import { describe, expect, it } from "vitest";
-import { CLUBS, COUNTRIES, shortName, initialEurope, clubsInDivision, getClub } from "./world";
+import { difference, CLASH, kit, kitsFor, type Kit } from "./clubs/kits";
+import { NATIONS } from "./national/nations";
+import {
+  ABROAD_CLUBS,
+  CLUBS,
+  COUNTRIES,
+  clubsInDivision,
+  getClub,
+  initialEurope,
+  initialInvited,
+  leagueClubs,
+  initialClubStates,
+  parentOf,
+} from "./world";
+
+const ALL = [...CLUBS, ...ABROAD_CLUBS];
 
 describe("world", () => {
-  it("has four countries with 20 clubs each, 10 per division", () => {
-    expect(CLUBS).toHaveLength(80);
-    for (const country of COUNTRIES) {
-      expect(clubsInDivision(country.id, 1)).toHaveLength(10);
-      expect(clubsInDivision(country.id, 2)).toHaveLength(10);
-    }
+  it("has the real number of clubs in every division", () => {
+    const sizes = Object.fromEntries(
+      COUNTRIES.map(({ id, divisions }) => [
+        id,
+        divisions.map(({ tier }) => clubsInDivision(id, tier).length),
+      ]),
+    );
+    expect(sizes).toEqual({
+      ENG: [20, 24, 24, 24],
+      ESP: [20, 22],
+      ITA: [20, 20],
+      POR: [18, 18, 20],
+    });
+    expect(leagueClubs(initialClubStates())).toHaveLength(230);
   });
 
-  it("gives every club a unique id and name", () => {
-    expect(new Set(CLUBS.map((club) => club.id)).size).toBe(80);
-    expect(new Set(CLUBS.map((club) => club.name)).size).toBe(80);
+  it("gives every club a unique id and name, and a short badge name", () => {
+    expect(new Set(ALL.map((club) => club.id)).size).toBe(ALL.length);
+    expect(new Set(ALL.map((club) => club.name)).size).toBe(ALL.length);
+    for (const club of ALL) expect(club.short).toMatch(/^[A-Z]{3}$/);
+    for (const { id, divisions } of COUNTRIES) {
+      for (const { tier } of divisions) {
+        const shorts = clubsInDivision(id, tier).map((club) => club.short);
+        expect(new Set(shorts).size, `${id} ${tier}`).toBe(shorts.length);
+      }
+    }
   });
 
   it("makes leagues of different strength, as in real life", () => {
-    const average = (id: "ENG" | "ESP" | "ITA" | "POR") => {
-      const clubs = clubsInDivision(id, 1);
+    const average = (id: "ENG" | "ESP" | "ITA" | "POR", tier: number) => {
+      const clubs = clubsInDivision(id, tier);
       return clubs.reduce((sum, club) => sum + club.rating, 0) / clubs.length;
     };
-    expect(average("ENG")).toBeGreaterThan(average("ESP"));
-    expect(average("ESP")).toBeGreaterThan(average("ITA"));
-    expect(average("ITA")).toBeGreaterThan(average("POR"));
-  });
-
-  it("makes every second division weaker than its first", () => {
-    for (const country of COUNTRIES) {
-      const best2 = Math.max(...clubsInDivision(country.id, 2).map((club) => club.rating));
-      const worst1 = Math.min(...clubsInDivision(country.id, 1).map((club) => club.rating));
-      expect(best2).toBeLessThan(worst1 + 6);
+    expect(average("ENG", 1)).toBeGreaterThan(average("ESP", 1));
+    expect(average("ESP", 1)).toBeGreaterThan(average("ITA", 1) - 1);
+    expect(average("ITA", 1)).toBeGreaterThan(average("POR", 1));
+    for (const { id, divisions } of COUNTRIES) {
+      for (const { tier } of divisions.slice(1)) {
+        expect(average(id, tier)).toBeLessThan(average(id, tier - 1) - 3);
+      }
     }
   });
 
-  it("puts the strongest clubs of each country in Europe to begin with", () => {
-    const { champions, europa } = initialEurope();
-    expect(champions).toHaveLength(8);
-    expect(europa).toHaveLength(8);
-    expect(new Set([...champions, ...europa]).size).toBe(16);
-    for (const country of COUNTRIES) {
-      const ranked = clubsInDivision(country.id, 1).sort((a, b) => b.rating - a.rating);
-      expect(champions).toContain(ranked[0]?.id);
-      expect(champions).toContain(ranked[1]?.id);
-      expect(europa).toContain(ranked[2]?.id);
-      expect(champions).not.toContain(ranked[2]?.id);
-    }
-    for (const id of [...champions, ...europa]) expect(getClub(id).division).toBe(1);
+  it("starts with 36 different clubs in each European competition", () => {
+    const { champions, europa, conference } = initialEurope();
+    for (const cup of [champions, europa, conference]) expect(cup).toHaveLength(36);
+    expect(new Set([...champions, ...europa, ...conference]).size).toBe(108);
+    for (const id of [...champions, ...europa, ...conference]) expect(getClub(id).id).toBe(id);
+    for (const id of Object.values(initialInvited()).flat()) expect(getClub(id).id).toBe(id);
   });
 
-  it("does not reuse the names of a few very well-known real clubs", () => {
+  it("keeps reserve teams below their club to begin with", () => {
+    for (const club of CLUBS) {
+      const parent = parentOf(club.id);
+      if (parent) expect(club.division).toBeGreaterThan(getClub(parent).division);
+    }
+    expect(CLUBS.filter((club) => parentOf(club.id)).length).toBeGreaterThan(0);
+  });
+
+  it("never uses the name of a well-known real club", () => {
     const real = [
       "Manchester United",
+      "Manchester City",
       "Liverpool",
       "Arsenal",
       "Chelsea",
       "Real Madrid",
       "Barcelona",
+      "FC Barcelona",
       "Juventus",
+      "Inter Milan",
       "Benfica",
+      "SL Benfica",
       "Porto",
+      "FC Porto",
       "Sporting",
+      "Sporting CP",
     ];
-    for (const club of CLUBS) expect(real).not.toContain(club.name);
+    for (const club of ALL) expect(real).not.toContain(club.name);
+  });
+});
+
+describe("kits", () => {
+  it("are read from a short description", () => {
+    const parsed = kit("red white stripes black");
+    expect(parsed).toMatchObject({ pattern: "stripes" });
+    expect(parsed.primary).toMatch(/^#[0-9a-f]{6}$/);
+    expect(() => kit("red white zigzag black")).toThrow();
+    expect(() => kit("reddish white stripes black")).toThrow();
   });
 
-  it("gives every club its own kit: no two share colours and pattern", () => {
-    const kits = CLUBS.map(
-      (club) => `${club.colors.primary}-${club.colors.secondary}-${club.pattern}`,
-    );
-    expect(new Set(kits).size).toBe(CLUBS.length);
+  it("give every team an away shirt that looks different from the home one", () => {
+    for (const team of [...ALL, ...NATIONS]) {
+      const same =
+        difference(team.home.primary, team.away.primary) < 60 &&
+        team.home.pattern === team.away.pattern;
+      expect(same, team.name).toBe(false);
+    }
   });
 
-  it("gives every club a three-letter badge name", () => {
-    for (const club of CLUBS) expect(club.short).toMatch(/^[A-Z]{3}$/);
-    expect(shortName("FC Évora")).toBe("EVO");
-    expect(shortName("Real Segovia CF")).toBe("SEG");
-    expect(shortName("Lincoln Utd")).toBe("LIN");
+  it("never clash in a match, and the home side always wears its own", () => {
+    for (const teams of [CLUBS, NATIONS]) {
+      for (const home of teams) {
+        for (const away of teams) {
+          if (home === away) continue;
+          const worn = kitsFor(home, away);
+          expect(worn.home).toBe(home.home);
+          expect(difference(worn.home.primary, worn.away.primary)).toBeGreaterThan(CLASH);
+        }
+      }
+    }
   });
 
-  it("names clubs the way each country does", () => {
-    const names = (country: string) =>
-      CLUBS.filter((club) => club.country === country)
-        .map((club) => club.name)
-        .join(" ");
-    expect(names("ENG")).toMatch(/Utd/);
-    expect(names("ENG")).toMatch(/AFC/);
-    expect(names("ESP")).toMatch(/CF/);
-    expect(names("ESP")).not.toMatch(/\bFC\b/);
-    expect(names("POR")).toMatch(/FC /);
-    expect(names("POR")).toMatch(/União/);
-    expect(names("ITA")).toMatch(/AC /);
-    expect(names("ITA")).toMatch(/US /);
+  it("let visitors wear their own shirt when they can", () => {
+    const [red, blue] = [kit("red white solid white"), kit("blue white solid white")];
+    const white = kit("white red solid white");
+    const team = (home: Kit) => ({ home, away: white });
+    expect(kitsFor(team(red), team(blue)).away).toBe(blue);
+    expect(kitsFor(team(red), team(red)).away).toBe(white);
   });
 });

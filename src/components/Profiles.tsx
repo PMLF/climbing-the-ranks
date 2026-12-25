@@ -8,7 +8,17 @@ import type { PersonRecord, Save } from "@/game/state";
 import type { Segment } from "@/game/story";
 import { backstoryOf, bondBetween, bondSentence, describePerson } from "@/game/characters";
 import { getNation, getTeam, isNation, nationOf, NATIONS } from "@/game/national/nations";
-import { CLUBS, clubIn, clubsInDivision, getClub, getCountry } from "@/game/world";
+import {
+  ABROAD_CLUBS,
+  CLUBS,
+  clubIn,
+  clubsInDivision,
+  countryName,
+  getClub,
+  homeCountry,
+  isAbroad,
+  ratingIn,
+} from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { Meter } from "./Meter";
 import { Popup } from "./Popup";
@@ -116,6 +126,7 @@ function NationProfile({ save, nationId }: { save: Save; nationId: string }) {
     <>
       <div className={styles.row}>
         <Kit club={nation} size={72} />
+        <Kit club={nation} worn={nation.away} size={72} />
         {yours ? <span className={styles.chipAccent}>Your country</span> : null}
       </div>
       <Meter label="Level" value={nation.rating} max={best} tone="info" text={`${nation.rating}`} />
@@ -127,11 +138,15 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
   const { openPerson } = useProfiles();
   const club = clubIn(save.clubStates, clubId);
   const standing = clubStanding(save, clubId);
-  const rivals = clubsInDivision(club.country, club.division, save.clubStates).sort(
-    (a, b) => b.rating - a.rating,
-  );
+  const rivals = isAbroad(club)
+    ? []
+    : clubsInDivision(homeCountry(club).id, club.division, save.clubStates).sort(
+        (a, b) => b.rating - a.rating,
+      );
   const strengthRank = rivals.findIndex((entry) => entry.id === clubId) + 1;
-  const best = Math.max(...CLUBS.map((entry) => clubIn(save.clubStates, entry.id).rating));
+  const best = Math.max(
+    ...[...CLUBS, ...ABROAD_CLUBS].map((entry) => ratingIn(save.clubStates, entry.id)),
+  );
   const known = peopleAtClub(save, clubId).filter((person) => person.status !== "retired");
   const staff = clubStaff(save, clubId);
   const yours = save.clubId === clubId;
@@ -140,16 +155,21 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
     <>
       <div className={styles.row}>
         <Kit club={club} size={72} />
+        <Kit club={club} worn={club.away} size={72} />
         {yours ? <span className={styles.chipAccent}>Your club</span> : null}
       </div>
       <dl className={styles.facts}>
-        <dt>League</dt>
-        <dd>{standing.division}</dd>
-        <dt>Position</dt>
-        <dd>
-          {standing.position} of {standing.clubs}
-          {standing.played > 0 ? ` (${standing.points} pts)` : " (season not started)"}
-        </dd>
+        {standing ? (
+          <>
+            <dt>League</dt>
+            <dd>{standing.division}</dd>
+            <dt>Position</dt>
+            <dd>
+              {standing.position} of {standing.clubs}
+              {standing.played > 0 ? ` (${standing.points} pts)` : " (season not started)"}
+            </dd>
+          </>
+        ) : null}
         <dt>Manager</dt>
         <dd>{staff.manager}</dd>
         <dt>Captain</dt>
@@ -164,7 +184,9 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
         ) : null}
       </dl>
       <Meter
-        label={`Level, ${strengthRank} of ${rivals.length} in the league`}
+        label={
+          strengthRank > 0 ? `Level, ${strengthRank} of ${rivals.length} in the league` : "Level"
+        }
         value={club.rating}
         max={best}
         tone="info"
@@ -207,7 +229,7 @@ export function ProfileProvider({ save, children }: { save: Save; children: Reac
     : club
       ? isNation(club.id)
         ? "National team"
-        : getCountry(getClub(club.id).country).name
+        : countryName(getClub(club.id).country)
       : undefined;
 
   return (

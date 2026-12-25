@@ -24,6 +24,7 @@ import type { Leap } from "@/game/pitch/header";
 import type { Position } from "@/game/player";
 import { hashSeed } from "@/game/rng";
 import type { Save } from "@/game/state";
+import { kitsFor } from "@/game/clubs/kits";
 import { getTeam } from "@/game/national/nations";
 import { AttackGame, HeaderGame, KeeperGame, ShotGame, TackleGame } from "./games";
 import { castFor } from "./pitch/looks";
@@ -93,9 +94,10 @@ export function MatchMoment({
   const score = matchScore(match);
   const minute = match.timeline[match.cursor]?.minute ?? 0;
 
+  const worn = kitsFor(own!, other!);
   const cast = castFor(
-    ours.colors,
-    theirs.colors,
+    ours === own ? worn.home : worn.away,
+    ours === own ? worn.away : worn.home,
     SHIRT_NUMBER[save.player.position],
     hashSeed(save.seed, "opponent", theirs.id),
   );

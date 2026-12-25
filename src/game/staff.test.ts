@@ -31,7 +31,7 @@ const start = (seed: number): Save =>
       flawId: "shy",
       points: { ...emptyPoints(), vision: 5 },
     },
-    "cd-elvas",
+    "torrense-sc",
     seed,
   );
 

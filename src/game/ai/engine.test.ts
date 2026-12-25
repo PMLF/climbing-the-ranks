@@ -29,7 +29,7 @@ const choices = {
 
 /** A generated career, past pre-season and at the first week's training. */
 function start(): Save {
-  let save = newGame(choices, "cd-tomar", 7, { generated: true });
+  let save = newGame(choices, "torrense-sc", 7, { generated: true });
   while (save.preseason !== null) {
     save = submitChoice(save, currentScene(save)!.event.options[0]!.id);
   }
@@ -164,7 +164,7 @@ describe("generated scenes", () => {
   });
 
   it("leaves written careers as they were", () => {
-    expect(newGame(choices, "cd-tomar", 7).story).toBeNull();
+    expect(newGame(choices, "torrense-sc", 7).story).toBeNull();
   });
 });
 

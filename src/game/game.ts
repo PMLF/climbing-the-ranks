@@ -1,4 +1,5 @@
 import { isTransferWindow, SEASON_WEEKS, seasonLabel, weekDate, WINTER_WINDOW } from "./calendar";
+import type { Fixture } from "./competitions";
 import { dueThread } from "./ai/context";
 import { remember } from "./ai/memory";
 import { chatter, pastLine, PLAYER_LINES, reaction, type Mood } from "./dialogue";
@@ -38,9 +39,9 @@ import {
   type TrainingPlan,
 } from "./player";
 import { createRng, hashSeed } from "./rng";
-import { nextWorld, transferOffers } from "./season";
-import { clubFixture, competitionName, seasonFor, setupOf } from "./seasonData";
-import { newNational, SAVE_VERSION, type FeedItem, type MatchReport, type Save } from "./state";
+import { isOutside, nextWorld, transferOffers } from "./season";
+import { clubFixtures, competitionName, nextFixture, seasonFor, setupOf } from "./seasonData";
+import { newNational, SAVE_VERSION, type FeedItem, type Save } from "./state";
 import { moveClub, pickScene, relationshipOf, renderText, resolveChoice } from "./story";
 import {
   holderKey,
@@ -51,9 +52,7 @@ import {
   type Changes,
 } from "./staff";
 import { seasonSummary } from "./views";
-import { getClub, initialClubStates, initialEurope, initialSuperCups } from "./world";
-
-export { clubFixture } from "./seasonData";
+import { getClub, initialClubStates, initialEurope, initialInvited, ratingIn } from "./world";
 
 export const START_YEAR = 2026;
 /** A player may stop from this age, and must stop at the last one. */
@@ -83,7 +82,7 @@ export function newGame(
     season: 0,
     clubStates: initialClubStates(),
     europe: initialEurope(),
-    superCups: initialSuperCups(),
+    invited: initialInvited(),
     history: [],
     offers: [],
     seats: {},
@@ -112,6 +111,7 @@ export function newGame(
     pending: null,
     match: null,
     overrides: {},
+    weekMatches: [],
     lastResult: null,
     trophies: [],
     journal: [],
@@ -146,32 +146,33 @@ export function weekPreview(save: Save): {
   date: string;
   season: string;
   transferWindow: boolean;
-  match: {
-    competition: string;
-    round: string;
-    home: string;
-    away: string;
-    homeId: string;
-    awayId: string;
-  } | null;
+  /** The club's matches this week, in the order they are played. */
+  matches: { id: string; competition: string; round: string; home: string; away: string }[];
 } {
-  const found = clubFixture(save, save.week);
+  const { fixtures: due, season } = clubFixtures(save, save.week);
+  // A round that only follows if the one before it is won is not known yet.
+  const fixtures = due.filter(
+    (fixture, i) =>
+      !due
+        .slice(save.weekMatches.length, i)
+        .some((earlier) => earlier.competition === fixture.competition && knockout(earlier)),
+  );
   return {
-    date: weekDate(save.startYear, save.week),
+    // After the last week the season stays on its last date.
+    date: weekDate(save.startYear, Math.min(save.week, SEASON_WEEKS)),
     season: seasonLabel(save.startYear),
     transferWindow: isTransferWindow(save.week),
-    match: found
-      ? {
-          competition: competitionName(found.season, found.fixture),
-          round: found.fixture.roundName,
-          home: getClub(found.fixture.home).name,
-          away: getClub(found.fixture.away).name,
-          homeId: found.fixture.home,
-          awayId: found.fixture.away,
-        }
-      : null,
+    matches: fixtures.map((fixture) => ({
+      id: fixture.id,
+      competition: competitionName(season, fixture),
+      round: fixture.roundName,
+      home: getClub(fixture.home).name,
+      away: getClub(fixture.away).name,
+    })),
   };
 }
+
+const knockout = (fixture: Fixture): boolean => fixture.decider === "single";
 
 /** The `eventId` of a scene a language model writes. */
 export const GENERATED_SCENE = "generated";
@@ -409,15 +410,41 @@ export function submitSave(
   return play && { save: draft, play };
 }
 
-/** Step 4: the final whistle. */
+/** Step 4: the final whistle. Another match may follow in the same week. */
 export function submitFullTime(save: Save): Save {
   if (save.phase !== "match" || !save.match || !isFullTime(save.match)) return save;
   const draft = copy(save);
   const report = finishMatch(draft);
   if (!report) return save;
-  if (!isInternational(save.match)) return completeWeek(draft, report);
-  finishInternational(draft, report, save.national.caps);
-  return draft;
+  if (isInternational(save.match)) {
+    finishInternational(draft, report, save.national.caps);
+    return draft;
+  }
+  draft.weekMatches.push(report);
+  draft.match = null;
+  pushFeed(draft, { type: "match", report });
+  addJournal(draft, resultLine(report, draft.clubId));
+  return nextMatch(draft) ? draft : completeWeek(draft);
+}
+
+/** Gets the next match of the week ready to kick off. Returns false when there is none. */
+function nextMatch(draft: Save): boolean {
+  const found = nextFixture(draft);
+  if (!found) return false;
+  const { fixture, season } = found;
+  const bonus =
+    (draft.tags.includes("coach-backer") ? 0.15 : 0) -
+    (draft.tags.includes("coach-doubts") ? 0.15 : 0);
+  const selection = selectInvolvement({
+    seed: draft.seed,
+    fixtureId: fixture.id,
+    player: draft.player,
+    clubRating: ratingIn(draft.clubStates, draft.clubId),
+    injured: draft.injuredUntil >= draft.week,
+    selectionBonus: bonus,
+  });
+  prepareMatch(draft, fixture, season, selection);
+  return true;
 }
 
 interface SceneResult {
@@ -429,7 +456,7 @@ interface SceneResult {
   changes: string[];
 }
 
-/** Trains, then sets up the week's match if there is one. */
+/** Trains, then sets up the week's first match if there is one. */
 export function afterScene(draft: Save, scene: SceneResult | null): Save {
   const plan = draft.training ?? { focus: "rest", intensity: "balanced" };
   const boost = draft.tags.includes("coach-backer") ? 1.2 : 1;
@@ -458,27 +485,12 @@ export function afterScene(draft: Save, scene: SceneResult | null): Save {
     changes,
   };
   draft.scene = null;
-
-  const found = clubFixture(draft, draft.week);
-  if (!found) return completeWeek(draft, null);
-  const { fixture, season } = found;
-  const bonus =
-    (draft.tags.includes("coach-backer") ? 0.15 : 0) -
-    (draft.tags.includes("coach-doubts") ? 0.15 : 0);
-  const selection = selectInvolvement({
-    seed: draft.seed,
-    fixtureId: fixture.id,
-    player: draft.player,
-    clubRating: draft.clubStates[draft.clubId]?.rating ?? 50,
-    injured: draft.injuredUntil >= draft.week,
-    selectionBonus: bonus,
-  });
-  prepareMatch(draft, fixture, season, selection);
-  return draft;
+  if (scene) addJournal(draft, `${scene.sceneTitle}: ${scene.choiceLabel}.`);
+  return nextMatch(draft) ? draft : completeWeek(draft);
 }
 
 /** Records the week and shows its result. */
-function completeWeek(draft: Save, report: MatchReport | null): Save {
+function completeWeek(draft: Save): Save {
   const pending = draft.pending;
   const quietLine = createRng(hashSeed(draft.seed, "quiet", draft.week)).pick(QUIET_WEEK_LINES);
   draft.lastResult = {
@@ -491,15 +503,12 @@ function completeWeek(draft: Save, report: MatchReport | null): Save {
     roll: pending?.roll ?? null,
     outcomeText: pending?.outcomeText || quietLine,
     changes: pending?.changes ?? [],
-    matches: report ? [report] : [],
+    matches: draft.weekMatches,
   };
-  if (pending?.sceneTitle) addJournal(draft, `${pending.sceneTitle}: ${pending.choiceLabel}.`);
-  if (report) {
-    pushFeed(draft, { type: "match", report });
-    addJournal(draft, resultLine(report, draft.clubId));
-  } else if (!pending?.sceneTitle) {
+  if (draft.weekMatches.length === 0 && !pending?.sceneTitle) {
     pushFeed(draft, { type: "narration", segments: [{ type: "text", text: quietLine }] });
   }
+  draft.weekMatches = [];
   draft.pending = null;
   draft.match = null;
   draft.scene = null;
@@ -510,7 +519,7 @@ function completeWeek(draft: Save, report: MatchReport | null): Save {
 /** What the week was like, so people know what to talk about. */
 function moodsOf(save: Save): Mood[] {
   const moods: Mood[] = [];
-  const match = save.lastResult?.matches[0];
+  const match = save.lastResult?.matches.at(-1);
   if (match) {
     if (match.goals > 0) moods.push("scored");
     if (match.involvement === "unused") moods.push("benched");
@@ -670,15 +679,18 @@ const SEASON_TAGS = [
 export function startNextSeason(save: Save, clubId: string): Save {
   if (save.phase !== "done" || save.player.age + 1 >= RETIRE_AT) return save;
   if (clubId !== save.clubId && !save.offers.includes(clubId)) return save;
-  const draft = copy(save);
   const finished = seasonFor(save, SEASON_WEEKS);
   const next = nextWorld(finished, save.clubStates, setupOf(save).seed);
+  // A club that has left the leagues has no season to play.
+  if (isOutside(next.clubs, clubId)) return save;
+  const draft = copy(save);
   draft.season += 1;
   draft.startYear += 1;
   draft.week = 1;
   draft.clubStates = next.clubs;
   draft.europe = next.europe;
-  draft.superCups = next.superCups;
+  draft.invited = next.invited;
+  draft.weekMatches = [];
   draft.overrides = {};
   draft.national = { ...draft.national, seasonCaps: 0, played: 0, camp: null, overrides: {} };
   draft.offers = [];

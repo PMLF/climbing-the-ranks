@@ -1,10 +1,11 @@
 import { useId } from "react";
+import type { Kit as Outfit } from "@/game/clubs/kits";
 import type { Team } from "@/game/national/nations";
 import { readableOn } from "./colors";
 
 /** A club's or a country's badge: a shield in its colours with three letters. */
 export function Badge({ club, size = 40 }: { club: Team; size?: number }) {
-  const { primary, secondary } = club.colors;
+  const { primary, secondary } = club.home;
   return (
     <svg
       role="img"
@@ -39,17 +40,59 @@ export function Badge({ club, size = 40 }: { club: Team; size?: number }) {
 const SHIRT =
   "M30 12 L12 24 L4 46 L22 52 L26 44 V92 H74 V44 L78 52 L96 46 L88 24 L70 12 C64 20 36 20 30 12 Z";
 
-/** A club's home shirt, with its pattern. */
-export function Kit({ club, size = 56 }: { club: Team; size?: number }) {
+const SHORTS = "M28 96 H72 L76 124 H53 L50 108 L47 124 H24 Z";
+
+/** The parts of a shirt in its second colour. */
+function Pattern({ pattern, color }: Pick<Outfit, "pattern"> & { color: string }) {
+  const bar = (x: number, y: number, width: number, height: number) => (
+    <rect key={`${x}-${y}`} x={x} y={y} width={width} height={height} fill={color} />
+  );
+  switch (pattern) {
+    case "solid":
+      return null;
+    case "stripes":
+      return [10, 28, 46, 64, 82].map((x) => bar(x, 0, 8, 100));
+    case "hoops":
+      return [20, 38, 56, 74].map((y) => bar(0, y, 100, 8));
+    case "halves":
+      return bar(50, 0, 50, 100);
+    case "quarters":
+      return [bar(50, 0, 50, 52), bar(0, 52, 50, 48)];
+    case "centre":
+      return bar(39, 0, 22, 100);
+    case "band":
+      return bar(0, 42, 100, 16);
+    case "sash":
+      return <polygon points="20,12 40,12 90,92 70,92" fill={color} />;
+    case "sleeves":
+      return [
+        <polygon key="left" points="0,0 28,12 26,56 0,60" fill={color} />,
+        <polygon key="right" points="100,0 72,12 74,56 100,60" fill={color} />,
+      ];
+  }
+}
+
+/** What a team wears: shirt and shorts, at home or away. */
+export function Kit({
+  club,
+  worn = club.home,
+  size = 56,
+}: {
+  club: Team;
+  worn?: Outfit;
+  size?: number;
+}) {
   const id = useId();
-  const { primary, secondary } = club.colors;
+  const { primary, secondary, shorts } = worn;
+  // Outlined so that white shows on a light page and black on a dark one.
+  const edge = { fill: "none", stroke: "currentColor", strokeOpacity: 0.45, strokeWidth: 2 };
   return (
     <svg
       role="img"
-      aria-label={`${club.name} home kit`}
+      aria-label={`${club.name} ${worn === club.home ? "home" : "away"} kit`}
       width={size}
-      height={size}
-      viewBox="0 0 100 100"
+      height={size * 1.28}
+      viewBox="0 0 100 128"
       style={{ flex: "none" }}
     >
       <defs>
@@ -57,45 +100,19 @@ export function Kit({ club, size = 56 }: { club: Team; size?: number }) {
           <path d={SHIRT} />
         </clipPath>
       </defs>
+      <path d={SHORTS} fill={shorts} />
+      <path d={SHORTS} {...edge} strokeLinejoin="round" />
       <g clipPath={`url(#${id}-clip)`}>
         <rect width="100" height="100" fill={primary} />
-        {club.pattern === "stripes"
-          ? [20, 36, 52, 68].map((x) => (
-              <rect key={x} x={x} y="0" width="8" height="100" fill={secondary} />
-            ))
-          : null}
-        {club.pattern === "hoops"
-          ? [20, 38, 56, 74].map((y) => (
-              <rect key={y} x="0" y={y} width="100" height="8" fill={secondary} />
-            ))
-          : null}
-        {club.pattern === "halves" ? (
-          <rect x="50" y="0" width="50" height="100" fill={secondary} />
-        ) : null}
-        {club.pattern === "sash" ? (
-          <polygon points="20,12 40,12 90,92 70,92" fill={secondary} />
-        ) : null}
+        <Pattern pattern={worn.pattern} color={secondary} />
       </g>
-      <path
-        d={SHIRT}
-        fill="none"
-        stroke={secondary === "#ffffff" ? primary : secondary}
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
+      <path d={SHIRT} {...edge} strokeLinejoin="round" />
       <path
         d="M36 14 C42 24 58 24 64 14"
         fill="none"
         stroke={secondary}
         strokeWidth="5"
         strokeLinecap="round"
-      />
-      <path
-        d="M36 14 C42 24 58 24 64 14"
-        fill="none"
-        stroke={readableOn(primary) === "#111111" ? "#111111" : primary}
-        strokeWidth="1"
-        opacity="0.5"
       />
     </svg>
   );

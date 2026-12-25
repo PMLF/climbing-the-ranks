@@ -118,11 +118,13 @@ export function assess(save: Save): Assessment {
       ok: goodClub,
       detail: table.name,
       missing:
-        club.division === 2
-          ? smallPool
-            ? "your club does not win enough in the second division"
-            : "he does not pick from the second division"
-          : "your club is not one he follows closely",
+        club.division > 2
+          ? "he does not look that far down the leagues"
+          : club.division === 2
+            ? smallPool
+              ? "your club does not win enough in the second division"
+              : "he does not pick from the second division"
+            : "your club is not one he follows closely",
     },
     {
       id: "results",

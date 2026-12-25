@@ -47,12 +47,14 @@ function CareerOver({ save }: { save: Save }) {
 
 function Summer({ save, update }: { save: Save; update: (next: Save) => void }) {
   const router = useRouter();
-  const [choice, setChoice] = useState(save.clubId);
+  const [choice, setChoice] = useState<string | null>(null);
   const summary = seasonSummary(save);
   const club = getClub(save.clubId);
   const average =
     save.stats.rated > 0 ? (save.stats.ratingTotal / save.stats.rated).toFixed(2) : "–";
-  const choices = [save.clubId, ...save.offers.filter((id) => id !== save.clubId)];
+  const offers = save.offers.filter((id) => id !== save.clubId);
+  const choices = summary.outside ? offers : [save.clubId, ...offers];
+  const picked = choice ?? choices[0] ?? save.clubId;
   const finished = mustRetire(save);
 
   return (
@@ -84,6 +86,9 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
             <span className={styles.chipAccent}>{summary.nextEurope} next season</span>
           ) : null}
         </p>
+        {summary.outside ? (
+          <p>{club.name} have dropped out of the leagues, so you need another club.</p>
+        ) : null}
       </section>
       <section className={styles.card} aria-labelledby="you">
         <h2 id="you">You</h2>
@@ -128,7 +133,7 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
                   <input
                     type="radio"
                     name="club"
-                    checked={choice === id}
+                    checked={picked === id}
                     onChange={() => setChoice(id)}
                   />
                   <Badge club={option} size={40} />
@@ -153,7 +158,7 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
             type="button"
             className={styles.button}
             onClick={() => {
-              update(startNextSeason(save, choice));
+              update(startNextSeason(save, picked));
               router.push("/play");
             }}
           >

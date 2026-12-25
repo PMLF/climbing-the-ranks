@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newGame } from "./game";
 import { isOnPitch, kickOff, prepareMatch, skipTarget } from "./matchplay";
 import { emptyPoints } from "./player";
-import { clubFixture } from "./seasonData";
+import { nextFixture } from "./seasonData";
 import type { MatchState, Save } from "./state";
 
 const base = newGame(
@@ -16,7 +16,7 @@ const base = newGame(
     flawId: "shy",
     points: { ...emptyPoints(), vision: 5 },
   },
-  "cd-tomar",
+  "torrense-sc",
   1,
 );
 
@@ -50,7 +50,7 @@ describe("substitutions", () => {
     save.player.energy = energy;
     // Week 3 is the first league matchday.
     save.week = 3;
-    const found = clubFixture(save, 3)!;
+    const found = nextFixture(save)!;
     prepareMatch(save, found.fixture, found.season, { involvement: "started", enterMinute: 0 });
     return save;
   };

@@ -13,6 +13,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { BONES, type Skeleton } from "@/game/pitch/body";
+import type { KitPattern } from "@/game/clubs/kits";
 import type { Vec } from "@/game/pitch/vec";
 
 export interface Look {
@@ -23,6 +24,8 @@ export interface Look {
   skin: string;
   hair: string;
   boots: string;
+  /** How the shirt uses its second colour. Without one it has a stripe across the chest. */
+  pattern?: KitPattern;
   /** Goalkeepers wear long sleeves and gloves. */
   gloves?: string;
 }
@@ -41,22 +44,58 @@ function taper(geometry: BufferGeometry, amount: number, height: number): Buffer
 const box = (width: number, height: number, depth: number, radius: number) =>
   new RoundedBoxGeometry(width, height, depth, 3, radius);
 
-/** A shirt number, drawn once onto a small picture. */
-function numberPicture(number: number, color: string): CanvasTexture {
+/** Something drawn once onto a small square picture. */
+function picture(draw: (pen: CanvasRenderingContext2D) => void): CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const pen = canvas.getContext("2d");
-  if (pen) {
+  if (pen) draw(pen);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/** The parts of a shirt in its second colour, as x, y, width and height out of 128. */
+const PATCHES: Partial<Record<KitPattern, [number, number, number, number][]>> = {
+  stripes: [12, 44, 76, 108].map((x) => [x, 0, 16, 128]),
+  hoops: [12, 44, 76, 108].map((y) => [0, y, 128, 16]),
+  halves: [[64, 0, 64, 128]],
+  quarters: [
+    [64, 0, 64, 64],
+    [0, 64, 64, 64],
+  ],
+  centre: [[46, 0, 36, 128]],
+  band: [[0, 44, 128, 26]],
+};
+
+const shirtPicture = (look: Look) =>
+  picture((pen) => {
+    pen.fillStyle = look.shirt;
+    pen.fillRect(0, 0, 128, 128);
+    pen.fillStyle = look.trim;
+    for (const patch of PATCHES[look.pattern!] ?? []) pen.fillRect(...patch);
+    if (look.pattern === "sash") {
+      pen.moveTo(0, 0);
+      pen.lineTo(34, 0);
+      pen.lineTo(128, 94);
+      pen.lineTo(128, 128);
+      pen.fill();
+    }
+  });
+
+/** A shirt number, on a plain patch where the shirt has a pattern. */
+const numberPicture = (number: number, color: string, behind: string | null) =>
+  picture((pen) => {
+    if (behind) {
+      pen.fillStyle = behind;
+      pen.fillRect(0, 0, 128, 128);
+    }
     pen.font = "800 120px system-ui, sans-serif";
     pen.textAlign = "center";
     pen.textBaseline = "middle";
     pen.fillStyle = color;
     pen.fillText(String(number), 64, 70);
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
+  });
 
 /** A footballer built from rounded blocks and posed joint by joint. */
 export class Figure {
@@ -64,7 +103,7 @@ export class Figure {
   private readonly geometries = new Set<BufferGeometry>();
   private readonly materials: MeshStandardMaterial[] = [];
   private readonly parts: Record<string, Mesh> = {};
-  private readonly picture: CanvasTexture | null = null;
+  private readonly pictures: CanvasTexture[] = [];
 
   constructor(look: Look, number?: number) {
     const material = (color: string) => {
@@ -82,16 +121,24 @@ export class Figure {
     const eyes = material("#1b1512");
     const hands = look.gloves ? material(look.gloves) : skin;
 
-    this.part("torso", taper(box(0.44, 0.58, 0.26, 0.09), 0.12, 0.58), shirt);
-    this.part("band", taper(box(0.485, 0.085, 0.29, 0.04), 0.02, 0.085), trim);
+    const { pattern } = look;
+    const patterned = pattern !== undefined && (pattern in PATCHES || pattern === "sash");
+    const torso = patterned ? material("#ffffff") : shirt;
+    if (patterned) {
+      torso.map = shirtPicture(look);
+      this.pictures.push(torso.map as CanvasTexture);
+    }
+    this.part("torso", taper(box(0.44, 0.58, 0.26, 0.09), 0.12, 0.58), torso);
+    if (!pattern) this.part("band", taper(box(0.485, 0.085, 0.29, 0.04), 0.02, 0.085), trim);
     this.part("hips", box(0.39, 0.25, 0.26, 0.08), shorts);
     this.part("neck", box(0.13, 0.2, 0.13, 0.05), skin);
     this.part("head", box(0.27, 0.32, 0.29, 0.085), skin);
     this.part("hair", box(0.294, 0.18, 0.296, 0.075), hair);
     if (number !== undefined) {
-      this.picture = numberPicture(number, look.trim);
       const print = material("#ffffff");
-      Object.assign(print, { map: this.picture, transparent: true });
+      const map = numberPicture(number, look.trim, patterned ? look.shirt : null);
+      this.pictures.push(map);
+      Object.assign(print, { map, transparent: true });
       this.part("number", new PlaneGeometry(0.24, 0.24), print);
       this.parts.number!.castShadow = false;
     }
@@ -108,7 +155,8 @@ export class Figure {
     for (const side of ["L", "R"]) {
       this.part(`eye${side}`, eye, eyes);
       this.part(`upperArm${side}`, upperArm, look.gloves ? shirt : skin);
-      this.part(`sleeve${side}`, sleeve, shirt);
+      const contrast = pattern === "sleeves" || (pattern === "halves" && side === "L");
+      this.part(`sleeve${side}`, sleeve, contrast ? trim : shirt);
       this.part(`foreArm${side}`, foreArm, look.gloves ? shirt : skin);
       this.part(`hand${side}`, hand, hands);
       this.part(`thigh${side}`, thigh, skin);
@@ -150,7 +198,7 @@ export class Figure {
     const hipFront = new Vector3(0, 1, 0).cross(v(skeleton.hipRight)).normalize();
 
     this.set("torso", between(pelvis, chest, 0.6), up, chestFront);
-    this.set("band", between(pelvis, chest, 0.78), up, chestFront);
+    if (this.parts.band) this.set("band", between(pelvis, chest, 0.78), up, chestFront);
     if (this.parts.number) {
       const back = between(pelvis, chest, 0.42).addScaledVector(chestFront, -0.136);
       this.set("number", back, up, chestFront.clone().negate());
@@ -206,7 +254,7 @@ export class Figure {
 
   dispose(): void {
     this.geometries.forEach((geometry) => geometry.dispose());
-    this.picture?.dispose();
+    this.pictures.forEach((made) => made.dispose());
     this.materials.forEach((material) => material.dispose());
   }
 }

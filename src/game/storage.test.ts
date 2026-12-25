@@ -3,6 +3,8 @@ import { newGame } from "./game";
 import { emptyPoints } from "./player";
 import {
   MAX_IMPORT_BYTES,
+  OUTDATED,
+  hasOutdatedSave,
   clearSave,
   exportSave,
   importSave,
@@ -24,7 +26,7 @@ const save = newGame(
     flawId: "shy",
     points: { ...emptyPoints(), vision: 5 },
   },
-  "cd-tomar",
+  "torrense-sc",
   3,
 );
 
@@ -88,6 +90,11 @@ describe("storage", () => {
   it("ignores damaged saved text", () => {
     expect(parseRawSave("{not json")).toBeNull();
     expect(parseRawSave(JSON.stringify({ version: 1 }))).toBeNull();
+    expect(hasOutdatedSave(JSON.stringify({ version: 4 }))).toBe(true);
+    expect(importSave(JSON.stringify({ version: 4 }))).toEqual({ error: OUTDATED });
+    for (const raw of [null, "{", "[]", "4", JSON.stringify(save)]) {
+      expect(hasOutdatedSave(raw)).toBe(false);
+    }
   });
 });
 

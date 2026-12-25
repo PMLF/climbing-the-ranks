@@ -20,7 +20,7 @@ import { WIND_UP } from "./pitch/kick";
 import { BEST } from "./pitch/header";
 import { decideTackle } from "./pitch/tackle";
 import { emptyPoints, type Position } from "./player";
-import { clubFixture } from "./seasonData";
+import { nextFixture } from "./seasonData";
 import { chanceFor } from "./shots";
 import { parseSave, type Save } from "./state";
 
@@ -48,11 +48,11 @@ function atChance(seed: number, kind: Kind = "shotFrom"): { save: Save; optionId
       flawId: "shy",
       points: { ...emptyPoints(), technique: 5 },
     },
-    "cd-tomar",
+    "torrense-sc",
     seed,
   );
   save.week = 3;
-  const { fixture, season } = clubFixture(save, 3)!;
+  const { fixture, season } = nextFixture(save)!;
   prepareMatch(save, fixture, season, { involvement: "started", enterMinute: 0 });
   kickOff(save);
   for (;;) {
@@ -255,11 +255,11 @@ function atBreak(seed: number, position: Position): Save {
       flawId: "shy",
       points: { ...emptyPoints(), technique: 5 },
     },
-    "cd-tomar",
+    "torrense-sc",
     seed,
   );
   save.week = 3;
-  const { fixture, season } = clubFixture(save, 3)!;
+  const { fixture, season } = nextFixture(save)!;
   prepareMatch(save, fixture, season, { involvement: "started", enterMinute: 0 });
   kickOff(save);
   for (;;) {

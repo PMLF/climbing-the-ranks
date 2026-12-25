@@ -21,7 +21,14 @@ import {
   type Attributes,
   type Position,
 } from "@/game/player";
-import { COUNTRIES, getClub, getCountry, type Club, type CountryId } from "@/game/world";
+import {
+  COUNTRIES,
+  divisionName,
+  getClub,
+  getCountry,
+  type Club,
+  type CountryId,
+} from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { storeSave } from "@/game/storage";
 import { storyAvailable } from "./storyApi";
@@ -37,7 +44,7 @@ function ClubOffer({
   onPick: (id: string) => void;
 }) {
   return (
-    <label className={styles.offer} style={{ ["--club" as string]: club.colors.primary }}>
+    <label className={styles.offer} style={{ ["--club" as string]: club.home.primary }}>
       <input type="radio" name="club" checked={checked} onChange={() => onPick(club.id)} />
       <Badge club={club} size={48} />
       <Kit club={club} size={48} />
@@ -45,8 +52,7 @@ function ClubOffer({
         <strong>{club.name}</strong>
         <br />
         <span className={styles.muted}>
-          {getCountry(club.country).name}, {club.division === 1 ? "first" : "second"} division,
-          level {club.rating}
+          {divisionName(club.country, club.division)}, level {club.rating}
         </span>
       </span>
     </label>
@@ -279,7 +285,7 @@ export function NewCareer() {
               <span>
                 {entry.name}{" "}
                 <span className={styles.muted}>
-                  ({entry.firstDivision}, level {entry.strength})
+                  ({entry.divisions.length} divisions, the first at level {entry.strength})
                 </span>
               </span>
             </label>

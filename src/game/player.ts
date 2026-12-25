@@ -322,7 +322,7 @@ export interface TrainingPlan {
 
 /** What a rest week restores, and what playing a match costs. */
 export const REST_ENERGY = 28;
-export const MATCH_ENERGY = { started: 8, substitute: 3 } as const;
+export const MATCH_ENERGY = { started: 6, substitute: 2 } as const;
 
 /** Tired players do worse in rolls and matches; fresh ones do a little better. */
 export function energyModifier(energy: number): number {

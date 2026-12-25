@@ -3,13 +3,13 @@ import { clubChoices, clubOffers } from "./offers";
 import { COUNTRIES } from "./world";
 
 describe("club offers", () => {
-  it("gives three different second-division clubs from the chosen country", () => {
+  it("gives three different clubs from the lowest league of the chosen country", () => {
     for (const country of COUNTRIES) {
       const offers = clubOffers("Test Player", country.id, "CM");
       expect(offers).toHaveLength(3);
       expect(new Set(offers.map((club) => club.id)).size).toBe(3);
       for (const club of offers) {
-        expect(club.division).toBe(2);
+        expect(club.division).toBe(country.divisions.length);
         expect(club.country).toBe(country.id);
       }
     }
@@ -28,6 +28,6 @@ describe("club offers", () => {
   });
 
   it("lists every club once for the picker", () => {
-    expect(clubChoices().flatMap((group) => group.clubs)).toHaveLength(80);
+    expect(clubChoices().flatMap((group) => group.clubs)).toHaveLength(230);
   });
 });

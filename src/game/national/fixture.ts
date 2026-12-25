@@ -1,3 +1,4 @@
+import { BREAKS } from "../calendar";
 import { newGame } from "../game";
 import { ATTRIBUTES, emptyPoints, type Position } from "../player";
 import type { Save } from "../state";
@@ -13,7 +14,7 @@ export function readyForCallUp(
   {
     nationality = "Portugal",
     position = "CM" as Position,
-    week = 8,
+    week = BREAKS.autumn as number,
     startYear = 2026,
     clubId = best.id,
   } = {},

@@ -7,7 +7,7 @@ import { ROLES, TRAITS } from "./people";
  * the code and checks anything loaded from storage or imported from a file.
  */
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 // Zod's fast path builds code at run time, which the page's Content-Security-Policy
 // forbids (and Firefox reports as a violation). The plain path is fast enough here.
@@ -298,26 +298,28 @@ export const saveSchema = z.object({
   player: playerSchema,
   /** Seasons finished so far: 0 in the first. */
   season: z.number().int().min(0).max(60),
-  /** This season's division and rating of every club. */
+  /** This season's division and rating of every club. A tier past the last is non-league. */
   clubStates: z.record(
     z.string().max(80),
     z.object({
-      division: z.union([z.literal(1), z.literal(2)]),
+      division: z.number().int().min(1).max(5),
       rating: z.number().min(0).max(120),
     }),
   ),
   europe: z.object({
-    champions: z.array(z.string().max(80)).max(16),
-    europa: z.array(z.string().max(80)).max(16),
+    champions: z.array(z.string().max(80)).max(36),
+    europa: z.array(z.string().max(80)).max(36),
+    conference: z.array(z.string().max(80)).max(36),
   }),
-  superCups: z.record(z.string().max(80), z.tuple([z.string().max(80), z.string().max(80)])),
+  /** Clubs in the super cups and other competitions one is invited to. */
+  invited: z.record(z.string().max(80), z.array(z.string().max(80)).max(8)),
   /** One line for each finished season. */
   history: z
     .array(
       z.object({
         season: z.string().max(10),
         clubId: z.string().max(80),
-        division: z.union([z.literal(1), z.literal(2)]),
+        division: z.number().int().min(1).max(5),
         position: z.number().int().min(1).max(30),
         appearances: z.number().int().min(0),
         goals: z.number().int().min(0),
@@ -392,6 +394,8 @@ export const saveSchema = z.object({
   match: matchStateSchema.nullable(),
   /** Results of matches the player took part in. They replace the simulated results. */
   overrides: z.record(z.string().max(80), matchResultSchema),
+  /** This week's matches played so far, until the week is over. */
+  weekMatches: z.array(matchReportSchema).max(4),
   lastResult: weekResultSchema.nullable(),
   trophies: z
     .array(

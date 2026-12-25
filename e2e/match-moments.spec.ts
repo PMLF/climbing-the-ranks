@@ -29,7 +29,7 @@ function atMoment(position: Position, optionId: string): Save {
       flawId: "shy",
       points: { ...emptyPoints(), technique: 5 },
     },
-    "cd-elvas",
+    "torrense-sc",
     5,
   );
   for (let guard = 0; guard < 600; guard++) {

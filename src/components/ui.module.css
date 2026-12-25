@@ -617,6 +617,22 @@
   --zone: var(--color-brick);
 }
 
+.zone_conference {
+  --zone: var(--color-accent);
+}
+
+.zone_playoff {
+  --zone: var(--color-info);
+}
+
+.zone_phase {
+  --zone: var(--color-good);
+}
+
+.zone_playout {
+  --zone: var(--color-warn);
+}
+
 .zone_promotion {
   --zone: var(--color-good);
 }

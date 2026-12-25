@@ -9,7 +9,7 @@ import { Popup } from "./Popup";
 import styles from "./ui.module.css";
 
 export function StartMenu() {
-  const { save } = useSave();
+  const { save, outdated } = useSave();
   const [message, setMessage] = useState("");
   const [confirming, setConfirming] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -57,6 +57,12 @@ export function StartMenu() {
             </Link>
             <p className={styles.muted}>Starting a new career replaces the saved one.</p>
           </>
+        ) : null}
+        {outdated ? (
+          <p className={styles.muted}>
+            The career saved in this browser is from an older version of the game, with other clubs
+            and leagues, so it cannot go on. A new career replaces it.
+          </p>
         ) : null}
         <Link className={save ? styles.buttonSecondary : styles.button} href="/new">
           New career
