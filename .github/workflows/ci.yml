@@ -41,8 +41,19 @@ jobs:
         run: test -f docs/START_HERE.md || npm run check:leftovers
 
   e2e:
-    name: e2e
+    name: e2e (${{ matrix.project }})
     runs-on: ubuntu-latest
+    # One machine for each browser: together they take longer than the time limit.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: desktop-chromium, browser: chromium }
+          - { project: mobile-chromium, browser: chromium }
+          - { project: desktop-firefox, browser: firefox }
+          # The Safari engine.
+          - { project: desktop-webkit, browser: webkit }
+          - { project: mobile-webkit, browser: webkit }
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,13 +64,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Chromium, Firefox and WebKit (the Safari engine).
-      - run: npx playwright install --with-deps
-      - run: npm run test:e2e
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run test:e2e -- --project=${{ matrix.project }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report/
           retention-days: 7
           if-no-files-found: ignore
