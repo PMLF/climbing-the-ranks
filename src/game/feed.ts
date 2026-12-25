@@ -1,7 +1,7 @@
 import type { StoryEvent } from "./events";
 import type { Role } from "./people";
-import { FEED_LIMIT, type FeedItem, type Save } from "./state";
-import { buildCast, renderSegments } from "./story";
+import { FEED_LIMIT, type Cause, type FeedItem, type Save } from "./state";
+import { buildCast, howLongAgo, renderSegments } from "./story";
 
 /** Adding to the story so far. All of these change the draft they are given. */
 
@@ -16,18 +16,23 @@ export function startScene(
   draft: Save,
   event: StoryEvent,
   chosen: Partial<Record<Role, string>> = {},
+  cause?: Cause,
 ): void {
   const rest = event.roles.filter((role) => !chosen[role]);
   const cast = { ...buildCast(draft, { ...event, roles: rest }), ...chosen };
   draft.seenEvents.push(event.id);
+  draft.lastSeen[event.id] = draft.season;
   if (!draft.everSeen.includes(event.id) && draft.everSeen.length < 300) {
     draft.everSeen.push(event.id);
   }
   draft.scene = { eventId: event.id, cast };
   draft.phase = "scene";
   pushFeed(draft, { type: "title", text: event.title });
+  if (cause) {
+    pushFeed(draft, { type: "because", choice: cause.choice, when: howLongAgo(draft, cause) });
+  }
   event.lines.forEach((line, index) => {
-    const segments = renderSegments(line.text, draft, cast, [event.id, index]);
+    const segments = renderSegments(line.text, draft, cast, [event.id, index, draft.season]);
     const key = line.who ? cast[line.who] : undefined;
     if (key) {
       pushFeed(draft, {

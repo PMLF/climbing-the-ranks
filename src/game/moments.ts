@@ -29,11 +29,13 @@ export const POSITION_GROUP: Record<Position, MomentGroup> = {
   ST: "ATT",
 };
 
-export type MomentResult = "goal" | "assist" | "keep" | "lost" | "clear" | "beaten" | "concede";
+export type MomentResult =
+  "goal" | "assist" | "chance" | "keep" | "lost" | "clear" | "beaten" | "concede";
 
 /**
  * What happens, and how the player's match rating changes, for each kind, risk and roll.
  * Only a goalkeeper's mistake is a goal for the other side: anyone else's costs rating.
+ * Goalkeepers do not set up goals, and defenders only when they take a risk.
  */
 export const MOMENT_RESULTS: Record<
   MomentKind,
@@ -49,7 +51,7 @@ export const MOMENT_RESULTS: Record<
     balanced: {
       disaster: { result: "lost", rating: -0.9 },
       setback: { result: "lost", rating: -0.3 },
-      success: { result: "assist", rating: 0.8 },
+      success: { result: "chance", rating: 0.7 },
       triumph: { result: "goal", rating: 1.3 },
     },
     risky: {
@@ -90,7 +92,7 @@ export const MOMENT_RESULTS: Record<
       disaster: { result: "beaten", rating: -1.2 },
       setback: { result: "keep", rating: -0.3 },
       success: { result: "clear", rating: 0.7 },
-      triumph: { result: "assist", rating: 1.1 },
+      triumph: { result: "clear", rating: 1.1 },
     },
     risky: {
       disaster: { result: "beaten", rating: -1.6 },
@@ -110,13 +112,13 @@ export const MOMENT_RESULTS: Record<
       disaster: { result: "concede", rating: -1.2 },
       setback: { result: "keep", rating: -0.3 },
       success: { result: "clear", rating: 0.7 },
-      triumph: { result: "assist", rating: 1.1 },
+      triumph: { result: "clear", rating: 1.1 },
     },
     risky: {
       disaster: { result: "concede", rating: -1.6 },
       setback: { result: "concede", rating: -0.9 },
       success: { result: "clear", rating: 1.0 },
-      triumph: { result: "assist", rating: 1.5 },
+      triumph: { result: "clear", rating: 1.5 },
     },
   },
 };
@@ -209,7 +211,7 @@ export const MOMENTS: readonly Moment[] = [
         [
           "The touch is heavy and the keeper smothers it before you can shoot.",
           "The keeper gets a hand to it. Corner.",
-          "The keeper parries it and you pick out a team-mate, who scores from the rebound.",
+          "A good shot, low and firm, and the keeper has to stretch to push it round the post.",
           "A calm finish into the corner. The away end erupts.",
         ],
         SPOTS.through,
@@ -239,7 +241,7 @@ export const MOMENTS: readonly Moment[] = [
       option("shoot", "balanced", "technique", "Shoot before they close you down", [
         "The shot is blocked, with two team-mates waiting for a pass.",
         "The keeper sees it all the way.",
-        "The keeper cannot hold your shot and a team-mate scores the rebound.",
+        "The keeper cannot hold your shot, and a defender gets there just before your team-mate.",
         "You shoot across the keeper and into the far corner.",
       ]),
       option("through", "risky", "vision", "Play the ball in behind", [
@@ -269,7 +271,7 @@ export const MOMENTS: readonly Moment[] = [
       option("volley", "balanced", "technique", "Meet it on the volley", [
         "You scuff it, and it trickles through to the keeper.",
         "It flies over the crossbar.",
-        "You meet it sweetly and set up a team-mate for the rebound.",
+        "You meet it sweetly, and it takes the keeper's fingertips and the post to keep it out.",
         "A clean volley into the top corner.",
       ]),
       option("overhead", "risky", "pace", "Try an overhead kick", [
@@ -296,7 +298,7 @@ export const MOMENTS: readonly Moment[] = [
       option("drive", "balanced", "pace", "Drive at the defence", [
         "You run straight into a tackle and end up on the grass without the ball.",
         "You run into traffic and lose the ball.",
-        "You pull the defenders out of shape and lay it off for an easy finish.",
+        "You pull the defenders out of shape and lay it off. Your team-mate shoots just over.",
         "You beat two and thump it past the keeper.",
       ]),
       option(
@@ -332,7 +334,7 @@ export const MOMENTS: readonly Moment[] = [
       option("shoot", "balanced", "technique", "Shoot from distance", [
         "The shot hits the first defender and the break is over.",
         "You drag it wide with two team-mates waiting for the ball.",
-        "The keeper pushes your shot out and a team-mate scores the rebound.",
+        "It is hit well, and the keeper needs both hands to push it over.",
         "You hit it early, low and hard, and it is in before the keeper is down.",
       ]),
       option("through", "risky", "vision", "Play the ball in behind", [
@@ -440,7 +442,7 @@ export const MOMENTS: readonly Moment[] = [
       option("second-cross", "balanced", "technique", "Float it back into the box", [
         "It goes straight to the keeper, who does not have to move.",
         "Too deep. It drifts out for a goal kick.",
-        "It drops to the far post, where a team-mate scores.",
+        "It drops to the far post, where a team-mate heads it against the bar.",
         "It drifts over everyone, keeper included, and in.",
       ]),
       option(
@@ -477,7 +479,7 @@ export const MOMENTS: readonly Moment[] = [
           "You miss. He rounds the keeper too, and hits the post.",
           "You get a touch, but the ball runs loose for a corner.",
           "A perfectly timed tackle wins the ball.",
-          "You win the ball and your team breaks away to score.",
+          "You win the ball, get up with it and play it forward. The whole back line is shouting your name.",
         ]),
         tackle: true,
       },
@@ -506,7 +508,7 @@ export const MOMENTS: readonly Moment[] = [
         ...option("attack-corner", "balanced", "strength", "Attack the ball and head it at goal", [
           "You miss it completely, and have to sprint all the way back.",
           "You get under it and it goes over the bar.",
-          "The bar keeps your header out, but a team-mate puts in the rebound.",
+          "You beat your man to it, and only the bar keeps your header out.",
           "You rise above everyone and bury it.",
         ]),
         header: { right: -0.8, out: 6.8 },
@@ -536,7 +538,7 @@ export const MOMENTS: readonly Moment[] = [
         "You miss it, and a team-mate has to clear it off the line.",
         "You get a touch, but it falls to a dangerous player.",
         "You win the header and clear the danger.",
-        "You win the header and it starts a quick counter that ends in a goal.",
+        "You win the header so cleanly that it turns into a counter-attack.",
       ]),
       option("zone", "risky", "vision", "Drop off and defend the space", [
         "The ball drops into the space you left, and only a great save keeps it out.",
@@ -602,13 +604,13 @@ export const MOMENTS: readonly Moment[] = [
         "He lifts it over you and scores.",
         "You get a hand to it, and it runs wide for a corner.",
         "You come out fast and block it.",
-        "You block it, and your quick throw starts a counter that ends in a goal.",
+        "You block it, gather the loose ball and start a counter with one throw.",
       ]),
       option("dive", "risky", "strength", "Dive at his feet", [
         "You miss and he scores into an empty net.",
         "You bring him down and he scores the penalty.",
         "You win the ball brilliantly.",
-        "You win the ball and your distribution creates a goal.",
+        "You win the ball cleanly, get up and calm everyone down with one look.",
       ]),
     ],
   },
@@ -630,7 +632,7 @@ export const MOMENTS: readonly Moment[] = [
           "You go the wrong way and it goes in the other corner.",
           "You get fingertips to it, and it runs out for a corner.",
           "You read it early and push it round the post.",
-          "You catch it in full flight, and your quick throw starts a move that ends in a goal.",
+          "You catch it in full flight, and even the away end claps.",
         ]),
         facing: { right: -2, out: 22, speed: 28 },
       },
@@ -638,7 +640,7 @@ export const MOMENTS: readonly Moment[] = [
         "He sees you off your line and lifts it over you.",
         "You are caught in two minds, and it drops in behind you.",
         "The angle is gone, and he hits it straight at you.",
-        "You are on it before he can shoot, and your clearance sends the striker through to score.",
+        "You are on it before he can shoot, and your clearance has them running back.",
       ]),
     ],
   },
@@ -659,13 +661,13 @@ export const MOMENTS: readonly Moment[] = [
         "You flap at it and it drops into the net.",
         "You claim it but drop it, then recover.",
         "You catch it cleanly.",
-        "You catch it and throw out quickly for a goal.",
+        "You catch it above everyone and throw out quickly, with half their team out of position.",
       ]),
       option("stay-line", "risky", "vision", "Stay on your line and trust your defence", [
         "A free header goes in. Nobody was marking.",
         "A header hits the bar and the rebound goes in.",
         "You stay, and your defence clears.",
-        "Your defence wins it, and the counter-attack ends in a goal.",
+        "You shout one name, he heads it away, and the danger is over.",
       ]),
     ],
   },
@@ -686,13 +688,13 @@ export const MOMENTS: readonly Moment[] = [
         "You lose control and {opponent} score into an empty goal.",
         "A nervous touch, but you recover.",
         "You control it calmly and pass to a defender.",
-        "You control it and play a pinpoint pass that starts a goal.",
+        "You control it and play a pinpoint pass through two lines.",
       ]),
       option("dribble", "risky", "pace", "Dribble past the forward", [
         "You are tackled, the forward scores and you are lucky not to be sent off.",
         "He nicks it away and slots into the empty goal.",
         "You dribble past him and the crowd cheers.",
-        "You beat him and spray a pass that makes a goal.",
+        "You beat him and spray a pass to the wing. The whole ground gets up.",
       ]),
     ],
   },

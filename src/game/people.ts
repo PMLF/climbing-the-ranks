@@ -534,7 +534,8 @@ export function createPerson(role: Role, context: PersonContext): Person {
     agent: [35, 58],
     parent: [38, 52],
     parent2: [38, 55],
-    sibling: [10, 24],
+    // Old enough to turn up at the door alone, and to help out at home.
+    sibling: [16, 24],
     // Never younger than 18.
     partner: [
       Math.max(18, (context.playerAge ?? 18) - 2),

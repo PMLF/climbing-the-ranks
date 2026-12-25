@@ -59,6 +59,12 @@ function Item({ save, item }: { save: Save; item: FeedItem }) {
       return <div className={game.divider}>{item.text}</div>;
     case "title":
       return <h2 className={game.sceneTitle}>{item.text}</h2>;
+    case "because":
+      return (
+        <p className={game.because}>
+          Because you chose “{item.choice}”, {item.when}
+        </p>
+      );
     case "narration":
       return (
         <div className={game.narration}>

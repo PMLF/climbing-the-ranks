@@ -1,8 +1,10 @@
 import type { EventOption, Outcome, StoryEvent } from "../events";
 import { bal, depart, moment, morale, rep, risky, safe, tag, untag, xp } from "./build";
 
-/** Whatever the player does, the thing that caused the scene is dealt with. */
-function answers(cause: string, event: StoryEvent): StoryEvent {
+/**
+ * Whatever the player does, the thing that caused the scene is dealt with.
+ */
+export function answers(cause: string, event: StoryEvent): StoryEvent {
   return {
     ...event,
     options: event.options.map((option) => ({

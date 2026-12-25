@@ -11,6 +11,7 @@ import {
   getCountry,
   leagueClubs,
   parentOf,
+  tooOldFor,
   type ClubStates,
   type Country,
   type CountryId,
@@ -352,11 +353,19 @@ export function transferOffers(
   seed: number,
   ownClubId: string,
   states: ClubStates,
-  player: { overall: number; averageRating: number; appearances: number; reputation: number },
+  player: {
+    overall: number;
+    averageRating: number;
+    appearances: number;
+    reputation: number;
+    age: number;
+  },
 ): string[] {
   const showing =
     player.appearances >= 5 ? Math.max(-4, Math.min(5, (player.averageRating - 6.5) * 4)) : -3;
-  const others = leagueClubs(states).filter((club) => club.id !== ownClubId);
+  const others = leagueClubs(states).filter(
+    (club) => club.id !== ownClubId && !tooOldFor(club.id, player.age),
+  );
   // Nobody is too good for the biggest clubs.
   const biggest = Math.max(...others.map((club) => club.rating));
   const level = Math.min(player.overall + showing + player.reputation / 25, biggest - 6);

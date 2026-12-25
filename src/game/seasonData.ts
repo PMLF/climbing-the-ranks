@@ -18,6 +18,14 @@ export function setupOf(save: Save): SeasonSetup {
   };
 }
 
+/**
+ * Where the dice of a career start from this season. Fixtures have the same ids every year,
+ * so without the season in it the same round would bring the same luck again.
+ */
+export function diceSeed(save: Pick<Save, "seed" | "season">): number {
+  return hashSeed(save.seed, "dice", save.season);
+}
+
 /** The season as it stands after the given week, with the results the player decided. */
 export function seasonFor(save: Save, week: number): Season {
   return getSeason(setupOf(save), week, save.overrides);

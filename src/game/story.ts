@@ -1,15 +1,40 @@
-import { rollCheck, REWARDS, type Roll } from "./dice";
-import { EVENTS, getEvent, type Effect, type EventOption, type StoryEvent } from "./events";
+import { rollCheck, REWARDS, type Roll, type Risk, type Tier } from "./dice";
+import {
+  EVENTS,
+  getEvent,
+  type Effect,
+  type EventOption,
+  type Outcome,
+  type Requirements,
+  type StoryEvent,
+} from "./events";
 import { createPerson, say, type Role, sharesLanguage } from "./people";
 import { holderKey, isSeatRole } from "./staff";
-import { attributeModifier, energyModifier, flawModifier } from "./player";
+import {
+  ATTRIBUTE_NAMES,
+  MAX_ATTRIBUTE,
+  attributeModifier,
+  energyModifier,
+  flawModifier,
+} from "./player";
 import { createRng, hashSeed } from "./rng";
-import type { Save } from "./state";
+import type { Cause, Save } from "./state";
 import { isTransferWindow, SEASON_WEEKS, WINTER_WINDOW } from "./calendar";
 import { getTeam, nationOf } from "./national/nations";
-import { clubFixtures } from "./seasonData";
-import { clubIn, countryName, getClub, leagueClubs, ratingIn, WORLD_SEED } from "./world";
+import { clubFixtures, seasonFor } from "./seasonData";
+import { standings } from "./season";
+import {
+  clubIn,
+  countryName,
+  getClub,
+  homeCountry,
+  leagueClubs,
+  ratingIn,
+  WORLD_SEED,
+  tooOldFor,
+} from "./world";
 import { describePerson } from "./characters";
+import { reunionWords } from "./farewell";
 
 /**
  * The story engine. Functions that take a `draft` change it directly: callers pass a
@@ -26,7 +51,19 @@ const CLUB_TAGS = [
   "rival-respect",
   "humiliated",
   "vice-captain",
+  "rival-injured",
 ];
+
+/** Tags about the agent of the moment. */
+const AGENT_TAGS = ["agent-suspicious", "agent-resolved", "new-agent"];
+
+/** Two opinions the same person cannot hold at once. */
+const OPPOSITES: Record<string, string> = {
+  "coach-doubts": "coach-backer",
+  "coach-backer": "coach-doubts",
+  "agent-resolved": "agent-suspicious",
+  "agent-suspicious": "agent-resolved",
+};
 
 /** Form, morale and energy: how the player is feeling going into a roll. */
 export function formModifier(save: Save): number {
@@ -42,58 +79,166 @@ export function relationshipOf(save: Save, personKeyValue: string | undefined): 
   return personKeyValue ? (save.relationships[personKeyValue] ?? 0) : 0;
 }
 
-function meetsRequirements(save: Save, event: StoryEvent): boolean {
+type Report = NonNullable<Save["lastResult"]>["matches"][number];
+
+/** The club's goals and the other side's in a match report. */
+function goalsIn(report: Report, clubId: string): [ours: number, theirs: number] {
+  const [home = 0, away = 0] = (report.score.split(" ")[0] ?? "").split("–").map(Number);
+  return report.homeId === clubId ? [home, away] : [away, home];
+}
+
+/** Whether last week's match went the way a scene is about. */
+function matchesLast(save: Save, need: Requirements): boolean {
+  const asks =
+    need.benched || need.last || need.minGoals || need.minRating || need.maxRating !== undefined;
+  if (!asks) return true;
+  const report = save.lastResult?.matches.at(-1);
+  // The player may have changed clubs since.
+  if (!report || ![report.homeId, report.awayId].includes(save.clubId)) return false;
+  const [ours, theirs] = goalsIn(report, save.clubId);
+  if (need.benched && report.involvement !== "unused") return false;
+  if (need.last === "won" && ours <= theirs) return false;
+  if (need.last === "lost" && ours >= theirs) return false;
+  if (need.minGoals && report.goals < need.minGoals) return false;
+  if (need.minRating && (report.rating ?? 0) < need.minRating) return false;
+  return need.maxRating === undefined || (report.rating ?? 10) <= need.maxRating;
+}
+
+/** Whether this week's matches are the kind a scene is about. */
+function matchesWeek(save: Save, need: Requirements): boolean {
+  if (!need.match && !need.final && !need.oldClub) return true;
+  const { fixtures } = clubFixtures(save, save.week);
+  if (fixtures.length === 0) return false;
+  if (need.final && !fixtures.some((fixture) => fixture.roundName === "Final")) return false;
+  const left = save.clubs.map((spell) => spell.clubId).filter((id) => id !== save.clubId);
+  return (
+    !need.oldClub || fixtures.some(({ home, away }) => left.includes(home) || left.includes(away))
+  );
+}
+
+/** Places from the top that count as a title race, and from the bottom as trouble. */
+const NEAR_TOP = 2;
+const NEAR_BOTTOM = 4;
+
+/** Whether the club's season is the kind a scene is about. */
+function matchesSeason(save: Save, need: Requirements): boolean {
+  const last = save.history.at(-1);
+  if (need.moved) {
+    if (last?.clubId !== save.clubId) return false;
+    // Division 1 is the highest.
+    const change = last.division - clubIn(save.clubStates, save.clubId).division;
+    if (need.moved === "up" ? change <= 0 : change >= 0) return false;
+  }
+  if (need.minYearsHere !== undefined) {
+    const elsewhere = save.history.findLastIndex((year) => year.clubId !== save.clubId);
+    if (save.history.length - 1 - elsewhere < need.minYearsHere) return false;
+  }
+  if (need.goalless && (save.stats.goals > 0 || save.stats.appearances < 6)) return false;
+  if (!need.table) return true;
+  const club = clubIn(save.clubStates, save.clubId);
+  const season = seasonFor(save, save.week - 1);
+  const table = standings(season, homeCountry(club).id, club.division);
+  const place = table.findIndex((row) => row.clubId === save.clubId);
+  if (place < 0) return false;
+  return need.table === "top" ? place < NEAR_TOP : place >= table.length - NEAR_BOTTOM;
+}
+
+/** Whether the player is who, and where, a scene needs. */
+function matchesPlayer(save: Save, need: Requirements): boolean {
+  const { player } = save;
+  if (need.minAge !== undefined && player.age < need.minAge) return false;
+  if (need.maxAge !== undefined && player.age > need.maxAge) return false;
+  if (need.minForm !== undefined && player.form < need.minForm) return false;
+  if (need.maxForm !== undefined && player.form > need.maxForm) return false;
+  if (need.positions && !need.positions.includes(player.position)) return false;
+  if (need.fit && save.injuredUntil >= save.week) return false;
+  if (need.newClub && save.history.at(-1)?.clubId === save.clubId) return false;
+  const country = countryName(getClub(save.clubId).country);
+  if (need.abroad && country === player.nationality) return false;
+  return !(need.newLanguage && sharesLanguage(country, player.nationality));
+}
+
+export function meetsRequirements(save: Save, event: StoryEvent): boolean {
   const need = event.requires;
   if (!need) return true;
-  if (need.minAge !== undefined && save.player.age < need.minAge) return false;
-  if (need.maxAge !== undefined && save.player.age > need.maxAge) return false;
-  if (need.abroad && countryName(getClub(save.clubId).country) === save.player.nationality) {
-    return false;
-  }
-  if (
-    need.newLanguage &&
-    sharesLanguage(countryName(getClub(save.clubId).country), save.player.nationality)
-  ) {
-    return false;
-  }
-  if (need.minForm !== undefined && save.player.form < need.minForm) return false;
-  if (need.maxForm !== undefined && save.player.form > need.maxForm) return false;
   if (need.minWeek !== undefined && save.week < need.minWeek) return false;
   if (need.maxWeek !== undefined && save.week > need.maxWeek) return false;
   if (need.window && !isTransferWindow(save.week)) return false;
   if (need.tagsAll?.some((tag) => !save.tags.includes(tag))) return false;
   if (need.tagsNone?.some((tag) => save.tags.includes(tag))) return false;
-  if (need.fit && save.injuredUntil >= save.week) return false;
-  if (need.positions && !need.positions.includes(save.player.position)) return false;
-  return true;
+  return (
+    matchesPlayer(save, need) &&
+    matchesLast(save, need) &&
+    matchesSeason(save, need) &&
+    matchesWeek(save, need)
+  );
+}
+
+/** A scene that has come up stays away for this many seasons after that one, if it can. */
+const REST = 4;
+/** With a new reason for it, or when little else is left, this many are enough. */
+const SHORT_REST = 1;
+/** Fewer scenes than this to choose from, and the older ones may come back sooner. */
+const ENOUGH = 8;
+
+/** Whether a scene is still too fresh in the memory, unless there is a new reason for it. */
+function resting(save: Save, event: StoryEvent, rest: number): boolean {
+  const last = save.lastSeen[event.id];
+  if (event.again || last === undefined) return false;
+  const since = save.season - last;
+  const caused = event.requires?.tagsAll?.some((tag) => (save.causes[tag]?.season ?? -1) > last);
+  return since <= (caused ? SHORT_REST : rest);
 }
 
 /** How many storylines can be running before no new one starts. */
 const STORYLINES_AT_ONCE = 3;
+/** A chapter further off than this many weeks is not on anyone's mind yet. */
+const SOON = 30;
 
-/** The events that could happen this week. */
+/** How many storylines begin in one season. There are enough for a whole career. */
+const STORYLINES_A_SEASON = 2;
+
+/** Whether there is no room for the start of another storyline. */
+function storiesFull(save: Save): boolean {
+  const running = save.scheduled.filter((entry) => entry.week - save.week <= SOON).length;
+  const begun = save.seenEvents.filter((id) => getEvent(id)?.opensStory).length;
+  return running >= STORYLINES_AT_ONCE || begun >= STORYLINES_A_SEASON;
+}
+
+/** The events that could happen this week: those not seen for longest, if there are enough. */
 export function eligibleEvents(save: Save): StoryEvent[] {
-  const busy = save.scheduled.length >= STORYLINES_AT_ONCE;
-  return EVENTS.filter(
+  const full = storiesFull(save);
+  const fitting = EVENTS.filter(
     (event) =>
       !event.followUp &&
       !save.seenEvents.includes(event.id) &&
-      !(event.opensStory && busy) &&
+      !(event.opensStory && full) &&
       !(event.once && save.everSeen.includes(event.id)) &&
+      !resting(save, event, SHORT_REST) &&
       meetsRequirements(save, event),
   );
+  for (let rest = REST; rest > SHORT_REST; rest--) {
+    const rested = fitting.filter((event) => !resting(save, event, rest));
+    if (rested.length >= ENOUGH) return rested;
+  }
+  return fitting;
 }
 
 export interface Scene {
   eventId: string;
   /** Set when the scene concerns particular people rather than whoever holds a job. */
   cast?: Partial<Record<Role, string>>;
+  /** The choice that led here. */
+  cause?: Cause;
 }
 
+/** Seasons before the same old face is worth another scene. */
+const REUNION_REST = 3;
 const REUNION_ROLES: readonly Role[] = ["coach", "captain", "rival", "friend"];
 
 /** Someone from the past in this week's opposition, if they have not met again yet. */
 function reunion(draft: Save): Scene | null {
+  if (draft.seenEvents.some((id) => id.startsWith("reunion:"))) return null;
   const opponents = clubFixtures(draft, draft.week).fixtures.map(({ home, away }) =>
     home === draft.clubId ? away : home,
   );
@@ -104,12 +249,18 @@ function reunion(draft: Save): Scene | null {
       person.metAt &&
       person.status !== "retired" &&
       REUNION_ROLES.includes(person.role) &&
-      !draft.seenEvents.includes(`reunion:${person.key}`),
+      draft.season - (draft.reunions[person.key] ?? -REUNION_REST) >= REUNION_REST,
   );
   if (!old) return null;
-  draft.seenEvents.push(`reunion:${old.key}`);
-  const tone = (draft.relationships[old.key] ?? 0) <= -15 ? "cold" : "warm";
-  return { eventId: `reunion:${tone}:${old.role}`, cast: { [old.role]: old.key } };
+  const again = draft.reunions[old.key] !== undefined;
+  draft.reunions[old.key] = draft.season;
+  const cold = (draft.relationships[old.key] ?? 0) <= -15;
+  const tone = again ? (cold ? "cold-again" : "warm-again") : cold ? "cold" : "warm";
+  const words = createRng(hashSeed(draft.seed, "reunion", draft.season)).int(0, 99);
+  return {
+    eventId: `reunion:${tone}:${old.role}:${words % reunionWords(tone)}`,
+    cast: { [old.role]: old.key },
+  };
 }
 
 /**
@@ -132,7 +283,7 @@ function nextChapterDue(draft: Save): Scene | null {
       // Family, friends and partners cannot be replaced by someone else.
       else if (!isSeatRole(role) || event.same?.includes(role)) lost = true;
     }
-    if (!lost) return { eventId: event.id, cast };
+    if (!lost) return { eventId: event.id, cast, cause: entry.cause };
   }
   return null;
 }
@@ -160,14 +311,64 @@ export function pickScene(draft: Save, { invent = true } = {}): Scene | null {
   if (!rng.chance(0.85)) return null;
   const candidates = eligibleEvents(draft);
   if (candidates.length === 0) return null;
-  return {
-    eventId: rng.weighted(
-      candidates.map((event) => ({
+  const steps = candidates.filter((event) => event.share);
+  const others = candidates.filter((event) => !event.share);
+  const weigh = (event: StoryEvent) =>
+    event.weight * (draft.everSeen.includes(event.id) ? 0.35 : 1);
+  // The big steps in a life come first, each with a chance of its own.
+  const eventId =
+    steps.find((event) => rng.chance(event.share ?? 0))?.id ??
+    rng.weighted(
+      (others.length > 0 ? others : steps).map((event) => ({
         item: event.id,
-        weight: event.weight * (draft.everSeen.includes(event.id) ? 0.35 : 1),
+        weight: weigh(event),
       })),
-    ),
-  };
+    );
+  return { eventId, cause: causeOf(draft, eventId) };
+}
+
+/** The latest choice behind the tags a scene needs. */
+function causeOf(save: Save, eventId: string): Cause | undefined {
+  return getEvent(eventId)
+    ?.requires?.tagsAll?.flatMap((tag) => save.causes[tag] ?? [])
+    .sort((a, b) => b.season - a.season || b.week - a.week)[0];
+}
+
+/** "3 weeks ago" or "last season". */
+export function howLongAgo(save: Save, cause: Cause): string {
+  const seasons = save.season - cause.season;
+  if (seasons > 1) return `${seasons} seasons ago`;
+  if (seasons === 1) return "last season";
+  const weeks = save.week - cause.week;
+  if (weeks <= 0) return "this week";
+  return weeks === 1 ? "last week" : `${weeks} weeks ago`;
+}
+
+/** Whether a scene settled something the player will look back on. */
+export function isTurningPoint(
+  event: StoryEvent,
+  outcome: Outcome,
+  tier: Tier,
+  risk: Risk,
+): boolean {
+  const extreme = tier === "disaster" || tier === "triumph";
+  // Among the scenes that stand alone, only a big risk that went very well or very badly.
+  if (event.once && !event.opensStory) return extreme && risk === "risky";
+  // The end of a storyline: nothing more follows from it.
+  return Boolean(
+    event.followUp &&
+    event.quiet &&
+    EVENTS.includes(event) &&
+    !outcome.effects?.some((effect) => effect.type === "schedule"),
+  );
+}
+
+/** A new agent takes over, with a clean slate. */
+export function changeAgent(draft: Save): void {
+  const old = draft.people[holderKey(draft, "agent")];
+  if (old) old.status = "retired";
+  draft.agentCount = Math.min(60, draft.agentCount + 1);
+  draft.tags = [...draft.tags.filter((tag) => !AGENT_TAGS.includes(tag)), "new-agent"];
 }
 
 /** Makes sure each person exists, creating anyone the player meets for the first time. */
@@ -319,6 +520,7 @@ export function chooseTransferTarget(save: Save, direction: "up" | "down"): stri
   const rng = createRng(hashSeed(save.seed, "transfer", save.season, save.week));
   const options = leagueClubs(save.clubStates).filter((club) => {
     if (club.id === save.clubId) return false;
+    if (tooOldFor(club.id, save.player.age)) return false;
     const gap = club.rating - current;
     return direction === "up" ? gap >= 3 && gap <= 16 : gap <= -3 && gap >= -16;
   });
@@ -388,6 +590,7 @@ export function applyEffects(
   draft: Save,
   effects: readonly Effect[],
   cast: Partial<Record<Role, string>>,
+  cause?: Cause,
 ): string[] {
   const notes: string[] = [];
   for (const effect of effects) {
@@ -407,6 +610,15 @@ export function applyEffects(
       }
       case "potential": {
         draft.player.potential = towards(draft.player.potential, effect.amount, 40, 99);
+        break;
+      }
+      case "attribute": {
+        const { attributes } = draft.player;
+        const before = attributes[effect.attribute];
+        attributes[effect.attribute] = clamp(before + effect.amount, 1, MAX_ATTRIBUTE);
+        notes.push(
+          `${ATTRIBUTE_NAMES[effect.attribute]} ${before} → ${attributes[effect.attribute]}`,
+        );
         break;
       }
       case "xp": {
@@ -437,7 +649,11 @@ export function applyEffects(
           if (person?.twist !== effect.ifTwist.twist) break;
         }
         if (effect.remove) draft.tags = draft.tags.filter((tag) => tag !== effect.tag);
-        else if (!draft.tags.includes(effect.tag)) draft.tags.push(effect.tag);
+        else if (!draft.tags.includes(effect.tag)) {
+          draft.tags = draft.tags.filter((tag) => tag !== OPPOSITES[effect.tag]);
+          draft.tags.push(effect.tag);
+        }
+        if (cause && !effect.remove) draft.causes[effect.tag] = cause;
         break;
       }
       case "schedule": {
@@ -450,6 +666,7 @@ export function applyEffects(
           eventId: effect.eventId,
           week: draft.week + effect.inWeeks,
           cast: same,
+          ...(cause ? { cause } : {}),
           ...(next?.atClub ? { clubId: draft.clubId } : {}),
         });
         break;
@@ -471,6 +688,12 @@ export function applyEffects(
       case "stay": {
         const key = cast[effect.role];
         draft.departures = draft.departures.filter((entry) => entry.key !== key);
+        break;
+      }
+      case "new-agent": {
+        changeAgent(draft);
+        if (cause) draft.causes["new-agent"] = cause;
+        notes.push("You have a new agent");
         break;
       }
       case "partner": {
@@ -520,7 +743,12 @@ export function resolveChoice(
     { type: "reputation", amount: reward.reputation },
     { type: "potential", amount: reward.potential },
   ];
-  const notes = applyEffects(draft, [...standard, ...(outcome.effects ?? [])], cast);
-  const text = renderText(outcome.text, draft, cast, [event.id, option.id]);
+  const notes = applyEffects(draft, [...standard, ...(outcome.effects ?? [])], cast, {
+    title: event.title,
+    choice: option.label,
+    season: draft.season,
+    week: draft.week,
+  });
+  const text = renderText(outcome.text, draft, cast, [event.id, option.id, draft.season]);
   return { roll, text, notes };
 }

@@ -33,4 +33,26 @@ describe("what a mistake costs", () => {
       expect(kind.balanced.disaster.rating).toBeLessThan(kind.safe.disaster.rating);
     }
   });
+
+  it("says what the result says", () => {
+    // Words that mean the ball ended up in the net.
+    const scored =
+      /\b(scores|scoring|(?:and|to) score|taps it in|tap it in|headed in|easy finish|easy goal|(?:a|the|for a) goal(?! kick)|starts a goal|finish the move)\b/i;
+    for (const { id, kind, options } of MOMENTS) {
+      for (const { id: choice, risk, texts } of options) {
+        for (const tier of ["disaster", "setback", "success", "triumph"] as const) {
+          const { result } = MOMENT_RESULTS[kind][risk][tier];
+          const where = `${id}/${choice}/${tier}`;
+          if (result === "assist") expect(texts[tier], where).toMatch(scored);
+          if (["chance", "clear", "keep", "lost", "beaten"].includes(result)) {
+            expect(texts[tier], where).not.toMatch(scored);
+          }
+        }
+      }
+    }
+  });
+
+  it("never gives a goalkeeper an assist for a save", () => {
+    expect(results("save").map(({ result }) => result)).not.toContain("assist");
+  });
 });

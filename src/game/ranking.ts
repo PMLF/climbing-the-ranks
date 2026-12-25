@@ -55,6 +55,7 @@ const BIGGEST = [...CLUBS, ...ABROAD_CLUBS].sort(
 /** The invented players of one season. */
 export function starsOf(seed: number, startYear: number, states: ClubStates): Star[] {
   const clubs = BIGGEST.filter((club) => isAbroad(club) || clubIn(states, club.id).division === 1);
+  const taken = new Set<string>();
   return Array.from({ length: STARS }, (_, slot) => {
     const clock = startYear + Math.floor((slot * STAR_YEARS) / STARS);
     const generation = Math.floor(clock / STAR_YEARS);
@@ -67,7 +68,12 @@ export function starsOf(seed: number, startYear: number, states: ClubStates): St
       })),
     );
     const position = rng.pick(POSITIONS);
-    const name = nameFor(nationality, rng, true);
+    let name = nameFor(nationality, rng, true);
+    const spare = createRng(hashSeed(seed, "star-name", slot, generation));
+    for (let tries = 0; taken.has(name) && tries < 20; tries++) {
+      name = nameFor(nationality, spare, true);
+    }
+    taken.add(name);
     const peak = 76 + 15 * rng.next() ** 1.1;
     const age = STAR_FROM + season;
     const level = peak - Math.max(0, 25 - age) * 1.8 - Math.max(0, age - 30) * 1.5;

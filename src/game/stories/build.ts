@@ -49,6 +49,12 @@ export const xp = (attribute: Attribute, amount: number): Effect => ({
   attribute,
   amount,
 });
+/** An attribute goes up or down for good. */
+export const change = (attribute: Attribute, amount: number): Effect => ({
+  type: "attribute",
+  attribute,
+  amount,
+});
 export const tag = (name: string): Effect => ({ type: "tag", tag: name });
 export const untag = (name: string): Effect => ({ type: "tag", tag: name, remove: true });
 export const injury = (weeks: number): Effect => ({ type: "injury", weeks });

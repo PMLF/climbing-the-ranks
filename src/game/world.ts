@@ -287,6 +287,11 @@ const PARENTS: Record<string, string> = {
 };
 export const parentOf = (id: string): string | null => PARENTS[id] ?? null;
 
+/** Reserve teams are for young players. */
+const RESERVES_UNTIL = 23;
+export const tooOldFor = (clubId: string, age: number): boolean =>
+  parentOf(clubId) !== null && age > RESERVES_UNTIL;
+
 export function getCountry(id: CountryId): Country {
   const country = COUNTRIES.find((entry) => entry.id === id);
   if (!country) throw new Error(`Unknown country: ${id}`);

@@ -208,7 +208,13 @@ describe("the next season", () => {
 describe("transfer offers", () => {
   const states = first.clubs;
   const offers = (own: string, overall: number, appearances = 20, clubs = states) =>
-    transferOffers(1, own, clubs, { overall, averageRating: 7, appearances, reputation: 20 });
+    transferOffers(1, own, clubs, {
+      overall,
+      averageRating: 7,
+      appearances,
+      reputation: 20,
+      age: 20,
+    });
 
   it("are better for better players, and few for those who barely played", () => {
     const average = (ids: string[]) =>

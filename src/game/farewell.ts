@@ -295,26 +295,90 @@ const FAREWELLS: Record<DepartureReason, Template> = {
   },
 };
 
-const REUNIONS = {
-  warm: {
-    title: "A familiar face",
-    lines: [
-      { text: "In the tunnel, in the other colours, is {R}." },
-      {
-        who: "R" as const,
-        text: "Look at you. You have grown. Still lacing your boots like that?",
-      },
+export const REUNION_TONES = ["warm", "cold", "warm-again", "cold-again"] as const;
+export type ReunionTone = (typeof REUNION_TONES)[number];
+
+/** How a meeting begins. "{R}" is the person. */
+type Meeting = [title: string, text: string, says: string];
+
+const REUNIONS: Record<ReunionTone, readonly Meeting[]> = {
+  warm: [
+    [
+      "A familiar face",
+      "In the tunnel, in the other colours, is {R}.",
+      "Look at you. You have grown. Still lacing your boots like that?",
     ],
-  },
-  cold: {
-    title: "Unfinished business",
-    lines: [
-      { text: "In the tunnel, in the other colours, is {R}, and he has seen you." },
-      { who: "R" as const, text: "I wondered whether you would have the nerve to look at me." },
+    [
+      "The voice behind you",
+      "You know the voice before you turn round. {R} is here with this week's opponents.",
+      "I told them everything about you. I left out the thing with the bus.",
     ],
-  },
+    [
+      "Two coffees",
+      "The hotel is full of people in tracksuits. One of them, {R}, has already ordered for you.",
+      "No sugar. You see? I remember the important things.",
+    ],
+    [
+      "On the wrong side",
+      "{R} walks out to warm up at the other end, stops halfway, and comes over.",
+      "It is strange to see you from here. You looked smaller next to me.",
+    ],
+    [
+      "The same old laugh",
+      "Somebody laughs in the corridor, and you would know that laugh anywhere. {R} has two children by the hand.",
+      "This is the one I told you about. No, not the funny one. The other one.",
+    ],
+  ],
+  cold: [
+    [
+      "Unfinished business",
+      "In the tunnel, in the other colours, is {R}, and he has seen you.",
+      "I wondered whether you would have the nerve to look at me.",
+    ],
+    [
+      "A hand that does not come out",
+      "The teams are shaking hands. {R} is the last one in the row, with both hands behind his back.",
+      "You have not changed. I was hoping that you had.",
+    ],
+    [
+      "Across the car park",
+      "{R} gets off the other bus and stands there until you have seen him.",
+      "They asked me what you were like. I took my time over that answer.",
+    ],
+  ],
+  "warm-again": [
+    [
+      "Him again",
+      "You see {R} before he sees you. It has been a few years.",
+      "They told me you were still going. I said, of course he is.",
+    ],
+    [
+      "Older, both of you",
+      "{R} is in the other camp again. He looks at your hair, and you look at his.",
+      "Not one word. You first, then me, and then we stop.",
+    ],
+    [
+      "A habit by now",
+      "Every few years it happens: a fixture list, a tunnel, and {R}.",
+      "We should do this on purpose some day. With food.",
+    ],
+  ],
+  "cold-again": [
+    [
+      "Still not forgotten",
+      "{R} is with the other team again. The years have not made him any friendlier.",
+      "I had hoped you would have stopped by now.",
+    ],
+    [
+      "The same look",
+      "It has been years, and {R} still looks at you as if it had been yesterday.",
+      "Do you know, I cannot even remember how it started. I only remember that it was you.",
+    ],
+  ],
 };
-export type ReunionTone = keyof typeof REUNIONS;
+
+/** How many ways there are of meeting someone again in this mood. */
+export const reunionWords = (tone: ReunionTone): number => REUNIONS[tone].length;
 
 const reunionOptions = (tone: ReunionTone, role: Role): EventOption[] => [
   option(
@@ -328,7 +392,7 @@ const reunionOptions = (tone: ReunionTone, role: Role): EventOption[] => [
       "You are still thinking about it at half-time.",
       "A stiff handshake that stays with you.",
       "A quick, decent moment, and your mind is on the game.",
-      tone === "warm"
+      tone.startsWith("warm")
         ? "He pulls you into a hug in front of both teams."
         : "He holds on to your hand a second longer. It is as close to peace as you will get.",
     ],
@@ -385,15 +449,17 @@ export function farewellEvent(reason: DepartureReason, role: Role): StoryEvent {
   };
 }
 
-export function reunionEvent(tone: ReunionTone, role: Role): StoryEvent {
-  const template = REUNIONS[tone];
+export function reunionEvent(tone: ReunionTone, role: Role, words = 0): StoryEvent | undefined {
+  const meeting = REUNIONS[tone][words];
+  if (!meeting) return undefined;
+  const [title, text, says] = meeting;
   return {
-    id: `reunion:${tone}:${role}`,
-    title: template.title,
+    id: `reunion:${tone}:${role}:${words}`,
+    title,
     roles: [role],
     weight: 0,
     followUp: true,
-    lines: cast(role, template.lines),
+    lines: cast(role, [{ text }, { who: "R", text: says }]),
     options: reunionOptions(tone, role),
   };
 }

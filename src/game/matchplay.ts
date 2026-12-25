@@ -46,7 +46,7 @@ import {
 import { getTeam, isNation, nationOf } from "./national/nations";
 import { settleNational } from "./national/save";
 import type { MatchReport, MatchState, Save } from "./state";
-import { competitionName, seasonFor, setupOf } from "./seasonData";
+import { competitionName, seasonFor, setupOf, diceSeed } from "./seasonData";
 import { ensurePeople, formModifier, renderSegments, renderText, type Segment } from "./story";
 import type { MatchResult, Season } from "./competitions";
 import type { Selection } from "./match";
@@ -125,7 +125,7 @@ export function prepareMatch(
 ): void {
   const base = season.results[fixture.id];
   if (!base) throw new Error(`No simulated result for ${fixture.id}`);
-  const rng = createRng(hashSeed(draft.seed, "timeline", fixture.id));
+  const rng = createRng(hashSeed(diceSeed(draft), "timeline", fixture.id));
   const group = POSITION_GROUP[draft.player.position];
   const playing = selection.involvement === "started" || selection.involvement === "substitute";
   const timeline: MatchState["timeline"] = [{ minute: 45, kind: "talk" }];
@@ -292,7 +292,7 @@ function halfTimeTalk(draft: Save, minute: number): void {
   if (!match) return;
   const score = matchScore(match);
   const margin = match.playerSide === "home" ? score.home - score.away : score.away - score.home;
-  const rng = createRng(hashSeed(draft.seed, "half-time", match.fixtureId));
+  const rng = createRng(hashSeed(diceSeed(draft), "half-time", match.fixtureId));
   const key = castKeys(draft)[rng.chance(0.5) ? "coach" : "captain"];
   const person = key ? draft.people[key] : undefined;
   if (!person) return;
@@ -352,6 +352,7 @@ export function matchView(save: Save): MatchView | null {
 const RESULT_NOTES: Record<MomentResult, string> = {
   goal: "You scored",
   assist: "You set up a goal",
+  chance: "A big chance",
   keep: "Possession kept",
   lost: "Possession lost",
   clear: "Danger cleared",
@@ -362,6 +363,7 @@ const RESULT_NOTES: Record<MomentResult, string> = {
 const RESULT_TONE: Record<MomentResult, "goal" | "good" | "bad" | "neutral" | "concede"> = {
   goal: "goal",
   assist: "goal",
+  chance: "good",
   keep: "neutral",
   lost: "bad",
   clear: "good",
@@ -420,7 +422,7 @@ export function playMoment(draft: Save, optionId: string): boolean {
   if (!choice) return false;
   const { match, entry, moment, option } = choice;
 
-  const rng = createRng(hashSeed(draft.seed, "moment", match.fixtureId, match.cursor));
+  const rng = createRng(hashSeed(diceSeed(draft), "moment", match.fixtureId, match.cursor));
   const roll = rollCheck(rng, momentModifier(draft, option), option.risk);
   const outcome = MOMENT_RESULTS[moment.kind][option.risk][roll.tier];
   const opponentId = match.playerSide === "home" ? match.awayId : match.homeId;
@@ -455,7 +457,7 @@ export function playShot(draft: Save, optionId: string, aim: Aim): Flight | null
   const chance = shotChance(draft, optionId);
   if (!choice || !chance) return null;
   const { match, entry } = choice;
-  const rng = createRng(hashSeed(draft.seed, "shot", match.fixtureId, match.cursor));
+  const rng = createRng(hashSeed(diceSeed(draft), "shot", match.fixtureId, match.cursor));
   const flight = takeShot(aim, rng, chance);
   const risk = riskOf(aim, chance);
   record(match, entry.minute, shotOutcome(flight, risk), {
@@ -478,7 +480,7 @@ export function playHeader(draft: Save, optionId: string, leap: Leap | null): He
   const cross = crossFor(draft, optionId);
   if (!choice || !cross) return null;
   const { match, entry } = choice;
-  const rng = createRng(hashSeed(draft.seed, "header", match.fixtureId, match.cursor));
+  const rng = createRng(hashSeed(diceSeed(draft), "header", match.fixtureId, match.cursor));
   const header = decideHeader(leap, cross.window, cross.chance, rng);
   const risk = leap ? riskOf(leap.aim, cross.chance) : "safe";
   const timing = { cleanly: "Well timed", badly: "Badly timed", missed: "Missed" }[header.met];
@@ -499,8 +501,11 @@ export function attackSkill(save: Save): Skill | null {
 }
 
 /** How everyone runs in the attack being decided now. It is the same however often it is asked. */
-export function attackSetup({ seed, match }: Save): Break | null {
-  return match && breakFrom(createRng(hashSeed(seed, "break", match.fixtureId, match.cursor)));
+export function attackSetup(save: Save): Break | null {
+  const { match } = save;
+  return (
+    match && breakFrom(createRng(hashSeed(diceSeed(save), "break", match.fixtureId, match.cursor)))
+  );
 }
 
 /** The whole attack in place of a roll. `decision` is null if the player never chose. */
@@ -510,7 +515,7 @@ export function playAttack(draft: Save, decision: Decision | null): Attack | nul
   const choice = currentChoice(draft, decision?.choice ?? "pass");
   if (!skill || !on || !choice) return null;
   const { match, entry } = choice;
-  const rng = createRng(hashSeed(draft.seed, "attack", match.fixtureId, match.cursor));
+  const rng = createRng(hashSeed(diceSeed(draft), "attack", match.fixtureId, match.cursor));
   const attack = decideAttack(on, decision, skill, rng);
   const { ending, shot } = attack;
   if (decision && shot && (ending === "goal" || ending === "missed")) {
@@ -543,7 +548,7 @@ export function playTackle(draft: Save, optionId: string, start: number | null):
   const window = tackleChance(draft, optionId);
   if (!choice || window === null) return null;
   const { match, entry } = choice;
-  const rng = createRng(hashSeed(draft.seed, "tackle", match.fixtureId, match.cursor));
+  const rng = createRng(hashSeed(diceSeed(draft), "tackle", match.fixtureId, match.cursor));
   const tackle = decideTackle(start, window);
   const outcome = TACKLE_OUTCOME[tackle.result];
   record(match, entry.minute, outcome, {
@@ -563,7 +568,7 @@ export function facedShot(save: Save, optionId: string): { faced: Faced; blur: n
   const choice = currentChoice(save, optionId);
   if (!choice?.option.facing) return null;
   const { match, option } = choice;
-  const rng = createRng(hashSeed(save.seed, "faced", match.fixtureId, match.cursor));
+  const rng = createRng(hashSeed(diceSeed(save), "faced", match.fixtureId, match.cursor));
   return {
     faced: faceShot(rng, option.facing!),
     blur: blurFor(momentModifier(save, option)),
@@ -576,7 +581,7 @@ export function playSave(draft: Save, optionId: string, dive: Dive | null): Keep
   const shot = facedShot(draft, optionId);
   if (!choice || !shot) return null;
   const { match, entry } = choice;
-  const rng = createRng(hashSeed(draft.seed, "save", match.fixtureId, match.cursor));
+  const rng = createRng(hashSeed(diceSeed(draft), "save", match.fixtureId, match.cursor));
   const play = decideDive(shot.faced, dive);
   const outcome = saveOutcome(play);
   record(match, entry.minute, outcome, {

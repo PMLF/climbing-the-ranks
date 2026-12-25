@@ -11,6 +11,7 @@ import {
   submitTraining,
 } from "../src/game/game";
 import { matchView } from "../src/game/matchplay";
+import { PRESEASON, RETURNING } from "../src/game/preseason";
 import { emptyPoints } from "../src/game/player";
 import { holderKey } from "../src/game/staff";
 import type { Save } from "../src/game/state";
@@ -300,10 +301,13 @@ test("a finished season leads into the next one", async ({ page }) => {
   const story = page.getByRole("log", { name: "Your story" });
   await expect(replies(page).first()).toBeVisible();
   // Someone leaving gets a goodbye before pre-season starts.
-  if (!(await story.textContent())?.includes("Back for pre-season")) {
-    await replies(page).first().click();
-  }
-  await expect(story).toContainText("Back for pre-season");
+  const titles = [...PRESEASON, ...RETURNING].map(({ title }) => title);
+  const started = async () => {
+    const text = (await story.textContent()) ?? "";
+    return titles.some((title) => text.includes(title));
+  };
+  if (!(await started())) await replies(page).first().click();
+  await expect.poll(started).toBe(true);
 });
 
 /** A career in January, on the morning a team-mate says goodbye. */

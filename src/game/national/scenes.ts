@@ -62,6 +62,106 @@ const FIRST_CALL = chapter(
 /** Called up again: one of these opens the break. */
 const RETURNS: StoryEvent[] = [
   chapter(
+    "nt-return-list",
+    "The players who are not here",
+    ["selector", "skipper"],
+    [
+      "There are three new faces at dinner, and three chairs where other people used to sit. Nobody mentions them.",
+      ["selector", "I made eleven phone calls yesterday. Yours was the short one."],
+    ],
+    [
+      safe(
+        "composure",
+        "skipper",
+        "Sit down with the new ones",
+        "Is this your first time? The soup is safe. Avoid the fish.",
+        [
+          "You frighten them. You had meant to help.",
+          "They are too nervous to talk.",
+          "By dessert one of them has laughed.",
+          "The next morning all three of them follow you to the bus like ducklings.",
+        ],
+        { triumph: [morale(6)] },
+      ),
+      bal(
+        "charisma",
+        "skipper",
+        "Ring one of those who were left out",
+        "I am not ringing about anything. How are you?",
+        [
+          "He hangs up on you.",
+          "He says that he is fine, and he is not.",
+          "He is glad that somebody rang.",
+          "He gives you a message for the squad, and you read it out. You could hear a fork drop.",
+        ],
+        { triumph: [morale(7), bond("skipper", 6)] },
+      ),
+      risky(
+        "vision",
+        "selector",
+        "Ask him why yours was the short one",
+        "What does a short one mean?",
+        [
+          "“That I had nothing to explain,” he says. “Yet.”",
+          "He smiles and moves on to the next table.",
+          "“That I did not have to think about it,” he says.",
+          "“It means that I wrote your name first,” he says, “and then I went looking for ten others.”",
+        ],
+        { disaster: [morale(-4)], triumph: [morale(9), bond("selector", 6)] },
+      ),
+    ],
+  ),
+  chapter(
+    "nt-return-club-row",
+    "A letter from your club",
+    ["selector", "coach"],
+    [
+      "Your club has sent a letter with you: forty-five minutes a match, no more. It is typed, and it is underlined.",
+      ["selector", "I have a drawer for these. Tell me what you want, not what they want."],
+    ],
+    [
+      safe(
+        "composure",
+        "coach",
+        "Ask the two of them to talk to each other",
+        "He is at his desk until six. This is the number.",
+        [
+          "They talk, loudly, and they both ring you afterwards.",
+          "They agree on sixty, and neither of them is happy.",
+          "They find that they both had the same youth coach. It takes an hour to get to you.",
+          "They agree, and each of them tells you that it was his idea.",
+        ],
+        { triumph: [bond("coach", 5), bond("selector", 5)] },
+      ),
+      bal(
+        "strength",
+        "selector",
+        "Say your legs are fine",
+        "Put me through the tests. Then decide.",
+        [
+          "The tests say forty-five.",
+          "The tests say that you are tired. You could have told them.",
+          "The tests say that you can play.",
+          "The doctor checks the machine, because nobody has numbers like that in the autumn.",
+        ],
+        { success: [bond("selector", 4)], triumph: [bond("selector", 8), morale(5)] },
+      ),
+      risky(
+        "charisma",
+        "selector",
+        "Tear up the letter",
+        "I never got a letter. Did you?",
+        [
+          "Your club has a copy. So does the newspaper.",
+          "He tells you to pick up the pieces.",
+          "He puts the pieces in his drawer.",
+          "He laughs so much that he has to sit down. You play every minute, and nothing hurts.",
+        ],
+        { disaster: [bond("coach", -10)], triumph: [bond("selector", 10), morale(6)] },
+      ),
+    ],
+  ),
+  chapter(
     "nt-return-room",
     "The same room",
     ["skipper", "selector"],
@@ -213,6 +313,210 @@ const RETURNS: StoryEvent[] = [
 
 /** Before one of the later matches of a break. */
 const DURING: StoryEvent[] = [
+  chapter(
+    "nt-anthem",
+    "The second verse",
+    ["skipper", "selector"],
+    [
+      "The day before the match you all stand in a line and practise the anthem. Someone has noticed that you do not know the second verse.",
+      ["skipper", "There is always one. It used to be me."],
+    ],
+    [
+      safe(
+        "composure",
+        "skipper",
+        "Learn it before bed",
+        "Write it down for me. All of it.",
+        [
+          "You learn it, and mix up two lines in front of sixty thousand people.",
+          "You fall asleep on the third line.",
+          "You know it the next day, and it feels different to sing it.",
+          "The man next to you had never known it either. You learn it together, in the bathroom, for the echo.",
+        ],
+        { triumph: [morale(7)] },
+      ),
+      bal(
+        "vision",
+        "selector",
+        "Ask what the words mean",
+        "Who are the brave ones in line four?",
+        [
+          "It turns into a lecture, and dinner goes cold.",
+          "Nobody knows.",
+          "One of the kitchen staff knows, and tells all of you.",
+          "Your manager finds an old man who knows the whole story. He is invited to the match.",
+        ],
+        { triumph: [morale(8), rep(2)] },
+      ),
+      risky(
+        "charisma",
+        "skipper",
+        "Sing what you know, very loudly",
+        "Then I will do the first one twice.",
+        [
+          "The camera stops on you exactly then.",
+          "You are a line ahead of the band.",
+          "Loud is what they remember.",
+          "The whole stadium sings the first verse again with you. The band has to catch up.",
+        ],
+        { disaster: [morale(-5)], triumph: [rep(5), morale(8)] },
+      ),
+    ],
+  ),
+  chapter(
+    "nt-club-rivals",
+    "The man who kicked you in March",
+    ["skipper"],
+    [
+      "You share a table with a man who kicked you all over the pitch in March. He passes you the bread without looking at you.",
+      ["skipper", "Here you all have the same shirt on. Sort it out before pudding."],
+    ],
+    [
+      safe(
+        "composure",
+        "skipper",
+        "Pass him the butter",
+        "Here. Salted.",
+        [
+          "He is allergic. It takes some explaining.",
+          "He says thank you. That is all.",
+          "“It was a yellow,” he says. “It was a red,” you say. Then you both eat.",
+          "He pushes his pudding over to you. In this team that is as good as a signed apology.",
+        ],
+        { triumph: [morale(7)] },
+      ),
+      bal(
+        "charisma",
+        "skipper",
+        "Show him the scar",
+        "This one is yours. I have given it your name.",
+        [
+          "He shows you his, and it was you.",
+          "He looks at it and says that he has seen bigger.",
+          "He goes red. The others want to see it as well.",
+          "It ends with eleven grown men with their socks down, comparing. He wins, and he is very pleased.",
+        ],
+        { triumph: [morale(8), bond("skipper", 4)] },
+      ),
+      risky(
+        "strength",
+        "skipper",
+        "Have it out with him in training",
+        "Pair us up tomorrow. Please.",
+        [
+          "You both miss the match.",
+          "Your captain pulls you apart after a minute.",
+          "It is hard, and it is fair, and then it is over.",
+          "You both go down laughing in the same puddle. On match day he goes through walls for you.",
+        ],
+        { disaster: [bond("skipper", -6), morale(-6)], triumph: [morale(9), xp("strength", 25)] },
+      ),
+    ],
+  ),
+  chapter(
+    "nt-old-shirt",
+    "A shirt from another time",
+    ["selector", "skipper"],
+    [
+      "An old man in the hotel lobby is wearing a {nation} shirt made of wool. It has a number on the back and no name. He played once, for eleven minutes, a very long time ago.",
+      ["skipper", "He comes to every camp. Nobody has ever asked him about the eleven minutes."],
+    ],
+    [
+      safe(
+        "composure",
+        "skipper",
+        "Sit down and ask him",
+        "What do you remember?",
+        [
+          "He remembers everything, and it is a sad story.",
+          "The bus is waiting, and he has only just got to the anthem.",
+          "“The noise,” he says. “I still hear it when it rains.”",
+          "He touched the ball four times, and he can draw you every one of them. You keep the drawing.",
+        ],
+        { success: [morale(5)], triumph: [morale(9)] },
+      ),
+      bal(
+        "charisma",
+        "selector",
+        "Get him into the dressing room",
+        "He has a cap. He is one of us. Let him in.",
+        [
+          "The rules do not allow it, and you have got his hopes up.",
+          "He says he would only be in the way.",
+          "He shakes hands with every one of you and does not say a word.",
+          "Your manager asks him to read out the team. His voice holds until the last name.",
+        ],
+        {
+          disaster: [morale(-4)],
+          success: [morale(6)],
+          triumph: [morale(12), bond("selector", 6)],
+        },
+      ),
+      risky(
+        "vision",
+        "skipper",
+        "Promise him your shirt from the match",
+        "Wait for me tomorrow. Do not go home before I come.",
+        [
+          "You forget. You think of it on the plane.",
+          "He has already gone when you come out.",
+          "He folds it up very small and puts it inside his own.",
+          "He gives you his in exchange. You say that you cannot take it. He is already walking away, in yours.",
+        ],
+        { disaster: [morale(-8)], success: [morale(7)], triumph: [morale(13), rep(3)] },
+      ),
+    ],
+  ),
+  chapter(
+    "nt-cards",
+    "The card game",
+    ["skipper"],
+    [
+      "There is a card game in room 214 that has been going on, they say, for nineteen years. Players come and go. The score is kept on the inside of the wardrobe door, which travels with the team.",
+      ["skipper", "Somebody has retired. There is a chair free. Do you know the rules?"],
+    ],
+    [
+      safe(
+        "composure",
+        "skipper",
+        "Watch for one evening first",
+        "I will just sit here. Go on.",
+        [
+          "You are told off for breathing on somebody's cards.",
+          "You do not understand it at all.",
+          "You work out that there is only one rule, and that they all break it.",
+          "At midnight they hand you the pen. It is an honour to keep the score. It has been wrong since the beginning.",
+        ],
+        { triumph: [morale(7)] },
+      ),
+      bal(
+        "vision",
+        "skipper",
+        "Sit down and play",
+        "How hard can it be?",
+        [
+          "You owe three people dinner, and you do not know why.",
+          "You lose slowly.",
+          "You win a round, and everyone looks at you with suspicion.",
+          "Your name goes up on the wardrobe door, under names you had on posters when you were a child.",
+        ],
+        { success: [morale(5)], triumph: [morale(10), bond("skipper", 5)] },
+      ),
+      risky(
+        "charisma",
+        "skipper",
+        "Bluff all of them",
+        "I am in. All of it. The watch as well.",
+        [
+          "It was a present, that watch.",
+          "Your captain looks at you for ten seconds, and you fold.",
+          "You win with nothing at all, and show them.",
+          "They talk about it for the rest of the camp. On match day your captain winks at you before the free-kick: another bluff.",
+        ],
+        { disaster: [morale(-6)], triumph: [morale(11), bond("skipper", 7)] },
+      ),
+    ],
+  ),
   chapter(
     "nt-song",
     "New players sing",

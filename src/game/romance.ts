@@ -1,5 +1,32 @@
-import type { StoryEvent } from "./events";
+import type { Effect, StoryEvent } from "./events";
 import { option } from "./preseason";
+
+type Outcomes = Parameters<typeof option>[7];
+
+const OVER: Effect[] = [{ type: "partner", stage: "over" }];
+const date = (inWeeks: number): Effect[] => [
+  { type: "partner", stage: "dating" },
+  { type: "schedule", eventId: "first-date", inWeeks },
+];
+/** Nothing comes of a first meeting unless both of them want it to. */
+const UNLESS_LUCKY: Outcomes = {
+  disaster: OVER,
+  setback: OVER,
+  success: OVER,
+  triumph: date(2),
+};
+const DATE_SOON: Outcomes = {
+  disaster: OVER,
+  setback: OVER,
+  success: date(2),
+  triumph: date(1),
+};
+const DATE_OR_MORE: Outcomes = {
+  disaster: OVER,
+  setback: OVER,
+  success: date(1),
+  triumph: [{ type: "partner", stage: "together" }],
+};
 
 /**
  * A life outside football: meeting someone, being together, and perhaps marrying. It
@@ -11,6 +38,8 @@ export const ROMANCE: readonly StoryEvent[] = [
     title: "A seat at the end of the table",
     roles: ["partner"],
     weight: 9,
+    share: 0.05,
+    again: true,
     requires: { minAge: 18, tagsNone: ["has-partner", "dating-someone"] },
     lines: [
       {
@@ -90,6 +119,133 @@ export const ROMANCE: readonly StoryEvent[] = [
           ],
           triumph: [{ type: "partner", stage: "together" }],
         },
+      ),
+    ],
+  },
+  {
+    id: "meet-laundrette",
+    title: "Somebody else's socks",
+    roles: ["partner"],
+    weight: 9,
+    share: 0.05,
+    again: true,
+    requires: { minAge: 18, tagsNone: ["has-partner", "dating-someone"] },
+    lines: [
+      {
+        text: "The washing machine at home is broken, so you are in a launderette at nine in the evening. Somebody has taken your washing out and folded it. {partner} is still holding one of your socks.",
+      },
+      { who: "partner", text: "I needed the machine. I am sorry. You have a lot of socks." },
+    ],
+    options: [
+      option(
+        "thanks",
+        "safe",
+        "composure",
+        "Thank her and fold the rest yourself",
+        "It is the job. I go through them.",
+        "partner",
+        [
+          "You turn all of hers pink with your red shirt.",
+          "She nods and goes back to her book.",
+          "You fold next to each other in silence, and it is a good silence.",
+          "At the door she turns round. “Same time next week?” she says.",
+        ],
+        UNLESS_LUCKY,
+      ),
+      option(
+        "coffee",
+        "balanced",
+        "charisma",
+        "Offer her a coffee from the machine",
+        "It is terrible. That is the point of it.",
+        "partner",
+        [
+          "The machine takes your money and pours it on her washing.",
+          "“I do not drink coffee,” she says, kindly.",
+          "You drink two each, and her washing has been dry for an hour.",
+          "She misses her last bus and does not seem to mind.",
+        ],
+        DATE_SOON,
+      ),
+      option(
+        "sock",
+        "risky",
+        "charisma",
+        "Tell her to keep the sock",
+        "Then you have to give it back some time.",
+        "partner",
+        [
+          "She drops it on the floor and changes machines.",
+          "“I have socks,” she says.",
+          "She writes her number on the label of your shirt.",
+          "She has it on when she opens the door to you on Friday. It is far too big.",
+        ],
+        DATE_OR_MORE,
+      ),
+    ],
+  },
+  {
+    id: "meet-train",
+    title: "Coach fourteen",
+    roles: ["partner"],
+    weight: 9,
+    share: 0.05,
+    again: true,
+    requires: { minAge: 18, tagsNone: ["has-partner", "dating-someone"] },
+    lines: [
+      {
+        text: "The train has been standing in a field for two hours. The only free seat is opposite {partner}, who has a pack of cards and nobody to play with.",
+      },
+      {
+        who: "partner",
+        text: "Two hours, and nobody in here has said a word. Can you play anything?",
+      },
+    ],
+    options: [
+      option(
+        "play",
+        "safe",
+        "composure",
+        "Play until the train moves",
+        "Deal. What are we playing for?",
+        "partner",
+        [
+          "You are a bad loser. It turns out that she had wondered about that.",
+          "The train moves after five minutes.",
+          "You owe her eleven euros and have not laughed so much for months.",
+          "The train arrives, and neither of you gets up. She finishes the hand first, and then asks for your number.",
+        ],
+        UNLESS_LUCKY,
+      ),
+      option(
+        "swap",
+        "balanced",
+        "charisma",
+        "Tell her that you want a rematch",
+        "Not here. Somewhere that does not smell of brakes.",
+        "partner",
+        [
+          "Her stop comes, and so does the person who is meeting her.",
+          "“Maybe the next time we break down,” she says.",
+          "She writes a place and a time on the ace of hearts.",
+          "“You will lose again,” she says. She has already put it in her diary.",
+        ],
+        DATE_SOON,
+      ),
+      option(
+        "walk",
+        "risky",
+        "charisma",
+        "Suggest walking to the next town",
+        "It is five kilometres. How bad can it be?",
+        "partner",
+        [
+          "The train passes you after ten minutes. She waves from it.",
+          "She looks at the rain, and then at you, and picks up her book.",
+          "It is nine kilometres. You know everything about each other by the sixth.",
+          "It is nine kilometres, and there is a bakery at the end that opens at five. You both still talk about that bread.",
+        ],
+        DATE_OR_MORE,
       ),
     ],
   },
@@ -226,9 +382,11 @@ export const ROMANCE: readonly StoryEvent[] = [
   },
   {
     id: "move-in",
+    again: true,
     title: "A spare key",
     roles: ["partner"],
     weight: 9,
+    share: 0.05,
     requires: { minAge: 20, tagsAll: ["has-partner"], tagsNone: ["living-together"] },
     lines: [
       { text: "Half of {partner}'s things are already in your flat." },
@@ -295,9 +453,11 @@ export const ROMANCE: readonly StoryEvent[] = [
   },
   {
     id: "proposal",
+    again: true,
     title: "The question",
     roles: ["partner"],
     weight: 11,
+    share: 0.08,
     requires: { minAge: 22, tagsAll: ["living-together"], tagsNone: ["engaged", "married"] },
     lines: [
       { text: "You have had a ring in your boot bag for a week. {partner} is making tea." },
@@ -366,10 +526,12 @@ export const ROMANCE: readonly StoryEvent[] = [
   },
   {
     id: "wedding",
+    again: true,
     title: "The wedding",
     roles: ["partner", "buddy"],
     weight: 60,
-    requires: { tagsAll: ["engaged"], tagsNone: ["married"], window: true },
+    share: 0.6,
+    requires: { tagsAll: ["engaged"], tagsNone: ["married"], maxWeek: 6 },
     lines: [
       { text: "A summer date, a borrowed suit and {partner} an hour from walking in." },
       { who: "buddy", text: "I have the rings. I had the rings. I have them." },

@@ -1,3 +1,4 @@
+import { CHATTER, STAGE_LINES, type Mood, type Stage } from "./chatterLines";
 import { bondBetween, describePerson } from "./characters";
 import type { Tier } from "./dice";
 import { say, type Person, type Role } from "./people";
@@ -50,130 +51,6 @@ export function reaction(person: Person, tier: Tier, feeling: number, rng: Rng):
   return say(person, "warn", rng);
 }
 
-export type Mood =
-  "won" | "lost" | "drew" | "scored" | "benched" | "injured" | "tired" | "window" | "quiet";
-
-const CHATTER: Record<Role, Partial<Record<Mood, string[]>>> = {
-  coach: {
-    won: [
-      "Good result. Monday we start again from zero.",
-      "I liked what I saw. Do not tell anyone.",
-    ],
-    lost: [
-      "We watch it back at nine. All of it.",
-      "Nobody leaves this club feeling sorry for himself.",
-    ],
-    scored: ["A goal is nice. Your pressing was better."],
-    benched: [
-      "You were close. Closer than you think.",
-      "I pick the team on what I see on Tuesdays.",
-    ],
-    injured: ["Do not rush back. I need you in May, not on Saturday."],
-    tired: ["You look heavy. Sleep is training too."],
-    quiet: [
-      "How are you settling in? Be honest.",
-      "Stay behind on Thursday if you want. Door is open.",
-    ],
-  },
-  captain: {
-    won: ["Songs on the bus. You are doing the first one.", "That is how we do it here."],
-    lost: ["Heads up. We lose together, we fix it together."],
-    scored: ["Kid scored. Drinks are on you, that is the rule."],
-    benched: ["I sat there for a year once. It passes if you make it pass."],
-    injured: ["Come in anyway. Being around the lads helps."],
-    drew: ["A point is a point. It will feel better in a week."],
-    quiet: [
-      "You eating with us or hiding in your car again?",
-      "Anyone giving you trouble, you come to me.",
-    ],
-  },
-  rival: {
-    won: ["Enjoy it. Next week the shirt is mine."],
-    lost: ["Bad night to be you. Or me. Both of us."],
-    scored: ["Nice finish. Do it twice and I might worry."],
-    benched: ["Warm bench? I kept it for you."],
-    injured: ["I am not glad you are hurt. Not completely."],
-    quiet: ["You stayed late again. Trying to make me look bad?", "Funny thing, I used to be you."],
-  },
-  friend: {
-    won: ["Did you see my pass? Nobody saw my pass."],
-    lost: ["I have snacks and a terrible film. Come round."],
-    scored: ["I am telling everyone I taught you that."],
-    benched: ["Sat next to me, at least. Best seat in the house."],
-    tired: ["You look like a ghost. Go home."],
-    injured: ["I will bring your boots home. And your dignity."],
-    quiet: ["Question: does cereal count as dinner?", "My mum says you are too thin. Come Sunday."],
-  },
-  journalist: {
-    won: ["Good night for the club. Any words for the readers?"],
-    lost: ["Tough one. I will be kind. Mostly."],
-    scored: ["Your name is in my first paragraph tomorrow."],
-    window: ["I hear things about you. Anything you want to deny?"],
-    quiet: ["Slow news week. Do something interesting."],
-  },
-  agent: {
-    scored: ["My phone moved today. Keep it moving."],
-    benched: ["Say the word and I find you minutes somewhere else."],
-    injured: ["Get fit. Injured players are hard to sell."],
-    window: ["Window is open. I am listening to offers on your behalf."],
-    quiet: [
-      "Do not sign anything you have not shown me.",
-      "A boot company asked about you. Small one. It is a start.",
-    ],
-  },
-  parent: {
-    won: ["I screamed so loud the neighbours knocked."],
-    lost: ["You are still my favourite player, you know."],
-    scored: ["I have watched it forty times. Forty-one."],
-    benched: ["They will see it. Be patient, love."],
-    injured: ["Ice it. And call me properly, not a message."],
-    tired: ["You sound exhausted. Are you sleeping?"],
-    quiet: ["The house is very quiet without your boots in the hall."],
-  },
-  parent2: {
-    won: ["I did not cry. I had something in my eye."],
-    lost: ["There is always next week. Eat something."],
-    scored: ["I told the whole street. Some of them even asked."],
-    benched: ["Want me to speak to the manager? I am joking. Mostly."],
-    quiet: ["Your mail is piling up here.", "Do you need money? Do not be proud."],
-  },
-  sibling: {
-    won: ["Fine, that was decent. Do not get used to me saying it."],
-    lost: ["I could have done better in my socks."],
-    scored: ["I am charging my friends for your autograph."],
-    injured: ["Does this mean you are coming home? I have your room now."],
-    quiet: [
-      "I broke your old trophy. Hypothetically.",
-      "Can you get me two tickets? Make it three.",
-    ],
-  },
-  partner: {
-    won: ["You won? Good. You are cooking, then."],
-    lost: ["Come home. No football talk tonight."],
-    scored: ["My mum rang to tell me. She does not even like football."],
-    benched: ["Their loss. I would put you in."],
-    injured: ["Sit down. No, properly. I will get the ice."],
-    tired: ["You fell asleep mid-sentence yesterday."],
-    quiet: [
-      "When is your day off? I want you for all of it.",
-      "I told you about my day. Twice. Were you listening?",
-    ],
-  },
-  buddy: {
-    won: ["Whole pub cheered. All three of us."],
-    lost: ["Rubbish ref. I did not see it, but rubbish ref."],
-    scored: ["That was the school-yard move! I saw it!"],
-    benched: ["Bench? Tell your coach I will have words."],
-    quiet: [
-      "Remember me when you are famous. Actually, remember me now.",
-      "I am coming up one weekend. Hide the good food.",
-    ],
-  },
-  // They speak to the player in their own scenes, not between weeks.
-  selector: {},
-  skipper: {},
-};
-
 const MEMORIES: { tag: string; role: Role; line: string }[] = [
   {
     tag: "bold-claim",
@@ -203,15 +80,24 @@ const MEMORIES: { tag: string; role: Role; line: string }[] = [
 
 /** What people from past clubs say when they get in touch. */
 const FROM_THE_PAST = [
+  "I still have your charger. I am never giving it back.",
+  "They asked me about you here. I only told them the good things. Most of them.",
+  "Somebody sat in your old place on the bus today. It looked wrong.",
+  "Do you still hate the cold? It is minus four here. I thought of you.",
+  "Ring me when the season is over. There is a story I cannot write down.",
+  "My son has your shirt. The old one. He will not let me wash it.",
+  "I drove past the old training ground. They have painted the gate green.",
   "Saw your result. Still cannot believe we are not in the same dressing room.",
   "Do you remember the first week? You were so quiet.",
   "Heard good things. Do not let it change you.",
-  "If our paths cross on the pitch, do not expect mercy.",
+  "If we play each other this year, I am not going to be nice.",
   "The place is not the same. Come and see us.",
 ];
 
-export function pastLine(rng: Rng): string {
-  return rng.pick(FROM_THE_PAST);
+/** Something not heard lately, or null when it has all been said. */
+export function pastLine(rng: Rng, heard: ReadonlySet<string> = new Set()): string | null {
+  const fresh = FROM_THE_PAST.filter((line) => !heard.has(line));
+  return fresh.length > 0 ? rng.pick(fresh) : null;
 }
 
 export interface Chatter {
@@ -223,26 +109,33 @@ export interface Chatter {
  * Something someone says between weeks, picked from what has just happened, what they
  * remember and how they get on with others. Returns null when nobody has anything to say.
  */
-export function chatter(people: Person[], moods: Mood[], tags: string[], rng: Rng): Chatter | null {
+export function chatter(
+  people: Person[],
+  moods: Mood[],
+  tags: string[],
+  rng: Rng,
+  { stage, heard = new Set() }: { stage?: Stage; heard?: ReadonlySet<string> } = {},
+): Chatter | null {
   if (people.length === 0) return null;
   const memories = MEMORIES.filter((memory) => tags.includes(memory.tag)).flatMap((memory) =>
     people
       .filter((person) => person.role === memory.role)
-      .map((person) => ({ person, text: memory.line })),
+      .map((person) => ({ person, text: memory.line }))
+      .filter((memory) => !heard.has(memory.text)),
   );
   if (memories.length > 0 && rng.chance(0.25)) return rng.pick(memories);
 
   for (const person of rng.shuffle(people)) {
     const rivalry = people.find((other) => bondBetween(person, other) === "tension");
     if (rivalry && rng.chance(0.12)) {
-      return {
-        person,
-        text: `Between you and me, ${rivalry.name}, ${describePerson(rivalry, person.clubId ?? "")}, and I are not really talking. Stay out of it if you can.`,
-      };
+      const text = `Between you and me, ${rivalry.name}, ${describePerson(rivalry, person.clubId ?? "")}, and I are not really talking. Stay out of it if you can.`;
+      if (!heard.has(text)) return { person, text };
     }
     for (const mood of [...moods, "quiet" as const]) {
-      const lines = CHATTER[person.role][mood];
-      if (lines) return { person, text: rng.pick(lines) };
+      const lines = CHATTER[person.role][mood]?.filter((line) => !heard.has(line)) ?? [];
+      const staged = stage && mood === "quiet" ? (STAGE_LINES[stage][person.role] ?? []) : [];
+      const options = [...lines, ...staged.filter((line) => !heard.has(line))];
+      if (options.length > 0) return { person, text: rng.pick(options) };
     }
   }
   return null;

@@ -33,6 +33,7 @@ const seatId = (clubId: string, role: SeatRole) => `${clubId}:${role}`;
 export function holderKey(save: Save, role: Role, clubId: string = save.clubId): string {
   if (role === "selector") return `save:selector:${Math.floor(save.season / 4)}`;
   if (role === "skipper") return `save:skipper:${Math.floor(save.season / 3)}`;
+  if (role === "agent" && save.agentCount > 0) return `save:agent:${save.agentCount}`;
   if (!isSeatRole(role)) return personKey(role, clubId, save.partnerCount);
   return save.seats[seatId(clubId, role)] ?? personKey(role, clubId);
 }
@@ -90,7 +91,7 @@ function relationTo(role: Role, stillTogether: boolean): string {
 const TAGS_ABOUT: Partial<Record<SeatRole, string[]>> = {
   coach: ["coach-backer", "coach-doubts"],
   captain: ["captain-grudge"],
-  rival: ["rival-beaten", "rival-respect"],
+  rival: ["rival-beaten", "rival-respect", "humiliated", "rival-injured"],
 };
 
 /** Empties the seats, finds new holders, and moves the people the player knows. */

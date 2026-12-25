@@ -116,7 +116,7 @@ export function NewCareer() {
     if (found.length > 0) return;
     const seed = crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
     const save = newGame(choices, clubId, seed, { generated });
-    if (!storeSave(save)) {
+    if (storeSave(save) !== "stored") {
       setProblems([
         "Your browser would not let the game save. Check that site data is allowed, then try again.",
       ]);

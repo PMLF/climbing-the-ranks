@@ -10,8 +10,10 @@ const KEY = "climbing-the-ranks:save";
 /** Imported files larger than this are refused. */
 export const MAX_IMPORT_BYTES = 3_000_000;
 
-/** Kept in memory too, so a game still works for the visit if storage is blocked. */
+/** Kept in memory too, so a game still works for the visit if storage is blocked or full. */
 let memory: string | null = null;
+/** Set when the last save only made it into memory, which is then ahead of what is stored. */
+let onlyInMemory = false;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -30,6 +32,7 @@ export function subscribeToSave(callback: () => void): () => void {
 
 /** The saved text, or null if there is none. */
 export function readRawSave(): string | null {
+  if (onlyInMemory) return memory;
   try {
     return window.localStorage.getItem(KEY) ?? memory;
   } catch {
@@ -37,14 +40,21 @@ export function readRawSave(): string | null {
   }
 }
 
+/** The last text that was read, and what it held: reading a long career takes a moment. */
+let lastRead: { raw: string; save: Save | null } | null = null;
+
 export function parseRawSave(raw: string | null): Save | null {
   if (!raw) return null;
+  if (lastRead?.raw === raw) return lastRead.save;
+  let save: Save | null;
   try {
-    const save = parseSave(JSON.parse(raw));
-    return save ? skipRemovedScene(save) : null;
+    const parsed = parseSave(JSON.parse(raw));
+    save = parsed && skipRemovedScene(parsed);
   } catch {
-    return null;
+    save = null;
   }
+  lastRead = { raw, save };
+  return save;
 }
 
 /** Whether a career comes from before the game had the clubs it has now. */
@@ -63,6 +73,11 @@ export function hasOutdatedSave(raw: string | null): boolean {
   }
 }
 
+/** Whether there is something saved that this version of the game cannot make sense of. */
+export function hasDamagedSave(raw: string | null): boolean {
+  return Boolean(raw) && parseRawSave(raw) === null && !hasOutdatedSave(raw);
+}
+
 export const OUTDATED =
   "That career is from an older version of the game, with other clubs and leagues, so it cannot go on.";
 
@@ -70,21 +85,31 @@ export function loadSave(): Save | null {
   return parseRawSave(readRawSave());
 }
 
-/** Returns false if the save could not be stored for later visits. */
-export function storeSave(save: Save): boolean {
-  memory = JSON.stringify(save);
-  let stored = true;
+/**
+ * - `stored`: kept for later visits.
+ * - `visit`: the browser would not keep it, so it only lasts for this visit.
+ * - `refused`: it could not be read back, so the career stays as it was before.
+ */
+export type Stored = "stored" | "visit" | "refused";
+
+export function storeSave(save: Save): Stored {
+  const raw = JSON.stringify(save);
+  // A save that cannot be opened again must never take the place of one that can.
+  if (!parseRawSave(raw)) return "refused";
+  memory = raw;
   try {
-    window.localStorage.setItem(KEY, memory);
+    window.localStorage.setItem(KEY, raw);
+    onlyInMemory = false;
   } catch {
-    stored = false;
+    onlyInMemory = true;
   }
   notify();
-  return stored;
+  return onlyInMemory ? "visit" : "stored";
 }
 
 export function clearSave(): void {
   memory = null;
+  onlyInMemory = false;
   try {
     window.localStorage.removeItem(KEY);
   } catch {

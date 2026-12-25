@@ -97,7 +97,7 @@ function Preview({ save, state, onStart }: { save: Save; state: MatchState; onSt
     return standing.played > 0 ? `${standing.position} of ${standing.clubs}` : "First match";
   };
   const coach = save.people[holderKey(save, abroad ? "selector" : "coach")];
-  const line = createRng(hashSeed(save.seed, "team-talk", state.fixtureId)).pick(
+  const line = createRng(hashSeed(save.seed, "team-talk", save.season, state.fixtureId)).pick(
     TEAM_TALKS[state.involvement],
   );
   return (

@@ -203,7 +203,7 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
     "award-night",
     "A suit that does not fit",
     ["captain"],
-    { minForm: 1, minWeek: 20 },
+    { maxAge: 21, minForm: 1, minWeek: 20 },
     [
       "The local sports dinner has put you up for young player of the half-season. There is a microphone.",
       ["captain", "If you win, you speak. If you speak, you mention the kit man."],

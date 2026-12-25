@@ -1,3 +1,4 @@
+import { SUMMERS } from "./summers";
 import type { Risk, Tier } from "./dice";
 import type { Effect, EventOption, StoryEvent } from "./events";
 import type { Role } from "./people";
@@ -461,4 +462,5 @@ export const RETURNING: readonly StoryEvent[] = [
       ),
     ],
   },
+  ...SUMMERS,
 ];

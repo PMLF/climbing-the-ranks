@@ -5,6 +5,7 @@ import { selectInvolvement } from "../match";
 import { prepareMatch } from "../matchplay";
 import { createRng, hashSeed } from "../rng";
 import type { MatchReport, Save } from "../state";
+import { diceSeed } from "../seasonData";
 import { ensurePeople } from "../story";
 import { assess } from "./callup";
 import { getTeam, nationOf } from "./nations";
@@ -110,7 +111,7 @@ export function playNext(draft: Save): void {
   const { caps } = draft.national;
   const { squadLevel } = assess(draft);
   const selection = selectInvolvement({
-    seed: draft.seed,
+    seed: diceSeed(draft),
     fixtureId: fixture.id,
     player: draft.player,
     // Chances are even for a player at the level of the squad (see startChance).

@@ -67,7 +67,7 @@ function RailTabs<T extends string>({
 }
 
 export function Play() {
-  const { save, update, storageFailed } = useSave();
+  const { save, update, stored } = useSave();
   const [tab, setTab] = useState<Tab>("story");
   const [left, setLeft] = useState<(typeof LEFT)[number]["id"]>("you");
   const [right, setRight] = useState<(typeof RIGHT)[number]["id"]>("table");
@@ -123,6 +123,7 @@ export function Play() {
         </header>
 
         <aside
+          aria-label="You and the people around you"
           className={`${game.rail} ${game.left} ${tab === "you" || tab === "people" ? "" : game.hidden}`}
         >
           <div className={game.brand}>
@@ -138,9 +139,11 @@ export function Play() {
         </aside>
 
         <div className={`${game.centre} ${tab === "story" ? "" : game.hidden}`}>
-          {storageFailed ? (
+          {stored !== "stored" ? (
             <p className={styles.error} role="alert">
-              Your browser could not save this game. Progress will be lost if you close the page.
+              {stored === "visit"
+                ? "Your browser could not save this game. Progress will be lost if you close the page."
+                : "Something went wrong with that step, so it was not kept. Your career is as it was before it."}
             </p>
           ) : null}
           <Feed
@@ -157,7 +160,10 @@ export function Play() {
           <Composer save={save} update={update} live={live} ready={!revealing} onPlay={setPlayed} />
         </div>
 
-        <aside className={`${game.rail} ${game.right} ${tab === "club" ? "" : game.hidden}`}>
+        <aside
+          aria-label="Your club and the world"
+          className={`${game.rail} ${game.right} ${tab === "club" ? "" : game.hidden}`}
+        >
           <RailTabs items={RIGHT} value={right} onChange={setRight} label="Your club's world" />
           <div
             className={game.railBody}

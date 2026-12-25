@@ -233,6 +233,12 @@
   font-size: var(--text-base);
 }
 
+.because {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
 .narration {
   max-width: 32rem;
   color: var(--color-text-muted);

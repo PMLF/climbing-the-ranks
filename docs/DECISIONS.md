@@ -296,3 +296,29 @@ Who meets whom by place in the draw comes from two fixed tables, found once by a
 **Why:** Simulated careers showed a player among the best anywhere spending ten years at a small club because no big one asked. Offers were looked for near the player's level, which was above every club's. Potential and reputation also reached their maximum in almost every good career, so they said nothing.
 
 **Consequences:** The level used for offers stops just below the biggest clubs', and offers range from clubs a little above the player to some below. Gains in reputation and potential shrink near the maximum, and losses near the minimum. A match has two key moments for a starter and sometimes a third, instead of always three, which brings goals down. The Golden Boot now goes to the player only with at least as many league goals as the best of the other clubs' scorers.
+
+## 063. The story shows its causes
+
+**Why:** Choices already led to later scenes, but nothing on screen said so, and it read as chance. Tags and planned chapters now remember the choice that set them, and the scene that follows starts with a line that names it and how long ago it was. A test fails if a tag is set that no scene reads.
+
+**Consequences:** A save keeps the latest cause of each tag. Scenes can also depend on the last result, goals, rating, being left out, the table, a final or a former club, and those facts are checked, never guessed.
+
+## 064. Every season has its own dice
+
+**Why:** Weeks and match numbers are the same each year, and the dice were worked out from them and the career's seed. So selection, goal minutes and rolls repeated every season. The season is now part of every seed.
+
+**Consequences:** Saved careers carry on, with other luck from here than they would have had.
+
+## 065. Scenes rest, and big steps have their own chance
+
+**Why:** Long careers repeated the same scenes and used up the long stories in the first years. A scene now stays away for four seasons, or one if a new choice gives it a reason, and at most two storylines begin in a season. Measured alone, that rule left players of 19 to 21 with nothing to tell for half a season, so it gives way when fewer than eight scenes are left. Never sooner than after a whole season.
+
+Meeting someone, moving in, proposing and marrying have a fixed chance in a week when they fit. As weights among all the others, each new scene in the game made them rarer.
+
+**Consequences:** In simulated careers there is a scene in about 30 to 35 of the 40 weeks, in every season. More scenes can be added without changing how often the big steps come.
+
+## 066. A save is read back before it replaces the last one
+
+**Why:** A mistake in the game could write a career that no longer opens, over one that did. Every save is now checked as if it were being opened. If that fails, the career stays as it was and the player is told. If the browser has no room, the game goes on from memory and says so.
+
+**Consequences:** Every step costs one more check of the save. The answer is kept, so the screen does not read it again. A test plays careers by pressing any button at any time and checks that they stay readable and never get stuck.

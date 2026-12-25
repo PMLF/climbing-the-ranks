@@ -1,0 +1,88 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { newGame } from "../src/game/game";
+import { choices, startClub } from "../src/game/playthrough";
+import type { Save } from "../src/game/state";
+import { startScene } from "../src/game/feed";
+import { getEvent } from "../src/game/events";
+
+const KEY = "climbing-the-ranks:save";
+
+async function open(page: Page, save: Save | string, path: string) {
+  await page.addInitScript(
+    ([key, text]) => {
+      if (!sessionStorage.getItem("seeded")) localStorage.setItem(key!, text!);
+      sessionStorage.setItem("seeded", "yes");
+    },
+    [KEY, typeof save === "string" ? save : JSON.stringify(save)],
+  );
+  await page.goto(path);
+}
+
+function midSeason(): Save {
+  const save = newGame(choices("CM"), startClub, 3);
+  return {
+    ...save,
+    preseason: null,
+    scene: null,
+    phase: "training",
+    week: 12,
+    feed: [],
+    feedTotal: 0,
+  };
+}
+
+test("a scene says which choice it comes from", async ({ page }) => {
+  const save = midSeason();
+  startScene(
+    save,
+    getEvent("paper-faces")!,
+    {},
+    {
+      title: "A microphone",
+      choice: "Say you will be the best in the world",
+      season: 0,
+      week: 7,
+    },
+  );
+  await open(page, save, "/play");
+  await expect(
+    page.getByText("Because you chose “Say you will be the best in the world”, 5 weeks ago"),
+  ).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+});
+
+test("an injured player is not asked to plan training", async ({ page }) => {
+  await open(page, { ...midSeason(), injuredUntil: 14 }, "/play");
+  await expect(page.getByText("You are injured")).toBeVisible();
+  await expect(page.getByText("3 weeks to go")).toBeVisible();
+  await expect(page.getByRole("radio", { name: /passing/i })).toHaveCount(0);
+  await page.getByRole("button", { name: "Start the week" }).click();
+  await expect(page.getByText("You are injured")).toHaveCount(0);
+});
+
+test("the end of a career looks back on what happened", async ({ page }) => {
+  const save: Save = {
+    ...midSeason(),
+    phase: "retired",
+    turningPoints: [
+      {
+        season: "2031/32",
+        title: "Straight goalposts",
+        text: "It ends eleven all, like it always did.",
+      },
+    ],
+  };
+  await open(page, save, "/season");
+  await expect(page.getByRole("heading", { name: "What you will remember" })).toBeVisible();
+  await expect(page.getByText("It ends eleven all, like it always did.")).toBeVisible();
+});
+
+test("a damaged career is not thrown away without a word", async ({ page }) => {
+  await open(page, JSON.stringify({ ...midSeason(), week: 99 }), "/");
+  await expect(page.getByText(/is damaged and cannot be opened/)).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export save" }).click();
+  expect((await download).suggestedFilename()).toBe("climbing-the-ranks-save.json");
+});

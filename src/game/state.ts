@@ -98,6 +98,15 @@ const matchReportSchema = z.object({
   events: z.array(logLineSchema).max(60).default([]),
 });
 
+/** The choice something goes back to, so that the player can be reminded of it. */
+const causeSchema = z.object({
+  title: z.string().max(100),
+  choice: z.string().max(200),
+  season: z.number().int().min(0).max(60),
+  week: z.number().int().min(0).max(60),
+});
+export type Cause = z.infer<typeof causeSchema>;
+
 const pendingSchema = z.object({
   trainingNote: z.string().max(200),
   trainingGains: z.array(z.string().max(60)).max(12),
@@ -169,6 +178,8 @@ const rankedSchema = z
 const feedSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("divider"), text: z.string().max(100) }),
   z.object({ type: z.literal("title"), text: z.string().max(100) }),
+  /** What this scene goes back to. */
+  z.object({ type: z.literal("because"), choice: z.string().max(200), when: z.string().max(40) }),
   z.object({ type: z.literal("narration"), segments: z.array(segmentSchema).max(20) }),
   z.object({
     type: z.literal("speech"),
@@ -381,10 +392,29 @@ export const saveSchema = z.object({
     )
     .max(8)
     .default([]),
+  /** The season each scene last came up in, so that it does not come back too soon. */
+  lastSeen: z.record(z.string().max(60), z.number().int().min(0)).default({}),
   /** Scenes seen in any season, so new ones are favoured. */
   everSeen: z.array(z.string().max(60)).max(300).default([]),
   /** The latest comings and goings elsewhere. */
   worldNews: z.array(z.string().max(200)).max(12).default([]),
+  /** The season the player last came across each person from the past. */
+  reunions: z.record(z.string().max(100), z.number().int().min(0)).default({}),
+  /** The choice behind each tag. */
+  causes: z.record(z.string().max(60), causeSchema).default({}),
+  /** How the big moments off the pitch ended, for looking back on the career. */
+  turningPoints: z
+    .array(
+      z.object({
+        season: z.string().max(10),
+        title: z.string().max(100),
+        text: z.string().max(400),
+      }),
+    )
+    .max(80)
+    .default([]),
+  /** Counts agents, so a new one is a new person. */
+  agentCount: z.number().int().min(0).max(60).default(0),
   /** Counts partners, so a new one is a new person. */
   partnerCount: z.number().int().min(0).max(50),
   people: z.record(z.string().max(100), personSchema),
@@ -399,6 +429,8 @@ export const saveSchema = z.object({
         week: z.number().int(),
         /** Who the storyline is about, so that it carries on with the same people. */
         cast: z.partialRecord(z.enum(ROLES), z.string().max(100)).default({}),
+        /** The choice that led to it. */
+        cause: causeSchema.optional(),
         /** Set when the storyline belongs to a club. */
         clubId: z.string().max(60).optional(),
       }),

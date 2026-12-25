@@ -45,6 +45,20 @@ function CareerOver({ save }: { save: Save }) {
         ) : null}
         <PlayerCard save={save} />
       </section>
+      {save.turningPoints.length > 0 ? (
+        <section className={styles.card} aria-labelledby="looking-back">
+          <h2 id="looking-back">What you will remember</h2>
+          <ul className={styles.list}>
+            {save.turningPoints.map((point, index) => (
+              <li key={index}>
+                <strong>{point.title}</strong> <span className={styles.muted}>{point.season}</span>
+                <br />
+                {point.text}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <p>
         <Link className={styles.button} href="/new">
           New career

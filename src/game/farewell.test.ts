@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getEvent, EVENTS } from "./events";
-import { REASONS, farewellEvent, reunionEvent } from "./farewell";
+import { REASONS, REUNION_TONES, farewellEvent, reunionEvent, reunionWords } from "./farewell";
 import { currentScene, newGame, submitChoice, submitTraining } from "./game";
 import { sharesLanguage, type Role } from "./people";
 import { emptyPoints } from "./player";
@@ -44,12 +44,22 @@ const atGoodbye = (save: Save) =>
 describe("scenes about leaving and meeting again", () => {
   const events = [
     ...ROLES.flatMap((role) => REASONS.map((reason) => farewellEvent(reason, role))),
-    ...ROLES.flatMap((role) => [reunionEvent("warm", role), reunionEvent("cold", role)]),
+    ...ROLES.flatMap((role) =>
+      REUNION_TONES.flatMap((tone) =>
+        Array.from({ length: reunionWords(tone) }, (_, words) => reunionEvent(tone, role, words)!),
+      ),
+    ),
   ];
 
   it("can be found again from a save by id", () => {
     for (const event of events) expect(getEvent(event.id)).toEqual(event);
-    for (const id of ["farewell:bored:friend", "farewell:choice:nobody", "reunion:odd:friend"]) {
+    for (const id of [
+      "farewell:bored:friend",
+      "farewell:choice:nobody",
+      "reunion:odd:friend",
+      "reunion:warm:friend:99",
+      "reunion:warm:friend:x",
+    ]) {
       expect(getEvent(id)).toBeUndefined();
     }
   });

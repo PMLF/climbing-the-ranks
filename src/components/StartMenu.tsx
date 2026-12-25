@@ -9,14 +9,15 @@ import { Popup } from "./Popup";
 import styles from "./ui.module.css";
 
 export function StartMenu() {
-  const { save, outdated } = useSave();
+  const { save, outdated, damaged } = useSave();
   const [message, setMessage] = useState("");
   const [confirming, setConfirming] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   function download() {
-    if (!save) return;
-    const url = URL.createObjectURL(new Blob([exportSave(save)], { type: "application/json" }));
+    const text = save ? exportSave(save) : damaged;
+    if (!text) return;
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = "climbing-the-ranks-save.json";
@@ -33,7 +34,7 @@ export function StartMenu() {
       setMessage(result.error);
       return;
     }
-    if (!storeSave(result.save)) {
+    if (storeSave(result.save) !== "stored") {
       setMessage("Your browser would not let the game save.");
       return;
     }
@@ -64,11 +65,17 @@ export function StartMenu() {
             and leagues, so it cannot go on. A new career replaces it.
           </p>
         ) : null}
+        {damaged ? (
+          <p className={styles.muted}>
+            The career saved in this browser is damaged and cannot be opened. Export it if you want
+            to keep the file: a new career replaces it.
+          </p>
+        ) : null}
         <Link className={save ? styles.buttonSecondary : styles.button} href="/new">
           New career
         </Link>
         <div className={styles.row}>
-          {save ? (
+          {save || damaged ? (
             <button type="button" className={styles.buttonSecondary} onClick={download}>
               Export save
             </button>

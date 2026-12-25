@@ -2,7 +2,8 @@ import { isTransferWindow, SEASON_WEEKS, seasonLabel, weekDate, WINTER_WINDOW } 
 import type { Fixture } from "./competitions";
 import { dueThread } from "./ai/context";
 import { remember } from "./ai/memory";
-import { chatter, pastLine, PLAYER_LINES, reaction, type Mood } from "./dialogue";
+import type { Mood, Stage } from "./chatterLines";
+import { chatter, pastLine, PLAYER_LINES, reaction } from "./dialogue";
 import { QUIET_WEEK_LINES, getEvent, type StoryEvent } from "./events";
 import { farewellEvent } from "./farewell";
 import { addJournal, pushFeed, resultLine, startScene } from "./feed";
@@ -42,9 +43,25 @@ import {
 import { rankSeason, takeSteps, topScorer } from "./ranking";
 import { createRng, hashSeed } from "./rng";
 import { isOutside, nextWorld, transferOffers } from "./season";
-import { clubFixtures, competitionName, nextFixture, seasonFor, setupOf } from "./seasonData";
+import {
+  clubFixtures,
+  competitionName,
+  diceSeed,
+  nextFixture,
+  seasonFor,
+  setupOf,
+} from "./seasonData";
 import { newNational, newWorldStanding, SAVE_VERSION, type FeedItem, type Save } from "./state";
-import { moveClub, pickScene, relationshipOf, renderText, resolveChoice } from "./story";
+import {
+  changeAgent,
+  isTurningPoint,
+  meetsRequirements,
+  moveClub,
+  pickScene,
+  relationshipOf,
+  renderText,
+  resolveChoice,
+} from "./story";
 import {
   holderKey,
   letGo,
@@ -98,7 +115,12 @@ export function newGame(
     seats: {},
     departures: [],
     everSeen: [],
+    lastSeen: {},
     worldNews: [],
+    reunions: {},
+    causes: {},
+    turningPoints: [],
+    agentCount: 0,
     partnerCount: 0,
     people: {},
     relationships: {},
@@ -230,7 +252,7 @@ export function submitTraining(save: Save, plan: TrainingPlan): Save {
   const scene = pickScene(draft, { invent: !draft.story });
   const event = scene ? getEvent(scene.eventId) : undefined;
   if (event) {
-    startScene(draft, event, scene?.cast);
+    startScene(draft, event, scene?.cast, scene?.cause);
     return draft;
   }
   if (draft.story && wantsGeneratedScene(draft)) {
@@ -254,10 +276,18 @@ export function submitChoice(save: Save, optionId: string): Save {
   const said = option.say ?? PLAYER_LINES[`${event.id}/${option.id}`] ?? option.label;
   pushFeed(draft, {
     type: "reply",
-    text: renderText(said, draft, cast, [event.id, "reply"]),
+    text: renderText(said, draft, cast, [event.id, "reply", draft.season]),
     risk: option.risk,
   });
   const outcome = resolveChoice(draft, event, option, cast);
+  if (isTurningPoint(event, option.outcomes[outcome.roll.tier], outcome.roll.tier, option.risk)) {
+    if (draft.turningPoints.length >= 80) draft.turningPoints.shift();
+    draft.turningPoints.push({
+      season: seasonLabel(draft.startYear),
+      title: event.title,
+      text: outcome.text,
+    });
+  }
   pushFeed(
     draft,
     { type: "roll", roll: outcome.roll },
@@ -269,7 +299,7 @@ export function submitChoice(save: Save, optionId: string): Save {
   const key = (option.role ? cast[option.role] : undefined) ?? cast[event.roles[0] as Role];
   const person = key ? draft.people[key] : undefined;
   if (person && !goodbye && !event.quiet && !outcome.text.includes("“")) {
-    const rng = createRng(hashSeed(draft.seed, "reaction", draft.week, event.id));
+    const rng = createRng(hashSeed(draft.seed, "reaction", draft.season, draft.week, event.id));
     pushFeed(draft, {
       type: "speech",
       who: person.key,
@@ -298,9 +328,18 @@ export function submitChoice(save: Save, optionId: string): Save {
   });
 }
 
-/** A first pre-season introduces everyone; later ones are shorter. */
-function chapters(save: Save): readonly StoryEvent[] {
-  return save.season === 0 ? PRESEASON : RETURNING;
+/** One scene opens every later pre-season: one that fits, and not one from recent years. */
+function returning(save: Save): StoryEvent {
+  const fits = RETURNING.filter((event) => meetsRequirements(save, event));
+  const longest = Math.min(...fits.map((event) => save.lastSeen[event.id] ?? -1));
+  const options = fits.filter((event) => (save.lastSeen[event.id] ?? -1) === longest);
+  return createRng(hashSeed(save.seed, "returning", save.season)).pick(options);
+}
+
+/** A first pre-season introduces everyone; later ones are one scene long. */
+function chapterAt(save: Save, index: number): StoryEvent | undefined {
+  if (save.season === 0) return PRESEASON[index];
+  return index === 0 ? returning(save) : undefined;
 }
 
 /** Moves to the next pre-season chapter, or starts the season. */
@@ -309,7 +348,7 @@ function nextChapter(draft: Save, finished: StoryEvent): Save {
   // A goodbye comes before the first chapter, not instead of one.
   const goodbye = finished.id.startsWith("farewell:");
   const next = (draft.preseason ?? 0) + (goodbye ? 0 : 1);
-  const event = chapters(draft)[next];
+  const event = chapterAt(draft, next);
   if (event) {
     draft.preseason = next;
     startScene(draft, event);
@@ -449,7 +488,7 @@ function nextMatch(draft: Save): boolean {
     (draft.tags.includes("coach-backer") ? 0.15 : 0) -
     (draft.tags.includes("coach-doubts") ? 0.15 : 0);
   const selection = selectInvolvement({
-    seed: draft.seed,
+    seed: diceSeed(draft),
     fixtureId: fixture.id,
     player: draft.player,
     clubRating: ratingIn(draft.clubStates, draft.clubId),
@@ -471,15 +510,26 @@ interface SceneResult {
 
 /** Trains, then sets up the week's first match if there is one. */
 export function afterScene(draft: Save, scene: SceneResult | null): Save {
-  const plan = draft.training ?? { focus: "rest", intensity: "balanced" };
+  const planned = draft.training ?? { focus: "rest", intensity: "balanced" };
+  // Nobody trains on an injury: those weeks are for getting better.
+  const hurt = draft.injuredUntil >= draft.week;
+  const plan: TrainingPlan = hurt ? { focus: "rest", intensity: "balanced" } : planned;
   const boost = draft.tags.includes("coach-backer") ? 1.2 : 1;
-  const training = trainWeek(draft.player, plan, hashSeed(draft.seed, "train", draft.week), boost);
+  const training = trainWeek(
+    draft.player,
+    plan,
+    hashSeed(draft.seed, "train", draft.season, draft.week),
+    boost,
+  );
   draft.player = training.player;
   const changes = [...(scene?.changes ?? [])];
   const focusLabel = TRAINING_FOCUS.find((entry) => entry.id === plan.focus)?.label ?? "Training";
   const intensityLabel = INTENSITIES.find((entry) => entry.id === plan.intensity)?.label ?? "";
-  const trainingNote =
-    plan.focus === "rest" ? focusLabel : `${focusLabel}, ${intensityLabel.toLowerCase()}`;
+  const trainingNote = hurt
+    ? "Recovery"
+    : plan.focus === "rest"
+      ? focusLabel
+      : `${focusLabel}, ${intensityLabel.toLowerCase()}`;
   pushFeed(draft, { type: "training", note: trainingNote, gains: training.gains });
   if (training.injuredWeeks > 0) {
     draft.injuredUntil = Math.max(draft.injuredUntil, draft.week + training.injuredWeeks - 1);
@@ -505,7 +555,9 @@ export function afterScene(draft: Save, scene: SceneResult | null): Save {
 /** Records the week and shows its result. */
 function completeWeek(draft: Save): Save {
   const pending = draft.pending;
-  const quietLine = createRng(hashSeed(draft.seed, "quiet", draft.week)).pick(QUIET_WEEK_LINES);
+  const quietLine = createRng(hashSeed(draft.seed, "quiet", draft.season, draft.week)).pick(
+    QUIET_WEEK_LINES,
+  );
   draft.lastResult = {
     week: draft.week,
     trainingNote: pending?.trainingNote ?? "",
@@ -547,25 +599,40 @@ function moodsOf(save: Save): Mood[] {
   return moods;
 }
 
+/** Someone new is asked other things than someone who has seen it all. */
+function stageOf(save: Save): Stage | undefined {
+  if (save.player.age >= 31) return "veteran";
+  if (save.history.at(-1)?.clubId !== save.clubId && save.week <= 15) return "new";
+  return save.player.age <= 20 ? "young" : undefined;
+}
+
 /** Now and then someone gets in touch between weeks. */
 function addChatter(draft: Save): void {
-  const rng = createRng(hashSeed(draft.seed, "chatter", draft.week));
+  const rng = createRng(hashSeed(draft.seed, "chatter", draft.season, draft.week));
   if (!rng.chance(0.75)) return;
   const everyone = Object.values(draft.people);
   const around = everyone.filter(
-    (person) => !person.clubId || (person.clubId === draft.clubId && person.status !== "retired"),
+    (person) =>
+      person.status !== "retired" &&
+      (person.clubId
+        ? person.clubId === draft.clubId
+        : holderKey(draft, person.role) === person.key) &&
+      // Not someone met only once, and not someone from before.
+      (person.role !== "partner" || draft.tags.includes("has-partner")),
   );
+  const heard = new Set(draft.feed.flatMap((item) => (item.type === "speech" ? [item.text] : [])));
   // Now and then it is someone from a past dressing room who still thinks well of you.
   const old = everyone.filter(
     (person) => person.metAt && !around.includes(person) && relationshipOf(draft, person.key) >= 15,
   );
   if (old.length > 0 && rng.chance(0.2)) {
-    pushFeed(draft, { type: "speech", who: rng.pick(old).key, text: pastLine(rng) });
+    const text = pastLine(rng, heard);
+    if (text) pushFeed(draft, { type: "speech", who: rng.pick(old).key, text });
     return;
   }
   // A mix of moods keeps the same person from always saying the same kind of thing.
   const moods = rng.shuffle(moodsOf(draft)).slice(0, 2);
-  const line = chatter(around, moods, draft.tags, rng);
+  const line = chatter(around, moods, draft.tags, rng, { stage: stageOf(draft), heard });
   if (line) pushFeed(draft, { type: "speech", who: line.person.key, text: line.text });
 }
 
@@ -624,7 +691,11 @@ function endSeason(draft: Save): void {
 
   if (played && summary.position === 1) add(`${summary.divisionName} champions`, "team");
   for (const competition of summary.competitions) {
-    if (played && competition.result === "Winners") add(`${competition.name} winners`, "team");
+    // Staying up in a play-off is a relief, not an honour.
+    const honour = !competition.name.endsWith(" play-off");
+    if (played && honour && competition.result === "Winners") {
+      add(`${competition.name} winners`, "team");
+    }
   }
   if (draft.player.age <= 21 && draft.stats.appearances >= 10 && average >= 7) {
     add(`Young Player of the Season (${summary.divisionName})`, "individual");
@@ -660,10 +731,14 @@ function endSeason(draft: Save): void {
     averageRating: average,
     appearances: draft.stats.appearances,
     reputation: draft.player.reputation,
+    // Their age when the new season starts.
+    age: draft.player.age + 1,
   });
   draft.phase = "done";
   pushFeed(draft, { type: "divider", text: "End of the season" });
 }
+
+const AGENT_STOPS_AT = 68;
 
 /** Age costs speed and strength from 31, and more from 34. */
 function grownOlder(draft: Save): void {
@@ -684,6 +759,8 @@ function grownOlder(draft: Save): void {
       person.status = "retired";
     }
   }
+  const agent = draft.people[holderKey(draft, "agent")];
+  if (agent && agent.age >= AGENT_STOPS_AT) changeAgent(draft);
 }
 
 /** Tags that only describe the season just gone. */
@@ -784,7 +861,7 @@ export function startNextSeason(save: Save, clubId: string): Save {
     startScene(draft, farewellEvent("you-go", farewellTo.role), {
       [farewellTo.role]: farewellTo.key,
     });
-  } else startScene(draft, RETURNING[0] as StoryEvent);
+  } else startScene(draft, returning(draft));
   return draft;
 }
 

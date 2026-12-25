@@ -230,6 +230,7 @@ describe("what it takes", () => {
         averageRating: 8.3,
         appearances: 45,
         reputation: 100,
+        age: 24,
       }),
     ).flat();
     expect(offers).toHaveLength(60);

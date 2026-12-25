@@ -31,5 +31,5 @@ describe("partners", () => {
       }
     }
     expect(married).toBe(true);
-  }, 180_000);
+  }, 60_000);
 });

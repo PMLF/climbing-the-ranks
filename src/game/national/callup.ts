@@ -85,7 +85,9 @@ export function assess(save: Save): Assessment {
   // The best available get in, by quality or by form: more of one makes up for less of the other.
   const formBonus = enough ? limit((average - usual) * 5, 0, 4) : 0;
   const neededLevel = Math.round(squadLevel - formBonus - (established ? 3 : 0));
-  const level = overall >= neededLevel;
+  // Nobody starts an international career at 34 without being clearly better than the others.
+  const late = !established && player.age >= 34 ? 4 : 0;
+  const level = overall >= neededLevel + late;
   const wanted = usual - limit((overall - squadLevel) * 0.08, 0, 0.6);
   const form = enough && average >= wanted;
 
@@ -155,7 +157,7 @@ export function assess(save: Save): Assessment {
       id: "level",
       label: "International level",
       ok: level,
-      detail: `Overall ${overall}, he wants ${neededLevel} on your form`,
+      detail: `Overall ${overall}, he wants ${neededLevel + late} on your form`,
       missing: "others in your position are ahead of you",
     },
     {

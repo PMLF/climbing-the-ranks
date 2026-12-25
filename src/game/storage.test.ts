@@ -4,6 +4,7 @@ import { emptyPoints } from "./player";
 import {
   MAX_IMPORT_BYTES,
   OUTDATED,
+  hasDamagedSave,
   hasOutdatedSave,
   clearSave,
   exportSave,
@@ -55,7 +56,7 @@ describe("a save waiting on a scene that was removed", () => {
 describe("storage", () => {
   it("stores, loads and clears a save", () => {
     expect(loadSave()).toBeNull();
-    expect(storeSave(save)).toBe(true);
+    expect(storeSave(save)).toBe("stored");
     expect(loadSave()).toEqual(save);
     clearSave();
     expect(loadSave()).toBeNull();
@@ -72,11 +73,38 @@ describe("storage", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it("goes on when the browser runs out of room in the middle of a career", () => {
+    storeSave(save);
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    const next = { ...save, week: 2 };
+    expect(storeSave(next)).toBe("visit");
+    expect(loadSave()?.week).toBe(2);
+    full.mockRestore();
+    expect(storeSave({ ...save, week: 3 })).toBe("stored");
+    expect(loadSave()?.week).toBe(3);
+  });
+
+  it("never puts a save that cannot be opened in the place of one that can", () => {
+    storeSave(save);
+    expect(storeSave({ ...save, week: 99 })).toBe("refused");
+    expect(loadSave()).toEqual(save);
+  });
+
+  it("knows a damaged save from an old one and from none", () => {
+    expect(hasDamagedSave(null)).toBe(false);
+    expect(hasDamagedSave(JSON.stringify(save))).toBe(false);
+    expect(hasDamagedSave(JSON.stringify({ version: 1 }))).toBe(false);
+    expect(hasDamagedSave(JSON.stringify({ ...save, week: 99 }))).toBe(true);
+    expect(hasDamagedSave("{")).toBe(true);
+  });
+
   it("keeps the game going for the visit when storage is blocked", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("blocked");
     });
-    expect(storeSave(save)).toBe(false);
+    expect(storeSave(save)).toBe("visit");
     expect(parseRawSave(readRawSave())).toEqual(save);
   });
 

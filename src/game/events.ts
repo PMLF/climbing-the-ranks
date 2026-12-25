@@ -1,4 +1,4 @@
-import { REASONS, farewellEvent, reunionEvent } from "./farewell";
+import { REASONS, REUNION_TONES, farewellEvent, reunionEvent } from "./farewell";
 import { LIFE_EVENTS } from "./scenes";
 import { ROMANCE } from "./romance";
 import { STORIES } from "./stories";
@@ -19,6 +19,8 @@ import { ROLES, type Role } from "./people";
 
 export type Effect =
   | { type: "morale" | "reputation" | "potential"; amount: number }
+  /** For good, up or down. */
+  | { type: "attribute"; attribute: Attribute; amount: number }
   | { type: "xp"; attribute: Attribute; amount: number }
   | { type: "relationship"; role: Role; amount: number }
   | { type: "tag"; tag: string; remove?: boolean; ifTwist?: { role: Role; twist: string } }
@@ -29,6 +31,8 @@ export type Effect =
   | { type: "depart"; role: Role; reason: "choice" | "wants-out" | "pushed-out" }
   /** Someone who was leaving stays after all. */
   | { type: "stay"; role: Role }
+  /** The player gets a new agent. */
+  | { type: "new-agent" }
   | { type: "partner"; stage: "dating" | "together" | "engaged" | "married" | "over" };
 
 export interface Outcome {
@@ -66,6 +70,31 @@ export interface Requirements {
   tagsNone?: string[];
   /** Only when not injured. */
   fit?: boolean;
+  /** Only after a match spent on the bench, fit to play. */
+  benched?: boolean;
+  /** Only in weeks with a match. */
+  match?: boolean;
+  /** Only in the first season at a club. */
+  newClub?: boolean;
+  /** Only after this many seasons in a row at the club. */
+  minYearsHere?: number;
+  /** Only when the club was in another division last season, and this is how it changed. */
+  moved?: "up" | "down";
+  /** How last week's match ended for the club. */
+  last?: "won" | "lost";
+  /** Goals the player scored in last week's match. */
+  minGoals?: number;
+  /** The player's rating in last week's match. */
+  minRating?: number;
+  maxRating?: number;
+  /** Where the club is in the league: near the top, or in danger of going down. */
+  table?: "top" | "bottom";
+  /** Only in the week of a cup final. */
+  final?: boolean;
+  /** Only in the week of a match against a club the player has left. */
+  oldClub?: boolean;
+  /** Only for an attacker who has played this season and not scored. */
+  goalless?: boolean;
   /** Only these positions. */
   positions?: string[];
 }
@@ -82,9 +111,16 @@ export interface StoryEvent {
   /** The people in the scene. The first one is the main person. */
   roles: Role[];
   weight: number;
+  /**
+   * For the big steps in a life: the chance that this scene is the one picked, however many
+   * others could come up. Without it, each new scene in the game makes a wedding less likely.
+   */
+  share?: number;
   requires?: Requirements;
   /** Follow-up events only happen when a choice scheduled them. */
   followUp?: boolean;
+  /** May come back every season for as long as its requirements hold. */
+  again?: boolean;
   /** Happens once in a career. */
   once?: boolean;
   /** The start of a storyline: not while several are already running. */
@@ -134,7 +170,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     title: "Staying behind",
     roles: ["coach"],
     weight: 10,
-    requires: { fit: true, minWeek: 1, maxWeek: 34 },
+    requires: { maxAge: 22, fit: true, minWeek: 1, maxWeek: 34 },
     lines: [
       {
         text: "Training is over and the pitch is empty. {coach} waves you over and rolls a ball your way.",
@@ -207,7 +243,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     title: "The captain's test",
     roles: ["captain"],
     weight: 8,
-    requires: { minWeek: 1, maxWeek: 12 },
+    requires: { maxAge: 20, minWeek: 1, maxWeek: 12 },
     lines: [
       {
         text: "{captain} tosses the kit bags at the feet of the youngest players. The dressing room goes quiet.",
@@ -355,7 +391,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     title: "A microphone",
     roles: ["journalist"],
     weight: 9,
-    requires: { minWeek: 4, maxWeek: 33 },
+    requires: { maxAge: 27, minWeek: 4, maxWeek: 33 },
     lines: [
       { text: "{journalist} from the local press catches you by the car park." },
       { who: "journalist", text: "Five minutes? Where do you see yourself in five years?" },
@@ -593,17 +629,15 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
         "Fire him on the spot",
         [
           "You fire him, he spreads the story, and you learn how many doors he held.",
-          "A messy break. You are alone, and it shows.",
+          "A messy break. It is weeks before anyone else will take you on.",
           "A clean break. A better agent soon calls.",
           "He folds immediately. A respected agent calls the same afternoon.",
         ],
         {
-          disaster: [{ type: "morale", amount: -10 }],
-          success: [{ type: "tag", tag: "agent-resolved" }],
-          triumph: [
-            { type: "tag", tag: "agent-resolved" },
-            { type: "reputation", amount: 3 },
-          ],
+          disaster: [{ type: "new-agent" }, { type: "morale", amount: -10 }],
+          setback: [{ type: "new-agent" }],
+          success: [{ type: "new-agent" }],
+          triumph: [{ type: "new-agent" }, { type: "reputation", amount: 3 }],
         },
       ),
     ],
@@ -613,7 +647,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     title: "A call from home",
     roles: ["parent"],
     weight: 9,
-    requires: { minWeek: 3, maxWeek: 38 },
+    requires: { maxAge: 23, minWeek: 3, maxWeek: 38 },
     lines: [
       { text: "{parent} calls after a long day." },
       { who: "parent", text: "{parent:comfort} Are you eating properly? Are you happy there?" },
@@ -675,7 +709,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     title: "One night out",
     roles: ["friend"],
     weight: 9,
-    requires: { minWeek: 5, maxWeek: 36 },
+    requires: { match: true, minWeek: 5, maxWeek: 36 },
     lines: [
       { text: "{friend} corners you at the end of training." },
       { who: "friend", text: "Party tonight. {friend:demand} It is only one night." },
@@ -871,7 +905,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     title: "Left out again",
     roles: ["coach"],
     weight: 10,
-    requires: { minWeek: 5, maxWeek: 36 },
+    requires: { benched: true, minWeek: 5, maxWeek: 36 },
     lines: [
       { text: "Your name is not on the team sheet again. {coach} passes you in the corridor." },
       { who: "coach", text: "{coach:warn}" },
@@ -956,14 +990,13 @@ const eventById = new Map(
 
 export function getEvent(id: string): StoryEvent | undefined {
   // Goodbyes and reunions are written once and cast with whoever they concern.
-  const [kind, flavour, role] = id.split(":");
+  const [kind, flavour, role, words = "0"] = id.split(":");
   if (kind !== "farewell" && kind !== "reunion") return eventById.get(id);
   // Ids come from saves, so anything unknown is ignored rather than trusted.
   if (!ROLES.includes(role as Role)) return undefined;
   if (kind === "reunion") {
-    return flavour === "warm" || flavour === "cold"
-      ? reunionEvent(flavour, role as Role)
-      : undefined;
+    const tone = REUNION_TONES.find((entry) => entry === flavour);
+    return tone ? reunionEvent(tone, role as Role, Number(words)) : undefined;
   }
   const reason = REASONS.find((entry) => entry === flavour);
   return reason ? farewellEvent(reason, role as Role) : undefined;

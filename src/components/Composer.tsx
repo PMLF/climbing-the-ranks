@@ -116,15 +116,35 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
   const entry = TRAINING_FOCUS.find((item) => item.id === focus);
   const energyAfter = Math.max(0, Math.min(100, save.player.energy + forecast.energyChange));
   const preview = weekPreview(save);
+  const matches =
+    preview.matches.length > 0
+      ? `This week: ${preview.matches.map((match) => `${match.home} v ${match.away}`).join(", then ")}`
+      : "No match this week";
+  if (save.injuredUntil >= save.week) {
+    const left = save.injuredUntil - save.week + 1;
+    return (
+      <>
+        <Ask focusKey={`training-${save.week}`}>You are injured</Ask>
+        <p className={game.note}>
+          {matches} · {left === 1 ? "you should be back next week" : `${left} weeks to go`}
+        </p>
+        <div className={game.act}>
+          <p className={game.forecast}>No training. This week is for getting better.</p>
+          <button
+            type="button"
+            className={styles.button}
+            onClick={() => update(submitTraining(save, { focus: "rest", intensity: "balanced" }))}
+          >
+            Start the week
+          </button>
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <Ask focusKey={`training-${save.week}`}>Plan your training</Ask>
-      <p className={game.note}>
-        {preview.matches.length > 0
-          ? `This week: ${preview.matches.map((match) => `${match.home} v ${match.away}`).join(", then ")}`
-          : "No match this week"}
-        {save.injuredUntil >= save.week ? ` · injured until week ${save.injuredUntil}` : ""}
-      </p>
+      <p className={game.note}>{matches}</p>
       <fieldset className={game.chips}>
         <legend>Work on</legend>
         {TRAINING_FOCUS.map((item) => (

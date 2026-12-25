@@ -660,7 +660,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
         "honest",
         "safe",
         "composure",
-        "Answer him straight",
+        "Answer her straight",
         "Not as rich as your teacher thinks.",
         "journalist",
         [
@@ -1006,7 +1006,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
     "A long way from home",
     ["parent"],
     9,
-    { abroad: true, minWeek: 6 },
+    { newClub: true, abroad: true, minWeek: 6 },
     [
       {
         text: "It is dark early, the food is strange, and you have not heard a familiar voice all day.",
@@ -1068,7 +1068,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
     "Lost in translation",
     ["friend"],
     8,
-    { newLanguage: true, maxWeek: 20 },
+    { newClub: true, newLanguage: true, maxWeek: 20 },
     [
       {
         text: "The manager shouts one word at you eleven times in training. You smile and carry on doing the wrong thing.",
@@ -1195,7 +1195,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
     "That week",
     ["captain"],
     7,
-    { minWeek: 8, maxWeek: 34 },
+    { match: true, minWeek: 8, maxWeek: 34 },
     [
       {
         text: "There is a different noise around town. Strangers stop you to say what happens if you lose on Saturday.",

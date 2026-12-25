@@ -6,6 +6,11 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- The story says where it comes from: a scene that follows from something you did names the choice and when you made it ("Because you chose…, 3 weeks ago"). At the end of a career you look back on what you will remember.
+- Eight new storylines: the boy with the notebook, the pitch you grew up on, two clients, the needle, the house where you lodged, a manager who is ill, a trial for your brother or sister, and a friend who bets.
+- About seventy-five more scenes: some that only come after a big win, a defeat, a hat-trick or a spell on the bench, some for older players, more in pre-season and with the national team, two more ways to meet someone, and small ones from daily life at a club.
+- People say about three times as many different things, and talk differently to a newcomer and to an old hand.
+
 - The way to the top. Every season you are ranked against the best players in the world, all of them invented. Make the best thirty and you are on the shortlist for World Player of the Year; the winner is named at a gala in the autumn, with scenes before and after. Your panel shows the steps from a first contract to the top, and the best place you have had. Saved careers carry on.
 - The real clubs, under names you can recognise: 230 clubs in ten divisions, down to the fourth in England and the third in Portugal, with their colours and an away kit each. National teams have away kits too. Visitors change when the colours are too alike, on the match card and in 3D, where shirts now have stripes, hoops, halves and coloured sleeves.
 - The real competition formats: full leagues with play-offs, the rounds of each country's cups, the English and Portuguese league cups, four-club super cups in Spain and Italy, and a third European competition, the Conference Cup. All three start with a league phase of 36 clubs.
@@ -16,6 +21,22 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 - A chance to shoot for midfielders: the loose clearance.
 - Practice for the attack, at `/attack`, the header, at `/header`, the save, at `/save`, the tackle, at `/tackle`, and the shot, at `/shot`; none is linked from the game. The shot: drag back from the ball to aim, see where it could land, shoot, and watch it again in slow motion or from beside the striker or the keeper. Also works with a keyboard or by tapping. The run-up follows measurements of real runners.
 - Choose how a new career is told: the written scenes, or scenes a language model writes as you play. Generated careers remember what you did, bring unfinished business back, hold longer conversations and sometimes let you answer in your own words. Needs a model set up on the server (see the README).
+
+### Changed
+
+- Seasons no longer play out with the same dice. The same week of each season used to repeat its luck.
+- Scenes stay away for some seasons after they come up, and at most two storylines begin in a season, so a long career keeps having something new. When little is left to tell, older scenes may come back sooner.
+- Fewer assists: many good moments now end in a big chance, not always in a goal. Goalkeepers no longer get any.
+- An injured player rests and does not plan training.
+- A first call-up from 34 is only for someone clearly good enough.
+
+### Fixed
+
+- Firing your agent did nothing; now somebody else takes over.
+- Former partners and agents kept writing as if nothing had happened.
+- Reserve teams made offers to veterans, and staying up in a play-off counted as a trophy.
+- Scenes that did not fit the moment, such as being told you were left out after playing.
+- A game that cannot be read back no longer replaces the last good one, a career goes on if the browser runs out of room, and a damaged save is announced and can be exported before a new career replaces it.
 
 ### Changed
 
