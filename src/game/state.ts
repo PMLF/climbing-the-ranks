@@ -160,6 +160,11 @@ const segmentSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("club"), id: z.string().max(80), text: z.string().max(80) }),
 ]);
 
+/** The best players of a season, first to last. */
+const rankedSchema = z
+  .array(z.object({ name: z.string().max(100), clubId: z.string().max(80), isYou: z.boolean() }))
+  .max(10);
+
 /** One entry in the story so far, shown like a chat. */
 const feedSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("divider"), text: z.string().max(100) }),
@@ -191,6 +196,12 @@ const feedSchema = z.discriminatedUnion("type", [
     /** The club they join, or null when they retire. */
     to: z.string().max(80).nullable(),
   }),
+  z.object({
+    type: z.literal("ranking"),
+    season: z.string().max(10),
+    place: z.number().int().min(1).max(200),
+    top: rankedSchema,
+  }),
 ]);
 
 /** The player and their national team. */
@@ -219,6 +230,30 @@ export const newNational = (): z.infer<typeof nationalSchema> => ({
   camp: null,
   inSquad: false,
   overrides: {},
+});
+
+/** How the player stands among the best in the world. */
+const worldSchema = z.object({
+  /** Steps on the way to the top already taken. */
+  steps: z.array(z.string().max(30)).max(20),
+  /** The best place in a ranking that has been announced. */
+  best: z.number().int().min(1).max(200).nullable(),
+  /** The ranking of the last finished season. */
+  last: z
+    .object({
+      season: z.string().max(10),
+      place: z.number().int().min(1).max(200),
+      top: rankedSchema,
+      /** On the shortlist, and the winner has not been named yet. */
+      open: z.boolean(),
+    })
+    .nullable(),
+});
+
+export const newWorldStanding = (): z.infer<typeof worldSchema> => ({
+  steps: [],
+  best: null,
+  last: null,
 });
 
 /** Set only in careers where a language model writes the scenes. */
@@ -282,6 +317,8 @@ const statsSchema = z.object({
   assists: z.number().int().min(0),
   minutes: z.number().int().min(0),
   ratingTotal: z.number().min(0),
+  /** Goals in the league, for the Golden Boot. */
+  leagueGoals: z.number().int().min(0).default(0),
   rated: z.number().int().min(0),
 });
 
@@ -409,6 +446,7 @@ export const saveSchema = z.object({
   journal: z.array(z.object({ week: z.number().int(), text: z.string().max(300) })).max(120),
   story: storySchema.nullable().default(null),
   national: nationalSchema.default(newNational),
+  world: worldSchema.default(newWorldStanding),
 });
 
 export type Save = z.infer<typeof saveSchema>;

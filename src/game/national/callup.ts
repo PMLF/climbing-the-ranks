@@ -1,6 +1,6 @@
 import { playsIn } from "./season";
 import { nationOf } from "./nations";
-import { POSITION_GROUP, type MomentGroup } from "../moments";
+import { GOOD_SEASON, POSITION_GROUP } from "../moments";
 import { overallRating } from "../player";
 import { createRng, hashSeed } from "../rng";
 import { seasonFor } from "../seasonData";
@@ -38,8 +38,6 @@ export interface Assessment {
 const ESTABLISHED = 10;
 /** Only countries below this level look for players in second divisions. */
 const DEEP_SQUAD = 73;
-/** A good season's average rating. Those who defend are marked lower. */
-const GOOD_SEASON: Record<MomentGroup, number> = { GK: 6.1, DEF: 6.4, MID: 6.7, ATT: 6.8 };
 /** This much better than a good season makes up for a modest club. */
 const STANDOUT = 0.6;
 const FEWEST_MATCHES = 4;

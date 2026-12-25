@@ -10,8 +10,9 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: false,
-    // Some tests play dozens of whole seasons to check balance and variety.
-    testTimeout: 30_000,
+    // Some tests play dozens of whole seasons to check balance and variety, and the machines
+    // that check each push are about half as fast as a laptop.
+    testTimeout: 120_000,
     setupFiles: ["./vitest.setup.ts"],
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
     coverage: {

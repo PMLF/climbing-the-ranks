@@ -4,6 +4,7 @@ import { ROLE_LABELS, TRAIT_FLAWS, TRAIT_STRENGTHS, type Role } from "../people"
 import { POSITION_NAMES } from "../player";
 import { getTeam } from "../national/nations";
 import { createRng, hashSeed } from "../rng";
+import { SHORTLIST, WORLD_PLAYER } from "../ranking";
 import type { Save } from "../state";
 import { ensurePeople, relationshipOf } from "../story";
 import { clubIn, countryName, tierWords } from "../world";
@@ -83,6 +84,10 @@ function condition(save: Save): string[] {
   if (save.national.caps > 0) {
     list.push(`plays for ${player.nationality}, ${save.national.caps} caps`);
   }
+  const { last } = save.world;
+  if (last?.open) list.push(`on the shortlist for ${WORLD_PLAYER}, the winner not yet known`);
+  else if (last?.place === 1) list.push(`the reigning ${WORLD_PLAYER}`);
+  else if (last && last.place <= SHORTLIST) list.push(`number ${last.place} in the world`);
   list.push(`${save.stats.appearances} appearances and ${save.stats.goals} goals this season`);
   return list;
 }

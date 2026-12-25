@@ -6,6 +6,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- The way to the top. Every season you are ranked against the best players in the world, all of them invented. Make the best thirty and you are on the shortlist for World Player of the Year; the winner is named at a gala in the autumn, with scenes before and after. Your panel shows the steps from a first contract to the top, and the best place you have had. Saved careers carry on.
 - The real clubs, under names you can recognise: 230 clubs in ten divisions, down to the fourth in England and the third in Portugal, with their colours and an away kit each. National teams have away kits too. Visitors change when the colours are too alike, on the match card and in 3D, where shirts now have stripes, hoops, halves and coloured sleeves.
 - The real competition formats: full leagues with play-offs, the rounds of each country's cups, the English and Portuguese league cups, four-club super cups in Spain and Italy, and a third European competition, the Conference Cup. All three start with a league phase of 36 clubs.
 - Weeks with two matches, one at the weekend and one in midweek.
@@ -18,6 +19,9 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- Outstanding players get offers from the biggest clubs, instead of being forgotten at a small one.
+- Reputation and potential are harder to gain near the maximum and to lose near the minimum. Starters have two or three key moments in a match, not always three.
+- The Golden Boot is for the top scorer in the league, not for anyone with fifteen goals.
 - Careers saved before the real clubs cannot go on. The start screen says so.
 - Matches cost less energy, now that there are more of them. National squads are named after weeks 7, 13, 30 and 40.
 - In goal, a one on one gives more time to react, and a long shot less. The 3D moments respect a device set to less motion: no jumping crowd and no sweeping camera.

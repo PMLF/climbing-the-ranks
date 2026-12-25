@@ -8,7 +8,7 @@ import type { Save } from "./state";
 import { isTransferWindow, SEASON_WEEKS, WINTER_WINDOW } from "./calendar";
 import { getTeam, nationOf } from "./national/nations";
 import { clubFixtures } from "./seasonData";
-import { countryName, getClub, leagueClubs, ratingIn, WORLD_SEED } from "./world";
+import { clubIn, countryName, getClub, leagueClubs, ratingIn, WORLD_SEED } from "./world";
 import { describePerson } from "./characters";
 
 /**
@@ -306,6 +306,13 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+/** The last stretch before a limit is the hardest: changes shrink as they get near it. */
+const LAST_STRETCH = 30;
+export function towards(value: number, amount: number, min: number, max: number): number {
+  const room = amount > 0 ? max - value : value - min;
+  return clamp(value + amount * Math.min(1, room / LAST_STRETCH), min, max);
+}
+
 /** Picks the club a transfer leads to. Returns null if there is nowhere to go. */
 export function chooseTransferTarget(save: Save, direction: "up" | "down"): string | null {
   const current = ratingIn(save.clubStates, save.clubId);
@@ -321,6 +328,11 @@ export function chooseTransferTarget(save: Save, direction: "up" | "down"): stri
 
 /** Takes the player to another club. People met at the old one are not forgotten. */
 export function moveClub(draft: Save, clubId: string): void {
+  const [from, to] = [draft.clubId, clubId].map((id) => clubIn(draft.clubStates, id));
+  // Goals in another league do not count for this one's top scorer.
+  if (from!.country !== to!.country || from!.division !== to!.division) {
+    draft.stats.leagueGoals = 0;
+  }
   draft.clubId = clubId;
   draft.clubs.push({ clubId, fromWeek: draft.week });
   if (draft.clubs.length > 50) draft.clubs.shift();
@@ -387,13 +399,14 @@ export function applyEffects(
         break;
       }
       case "reputation": {
-        draft.player.reputation = clamp(draft.player.reputation + effect.amount, 0, 100);
-        if (effect.amount !== 0)
-          notes.push(`Reputation ${effect.amount > 0 ? "+" : ""}${effect.amount}`);
+        const before = draft.player.reputation;
+        draft.player.reputation = Math.round(towards(before, effect.amount, 0, 100));
+        const change = draft.player.reputation - before;
+        if (change !== 0) notes.push(`Reputation ${change > 0 ? "+" : ""}${change}`);
         break;
       }
       case "potential": {
-        draft.player.potential = clamp(draft.player.potential + effect.amount, 40, 99);
+        draft.player.potential = towards(draft.player.potential, effect.amount, 40, 99);
         break;
       }
       case "xp": {

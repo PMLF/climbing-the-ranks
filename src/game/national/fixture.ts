@@ -46,6 +46,7 @@ export function readyForCallUp(
     goals: 3,
     assists: 3,
     minutes: week * 90,
+    leagueGoals: 0,
     ratingTotal: week * 7.6,
     rated: week,
   };

@@ -50,6 +50,7 @@ import { competitionName, seasonFor, setupOf } from "./seasonData";
 import { ensurePeople, formModifier, renderSegments, renderText, type Segment } from "./story";
 import type { MatchResult, Season } from "./competitions";
 import type { Selection } from "./match";
+import { clubIn, divisionId } from "./world";
 
 /**
  * Playing a match one decision at a time. The match has the score it would have had
@@ -101,7 +102,10 @@ function momentMinutes(
             [35, 60],
             [62, LAST_MINUTE],
           ];
-    return windows.map(([from, to]) => rng.int(from as number, to as number));
+    const minutes = windows.map(([from, to]) => rng.int(from as number, to as number));
+    // Two chances a match, and sometimes a third.
+    if (minutes.length > 2 && rng.chance(0.6)) minutes.splice(rng.int(0, 2), 1);
+    return minutes;
   }
   const start = Math.min(selection.enterMinute + ENTER_AFTER, LAST_MINUTE);
   if (selection.enterMinute >= 65) return [rng.int(start, LAST_MINUTE)];
@@ -613,6 +617,12 @@ function settleClub(save: Save, fixtureId: string, score: Score): MatchResult | 
   return fixture ? settle(setupOf(save), fixture, score, season.results) : null;
 }
 
+/** Whether a match counts for the division's table, and so for its top scorer. */
+function isLeagueMatch(save: Save, fixtureId: string): boolean {
+  const { country, division } = clubIn(save.clubStates, save.clubId);
+  return fixtureId.startsWith(`${divisionId(country, division)}-r`);
+}
+
 /** Final whistle: records the result and, if the player played, their numbers. */
 export function finishMatch(draft: Save): MatchReport | null {
   const match = draft.match;
@@ -656,6 +666,7 @@ export function finishMatch(draft: Save): MatchReport | null {
       stats.appearances += 1;
       if (match.involvement === "started") stats.starts += 1;
       stats.goals += match.goals;
+      if (isLeagueMatch(draft, match.fixtureId)) stats.leagueGoals += match.goals;
       stats.assists += match.assists;
       stats.minutes += minutes;
       stats.ratingTotal += rating;

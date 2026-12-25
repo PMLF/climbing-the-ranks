@@ -278,3 +278,21 @@ Who meets whom by place in the draw comes from two fixed tables, found once by a
 **Why:** A season has about 5,500 matches and is worked out again whenever the player's own result changes something. Simulated scores depend only on the season's seed, the match and the clubs, so they are kept while the season lasts.
 
 **Consequences:** Working out a whole season went from about 50 to 8 milliseconds after the first time, on the machine used for development. A test compares the kept answers with fresh ones.
+
+## 060. A world ranking against invented players
+
+**Why:** The goal of the game is to become the best in the world, and nothing in it said how far away that was. There are 80 star players in every career, all invented, worked out from the career's seed and the year. Each has a country, a club and a peak, grows until 25, fades from 30 and gives way to a new one after sixteen seasons. At the end of a season they and the player are judged on how good they are, how the season went, and what their club won, in a league that counts. Only the player's result is saved.
+
+**Consequences:** Their seasons are not played: they do not appear in line-ups or score in matches. The numbers are our own judgement, set by simulating careers. Of ten simulated careers with sensible choices, two finished a season first, both at 30 or later; careers with only risky choices never got near. A real player with better decisions than that simple rule may do better.
+
+## 061. The winner is named in the autumn
+
+**Why:** As in real life, the shortlist of thirty comes at the end of the season and the winner months later. It gives the next season something to look forward to and makes a scene out of it: a gala in week 9, with the usual choice between safe, balanced and risky. The choice changes morale, reputation and what people think, never who wins, because the season has already decided that.
+
+**Consequences:** The place is kept secret on every screen until then. If the player retires first, or the scene never comes, the winner is named all the same.
+
+## 062. Big clubs come for outstanding players, and limits are harder to reach
+
+**Why:** Simulated careers showed a player among the best anywhere spending ten years at a small club because no big one asked. Offers were looked for near the player's level, which was above every club's. Potential and reputation also reached their maximum in almost every good career, so they said nothing.
+
+**Consequences:** The level used for offers stops just below the biggest clubs', and offers range from clubs a little above the player to some below. Gains in reputation and potential shrink near the maximum, and losses near the minimum. A match has two key moments for a starter and sometimes a third, instead of always three, which brings goals down. The Golden Boot now goes to the player only with at least as many league goals as the best of the other clubs' scorers.

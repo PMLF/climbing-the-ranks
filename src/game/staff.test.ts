@@ -90,8 +90,9 @@ describe("living clubs", () => {
 
   it("keeps the people the player knows as the same people, wherever they go", () => {
     let moved = 0;
-    for (let seed = 1; seed <= 6; seed++) {
-      const before = play(start(seed));
+    // Few people the player knows move in one summer, so the same year ends many times.
+    for (let year = 0; year < 40; year++) {
+      const before = { ...finished, season: year };
       const { draft } = summer(before);
       for (const person of Object.values(draft.people)) {
         const was = before.people[person.key]!;
@@ -107,8 +108,8 @@ describe("living clubs", () => {
         );
       }
     }
-    expect(moved).toBeGreaterThan(0);
-  }, 60_000);
+    expect(moved).toBeGreaterThan(2);
+  });
 
   it("retires players the player knows once they are old", () => {
     const draft = structuredClone(finished);

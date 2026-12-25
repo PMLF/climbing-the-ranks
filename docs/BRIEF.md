@@ -56,7 +56,7 @@ One small engine does all of the work and the variety lives in content data. Eve
 - **Weighted draws:** among eligible events, the next one is picked at random, with the save's seed.
 - **Rolls tied to the save:** results come from the seed and the moment, so reloading doesn't reroll a bad result.
 
-**Later:** Brazil, France and Germany (committed, some time after the MVP), more seasons up to a full career and a path to best in the world, more countries and divisions, more content packs; more calendars (for example year-round seasons); manager career (age 40, not committed), leaderboard, Portuguese.
+**Later:** Brazil, France and Germany (committed, some time after the MVP), more countries and divisions, more content packs; more calendars (for example year-round seasons); manager career (age 40, not committed), leaderboard, Portuguese.
 
 ## 4. Key journeys
 
@@ -208,3 +208,4 @@ Game loop and save system only.
 73. The national team: only players who stand out or have a name are called up, from good clubs, as in real life. Someone at a second-division club with few wins is never called up. In the end the best players available are called up, by quality or by form, so a country with fewer good players calls up more modest ones. Competitions are similar to the real ones, with generic names.
 74. The real clubs, under names that make clear which club is which. First and second divisions of the countries in the game, the Portuguese leagues down to the third and the English down to the fourth. Competitions have their real formats: leagues, play-offs, cups and European qualification.
 75. Kits as in real life, with away kits.
+76. A path to best in the world. Every season the player is ranked against the best players in the world, who are invented. The best thirty are on the shortlist for World Player of the Year, and the winner is named in the autumn. The steps on the way are visible. It is possible, but rare, and depends on decisions, dice, club and matches played.

@@ -779,3 +779,26 @@
   height: 1.1rem;
   accent-color: var(--color-accent);
 }
+
+/* The result of the award for the best player in the world. */
+.ranking {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.rankingRow {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.ranking li:last-child {
+  border-bottom: 0;
+}
+
+.rankingRow[data-you="true"] {
+  font-weight: 700;
+}

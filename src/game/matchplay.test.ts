@@ -45,12 +45,12 @@ describe("skipping ahead", () => {
 });
 
 describe("substitutions", () => {
+  // Week 3 is the first league matchday. Working out its season is slow, so it is done once.
+  const found = nextFixture({ ...base, week: 3 })!;
   const prepared = (seed: number, energy: number): Save => {
     const save: Save = structuredClone({ ...base, seed });
     save.player.energy = energy;
-    // Week 3 is the first league matchday.
     save.week = 3;
-    const found = nextFixture(save)!;
     prepareMatch(save, found.fixture, found.season, { involvement: "started", enterMinute: 0 });
     return save;
   };

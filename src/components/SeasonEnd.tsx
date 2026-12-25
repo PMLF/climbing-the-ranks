@@ -5,11 +5,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { canRetire, mustRetire, retire, startNextSeason } from "@/game/game";
 import { overallRating } from "@/game/player";
+import { RANKED } from "@/game/ranking";
 import type { Save } from "@/game/state";
 import { seasonSummary } from "@/game/views";
 import { clubIn, divisionName, getClub } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
-import { PlayerCard, ordinal } from "./Sidebar";
+import { ordinal } from "./ordinal";
+import { PlayerCard } from "./Sidebar";
+import { worldPlace } from "./World";
 import { useSave } from "./useSave";
 import styles from "./ui.module.css";
 
@@ -34,6 +37,12 @@ function CareerOver({ save }: { save: Save }) {
           {totals.appearances} appearances, {totals.goals} goals, {totals.assists} assists,{" "}
           {save.trophies.length} honours.
         </p>
+        {save.world.best !== null && save.world.best <= RANKED ? (
+          <p>
+            Best place in the world: {save.world.best}
+            {ordinal(save.world.best)}.
+          </p>
+        ) : null}
         <PlayerCard save={save} />
       </section>
       <p>
@@ -103,6 +112,9 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
             {save.player.nationality} this season, {save.national.caps} in all.
           </p>
         ) : null}
+        <p>
+          <strong>In the world:</strong> {worldPlace(save)}
+        </p>
         {save.trophies.some((trophy) => trophy.season === summary.season) ? (
           <ul className={styles.list}>
             {save.trophies

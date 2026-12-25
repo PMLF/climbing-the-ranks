@@ -8,6 +8,7 @@ import { Icon } from "./Icons";
 import { RollLine } from "./Dice";
 import { MatchSummary } from "./MatchCard";
 import { Avatar, ClubLink, PersonName, Segments } from "./Profiles";
+import { RankingCard } from "./World";
 import game from "./game.module.css";
 import styles from "./ui.module.css";
 
@@ -106,6 +107,8 @@ function Item({ save, item }: { save: Save; item: FeedItem }) {
       return <MatchSummary match={item.report} />;
     case "transfer":
       return <TransferCard save={save} move={item} />;
+    case "ranking":
+      return <RankingCard item={item} />;
   }
 }
 

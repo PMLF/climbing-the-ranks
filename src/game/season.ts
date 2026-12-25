@@ -355,10 +355,12 @@ export function transferOffers(
   player: { overall: number; averageRating: number; appearances: number; reputation: number },
 ): string[] {
   const showing =
-    player.appearances >= 5 ? Math.max(-4, Math.min(8, (player.averageRating - 6.5) * 6)) : -3;
-  const level = player.overall + showing + player.reputation / 20;
+    player.appearances >= 5 ? Math.max(-4, Math.min(5, (player.averageRating - 6.5) * 4)) : -3;
   const others = leagueClubs(states).filter((club) => club.id !== ownClubId);
-  const interested = others.filter((club) => club.rating >= level - 3 && club.rating <= level + 9);
+  // Nobody is too good for the biggest clubs.
+  const biggest = Math.max(...others.map((club) => club.rating));
+  const level = Math.min(player.overall + showing + player.reputation / 25, biggest - 6);
+  const interested = others.filter((club) => club.rating >= level - 10 && club.rating <= level + 6);
   const rng = createRng(hashSeed(seed, "offers"));
   const offers = rng.shuffle(interested).slice(0, player.appearances >= 5 ? 3 : 1);
   // A player whose club leaves the leagues always finds one that is still in them.

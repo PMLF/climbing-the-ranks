@@ -20,6 +20,7 @@ import {
   playTackle,
   prepareMatch,
 } from "./matchplay";
+import { afterGala, inviteToGala, nameWinner } from "./gala";
 import { breakAfter, carryOnAway, finishInternational, nameSquad, playNext } from "./national/camp";
 import { NATIONAL_ROLES, type Role } from "./people";
 import type { Aim } from "./pitch/aim";
@@ -38,10 +39,11 @@ import {
   type CreationChoices,
   type TrainingPlan,
 } from "./player";
+import { rankSeason, takeSteps, topScorer } from "./ranking";
 import { createRng, hashSeed } from "./rng";
 import { isOutside, nextWorld, transferOffers } from "./season";
 import { clubFixtures, competitionName, nextFixture, seasonFor, setupOf } from "./seasonData";
-import { newNational, SAVE_VERSION, type FeedItem, type Save } from "./state";
+import { newNational, newWorldStanding, SAVE_VERSION, type FeedItem, type Save } from "./state";
 import { moveClub, pickScene, relationshipOf, renderText, resolveChoice } from "./story";
 import {
   holderKey,
@@ -52,7 +54,15 @@ import {
   type Changes,
 } from "./staff";
 import { seasonSummary } from "./views";
-import { getClub, initialClubStates, initialEurope, initialInvited, ratingIn } from "./world";
+import {
+  clubIn,
+  divisionId,
+  getClub,
+  initialClubStates,
+  initialEurope,
+  initialInvited,
+  ratingIn,
+} from "./world";
 
 export const START_YEAR = 2026;
 /** A player may stop from this age, and must stop at the last one. */
@@ -105,6 +115,7 @@ export function newGame(
       goals: 0,
       assists: 0,
       minutes: 0,
+      leagueGoals: 0,
       ratingTotal: 0,
       rated: 0,
     },
@@ -116,6 +127,7 @@ export function newGame(
     trophies: [],
     journal: [],
     national: newNational(),
+    world: newWorldStanding(),
     story: generated ? { threads: [], facts: [], usedSeeds: [], titles: [], current: null } : null,
   };
   pushFeed(
@@ -269,6 +281,7 @@ export function submitChoice(save: Save, optionId: string): Save {
   // The model is told what happened in the written scenes too.
   if (draft.story) remember(draft.story, `${event.title}: ${said} ${outcome.text}`);
   if (goodbye) settleGoodbye(draft, event.id, cast);
+  afterGala(draft, event.id);
   if (draft.preseason !== null) return nextChapter(draft, event);
   if (draft.national.camp) {
     addJournal(draft, `${event.title}: ${option.label}.`);
@@ -570,6 +583,7 @@ export function nextWeek(save: Save): Save {
     const window = breakAfter(draft);
     if (window && nameSquad(draft, window)) return draft;
   }
+  takeSteps(draft);
   addChatter(draft);
   draft.week += 1;
   draft.training = null;
@@ -615,8 +629,6 @@ function endSeason(draft: Save): void {
   if (draft.player.age <= 21 && draft.stats.appearances >= 10 && average >= 7) {
     add(`Young Player of the Season (${summary.divisionName})`, "individual");
   }
-  if (draft.stats.goals >= 15)
-    add(`Golden Boot contender (${draft.stats.goals} goals)`, "individual");
 
   draft.history.push({
     season: summary.season,
@@ -631,6 +643,17 @@ function endSeason(draft: Save): void {
   if (draft.history.length > 40) draft.history.shift();
 
   const season = seasonFor(draft, SEASON_WEEKS);
+  const club = clubIn(draft.clubStates, draft.clubId);
+  const league = divisionId(club.country, club.division);
+  const { leagueGoals } = draft.stats;
+  if (leagueGoals > 0 && season.tables[league] && leagueGoals >= topScorer(draft, season, league)) {
+    add(`Golden Boot (${summary.divisionName}, ${leagueGoals} goals)`, "individual");
+  }
+  takeSteps(draft);
+  // A gala the player missed has a winner all the same.
+  nameWinner(draft);
+  rankSeason(draft, season);
+
   const next = nextWorld(season, draft.clubStates, setupOf(draft).seed);
   draft.offers = transferOffers(setupOf(draft).seed, draft.clubId, next.clubs, {
     overall: overallRating(draft.player),
@@ -712,6 +735,7 @@ export function startNextSeason(save: Save, clubId: string): Save {
     goals: 0,
     assists: 0,
     minutes: 0,
+    leagueGoals: 0,
     ratingTotal: 0,
     rated: 0,
   };
@@ -749,6 +773,7 @@ export function startNextSeason(save: Save, clubId: string): Save {
   const farewellTo = stayed ? null : closestAt(save, save.clubId);
   // Departures agreed during the season only get a goodbye if the player is still there.
   tell(draft, summerTurnover(draft, finished, save.clubStates, stayed));
+  inviteToGala(draft);
   draft.preseason = 0;
   const leaving = draft.departures[0];
   if (leaving) {
@@ -790,6 +815,7 @@ export function retire(save: Save): Save {
   const draft = copy(save);
   draft.phase = "retired";
   draft.offers = [];
+  nameWinner(draft);
   pushFeed(draft, {
     type: "narration",
     segments: [

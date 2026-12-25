@@ -13,6 +13,9 @@ export type MomentGroup = "GK" | "DEF" | "MID" | "ATT";
 /** What kind of moment it is decides what each result means (see MOMENT_RESULTS). */
 export type MomentKind = "attack" | "build" | "defend" | "save";
 
+/** A good season's average rating. Those who defend are marked lower. */
+export const GOOD_SEASON: Record<MomentGroup, number> = { GK: 6.1, DEF: 6.4, MID: 6.7, ATT: 6.8 };
+
 export const POSITION_GROUP: Record<Position, MomentGroup> = {
   GK: "GK",
   RB: "DEF",

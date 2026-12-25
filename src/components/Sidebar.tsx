@@ -24,14 +24,10 @@ import type { Save } from "@/game/state";
 import { getClub, tierWords } from "@/game/world";
 import { Badge } from "./ClubVisuals";
 import { Meter, toneFor } from "./Meter";
+import { ordinal } from "./ordinal";
 import { Avatar, ClubLink, PersonName, PersonRow } from "./Profiles";
+import { WayToTheTop } from "./World";
 import styles from "./ui.module.css";
-
-export function ordinal(n: number): string {
-  const suffixes = ["th", "st", "nd", "rd"];
-  const rest = n % 100;
-  return suffixes[(rest - 20) % 10] ?? suffixes[rest] ?? "th";
-}
 
 function levelClass(value: number): string {
   if (value >= 14) return styles.tier_success ?? "";
@@ -109,6 +105,8 @@ export function PlayerCard({ save }: { save: Save }) {
         <dt>Average rating</dt>
         <dd>{average}</dd>
       </dl>
+
+      <WayToTheTop save={save} />
 
       {save.history.length > 0 ? (
         <>
