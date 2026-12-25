@@ -23,7 +23,7 @@ export function seasonFor(save: Save, week: number): Season {
   return getSeason(setupOf(save), week, save.overrides);
 }
 
-export function competitionName(season: Season, fixture: Fixture): string {
+export function competitionName(season: Pick<Season, "names">, fixture: Fixture): string {
   return season.names[fixture.competition] ?? fixture.competition;
 }
 

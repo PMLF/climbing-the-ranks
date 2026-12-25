@@ -10,6 +10,7 @@ import {
   type TableRow,
 } from "./competitions";
 import { describePerson } from "./characters";
+import { getTeam } from "./national/nations";
 import { nextWorld, tableOf, zonesFor, type Zone } from "./season";
 import { personAt } from "./staff";
 import { competitionName, seasonFor, setupOf } from "./seasonData";
@@ -19,8 +20,8 @@ import { clubIn, divisionName, getClub, type CountryId } from "./world";
 /** Read-only questions the screens ask about a career. */
 
 export function scoreText(fixture: Fixture, result: MatchResult): string {
-  const home = getClub(fixture.home).name;
-  const away = getClub(fixture.away).name;
+  const home = getTeam(fixture.home).name;
+  const away = getTeam(fixture.away).name;
   const pens = result.penalties
     ? ` (${result.penalties.home}–${result.penalties.away} on penalties)`
     : "";
@@ -29,7 +30,9 @@ export function scoreText(fixture: Fixture, result: MatchResult): string {
 
 /** The last week that has been played. */
 export function playedThrough(save: Save): number {
-  const week = save.phase === "result" ? save.week : save.week - 1;
+  // Away with the national team, the club's week is already over.
+  const over = save.phase === "result" || save.national.camp !== null;
+  const week = over ? save.week : save.week - 1;
   return Math.max(0, Math.min(SEASON_WEEKS, week));
 }
 

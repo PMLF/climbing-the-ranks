@@ -2,6 +2,7 @@ import { REASONS, farewellEvent, reunionEvent } from "./farewell";
 import { LIFE_EVENTS } from "./scenes";
 import { ROMANCE } from "./romance";
 import { STORIES } from "./stories";
+import { ALL_NATIONAL_SCENES } from "./national/scenes";
 import { PRESEASON, RETURNING } from "./preseason";
 import type { Risk, Tier } from "./dice";
 import type { Attribute } from "./player";
@@ -947,7 +948,7 @@ export const EVENTS: readonly StoryEvent[] = [
 ];
 
 const eventById = new Map(
-  [...EVENTS, ...PRESEASON, ...RETURNING].map((event) => [event.id, event]),
+  [...EVENTS, ...PRESEASON, ...RETURNING, ...ALL_NATIONAL_SCENES].map((event) => [event.id, event]),
 );
 
 export function getEvent(id: string): StoryEvent | undefined {

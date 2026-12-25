@@ -13,6 +13,8 @@ export const ROLES = [
   "sibling",
   "buddy",
   "partner",
+  "selector",
+  "skipper",
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -28,7 +30,12 @@ export const ROLE_LABELS: Record<Role, string> = {
   sibling: "Sibling",
   partner: "Partner",
   buddy: "Friend from home",
+  selector: "National team manager",
+  skipper: "National team captain",
 };
+
+/** People the player only meets when called up by their country. */
+export const NATIONAL_ROLES: readonly Role[] = ["selector", "skipper"];
 
 /** Roles whose people belong to a club, so they are the same in every save. */
 const CLUB_ROLES: readonly Role[] = ["coach", "captain", "rival", "friend", "journalist"];
@@ -470,7 +477,14 @@ export function nameFor(nationality: string, rng: Rng, man: boolean): string {
 }
 
 /** Roles that are always men in this version (the setting is men's football). */
-const MEN_ROLES: readonly Role[] = ["coach", "captain", "rival", "friend", "agent"];
+const MEN_ROLES: readonly Role[] = [
+  "coach",
+  "captain",
+  "rival",
+  "friend",
+  "agent",
+  ...NATIONAL_ROLES,
+];
 
 /** Everyone's country: club people share the club's country, others the player's. */
 export interface PersonContext {
@@ -527,6 +541,8 @@ export function createPerson(role: Role, context: PersonContext): Person {
       Math.max(19, (context.playerAge ?? 18) + 2),
     ],
     buddy: [17, 19],
+    selector: [44, 66],
+    skipper: [29, 35],
   };
   const [minAge, maxAge] = ages[role];
   const twistOptions = TWISTS[role];

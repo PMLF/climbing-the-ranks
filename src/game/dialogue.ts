@@ -169,6 +169,9 @@ const CHATTER: Record<Role, Partial<Record<Mood, string[]>>> = {
       "I am coming up one weekend. Hide the good food.",
     ],
   },
+  // They speak to the player in their own scenes, not between weeks.
+  selector: {},
+  skipper: {},
 };
 
 const MEMORIES: { tag: string; role: Role; line: string }[] = [

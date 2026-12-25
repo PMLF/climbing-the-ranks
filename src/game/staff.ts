@@ -30,6 +30,8 @@ const seatId = (clubId: string, role: SeatRole) => `${clubId}:${role}`;
 
 /** The identity of whoever holds a role now, at the player's club or another. */
 export function holderKey(save: Save, role: Role, clubId: string = save.clubId): string {
+  if (role === "selector") return `save:selector:${Math.floor(save.season / 4)}`;
+  if (role === "skipper") return `save:skipper:${Math.floor(save.season / 3)}`;
   if (!isSeatRole(role)) return personKey(role, clubId, save.partnerCount);
   return save.seats[seatId(clubId, role)] ?? personKey(role, clubId);
 }

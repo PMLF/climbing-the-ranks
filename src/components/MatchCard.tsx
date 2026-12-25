@@ -2,10 +2,12 @@
 
 import { submitKickOff, weekPreview } from "@/game/game";
 import { clubStanding, reunions } from "@/game/views";
+import { isInternational } from "@/game/matchplay";
+import { getTeam } from "@/game/national/nations";
+import { groupPlace } from "@/game/national/view";
 import { holderKey } from "@/game/staff";
 import { createRng, hashSeed } from "@/game/rng";
 import type { MatchReport, MatchState, Save } from "@/game/state";
-import { getClub } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import type { Live } from "./LiveMatch";
 import { ClubLink, PersonName } from "./Profiles";
@@ -30,7 +32,7 @@ function Board({
 }) {
   const team = (id: string) => (
     <div className={game.team}>
-      {kits ? <Kit club={getClub(id)} size={56} /> : <Badge club={getClub(id)} size={44} />}
+      {kits ? <Kit club={getTeam(id)} size={56} /> : <Badge club={getTeam(id)} size={44} />}
       <ClubLink clubId={id} badge={false} />
       {notes?.[id] ? <span className={`${styles.muted} ${styles.small}`}>{notes[id]}</span> : null}
     </div>
@@ -80,11 +82,13 @@ const TEAM_TALKS = {
 
 /** Before kick-off: who is playing, where they stand, your part in it, and a way to start. */
 function Preview({ save, state, onStart }: { save: Save; state: MatchState; onStart: () => void }) {
+  const abroad = isInternational(state);
   const position = (clubId: string) => {
+    if (abroad) return groupPlace(save, clubId);
     const standing = clubStanding(save, clubId);
     return standing.played > 0 ? `${standing.position} of ${standing.clubs}` : "First match";
   };
-  const coach = save.people[holderKey(save, "coach")];
+  const coach = save.people[holderKey(save, abroad ? "selector" : "coach")];
   const line = createRng(hashSeed(save.seed, "team-talk", state.fixtureId)).pick(
     TEAM_TALKS[state.involvement],
   );
@@ -95,7 +99,7 @@ function Preview({ save, state, onStart }: { save: Save; state: MatchState; onSt
           <span>
             {state.competition} · {state.round}
           </span>
-          <span>{weekPreview(save).date}</span>
+          <span>{abroad ? "International break" : weekPreview(save).date}</span>
         </div>
         <Board
           homeId={state.homeId}
@@ -107,9 +111,11 @@ function Preview({ save, state, onStart }: { save: Save; state: MatchState; onSt
       </div>
       <div className={game.matchBody}>
         <p>{ROLE_WORDS[state.involvement]}</p>
-        {reunions(save, state.playerSide === "home" ? state.awayId : state.homeId).map((line) => (
-          <p key={line}>{line}</p>
-        ))}
+        {abroad
+          ? null
+          : reunions(save, state.playerSide === "home" ? state.awayId : state.homeId).map(
+              (line) => <p key={line}>{line}</p>,
+            )}
         {coach ? (
           <p className={styles.muted}>
             <PersonName personKey={coach.key} />: “{line}”

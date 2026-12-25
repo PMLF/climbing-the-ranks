@@ -126,7 +126,7 @@ export function settle(
 }
 
 /** A schedule in which everyone meets everyone once (the circle method). */
-function roundRobin(clubIds: string[]): [string, string][][] {
+export function roundRobin(clubIds: string[]): [string, string][][] {
   const rounds: [string, string][][] = [];
   const rotating = clubIds.slice(1);
   for (let round = 0; round < clubIds.length - 1; round++) {

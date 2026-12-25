@@ -4,10 +4,12 @@ import { remember } from "./ai/memory";
 import { chatter, pastLine, PLAYER_LINES, reaction, type Mood } from "./dialogue";
 import { QUIET_WEEK_LINES, getEvent, type StoryEvent } from "./events";
 import { farewellEvent } from "./farewell";
+import { addJournal, pushFeed, resultLine, startScene } from "./feed";
 import { selectInvolvement } from "./match";
 import {
   finishMatch,
   isFullTime,
+  isInternational,
   kickOff,
   playAttack,
   playHeader,
@@ -17,7 +19,8 @@ import {
   playTackle,
   prepareMatch,
 } from "./matchplay";
-import type { Role } from "./people";
+import { breakAfter, carryOnAway, finishInternational, nameSquad, playNext } from "./national/camp";
+import { NATIONAL_ROLES, type Role } from "./people";
 import type { Aim } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
 import type { Attack, Decision } from "./pitch/attack";
@@ -37,17 +40,16 @@ import {
 import { createRng, hashSeed } from "./rng";
 import { nextWorld, transferOffers } from "./season";
 import { clubFixture, competitionName, seasonFor, setupOf } from "./seasonData";
-import { FEED_LIMIT, SAVE_VERSION, type FeedItem, type MatchReport, type Save } from "./state";
+import { newNational, SAVE_VERSION, type FeedItem, type MatchReport, type Save } from "./state";
+import { moveClub, pickScene, relationshipOf, renderText, resolveChoice } from "./story";
 import {
-  buildCast,
-  moveClub,
-  pickScene,
-  relationshipOf,
-  renderSegments,
-  renderText,
-  resolveChoice,
-} from "./story";
-import { letGo, midSeasonSackings, summerTurnover, winterDepartures, type Changes } from "./staff";
+  holderKey,
+  letGo,
+  midSeasonSackings,
+  summerTurnover,
+  winterDepartures,
+  type Changes,
+} from "./staff";
 import { seasonSummary } from "./views";
 import { getClub, initialClubStates, initialEurope, initialSuperCups } from "./world";
 
@@ -113,6 +115,7 @@ export function newGame(
     lastResult: null,
     trophies: [],
     journal: [],
+    national: newNational(),
     story: generated ? { threads: [], facts: [], usedSeeds: [], titles: [], current: null } : null,
   };
   pushFeed(
@@ -132,40 +135,6 @@ export function newGame(
   );
   startScene(draft, PRESEASON[0] as StoryEvent);
   return draft;
-}
-
-export function pushFeed(draft: Save, ...items: FeedItem[]): void {
-  draft.feed.push(...items);
-  draft.feedTotal += items.length;
-  if (draft.feed.length > FEED_LIMIT) draft.feed.splice(0, draft.feed.length - FEED_LIMIT);
-}
-
-/** Puts a scene on screen: its people are met and its lines join the story. */
-function startScene(
-  draft: Save,
-  event: StoryEvent,
-  chosen: Partial<Record<Role, string>> = {},
-): void {
-  const rest = event.roles.filter((role) => !chosen[role]);
-  const cast = { ...buildCast(draft, { ...event, roles: rest }), ...chosen };
-  draft.seenEvents.push(event.id);
-  if (!draft.everSeen.includes(event.id) && draft.everSeen.length < 300) {
-    draft.everSeen.push(event.id);
-  }
-  draft.scene = { eventId: event.id, cast };
-  draft.phase = "scene";
-  pushFeed(draft, { type: "title", text: event.title });
-  event.lines.forEach((line, index) => {
-    const segments = renderSegments(line.text, draft, cast, [event.id, index]);
-    const key = line.who ? cast[line.who] : undefined;
-    if (key) {
-      pushFeed(draft, {
-        type: "speech",
-        who: key,
-        text: segments.map((segment) => segment.text).join(""),
-      });
-    } else pushFeed(draft, { type: "narration", segments });
-  });
 }
 
 export function copy(save: Save): Save {
@@ -229,6 +198,10 @@ export function skipRemovedScene(save: Save): Save {
   if (save.story && save.scene.eventId === GENERATED_SCENE) return save;
   const draft = copy(save);
   draft.scene = null;
+  if (draft.national.camp) {
+    playNext(draft);
+    return draft;
+  }
   if (draft.preseason === null) return afterScene(draft, null);
   draft.preseason = null;
   draft.phase = "training";
@@ -296,6 +269,11 @@ export function submitChoice(save: Save, optionId: string): Save {
   if (draft.story) remember(draft.story, `${event.title}: ${said} ${outcome.text}`);
   if (goodbye) settleGoodbye(draft, event.id, cast);
   if (draft.preseason !== null) return nextChapter(draft, event);
+  if (draft.national.camp) {
+    addJournal(draft, `${event.title}: ${option.label}.`);
+    playNext(draft);
+    return draft;
+  }
   return afterScene(draft, {
     sceneTitle: event.title,
     choiceLabel: option.label,
@@ -436,7 +414,10 @@ export function submitFullTime(save: Save): Save {
   if (save.phase !== "match" || !save.match || !isFullTime(save.match)) return save;
   const draft = copy(save);
   const report = finishMatch(draft);
-  return report ? completeWeek(draft, report) : save;
+  if (!report) return save;
+  if (!isInternational(save.match)) return completeWeek(draft, report);
+  finishInternational(draft, report, save.national.caps);
+  return draft;
 }
 
 interface SceneResult {
@@ -446,11 +427,6 @@ interface SceneResult {
   roll: NonNullable<Save["pending"]>["roll"];
   outcomeText: string;
   changes: string[];
-}
-
-export function addJournal(draft: Save, text: string): void {
-  draft.journal.push({ week: draft.week, text });
-  if (draft.journal.length > 120) draft.journal.splice(0, draft.journal.length - 120);
 }
 
 /** Trains, then sets up the week's match if there is one. */
@@ -520,14 +496,7 @@ function completeWeek(draft: Save, report: MatchReport | null): Save {
   if (pending?.sceneTitle) addJournal(draft, `${pending.sceneTitle}: ${pending.choiceLabel}.`);
   if (report) {
     pushFeed(draft, { type: "match", report });
-    const mine = report.homeId === draft.clubId;
-    const [homeGoals = 0, awayGoals = 0] = (report.score.split(" ")[0] ?? "")
-      .split("–")
-      .map(Number);
-    const goalsFor = mine ? homeGoals : awayGoals;
-    const goalsAgainst = mine ? awayGoals : homeGoals;
-    const verb = goalsFor > goalsAgainst ? "Won" : goalsFor < goalsAgainst ? "Lost" : "Drew";
-    addJournal(draft, `${verb} ${goalsFor}–${goalsAgainst} in the ${report.competition}.`);
+    addJournal(draft, resultLine(report, draft.clubId));
   } else if (!pending?.sceneTitle) {
     pushFeed(draft, { type: "narration", segments: [{ type: "text", text: quietLine }] });
   }
@@ -578,10 +547,20 @@ function addChatter(draft: Save): void {
   if (line) pushFeed(draft, { type: "speech", who: line.person.key, text: line.text });
 }
 
-/** Step 5: carry on to the next week. After week 40 the season ends. */
+/**
+ * Step 5: carry on. After some weeks club football stops for the national teams, and the
+ * next week only comes once the player is back. After week 40 the season ends.
+ */
 export function nextWeek(save: Save): Save {
   if (save.phase !== "result") return save;
   const draft = copy(save);
+  if (draft.national.camp) {
+    carryOnAway(draft);
+    if (draft.national.camp) return draft;
+  } else {
+    const window = breakAfter(draft);
+    if (window && nameSquad(draft, window)) return draft;
+  }
   addChatter(draft);
   draft.week += 1;
   draft.training = null;
@@ -666,7 +645,13 @@ function grownOlder(draft: Save): void {
   player.energy = 90;
   player.form = 0;
   player.morale = Math.max(55, player.morale);
-  for (const person of Object.values(draft.people)) person.age += 1;
+  for (const person of Object.values(draft.people)) {
+    person.age += 1;
+    // National team managers and captains do not go on for ever either.
+    if (NATIONAL_ROLES.includes(person.role) && holderKey(draft, person.role) !== person.key) {
+      person.status = "retired";
+    }
+  }
 }
 
 /** Tags that only describe the season just gone. */
@@ -695,6 +680,7 @@ export function startNextSeason(save: Save, clubId: string): Save {
   draft.europe = next.europe;
   draft.superCups = next.superCups;
   draft.overrides = {};
+  draft.national = { ...draft.national, seasonCaps: 0, played: 0, camp: null, overrides: {} };
   draft.offers = [];
   draft.seenEvents = [];
   // Storylines carry on over the summer. A first date that never happened does not.

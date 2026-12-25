@@ -119,7 +119,7 @@ const matchResultSchema = z.object({
 });
 
 const matchStateSchema = z.object({
-  fixtureId: z.string().max(80),
+  fixtureId: z.string().max(120),
   competition: z.string().max(80),
   round: z.string().max(40),
   homeId: z.string().max(80),
@@ -192,6 +192,34 @@ const feedSchema = z.discriminatedUnion("type", [
     to: z.string().max(80).nullable(),
   }),
 ]);
+
+/** The player and their national team. */
+const nationalSchema = z.object({
+  caps: z.number().int().min(0).max(500),
+  goals: z.number().int().min(0).max(500),
+  assists: z.number().int().min(0).max(500),
+  /** Caps won this season. */
+  seasonCaps: z.number().int().min(0).max(20),
+  /** How many of the national team's matches of this season have been played. */
+  played: z.number().int().min(0).max(14),
+  /** The break the player is away on, or null. */
+  camp: z.enum(["autumn", "november", "march", "summer"]).nullable(),
+  /** Whether the player was in the last squad to be named. */
+  inSquad: z.boolean(),
+  /** Results of matches the player took part in this season. */
+  overrides: z.record(z.string().max(120), matchResultSchema),
+});
+
+export const newNational = (): z.infer<typeof nationalSchema> => ({
+  caps: 0,
+  goals: 0,
+  assists: 0,
+  seasonCaps: 0,
+  played: 0,
+  camp: null,
+  inSquad: false,
+  overrides: {},
+});
 
 /** Set only in careers where a language model writes the scenes. */
 const storySchema = z.object({
@@ -376,6 +404,7 @@ export const saveSchema = z.object({
     .max(200),
   journal: z.array(z.object({ week: z.number().int(), text: z.string().max(300) })).max(120),
   story: storySchema.nullable().default(null),
+  national: nationalSchema.default(newNational),
 });
 
 export type Save = z.infer<typeof saveSchema>;

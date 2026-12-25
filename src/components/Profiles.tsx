@@ -7,6 +7,7 @@ import { hashSeed } from "@/game/rng";
 import type { PersonRecord, Save } from "@/game/state";
 import type { Segment } from "@/game/story";
 import { backstoryOf, bondBetween, bondSentence, describePerson } from "@/game/characters";
+import { getNation, getTeam, isNation, nationOf, NATIONS } from "@/game/national/nations";
 import { CLUBS, clubIn, clubsInDivision, getClub, getCountry } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { Meter } from "./Meter";
@@ -107,6 +108,21 @@ function PersonProfile({ save, person }: { save: Save; person: PersonRecord }) {
   );
 }
 
+function NationProfile({ save, nationId }: { save: Save; nationId: string }) {
+  const nation = getNation(nationId);
+  const yours = nationOf(save.player.nationality).id === nationId;
+  const best = Math.max(...NATIONS.map((entry) => entry.rating));
+  return (
+    <>
+      <div className={styles.row}>
+        <Kit club={nation} size={72} />
+        {yours ? <span className={styles.chipAccent}>Your country</span> : null}
+      </div>
+      <Meter label="Level" value={nation.rating} max={best} tone="info" text={`${nation.rating}`} />
+    </>
+  );
+}
+
 function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
   const { openPerson } = useProfiles();
   const club = clubIn(save.clubStates, clubId);
@@ -184,12 +200,14 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
 export function ProfileProvider({ save, children }: { save: Save; children: ReactNode }) {
   const [target, setTarget] = useState<Target | null>(null);
   const person = target?.kind === "person" ? save.people[target.key] : undefined;
-  const club = target?.kind === "club" ? getClub(target.id) : undefined;
+  const club = target?.kind === "club" ? getTeam(target.id) : undefined;
   const title = person?.name ?? club?.name ?? "";
   const subtitle = person
     ? describePerson(person, save.clubId)
     : club
-      ? getCountry(club.country).name
+      ? isNation(club.id)
+        ? "National team"
+        : getCountry(getClub(club.id).country).name
       : undefined;
 
   return (
@@ -220,7 +238,8 @@ export function ProfileProvider({ save, children }: { save: Save; children: Reac
         onClose={() => setTarget(null)}
       >
         {person ? <PersonProfile save={save} person={person} /> : null}
-        {club ? <ClubProfile save={save} clubId={club.id} /> : null}
+        {club && isNation(club.id) ? <NationProfile save={save} nationId={club.id} /> : null}
+        {club && !isNation(club.id) ? <ClubProfile save={save} clubId={club.id} /> : null}
       </Popup>
     </ProfileContext.Provider>
   );
@@ -296,7 +315,7 @@ export function PersonRow({ save, personKey }: { save: Save; personKey: string }
 /** A club name, optionally with its badge: tapping opens the profile. */
 export function ClubLink({ clubId, badge = true }: { clubId: string; badge?: boolean }) {
   const { openClub } = useProfiles();
-  const club = getClub(clubId);
+  const club = getTeam(clubId);
   return (
     <button
       type="button"

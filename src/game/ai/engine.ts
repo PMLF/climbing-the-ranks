@@ -1,6 +1,7 @@
 import { rollCheck, REWARDS, type Risk, type Roll } from "../dice";
 import type { Effect } from "../events";
-import { addJournal, afterScene, copy, GENERATED_SCENE, pushFeed } from "../game";
+import { addJournal, pushFeed } from "../feed";
+import { afterScene, copy, GENERATED_SCENE } from "../game";
 import { ROLES, type Role } from "../people";
 import type { Attribute } from "../player";
 import { createRng, hashSeed } from "../rng";

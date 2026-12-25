@@ -13,7 +13,7 @@ import { useLiveMatch } from "./LiveMatch";
 import { LiveMatchCard } from "./MatchCard";
 import { MatchMoment } from "./MatchMoment";
 import { ProfileProvider } from "./Profiles";
-import { CupRuns, LeagueTable, News, PeopleList, PlayerCard } from "./Sidebar";
+import { CupRuns, LeagueTable, NationalTeam, News, PeopleList, PlayerCard } from "./Sidebar";
 import { useReveal } from "./useReveal";
 import { useSave } from "./useSave";
 import game from "./game.module.css";
@@ -34,6 +34,7 @@ const LEFT = [
 const RIGHT = [
   { id: "table", label: "Table" },
   { id: "cups", label: "Cups" },
+  { id: "country", label: "Country" },
   { id: "news", label: "News" },
 ] as const;
 
@@ -110,7 +111,9 @@ export function Play() {
             <span className={game.date}>
               {save.preseason !== null
                 ? "Pre-season"
-                : `Week ${Math.min(save.week, SEASON_WEEKS)} of ${SEASON_WEEKS} · ${preview.date}`}
+                : save.national.camp
+                  ? `International break · ${save.player.nationality}`
+                  : `Week ${Math.min(save.week, SEASON_WEEKS)} of ${SEASON_WEEKS} · ${preview.date}`}
               {save.preseason === null && preview.transferWindow ? " · Transfer window" : ""}
             </span>
           </div>
@@ -164,6 +167,7 @@ export function Play() {
           >
             {right === "table" ? <LeagueTable save={save} /> : null}
             {right === "cups" ? <CupRuns save={save} /> : null}
+            {right === "country" ? <NationalTeam save={save} /> : null}
             {right === "news" ? <News save={save} /> : null}
           </div>
         </aside>

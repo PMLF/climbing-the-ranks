@@ -333,7 +333,11 @@ export function Composer({
                 className={styles.button}
                 onClick={() => update(nextWeek(save))}
               >
-                {save.week >= SEASON_WEEKS ? "End the season" : "Next week"}
+                {save.national.camp
+                  ? "Carry on"
+                  : save.week >= SEASON_WEEKS
+                    ? "End the season"
+                    : "Next week"}
               </button>
             </div>
           ) : null}

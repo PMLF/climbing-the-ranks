@@ -56,7 +56,7 @@ One small engine does all of the work and the variety lives in content data. Eve
 - **Weighted draws:** among eligible events, the next one is picked at random, with the save's seed.
 - **Rolls tied to the save:** results come from the seed and the moment, so reloading doesn't reroll a bad result.
 
-**Later:** Brazil, France and Germany (committed, some time after the MVP), more seasons up to a full career and a path to best in the world, more countries and divisions, more content packs, the national team, called up if you are good enough, with competitions similar to real life; more calendars (for example year-round seasons); manager career (age 40, not committed), leaderboard, Portuguese.
+**Later:** Brazil, France and Germany (committed, some time after the MVP), more seasons up to a full career and a path to best in the world, more countries and divisions, more content packs; more calendars (for example year-round seasons); manager career (age 40, not committed), leaderboard, Portuguese.
 
 ## 4. Key journeys
 
@@ -205,3 +205,4 @@ Game loop and save system only.
 70. Generated dialogue is richer and can run for more than one answer.
 71. Some generated scenes let you answer in your own words; the dice still decide how it goes.
 72. Key moments of a match can be seen and played in 3D, with movement as realistic as possible and a simple look: rounded players, a night stadium, a plain crowd. No walking around in 3D outside matches. The shot, the pass, the header, the sliding tackle and the goalkeeper's save are part of matches; the owner has approved the run and the strike and asked for other movements to follow. Each one is shown to the owner as a short video. The owner also wants moments where the choice between a safe pass, a shot and a riskier pass is made in the play itself.
+73. The national team: only players who stand out or have a name are called up, from good clubs, as in real life. Someone at a second-division club with few wins is never called up. In the end the best players available are called up, by quality or by form, so a country with fewer good players calls up more modest ones. Competitions are similar to the real ones, with generic names.

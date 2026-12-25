@@ -43,11 +43,12 @@ import {
   tellSave,
   tellShot,
 } from "./shots";
+import { getTeam, isNation, nationOf } from "./national/nations";
+import { settleNational } from "./national/save";
 import type { MatchReport, MatchState, Save } from "./state";
 import { competitionName, seasonFor, setupOf } from "./seasonData";
 import { ensurePeople, formModifier, renderSegments, renderText, type Segment } from "./story";
-import { getClub } from "./world";
-import type { Season } from "./competitions";
+import type { MatchResult, Season } from "./competitions";
 import type { Selection } from "./match";
 
 /**
@@ -58,6 +59,10 @@ import type { Selection } from "./match";
 
 const ENTER_AFTER = 2;
 const LAST_MINUTE = 88;
+
+/** Whether a match is between countries rather than clubs. */
+export const isInternational = (match: { homeId: string } | null): boolean =>
+  match !== null && isNation(match.homeId);
 
 export function matchScore(match: MatchState): { home: number; away: number } {
   // Only goals that have happened so far count while the match is running.
@@ -111,7 +116,7 @@ function momentMinutes(
 export function prepareMatch(
   draft: Save,
   fixture: Fixture,
-  season: Season,
+  season: Pick<Season, "results" | "names">,
   selection: Selection,
 ): void {
   const base = season.results[fixture.id];
@@ -158,14 +163,16 @@ export function prepareMatch(
   const order = { talk: 0, enter: 1, goal: 2, card: 3, exit: 4, moment: 5 } as const;
   timeline.sort((a, b) => a.minute - b.minute || order[a.kind] - order[b.kind]);
 
-  ensurePeople(draft, ["coach", "captain", "rival"]);
+  const forCountry = isNation(fixture.home);
+  const own = forCountry ? nationOf(draft.player.nationality).id : draft.clubId;
+  ensurePeople(draft, forCountry ? ["selector", "skipper"] : ["coach", "captain", "rival"]);
   draft.match = {
     fixtureId: fixture.id,
     competition: competitionName(season, fixture),
     round: fixture.roundName,
     homeId: fixture.home,
     awayId: fixture.away,
-    playerSide: fixture.home === draft.clubId ? "home" : "away",
+    playerSide: fixture.home === own ? "home" : "away",
     involvement: selection.involvement,
     kickedOff: false,
     enterMinute: selection.enterMinute,
@@ -210,7 +217,7 @@ function advanceMatch(draft: Save): void {
       const clubId = entry.side === "home" ? match.homeId : match.awayId;
       match.log.push({
         minute: entry.minute,
-        text: `${getClub(clubId).name} score.`,
+        text: `${getTeam(clubId).name} score.`,
         icon: "goal",
         tone: entry.side === match.playerSide ? "goal" : "concede",
       });
@@ -219,21 +226,22 @@ function advanceMatch(draft: Save): void {
       const colour = entry.card === "red" ? "Red" : "Yellow";
       match.log.push({
         minute: entry.minute,
-        text: `${colour} card, ${getClub(clubId).name}.`,
+        text: `${colour} card, ${getTeam(clubId).name}.`,
         icon: entry.card ?? "yellow",
         tone: "neutral",
       });
     } else if (entry.kind === "enter") {
       match.log.push({
         minute: entry.minute,
-        text: `You come on for ${rivalName(draft).replace(/,$/, "")}.`,
+        text: `You come on for ${rivalName(draft)?.replace(/,$/, "") ?? "a team-mate"}.`,
         icon: "sub-on",
         tone: "neutral",
       });
     } else if (entry.kind === "exit") {
+      const replacement = rivalName(draft);
       match.log.push({
         minute: entry.minute,
-        text: `You are substituted. ${rivalName(draft)} comes on.`,
+        text: `You are substituted.${replacement ? ` ${replacement} comes on.` : ""}`,
         icon: "sub-off",
         tone: "neutral",
       });
@@ -245,9 +253,10 @@ function advanceMatch(draft: Save): void {
 }
 
 /** The player who shares the player's position, as named in substitutions. */
-function rivalName(save: Save): string {
+function rivalName(save: Save): string | null {
+  if (isInternational(save.match)) return null;
   const rival = save.people[holderKey(save, "rival")];
-  return rival ? `${rival.name}, ${describePerson(rival, save.clubId)},` : "a team-mate";
+  return rival ? `${rival.name}, ${describePerson(rival, save.clubId)},` : null;
 }
 
 /** A reckless challenge that goes badly costs a card; a red card ends the player's match. */
@@ -292,7 +301,11 @@ function halfTimeTalk(draft: Save, minute: number): void {
   });
 }
 
+/** In an international, the manager and captain are those of the country. */
 function castKeys(save: Save): Partial<Record<"coach" | "captain", string>> {
+  if (isInternational(save.match)) {
+    return { coach: holderKey(save, "selector"), captain: holderKey(save, "skipper") };
+  }
   return {
     coach: holderKey(save, "coach"),
     captain: holderKey(save, "captain"),
@@ -592,6 +605,14 @@ export function isFullTime(match: MatchState): boolean {
   return match.kickedOff && match.cursor >= match.timeline.length;
 }
 
+type Score = { home: number; away: number };
+
+function settleClub(save: Save, fixtureId: string, score: Score): MatchResult | null {
+  const season = seasonFor(save, save.week);
+  const fixture = season.fixtures.find((entry) => entry.id === fixtureId);
+  return fixture ? settle(setupOf(save), fixture, score, season.results) : null;
+}
+
 /** Final whistle: records the result and, if the player played, their numbers. */
 export function finishMatch(draft: Save): MatchReport | null {
   const match = draft.match;
@@ -600,10 +621,11 @@ export function finishMatch(draft: Save): MatchReport | null {
     match.base.home + (match.playerSide === "home" ? match.addedFor : match.addedAgainst);
   const away =
     match.base.away + (match.playerSide === "away" ? match.addedFor : match.addedAgainst);
-  const season = seasonFor(draft, draft.week);
-  const fixture = season.fixtures.find((entry) => entry.id === match.fixtureId);
-  if (!fixture) return null;
-  const result = settle(setupOf(draft), fixture, { home, away }, season.results);
+  const forCountry = isInternational(match);
+  const result = forCountry
+    ? settleNational(draft, match.fixtureId, { home, away })
+    : settleClub(draft, match.fixtureId, { home, away });
+  if (!result) return null;
   const goalsFor = match.playerSide === "home" ? home : away;
   const goalsAgainst = match.playerSide === "home" ? away : home;
   const played = match.involvement === "started" || match.involvement === "substitute";
@@ -611,7 +633,7 @@ export function finishMatch(draft: Save): MatchReport | null {
   let rating: number | null = null;
 
   if (played) {
-    draft.overrides[match.fixtureId] = result;
+    (forCountry ? draft.national : draft).overrides[match.fixtureId] = result;
     minutes = (match.exitMinute ?? 90) - (match.involvement === "started" ? 0 : match.enterMinute);
     const energy = draft.player.energy;
     const raw =
@@ -622,14 +644,23 @@ export function finishMatch(draft: Save): MatchReport | null {
       (energy >= 85 ? 0.2 : 0);
     rating = Math.round(Math.max(3, Math.min(10, raw)) * 10) / 10;
 
-    const stats = draft.stats;
-    stats.appearances += 1;
-    if (match.involvement === "started") stats.starts += 1;
-    stats.goals += match.goals;
-    stats.assists += match.assists;
-    stats.minutes += minutes;
-    stats.ratingTotal += rating;
-    stats.rated += 1;
+    if (forCountry) {
+      // Caps are counted apart from the club season.
+      const { national } = draft;
+      national.caps += 1;
+      national.seasonCaps += 1;
+      national.goals += match.goals;
+      national.assists += match.assists;
+    } else {
+      const stats = draft.stats;
+      stats.appearances += 1;
+      if (match.involvement === "started") stats.starts += 1;
+      stats.goals += match.goals;
+      stats.assists += match.assists;
+      stats.minutes += minutes;
+      stats.ratingTotal += rating;
+      stats.rated += 1;
+    }
     draft.recentRatings = [...draft.recentRatings, rating].slice(-5);
     const average =
       draft.recentRatings.reduce((sum, value) => sum + value, 0) / draft.recentRatings.length;
@@ -648,8 +679,8 @@ export function finishMatch(draft: Save): MatchReport | null {
   const report: MatchReport = {
     competition: match.competition,
     round: match.round,
-    home: getClub(match.homeId).name,
-    away: getClub(match.awayId).name,
+    home: getTeam(match.homeId).name,
+    away: getTeam(match.awayId).name,
     homeId: match.homeId,
     awayId: match.awayId,
     score: `${home}–${away}${penalties}`,

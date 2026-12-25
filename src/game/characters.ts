@@ -65,6 +65,16 @@ const BACKSTORIES: Record<Role, string[]> = {
     "Works at a garage now and follows your every match.",
     "Moved to the city to study and still sends voice notes at midnight.",
   ],
+  selector: [
+    "Won very little as a player and has spent thirty years making up for it.",
+    "Watches four matches a weekend, two of them standing at the back.",
+    "Managed three clubs before this job, and says he sleeps better now.",
+  ],
+  skipper: [
+    "Has more caps than anyone else in the squad and never mentions it.",
+    "Was left out of his first tournament and has not missed one since.",
+    "Rings every new player the night before they join up.",
+  ],
 };
 
 /** What someone who has shared a dressing room with the player is to them afterwards. */
@@ -122,6 +132,10 @@ export function describePerson(person: Person, ownClubId: string): string {
         ex: "your ex",
         none: "someone you met",
       }[person.bond ?? "none"];
+    case "selector":
+      return `${person.status === "retired" ? "former " : ""}manager of ${person.nationality}`;
+    case "skipper":
+      return `${person.status === "retired" ? "former " : ""}captain of ${person.nationality}`;
     default:
       return "";
   }

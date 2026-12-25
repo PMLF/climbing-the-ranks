@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { backstoryOf, bondBetween, bondSentence } from "./characters";
 import { chatter, reaction } from "./dialogue";
-import { ROLES, createPerson } from "./people";
+import { NATIONAL_ROLES, ROLES, createPerson } from "./people";
 import { createRng } from "./rng";
 import { WORLD_SEED } from "./world";
 
@@ -42,8 +42,9 @@ describe("characters", () => {
     );
   });
 
-  it("has something to say for every kind of person, whatever the week was like", () => {
-    for (const person of people) {
+  it("has something to say for everyone in the player's life, whatever the week was like", () => {
+    // The national team's people only speak in their own scenes.
+    for (const person of people.filter((entry) => !NATIONAL_ROLES.includes(entry.role))) {
       expect(chatter([person], [], [], createRng(1))?.person).toBe(person);
     }
     expect(chatter([], ["won"], [], createRng(1))).toBeNull();

@@ -2,6 +2,7 @@ import { SEASON_WEEKS, seasonLabel, weekDate } from "../calendar";
 import { describePerson } from "../characters";
 import { ROLE_LABELS, TRAIT_FLAWS, TRAIT_STRENGTHS, type Role } from "../people";
 import { POSITION_NAMES } from "../player";
+import { getTeam } from "../national/nations";
 import { createRng, hashSeed } from "../rng";
 import type { Save } from "../state";
 import { ensurePeople, relationshipOf } from "../story";
@@ -10,7 +11,8 @@ import { SEEDS, type Seed } from "./seeds";
 import type { StoryContext } from "./schema";
 
 /** The people who can always turn up. A partner joins once there is, or could be, one. */
-const ALWAYS: readonly Role[] = [
+type StoryRole = StoryContext["people"][number]["role"];
+const ALWAYS: readonly StoryRole[] = [
   "coach",
   "captain",
   "rival",
@@ -48,7 +50,7 @@ function standing(score: number): string {
 function people(save: Save): StoryContext["people"] {
   // Worked out on a copy: nobody gets a profile until they actually appear.
   const copy = structuredClone(save);
-  const roles: Role[] = [...ALWAYS];
+  const roles: StoryRole[] = [...ALWAYS];
   if (save.player.age >= 18) roles.push("partner");
   const cast = ensurePeople(copy, roles);
   return roles.flatMap((role) => {
@@ -78,6 +80,9 @@ function condition(save: Save): string[] {
   if (player.energy < 40) list.push("tired");
   if (player.reputation >= 60) list.push("well known");
   if (player.reputation < 20) list.push("hardly anyone outside the club knows you");
+  if (save.national.caps > 0) {
+    list.push(`plays for ${player.nationality}, ${save.national.caps} caps`);
+  }
   list.push(`${save.stats.appearances} appearances and ${save.stats.goals} goals this season`);
   return list;
 }
@@ -87,8 +92,8 @@ function recentMatches(save: Save): string[] {
     .flatMap((item) => (item.type === "match" ? [item.report] : []))
     .slice(-3)
     .map((match) => {
-      const home = getClub(match.homeId).name;
-      const away = getClub(match.awayId).name;
+      const home = getTeam(match.homeId).name;
+      const away = getTeam(match.awayId).name;
       const part =
         match.involvement === "injured"
           ? "you were injured"

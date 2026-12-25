@@ -92,6 +92,12 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
           goals, {save.stats.assists} assists, average rating {average}. Overall{" "}
           {overallRating(save.player)}.
         </p>
+        {save.national.seasonCaps > 0 ? (
+          <p>
+            {save.national.seasonCaps} {save.national.seasonCaps === 1 ? "cap" : "caps"} for{" "}
+            {save.player.nationality} this season, {save.national.caps} in all.
+          </p>
+        ) : null}
         {save.trophies.some((trophy) => trophy.season === summary.season) ? (
           <ul className={styles.list}>
             {save.trophies

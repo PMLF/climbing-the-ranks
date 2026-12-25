@@ -1,9 +1,9 @@
 import { useId } from "react";
-import type { Club } from "@/game/world";
+import type { Team } from "@/game/national/nations";
 import { readableOn } from "./colors";
 
-/** A club's badge: a shield in its colours with three letters. */
-export function Badge({ club, size = 40 }: { club: Club; size?: number }) {
+/** A club's or a country's badge: a shield in its colours with three letters. */
+export function Badge({ club, size = 40 }: { club: Team; size?: number }) {
   const { primary, secondary } = club.colors;
   return (
     <svg
@@ -40,7 +40,7 @@ const SHIRT =
   "M30 12 L12 24 L4 46 L22 52 L26 44 V92 H74 V44 L78 52 L96 46 L88 24 L70 12 C64 20 36 20 30 12 Z";
 
 /** A club's home shirt, with its pattern. */
-export function Kit({ club, size = 56 }: { club: Club; size?: number }) {
+export function Kit({ club, size = 56 }: { club: Team; size?: number }) {
   const id = useId();
   const { primary, secondary } = club.colors;
   return (

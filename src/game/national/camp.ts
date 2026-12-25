@@ -1,0 +1,186 @@
+import { seasonLabel } from "../calendar";
+import type { StoryEvent } from "../events";
+import { addJournal, pushFeed, resultLine, startScene } from "../feed";
+import { selectInvolvement } from "../match";
+import { prepareMatch } from "../matchplay";
+import { createRng, hashSeed } from "../rng";
+import type { MatchReport, Save } from "../state";
+import { ensurePeople } from "../story";
+import { assess } from "./callup";
+import { getTeam, nationOf } from "./nations";
+import { nationalSeasonFor } from "./save";
+import { NATIONAL_SCENES } from "./scenes";
+import { FINALS, nationalFixture, WINDOWS, type Window } from "./season";
+
+/**
+ * The breaks for national teams. Club football stops after certain weeks. If the player is
+ * called up they go away with their country, match by match, and then return to the same
+ * week of the club season. Otherwise the matches are played without them.
+ *
+ * These functions change the draft they are given.
+ */
+
+/** Energy regained between two matches of a break. */
+const RECOVERY = 5;
+
+const windowOf = (save: Save): Window | undefined =>
+  WINDOWS.find((entry) => entry.id === save.national.camp);
+
+/** The break that comes after this week, if the national team has matches in it. */
+export function breakAfter(save: Save): Window | null {
+  const next = WINDOWS.find(
+    (entry) => entry.afterWeek === save.week && save.national.played < entry.to,
+  );
+  if (!next) return null;
+  return nationalFixture(nationalSeasonFor(save), next.from) ? next : null;
+}
+
+/** The next match of the break the player is away on, or null when it is over. */
+export function nextInternational(save: Save) {
+  const window = windowOf(save);
+  const step = save.national.played + 1;
+  if (!window || step > window.to) return null;
+  return nationalFixture(nationalSeasonFor(save), step);
+}
+
+const say = (draft: Save, text: string) =>
+  pushFeed(draft, { type: "narration", segments: [{ type: "text", text }] });
+
+const unseen = (save: Save, events: readonly StoryEvent[]) => {
+  const fresh = events.filter((event) => !save.everSeen.includes(event.id));
+  return fresh.length > 0 ? fresh : events.filter((event) => !save.seenEvents.includes(event.id));
+};
+
+/**
+ * The squad is named. Returns true if the player is in it: the story then waits for their
+ * answer in a scene.
+ */
+export function nameSquad(draft: Save, window: Window): boolean {
+  const nation = nationOf(draft.player.nationality);
+  const { called, close, criteria } = assess(draft);
+  const { national } = draft;
+  const before = national.inSquad;
+  national.inSquad = called;
+  // A career can begin or be loaded with earlier breaks behind it.
+  national.played = window.from - 1;
+  if (!called) {
+    national.played = window.to;
+    const known = national.caps > 0;
+    if (!known && !close) return false;
+    const reason = criteria.find((criterion) => !criterion.ok)!.missing;
+    say(draft, `${nation.name} name their squad for ${window.name}. You are not in it: ${reason}.`);
+    // The conversation about it comes in the following week. In summer there is none.
+    if (window.id === "summer") return false;
+    const next = before && known ? NATIONAL_SCENES.leftOut : known ? null : NATIONAL_SCENES.watched;
+    if (next && !draft.seenEvents.includes(next.id)) follow(draft, next);
+    return false;
+  }
+
+  national.camp = window.id;
+  pushFeed(draft, { type: "divider", text: `${nation.name} · ${window.name}` });
+  const rng = createRng(hashSeed(draft.seed, "call-up", draft.season, window.id));
+  const returns = unseen(draft, NATIONAL_SCENES.returns);
+  const event = !draft.everSeen.includes(NATIONAL_SCENES.firstCall.id)
+    ? NATIONAL_SCENES.firstCall
+    : window.id === "summer"
+      ? NATIONAL_SCENES.finalsCall
+      : returns.length > 0
+        ? rng.pick(returns)
+        : null;
+  addJournal(draft, `Called up by ${nation.name}.`);
+  if (event) startScene(draft, event);
+  else {
+    say(draft, "Your name is on the list again. You pack without having to think about it.");
+    playNext(draft);
+  }
+  return true;
+}
+
+/** Has a scene come up next week. */
+function follow(draft: Save, event: StoryEvent): void {
+  if (draft.scheduled.length >= 50) return;
+  const cast = ensurePeople(draft, event.roles);
+  draft.scheduled.push({ eventId: event.id, week: draft.week + 1, cast });
+}
+
+/** Gets the next match of the break ready to kick off. */
+export function playNext(draft: Save): void {
+  const fixture = nextInternational(draft);
+  if (!fixture) return;
+  const { caps } = draft.national;
+  const { squadLevel } = assess(draft);
+  const selection = selectInvolvement({
+    seed: draft.seed,
+    fixtureId: fixture.id,
+    player: draft.player,
+    // Chances are even for a player at the level of the squad (see startChance).
+    clubRating: squadLevel + 6,
+    injured: false,
+    // Newcomers wait for their turn.
+    selectionBonus: caps < 3 ? -0.3 : caps < 10 ? -0.1 : 0.15,
+  });
+  draft.scene = null;
+  prepareMatch(draft, fixture, nationalSeasonFor(draft), selection);
+}
+
+/** After the final whistle: the match joins the story, and the first cap is celebrated. */
+export function finishInternational(draft: Save, report: MatchReport, capsBefore: number): void {
+  const { national, player } = draft;
+  const nation = nationOf(player.nationality);
+  national.played += 1;
+  pushFeed(draft, { type: "match", report });
+  addJournal(draft, resultLine(report, nation.id));
+  if (national.caps > capsBefore) {
+    const first = capsBefore === 0;
+    player.reputation = Math.min(100, player.reputation + (first ? 6 : 1));
+    if (first) {
+      player.morale = Math.min(100, player.morale + 15);
+      say(draft, `Your first cap for ${nation.name}. Nobody can take it back.`);
+      follow(draft, NATIONAL_SCENES.afterDebut);
+    }
+  }
+  const season = nationalSeasonFor(draft);
+  for (const id of season.won) {
+    const final = season.fixtures.findLast((fixture) => fixture.competition === id);
+    if (final?.week !== national.played) continue;
+    const name = `${season.names[id]} winners`;
+    draft.trophies.push({ season: seasonLabel(draft.startYear), name, kind: "team" });
+    player.reputation = Math.min(100, player.reputation + 10);
+    player.morale = 100;
+    say(draft, `${nation.name} win the ${season.names[id]}, and you were part of it.`);
+  }
+  draft.match = null;
+  draft.phase = "result";
+}
+
+/** Carries on after a match: the next one, perhaps after a scene, or back to the club. */
+export function carryOnAway(draft: Save): void {
+  const fixture = nextInternational(draft);
+  if (!fixture) return goHome(draft);
+  draft.player.energy = Math.min(100, draft.player.energy + RECOVERY);
+  const rng = createRng(hashSeed(draft.seed, "camp-scene", fixture.id));
+  if (fixture.decider !== "none" && !draft.seenEvents.includes(NATIONAL_SCENES.knockout.id)) {
+    return startScene(draft, NATIONAL_SCENES.knockout);
+  }
+  const scenes = unseen(draft, NATIONAL_SCENES.during).filter(
+    // Only new players sing.
+    (event) =>
+      event.id !== "nt-song" || (draft.national.caps <= 5 && !draft.everSeen.includes(event.id)),
+  );
+  if (scenes.length > 0 && rng.chance(0.45)) return startScene(draft, rng.pick(scenes));
+  playNext(draft);
+}
+
+function goHome(draft: Save): void {
+  const window = windowOf(draft);
+  const season = nationalSeasonFor(draft);
+  const last = season.fixtures.findLast((fixture) => fixture.competition === FINALS);
+  if (window?.id === "summer" && last && !season.won.includes(FINALS)) {
+    say(draft, `The ${season.names[FINALS]} end for you in the ${roundWords(last.roundName)}.`);
+  }
+  draft.national.camp = null;
+  if (window) draft.national.played = window.to;
+  say(draft, `You go back to ${getTeam(draft.clubId).name}.`);
+}
+
+const roundWords = (round: string) => (round.startsWith("Group") ? "group" : round.toLowerCase());

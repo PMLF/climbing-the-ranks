@@ -1,8 +1,15 @@
 "use client";
 
 import { seasonLabel } from "@/game/calendar";
+import { nationalView } from "@/game/national/view";
 import type { Zone } from "@/game/season";
-import { competitionRuns, headlines, leagueTable, type StandingRow } from "@/game/views";
+import {
+  competitionRuns,
+  headlines,
+  leagueTable,
+  playedThrough,
+  type StandingRow,
+} from "@/game/views";
 import {
   ATTRIBUTES,
   ATTRIBUTE_NAMES,
@@ -149,7 +156,7 @@ export function PlayerCard({ save }: { save: Save }) {
 export function PeopleList({ save }: { save: Save }) {
   const people = Object.values(save.people);
   const here = people.filter(
-    (person) => !person.clubId || (person.clubId === save.clubId && person.status !== "retired"),
+    (person) => person.status !== "retired" && (!person.clubId || person.clubId === save.clubId),
   );
   const past = people.filter((person) => !here.includes(person));
   return (
@@ -200,7 +207,7 @@ function Standings({
         <caption className={styles.visuallyHidden}>{caption}</caption>
         <thead>
           <tr>
-            <th scope="col">Club</th>
+            <th scope="col">Team</th>
             <th scope="col">P</th>
             <th scope="col">GD</th>
             <th scope="col">Pts</th>
@@ -216,7 +223,7 @@ function Standings({
                 <span className={styles.clubCell}>
                   <span className={styles.muted}>{index + 1}</span>
                   <ClubLink clubId={row.clubId} />
-                  {row.isYou ? <span className={styles.visuallyHidden}> (your club)</span> : null}
+                  {row.isYou ? <span className={styles.visuallyHidden}> (your team)</span> : null}
                   {row.zone ? (
                     <span className={styles.visuallyHidden}>, {words[row.zone]}</span>
                   ) : null}
@@ -284,8 +291,69 @@ export function CupRuns({ save }: { save: Save }) {
   );
 }
 
+const HONOURS: Record<"playing" | "qualified" | "out", string> = {
+  playing: "Still in it",
+  qualified: "Qualified",
+  out: "Did not qualify",
+};
+
+/** The player's country: whether they would be called up and why, and how the team is doing. */
+export function NationalTeam({ save }: { save: Save }) {
+  const view = nationalView(save);
+  const { caps, goals, assists } = save.national;
+  return (
+    <section aria-label="National team">
+      <h2 className={styles.sectionTitle}>
+        <span className={styles.clubCell}>
+          <Badge club={view.nation} size={20} /> {view.nation.name}
+        </span>
+      </h2>
+      <span className={view.called ? styles.chipAccent : styles.chip}>
+        {view.away ? "With the squad" : view.called ? "In the manager’s plans" : "Not in the squad"}
+      </span>
+      <dl className={styles.facts}>
+        <dt>Caps</dt>
+        <dd>{caps}</dd>
+        <dt>Goals</dt>
+        <dd>{goals}</dd>
+        <dt>Assists</dt>
+        <dd>{assists}</dd>
+      </dl>
+
+      <h2 className={styles.sectionTitle}>What the manager looks at</h2>
+      <ul className={styles.list}>
+        {view.criteria.map((criterion) => (
+          <li key={criterion.id}>
+            <span className={criterion.ok ? styles.tier_success : styles.tier_disaster}>
+              <span aria-hidden="true">{criterion.ok ? "✓" : "✗"}</span>
+              <span className={styles.visuallyHidden}>{criterion.ok ? "Yes: " : "Not yet: "}</span>
+            </span>{" "}
+            {criterion.label}
+            <div className={`${styles.muted} ${styles.small}`}>{criterion.detail}</div>
+          </li>
+        ))}
+      </ul>
+      {view.next ? <p className={`${styles.muted} ${styles.small}`}>{view.next}</p> : null}
+
+      <h2 className={styles.sectionTitle}>{view.group.name}</h2>
+      {view.group.status ? <span className={styles.chip}>{HONOURS[view.group.status]}</span> : null}
+      <Standings caption={view.group.name} rows={view.group.rows} words={{}} />
+      {view.matches.length > 0 ? (
+        <ul className={styles.list}>
+          {view.matches.map((match) => (
+            <li key={match.id}>
+              <div className={`${styles.muted} ${styles.small}`}>{match.round}</div>
+              {match.text}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
 export function News({ save }: { save: Save }) {
-  const week = save.phase === "result" ? save.week : save.week - 1;
+  const week = playedThrough(save);
   const lines = save.preseason === null ? headlines(save, week) : [];
   const recent = [...save.journal].reverse().slice(0, 8);
   return (

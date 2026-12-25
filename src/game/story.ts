@@ -6,6 +6,7 @@ import { attributeModifier, energyModifier, flawModifier } from "./player";
 import { createRng, hashSeed } from "./rng";
 import type { Save } from "./state";
 import { isTransferWindow, SEASON_WEEKS, WINTER_WINDOW } from "./calendar";
+import { getTeam, nationOf } from "./national/nations";
 import { clubFixture } from "./seasonData";
 import { CLUBS, getClub, getCountry, WORLD_SEED } from "./world";
 import { describePerson } from "./characters";
@@ -202,15 +203,16 @@ export function buildCast(draft: Save, event: StoryEvent): Partial<Record<Role, 
 export type Segment =
   | { type: "text"; text: string }
   | { type: "person"; key: string; text: string }
+  /** A club, or a national team. */
   | { type: "club"; id: string; text: string };
 
-/** Extra things text can mention: the opposing club in a match. */
+/** Extra things text can mention: the other team in a match. */
 export interface TextContext {
   opponentId?: string;
 }
 
 /**
- * Fills in {player}, {club}, {opponent}, {coach} and {coach:warn} style tokens. People and
+ * Fills in {player}, {club}, {nation}, {opponent}, {coach} and {coach:warn} style tokens. People and
  * clubs come back as their own segments so the screen can link them to a profile.
  */
 export function renderSegments(
@@ -234,11 +236,14 @@ export function renderSegments(
       text(save.player.name);
     } else if (name === "club") {
       segments.push({ type: "club", id: save.clubId, text: getClub(save.clubId).name });
+    } else if (name === "nation") {
+      const nation = nationOf(save.player.nationality);
+      segments.push({ type: "club", id: nation.id, text: nation.name });
     } else if (name === "opponent" && context.opponentId) {
       segments.push({
         type: "club",
         id: context.opponentId,
-        text: getClub(context.opponentId).name,
+        text: getTeam(context.opponentId).name,
       });
     } else {
       const key = cast[name as Role];

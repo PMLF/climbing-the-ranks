@@ -24,7 +24,7 @@ import type { Leap } from "@/game/pitch/header";
 import type { Position } from "@/game/player";
 import { hashSeed } from "@/game/rng";
 import type { Save } from "@/game/state";
-import { getClub } from "@/game/world";
+import { getTeam } from "@/game/national/nations";
 import { AttackGame, HeaderGame, KeeperGame, ShotGame, TackleGame } from "./games";
 import { castFor } from "./pitch/looks";
 import { useMomentChoice } from "./useMomentChoice";
@@ -88,7 +88,7 @@ export function MatchMoment({
   const cross = crossFor(save, optionId);
   const skill = attackSkill(save);
   if (!match || (!chance && window === null && !faced && !cross && !skill)) return null;
-  const [own, other] = [match.homeId, match.awayId].map((id) => getClub(id));
+  const [own, other] = [match.homeId, match.awayId].map((id) => getTeam(id));
   const [ours, theirs] = match.playerSide === "home" ? [own!, other!] : [other!, own!];
   const score = matchScore(match);
   const minute = match.timeline[match.cursor]?.minute ?? 0;
