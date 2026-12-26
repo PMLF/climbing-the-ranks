@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { describeAim, describeResult, type Aim } from "@/game/pitch/aim";
-import { openPlay, TEMPLATES } from "@/game/pitch/generate";
+import { practicePlay } from "@/game/pitch/generate";
 import {
   decideOpen,
   type Act,
@@ -26,11 +26,7 @@ const PRACTICE_SKILL: Skill = {
 
 const freshRng = () => createRng(crypto.getRandomValues(new Uint32Array(1))[0]!);
 
-function freshPlay(): OpenPlay {
-  const rng = freshRng();
-  // Practice is at one goal, so without the one that starts at the other.
-  return openPlay(rng.pick(TEMPLATES.filter((template) => template !== "sweeper")), rng);
-}
+const freshPlay = (): OpenPlay => practicePlay(freshRng());
 
 function labelOf(act: Act): string {
   if (act.kind === "shoot") return "Shoot";

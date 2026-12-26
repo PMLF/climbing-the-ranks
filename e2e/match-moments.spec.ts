@@ -11,7 +11,9 @@ import {
   submitTraining,
 } from "../src/game/game";
 import { matchView } from "../src/game/matchplay";
+import { practicePlay } from "../src/game/pitch/generate";
 import { emptyPoints, type Position } from "../src/game/player";
+import { createRng } from "../src/game/rng";
 import type { Save } from "../src/game/state";
 
 const KEY = "climbing-the-ranks:save";
@@ -367,12 +369,16 @@ test("attacks can be practised by keyboard and touch, without accessibility, con
     if (message.type() === "error") problems.push(message.text());
   });
   // Practice draws a new play each time. This one has a shot and a pass in it.
-  await page.addInitScript(() => {
+  let seed = 1;
+  while (!Object.values(practicePlay(createRng(seed)).acts).some(({ kind }) => kind === "shoot")) {
+    seed += 1;
+  }
+  await page.addInitScript((drawn) => {
     crypto.getRandomValues = <T>(list: T) => {
-      if (list instanceof Uint32Array) list[0] = 3;
+      if (list instanceof Uint32Array) list[0] = drawn;
       return list;
     };
-  });
+  }, seed);
   await page.goto("/attack");
   const stage = page.getByRole("application", { name: "The attack" });
   const missing = page.getByText("needs 3D graphics");

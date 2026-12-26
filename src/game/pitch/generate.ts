@@ -419,3 +419,7 @@ export function generateOpen(template: Template, rng: Rng): { play: OpenPlay; th
 
 export const openPlay = (template: Template, rng: Rng): OpenPlay =>
   generateOpen(template, rng).play;
+
+/** Any play for practice. It is at one goal, so without the one that starts at the other. */
+export const practicePlay = (rng: Rng): OpenPlay =>
+  openPlay(rng.pick(TEMPLATES.filter((template) => template !== "sweeper")), rng);
