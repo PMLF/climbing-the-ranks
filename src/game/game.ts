@@ -127,6 +127,7 @@ export function newGame(
     everSeen: [],
     lastSeen: {},
     heard: {},
+    told: {},
     worldNews: [],
     reunions: {},
     causes: {},

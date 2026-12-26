@@ -122,10 +122,17 @@ describe("the shots faced in matches", () => {
     return shares.reduce((sum, share) => sum + share, 0) / shares.length;
   };
 
-  it("are easier to save for a safe choice than for a balanced one, and never hopeless", () => {
-    const options = MOMENTS.flatMap((moment) => moment.options).filter(({ facing }) => facing);
-    const share = Object.fromEntries(options.map(({ risk, facing }) => [risk, usual(facing!)]));
-    expect(share.safe).toBeGreaterThan(share.balanced! + 0.05);
-    expect(share.balanced).toBeGreaterThan(0.6);
+  const faced = MOMENTS.flatMap(({ id, options }) => {
+    const shares = options.map(({ facing }) => (facing ? usual(facing) : null));
+    return shares.every((share) => share !== null) ? [[id, ...shares] as const] : [];
+  });
+
+  it.each(faced)("%s: safer is easier, and it is never hopeless", (_, ...shares) => {
+    const [safe, balanced, risky] = shares as [number, number, number];
+    expect(safe).toBeGreaterThan(balanced + 0.05);
+    expect(balanced).toBeGreaterThan(risky + 0.03);
+    // These are the odds without any sense of timing.
+    expect(safe).toBeGreaterThan(0.55);
+    expect(risky).toBeGreaterThan(0.2);
   });
 });

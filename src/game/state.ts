@@ -149,6 +149,8 @@ const matchStateSchema = z.object({
         kind: z.enum(["goal", "moment", "enter", "talk", "exit", "card"]),
         card: z.enum(["yellow", "red"]).optional(),
         side: z.enum(["home", "away"]).optional(),
+        /** How many times this kind of moment had come up before. */
+        telling: z.number().int().min(0).optional(),
         momentId: z.string().max(60).optional(),
       }),
     )
@@ -398,6 +400,8 @@ export const saveSchema = z.object({
   lastSeen: z.record(z.string().max(60), z.number().int().min(0)).default({}),
   /** The season each message between weeks was last heard in, by a short hash of its words. */
   heard: z.record(z.string().max(12), z.number().int().min(0)).default({}),
+  /** How many times each kind of moment has come up in a match. */
+  told: z.record(z.string().max(60), z.number().int().min(0)).default({}),
   /** Scenes seen in any season, so new ones are favoured. */
   everSeen: z.array(z.string().max(60)).max(900).default([]),
   /** The latest comings and goings elsewhere. */

@@ -20,6 +20,7 @@ import {
 } from "./moments";
 import { MATCH_ENERGY, attributeModifier, flawModifier } from "./player";
 import { say } from "./people";
+import { tellCard, tellGoal } from "./commentary";
 import { holderKey } from "./staff";
 import { describePerson } from "./characters";
 import { describeAim, riskOf, takeShot, type Aim, type Chance } from "./pitch/aim";
@@ -159,14 +160,21 @@ export function prepareMatch(
     }
   }
   if (playing) {
-    const all = momentsFor(group).filter(({ rare }) => !rare || rng.chance(RARELY));
-    const pool = rng.shuffle(all);
+    const all = momentsFor(draft.player.position).filter(({ rare }) => !rare || rng.chance(RARELY));
+    // Whatever has come up least comes first, so that nothing returns before the rest has been seen.
+    const { told } = draft;
+    const least = Math.min(...all.map(({ id, rare }) => (rare ? Infinity : (told[id] ?? 0))));
+    const turn = ({ id, rare }: Moment) => (rare ? least : (told[id] ?? 0));
+    const pool = rng.shuffle(all).sort((a, b) => turn(a) - turn(b));
     const minutes = momentMinutes(rng, selection, group).filter(
       (minute) => exitMinute === null || minute < exitMinute,
     );
     minutes.forEach((minute, index) => {
       const moment = pool[index % pool.length];
-      if (moment) timeline.push({ minute, kind: "moment", momentId: moment.id });
+      if (!moment) return;
+      const telling = told[moment.id] ?? 0;
+      timeline.push({ minute, kind: "moment", momentId: moment.id, telling });
+      told[moment.id] = telling + 1;
     });
   }
   // Yellow and red cards for both sides.
@@ -230,21 +238,25 @@ function advanceMatch(draft: Save): void {
   while (match.cursor < match.timeline.length) {
     const entry = match.timeline[match.cursor];
     if (!entry || entry.kind === "moment") return;
+    const rng = createRng(hashSeed(diceSeed(draft), "commentary", match.fixtureId, match.cursor));
     if (entry.kind === "goal") {
+      const { home, away } = matchScore(match);
+      const before =
+        entry.side === "home" ? { own: home, other: away } : { own: away, other: home };
       const clubId = entry.side === "home" ? match.homeId : match.awayId;
       match.log.push({
         minute: entry.minute,
-        text: `${getTeam(clubId).name} score.`,
+        text: tellGoal(getTeam(clubId).name, before, rng),
         icon: "goal",
         tone: entry.side === match.playerSide ? "goal" : "concede",
       });
     } else if (entry.kind === "card") {
       const clubId = entry.side === "home" ? match.homeId : match.awayId;
-      const colour = entry.card === "red" ? "Red" : "Yellow";
+      const card = entry.card ?? "yellow";
       match.log.push({
         minute: entry.minute,
-        text: `${colour} card, ${getTeam(clubId).name}.`,
-        icon: entry.card ?? "yellow",
+        text: tellCard(getTeam(clubId).name, card, rng),
+        icon: card,
         tone: "neutral",
       });
     } else if (entry.kind === "enter") {
@@ -335,6 +347,11 @@ export interface MatchView {
   moment: { moment: Moment; segments: Segment[] } | null;
 }
 
+/** How a moment begins: each way of telling it in turn, from a different one in every career. */
+function openingOf({ id, openings }: Moment, seed: number, telling = 0): string {
+  return openings[(hashSeed(seed, "opening", id) + telling) % openings.length]!;
+}
+
 /** What the screen needs to show the match in progress. */
 export function matchView(save: Save): MatchView | null {
   const state = save.match;
@@ -349,7 +366,7 @@ export function matchView(save: Save): MatchView | null {
       ? {
           moment,
           segments: renderSegments(
-            moment.text,
+            openingOf(moment, save.seed, entry?.telling),
             save,
             castKeys(save),
             [moment.id, state.fixtureId],

@@ -3,6 +3,10 @@ import { backstoryOf, bondBetween, bondSentence } from "./characters";
 import { chatter, reaction } from "./dialogue";
 import { NATIONAL_ROLES, ROLES, createPerson } from "./people";
 import { createRng } from "./rng";
+import { EVENTS } from "./events";
+import { newGame } from "./game";
+import { choices, startClub } from "./playthrough";
+import { renderText } from "./story";
 import { WORLD_SEED } from "./world";
 
 const context = {
@@ -59,5 +63,35 @@ describe("characters", () => {
       ),
     );
     expect([...lines].some((line) => line?.includes("Best in the world"))).toBe(true);
+  });
+});
+
+describe("an agent, who may be a man or a woman", () => {
+  it("is called what the agent is", () => {
+    const save = newGame(choices(), startClub, 1);
+    const agent = { ...createPerson("agent", context), gender: "f" as const };
+    save.people[agent.key] = agent;
+    const told = () =>
+      renderText(
+        "{agent:He} says {agent:his} name. You know {agent:him}.",
+        save,
+        { agent: agent.key },
+        [],
+      );
+    expect(told()).toBe("She says her name. You know her.");
+    save.people[agent.key] = { ...agent, gender: "m" };
+    expect(told()).toBe("He says his name. You know him.");
+  });
+
+  it("is never “he” or “she” in a scene with nobody else in it", () => {
+    for (const event of EVENTS.filter(({ roles }) => roles.length === 1 && roles[0] === "agent")) {
+      // Two scenes are about a stranger and about the coach.
+      if (event.id === "stranger-offer" || event.id === "agent-window") continue;
+      for (const { outcomes } of event.options) {
+        for (const { text } of Object.values(outcomes)) {
+          expect(text, event.id).not.toMatch(/^(He|She|His|Her)\b/);
+        }
+      }
+    }
   });
 });

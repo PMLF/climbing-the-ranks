@@ -862,10 +862,10 @@ const MOMENTS: readonly StoryEvent[] = [
         "Ask your agent to explain one of the numbers",
         "This one. Slowly.",
         [
-          "He explains it for an hour, and you know less than before.",
-          "He says that he will look into it. You write down the date.",
-          "It was a mistake, and it was his. He pays for it.",
-          "It was a mistake in every year since you met. He goes white, and then he puts all of it right.",
+          "{agent:He} explains it for an hour, and you know less than before.",
+          "{agent:He} says that {agent:he} will look into it. You write down the date.",
+          "It was a mistake, and it was your agent's. {agent:He} pays for it.",
+          "It was a mistake in every year since you met. {agent:He} goes white, and then {agent:he} puts all of it right.",
         ],
         {
           disaster: [bond("agent", -6)],

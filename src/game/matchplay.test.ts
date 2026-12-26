@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { newGame } from "./game";
-import { isOnPitch, kickOff, prepareMatch, skipTarget } from "./matchplay";
+import { isOnPitch, kickOff, matchView, prepareMatch, skipTarget } from "./matchplay";
+import { momentsFor } from "./moments";
+import { choices, startClub, step } from "./playthrough";
 import { emptyPoints } from "./player";
 import { nextFixture } from "./seasonData";
 import type { MatchState, Save } from "./state";
@@ -70,6 +72,34 @@ describe("substitutions", () => {
       expect(moments.length).toBeGreaterThan(0);
       for (const entry of moments) expect(entry.minute).toBeLessThan(exit);
       kickOff(save);
+    }
+  });
+});
+
+describe("a season of moments", () => {
+  it("shows every kind, told in every way, before it repeats itself", () => {
+    for (const position of ["LW", "CB", "CM"] as const) {
+      let save = newGame(choices(position), startClub, 8);
+      const told: Record<string, string[]> = {};
+      let seen = "";
+      while (save.phase !== "done") {
+        const moment = matchView(save)?.moment;
+        const now = `${save.match?.fixtureId}/${save.match?.cursor}`;
+        if (moment && now !== seen) {
+          seen = now;
+          const text = moment.segments.map((segment) => segment.text).join("");
+          (told[moment.moment.id] ??= []).push(text);
+        }
+        save = step(save, () => "safe");
+      }
+      const usual = momentsFor(position).filter(({ rare }) => !rare);
+      const times = usual.map(({ id }) => told[id]?.length ?? 0);
+      expect(Math.min(...times)).toBeGreaterThan(0);
+      expect(Math.max(...times) - Math.min(...times)).toBeLessThanOrEqual(2);
+      for (const { id, openings } of usual) {
+        const first = told[id]!.slice(0, openings.length);
+        expect(new Set(first).size, id).toBe(first.length);
+      }
     }
   });
 });

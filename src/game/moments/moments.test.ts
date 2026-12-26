@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { MOMENT_RESULTS, MOMENTS } from "./moments";
+import { chances } from "../pitch/aim";
+import { wayOfMeeting } from "../pitch/meeting";
+import { POSITIONS } from "../player";
+import { createRng } from "../rng";
+import { finishAt, headerAt } from "../shots";
+import { MOMENT_RESULTS, MOMENTS, momentsFor } from "./index";
 
 describe("what a mistake costs", () => {
   const outfield = MOMENTS.filter((moment) => moment.group !== "GK");
@@ -54,5 +59,46 @@ describe("what a mistake costs", () => {
 
   it("never gives a goalkeeper an assist for a save", () => {
     expect(results("save").map(({ result }) => result)).not.toContain("assist");
+  });
+});
+
+describe("variety", () => {
+  it.each(POSITIONS)("gives a %s many moments, told in several ways", (position) => {
+    const usual = momentsFor(position).filter(({ rare }) => !rare);
+    expect(usual.length).toBeGreaterThanOrEqual(10);
+    for (const { id, openings, options } of usual) {
+      expect(openings.length, id).toBeGreaterThanOrEqual(3);
+      expect(new Set(options.map((option) => option.id)).size).toBe(3);
+    }
+  });
+
+  it("never uses the same words, or the same name, twice", () => {
+    const words = MOMENTS.flatMap(({ openings, options }) => [
+      ...openings,
+      ...options.flatMap(({ texts }) => Object.values(texts)),
+    ]);
+    expect(words.filter((text, i) => words.indexOf(text) !== i)).toEqual([]);
+    expect(new Set(MOMENTS.map(({ id }) => id)).size).toBe(MOMENTS.length);
+  });
+
+  const met = MOMENTS.flatMap(({ id, options }) =>
+    options
+      .filter(({ header, finish }) => header || finish)
+      .map((o) => [`${id}/${o.id}`, o] as const),
+  );
+  it.each(met)("%s can be scored from, and is never certain", (_, { header, finish, risk }) => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const share = (modifier: number) => {
+        const rng = createRng(seed);
+        const meeting = header
+          ? headerAt(header, modifier, rng, risk)
+          : finishAt(finish!, modifier, rng, risk);
+        const { chance } = wayOfMeeting(meeting);
+        return Math.max(...[-2.6, 2.6].map((x) => chances({ x, y: 0.6 }, chance).goal));
+      };
+      // Well timed, even by the worst player there is.
+      expect(share(-5)).toBeGreaterThan(0.08);
+      expect(share(8)).toBeLessThan(0.97);
+    }
   });
 });

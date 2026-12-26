@@ -502,10 +502,10 @@ const TWO_CLIENTS: readonly StoryEvent[] = [
         "Say you are fine with it, for now",
         "All right. But I will be watching.",
         [
-          "He hears only “all right”.",
-          "He changes the subject quickly.",
-          "“Fair enough,” he says, and he writes something down.",
-          "He sends you a letter that afternoon, setting out what he will and will not tell each of you.",
+          "{agent:He} hears only “all right”.",
+          "{agent:He} changes the subject quickly.",
+          "“Fair enough,” {agent:he} says, and {agent:he} writes something down.",
+          "{agent:He} sends you a letter that afternoon, setting out what {agent:he} will and will not tell each of you.",
         ],
         paths([later("missed-call", 10)], [later("missed-call", 16)]),
       ),
@@ -513,12 +513,12 @@ const TWO_CLIENTS: readonly StoryEvent[] = [
         "charisma",
         "rival",
         "Ask your rival what he has been told",
-        "Did you know he is my agent as well?",
+        "Did you know {agent:he} is my agent as well?",
         [
           "He knew, and he thought that you did not mind losing.",
           "He says that he does not talk about business.",
           "He did not know either. Now there are two of you asking.",
-          "You ring the agent together, on speaker. You have never heard him stammer before.",
+          "You ring the agent together, on speaker. You have never heard {agent:him} stammer before.",
         ],
         {
           disaster: [later("missed-call", 8), bond("rival", -6)],
@@ -530,13 +530,13 @@ const TWO_CLIENTS: readonly StoryEvent[] = [
       risky(
         "charisma",
         "agent",
-        "Make him choose",
+        "Ask your agent to choose",
         "Him or me. You have until Friday.",
         [
-          "He does not wait until Friday. He chooses the other one.",
-          "He asks for more time, and then for more.",
-          "He chooses you. Your rival finds out from the newspaper.",
-          "He chooses you, tells your rival face to face, and finds him somebody good.",
+          "{agent:He} does not wait until Friday. {agent:He} chooses the other one.",
+          "{agent:He} asks for more time, and then for more.",
+          "{agent:He} chooses you. Your rival finds out from the newspaper.",
+          "{agent:He} chooses you, tells your rival face to face, and finds him somebody good.",
         ],
         {
           disaster: [newAgent, morale(-8)],
@@ -549,7 +549,7 @@ const TWO_CLIENTS: readonly StoryEvent[] = [
   ),
   chapter(
     "missed-call",
-    "The call he did not make",
+    "The call that nobody mentioned",
     ["agent", "rival", "journalist"],
     [
       "{journalist} asks you, in passing, why you turned down the club that rang in the autumn. You did not turn anybody down. Nobody told you that anyone had rung.",
@@ -560,11 +560,11 @@ const TWO_CLIENTS: readonly StoryEvent[] = [
         "vision",
         "agent",
         "Collect the proof first",
-        "Not a word to him until I have it in writing.",
+        "Not a word to {agent:him} until I have it in writing.",
         [
-          "He hears that you are asking around, and gets his version out first.",
+          "{agent:He} hears that you are asking around, and gets {agent:his} version out first.",
           "There is no proof, only people who remember.",
-          "The club sends you the message he answered. The date is there.",
+          "The club sends you the message {agent:he} answered. The date is there.",
           "The club sends you everything, and adds that they are still interested.",
         ],
         {
@@ -577,13 +577,13 @@ const TWO_CLIENTS: readonly StoryEvent[] = [
       bal(
         "charisma",
         "agent",
-        "Drive to his office and ask him",
+        "Drive to the office and ask",
         "Who rang in the autumn?",
         [
-          "“Nobody important,” he says. You know a lie when it looks you in the eye.",
-          "He says he was protecting you. He may even believe it.",
-          "He tells you all of it, and offers you his resignation. You do not take it.",
-          "He has already written it down for you, because it kept him awake. He lets your rival go and keeps you.",
+          "“Nobody important,” {agent:he} says. You know a lie when it looks you in the eye.",
+          "{agent:He} says {agent:he} was protecting you. {agent:He} may even believe it.",
+          "{agent:He} tells you all of it, and offers you {agent:his} resignation. You do not take it.",
+          "{agent:He} has already written it down for you, because it kept {agent:him} awake. {agent:He} lets your rival go and keeps you.",
         ],
         {
           disaster: [tag("agent-suspicious"), bond("agent", -10)],
@@ -595,7 +595,7 @@ const TWO_CLIENTS: readonly StoryEvent[] = [
       risky(
         "composure",
         "journalist",
-        "Fire him and let the paper have it",
+        "Fire your agent and let the paper have it",
         "Write that I have no agent. Write why.",
         [
           "He has good lawyers. The paper prints an apology, and you pay for half of it.",

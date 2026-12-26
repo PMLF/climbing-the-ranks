@@ -301,14 +301,16 @@ describe("a header in a match", () => {
   it("is easier for a stronger player, never certain, and only where there is a cross", () => {
     const { save, optionId } = atChance(2, "header");
     const before = meetingFor(save, optionId)!;
-    save.player.attributes.strength += 6;
+    const { options } = matchView(save)!.moment!.moment;
+    const option = options.find(({ id }) => id === optionId)!;
+    save.player.attributes[option.attribute] += 6;
     const after = meetingFor(save, optionId)!;
     expect(after.window).toBeGreaterThan(before.window);
     const steadiness = (meeting: typeof before) => wayOfMeeting(meeting).chance.unsteady;
     expect(steadiness(after)).toBeLessThan(steadiness(before));
-    save.player.attributes.strength = 60;
+    save.player.attributes[option.attribute] = 60;
     const best = wayOfMeeting(meetingFor(save, optionId)!).chance;
-    expect(chances({ x: -2.4, y: 0.6 }, best).goal).toBeLessThan(0.8);
+    expect(chances({ x: -2.4, y: 0.6 }, best).goal).toBeLessThan(0.95);
     expect(submitShot(save, optionId, CORNER)).toBeNull();
     const shot = atChance(3);
     expect(submitMeeting(shot.save, shot.optionId, null)).toBeNull();

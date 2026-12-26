@@ -430,14 +430,24 @@ export type Segment =
   /** A club, or a national team. */
   | { type: "club"; id: string; text: string };
 
+const HER: Record<string, string> = { he: "she", him: "her", his: "her" };
+
+/** The word for someone who may be a man or a woman: texts are written with “he”, “him” or “his”. */
+function pronoun(word: string, gender: "m" | "f" | undefined): string | null {
+  const she = HER[word.toLowerCase()];
+  if (!she) return null;
+  if (gender !== "f") return word;
+  return word[0] === word[0]?.toUpperCase() ? she[0]!.toUpperCase() + she.slice(1) : she;
+}
+
 /** Extra things text can mention: the other team in a match. */
 export interface TextContext {
   opponentId?: string;
 }
 
 /**
- * Fills in {player}, {club}, {nation}, {opponent}, {coach} and {coach:warn} style tokens. People and
- * clubs come back as their own segments so the screen can link them to a profile.
+ * Fills in {player}, {club}, {nation}, {opponent}, {coach}, {coach:warn} and {agent:he} style tokens.
+ * People and clubs come back as their own segments so the screen can link them to a profile.
  */
 export function renderSegments(
   template: string,
@@ -452,7 +462,7 @@ export function renderSegments(
   const text = (value: string) => {
     if (value) segments.push({ type: "text", text: value });
   };
-  for (const match of template.matchAll(/\{[a-z0-9:]+\}/g)) {
+  for (const match of template.matchAll(/\{[a-zA-Z0-9:]+\}/g)) {
     text(template.slice(last, match.index));
     last = (match.index ?? 0) + match[0].length;
     const [name = "", intent] = match[0].slice(1, -1).split(":");
@@ -481,7 +491,7 @@ export function renderSegments(
         intent === "comfort"
       ) {
         text(say(person, intent, rng));
-      } else text(match[0]);
+      } else text(pronoun(intent, person.gender) ?? match[0]);
     }
   }
   text(template.slice(last));

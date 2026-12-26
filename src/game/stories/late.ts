@@ -362,7 +362,7 @@ const WHAT_NEXT: readonly StoryEvent[] = [
     ["agent", "coach"],
     { minAge: 32, minWeek: 6, maxWeek: 26 },
     [
-      "Your agent has drawn a line down the middle of a page. On the left is what you do now. The right side is empty, and he pushes the page over to you with a pencil.",
+      "Your agent has drawn a line down the middle of a page. On the left is what you do now. The right side is empty, and {agent:he} pushes the page over to you with a pencil.",
       [
         "agent",
         "I do not say now. I say: some day. And I would rather that we had talked about it once.",
@@ -375,7 +375,7 @@ const WHAT_NEXT: readonly StoryEvent[] = [
         "Leave it empty, and keep the page",
         "Ask me again in the winter.",
         [
-          "He asks you again on Thursday.",
+          "{agent:He} asks you again on Thursday.",
           "The page stays in the car, and goes yellow.",
           "You write one word on it at home, and tell nobody.",
           "You write one word on it at home. In the morning somebody has written “yes” under it.",

@@ -92,6 +92,9 @@ describe("scenes about leaving and meeting again", () => {
           ...Object.values(option.outcomes).map((outcome) => outcome.text),
         ]),
       ].join(" ");
+      // Whoever may be a woman is “{agent:he}”, and a label cannot say it at all.
+      const labels = event.options.map(({ label }) => label).join(" ");
+      expect(labels, event.id).not.toContain("{");
       const named = [...text.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]?.split(":")[0]);
       for (const token of named) {
         if (token === "player" || token === "club" || token === "opponent") continue;

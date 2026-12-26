@@ -758,7 +758,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
         "bigger",
         "risky",
         "charisma",
-        "Tell him to get a bigger brand",
+        "Tell your agent to get a bigger brand",
         "I am worth more than this.",
         "agent",
         [
