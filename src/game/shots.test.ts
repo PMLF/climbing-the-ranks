@@ -30,7 +30,7 @@ import type { Risk } from "./dice";
 import { DELIVERIES, FREE, TIGHT } from "./pitch/corner";
 import { bestStop } from "./pitch/stop";
 import { cornerSkill } from "./shots";
-import { submitCorner, submitStop } from "./game";
+import { submitCorner, submitLayOff, submitStop } from "./game";
 import { BEST } from "./pitch/header";
 import { BEST_SWING } from "./pitch/finish";
 import { wayOfMeeting } from "./pitch/meeting";
@@ -224,6 +224,42 @@ describe("a shot in a match", () => {
     }
     expect(penalties).toBeGreaterThan(0);
     expect(penalties / matches).toBeLessThan(0.15);
+  });
+});
+
+describe("a cross sent on to a team-mate", () => {
+  const at = (seed: number, momentId: string, position: Position) => {
+    const save = started(seed, position);
+    const now = save.match!.timeline[save.match!.cursor]!;
+    if (now.kind !== "moment") throw new Error(`No moment for ${seed}`);
+    now.momentId = momentId;
+    return save;
+  };
+
+  it("counts what the team-mate does with it, for the team and for the player", () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const save = at(seed, "cut-back", "ST");
+      const made = submitLayOff(save, "stop-it", BEST_SWING)!;
+      const [before, after] = [save.match!, made.save.match!];
+      const scored = made.play.result === "assist" ? 1 : 0;
+      seen.add(made.play.result);
+      expect(after.addedFor - before.addedFor).toBe(scored);
+      expect(after.ratingDelta).toBeGreaterThan(before.ratingDelta);
+      expect(after.cursor).toBeGreaterThan(before.cursor);
+      expect(submitLayOff(save, "stop-it", BEST_SWING)!.play.result).toBe(made.play.result);
+      expect(parseSave(JSON.parse(JSON.stringify(made.save)))).not.toBeNull();
+    }
+    expect([...seen].sort()).toEqual(["assist", "mate saved"]);
+  });
+
+  it("costs something when it is missed, but never a goal", () => {
+    const save = at(2, "far-post", "ST");
+    const made = submitLayOff(save, "back-across", null)!;
+    expect(made.play.result).toBe("missed");
+    expect(made.save.match!.ratingDelta).toBeLessThan(save.match!.ratingDelta);
+    expect(made.save.match!.addedAgainst).toBe(save.match!.addedAgainst);
+    expect(submitLayOff(save, "down", BEST)).toBeNull();
   });
 });
 

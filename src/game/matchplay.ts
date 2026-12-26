@@ -41,6 +41,7 @@ import {
 } from "./pitch/corner";
 import { decideStop, type Stop, type Stopped } from "./pitch/stop";
 import { wayOfMeeting, type Meeting } from "./pitch/meeting";
+import { decideLayOff, type LaidOff, type LayOff } from "./pitch/layoff";
 import { decideDive, faceShot, type Dive, type Faced, type KeeperPlay } from "./pitch/dive";
 import {
   OPEN_OUTCOME,
@@ -60,6 +61,8 @@ import {
   headerAt,
   KEEPER_OUTCOME,
   staked,
+  LAY_OFF_OUTCOME,
+  layOffAt,
   tellFinish,
   headerOutcome,
   saveOutcome,
@@ -581,6 +584,37 @@ export function playAerial(draft: Save, optionId: string, at: number | null): Ae
     AERIAL_OUTCOME[ball.duty === "head" ? "defender" : "keeper"][play.result];
   const outcome = { result, rating: staked(rating, option.risk) };
   record(match, entry.minute, outcome, { text: rng.pick(texts), detail: `In the air · ${note}` });
+  advanceMatch(draft);
+  return play;
+}
+
+/** The cross to send on to a team-mate with this choice, or null for others. */
+export function layOffFor(save: Save, optionId: string): LayOff | null {
+  const choice = currentChoice(save, optionId);
+  if (!choice?.option.layOff) return null;
+  const { match, option } = choice;
+  const modifier = momentModifier(save, option);
+  return layOffAt(option.layOff!, modifier, drawn(save, match, "cross"), option.risk);
+}
+
+/** The same, in place of a roll. `at` is null if the player never moved. */
+export function playLayOff(draft: Save, optionId: string, at: number | null): LaidOff | null {
+  const choice = currentChoice(draft, optionId);
+  const on = layOffFor(draft, optionId);
+  if (!choice || !on) return null;
+  const { match, entry } = choice;
+  const rng = drawn(draft, match, "laid off");
+  const play = decideLayOff(at, on, rng);
+  const { result, rating, note, texts } = LAY_OFF_OUTCOME[play.result];
+  record(
+    match,
+    entry.minute,
+    { result, rating },
+    {
+      text: rng.pick(texts[on.by]),
+      detail: `For a team-mate · ${note}`,
+    },
+  );
   advanceMatch(draft);
   return play;
 }

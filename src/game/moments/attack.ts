@@ -216,12 +216,15 @@ export const ATTACK: readonly Moment[] = [
       "Their keeper drops it. He looks at his gloves, and you look at the ball.",
     ],
     options: [
-      option("pull-back", "safe", "vision", "Pull it back for a team-mate", [
-        "You pull it back to nobody, and {opponent} run out with it.",
-        "It is blocked, and comes out to your own midfield.",
-        "You keep your head, lay it back, and the attack starts again.",
-        "You look up when nobody else would, and your team-mate taps it in.",
-      ]),
+      {
+        ...option("pull-back", "safe", "vision", "Pull it back for a team-mate", [
+          "You pull it back to nobody, and {opponent} run out with it.",
+          "It is blocked, and comes out to your own midfield.",
+          "You keep your head, lay it back, and the attack starts again.",
+          "You look up when nobody else would, and your team-mate taps it in.",
+        ]),
+        layOff: { by: "foot", right: 1.8, out: 8 },
+      },
       {
         ...option("guide-it", "balanced", "technique", "Side-foot it back where it came from", [
           "You hit it with your shin, and it goes out for a throw-in.",
@@ -253,12 +256,15 @@ export const ATTACK: readonly Moment[] = [
       "The winger beats his man, looks up, and rolls it towards the penalty spot. You are on your way there.",
     ],
     options: [
-      option("stop-it", "safe", "composure", "Stop it, and keep the attack going", [
-        "It gets under your foot, and {opponent} are gone.",
-        "The touch is good, and the next one is not. You keep it, by the corner flag.",
-        "You stop it, turn away from the crowd, and start again.",
-        "You stop it, three of them come to you, and you roll it to the one they left. He taps it in.",
-      ]),
+      {
+        ...option("stop-it", "safe", "composure", "Lay it back for somebody arriving", [
+          "You lay it back to nobody, and {opponent} are gone.",
+          "It is a yard behind him. You keep it, by the corner flag.",
+          "You lay it back, he turns away from the crowd, and you start again.",
+          "Three of them come to you, and you lay it back to the one they left. He scores.",
+        ]),
+        layOff: { by: "foot", right: 1.4, out: 11 },
+      },
       {
         ...option("first-time", "balanced", "technique", "Side-foot it first time", [
           "You look up too early, and the ball goes under your boot.",
@@ -396,12 +402,15 @@ export const ATTACK: readonly Moment[] = [
       "Everybody has gone to the near post. You have not.",
     ],
     options: [
-      option("back-across", "safe", "strength", "Head it back across goal", [
-        "You head it back across, and over the heads of everyone.",
-        "You head it back, and a defender gets in the way. Throw-in to you, high up the pitch.",
-        "You head it back into the middle, and it stays in there.",
-        "You head it back across goal, and your team-mate taps it in from a yard.",
-      ]),
+      {
+        ...option("back-across", "safe", "strength", "Head it back across goal", [
+          "You head it back across, and over the heads of everyone.",
+          "You head it back, and a defender gets in the way. Throw-in to you, high up the pitch.",
+          "You head it back into the middle, and it stays in there.",
+          "You head it back across goal, and your team-mate taps it in from a yard.",
+        ]),
+        layOff: { by: "head", right: -2.6, out: 6 },
+      },
       {
         ...option("down", "balanced", "strength", "Head it down, at goal", [
           "You jump at the same time as your own full-back.",
@@ -467,12 +476,15 @@ export const ATTACK: readonly Moment[] = [
       "A corner. {captain} holds up two fingers. Nobody can remember what two fingers means, but the ball is coming to you.",
     ],
     options: [
-      option("flick-it-on", "safe", "technique", "Flick it on", [
-        "You flick it over the bar.",
-        "It comes off your shoulder, and you have another corner.",
-        "A flick, a scramble, and it is still in there.",
-        "Your flick drops behind everybody, and your team-mate taps it in.",
-      ]),
+      {
+        ...option("flick-it-on", "safe", "technique", "Flick it on", [
+          "You flick it over the bar.",
+          "It comes off your shoulder, and you have another corner.",
+          "A flick, a scramble, and it is still in there.",
+          "Your flick drops behind everybody, and your team-mate taps it in.",
+        ]),
+        layOff: { by: "head", right: 2.4, out: 5.8 },
+      },
       {
         ...option("middle-of-it", "balanced", "strength", "Attack it in the middle", [
           "You and your own centre-back go for the same ball, and he is bigger.",

@@ -7,6 +7,7 @@ import {
   FinishGame,
   HeaderGame,
   KeeperGame,
+  LayOffGame,
   ShotGame,
   StopGame,
   TackleGame,
@@ -26,6 +27,7 @@ const PAGES = {
   aerial: { title: "The high ball", Game: AerialGame },
   finish: { title: "First time", Game: FinishGame },
   header: { title: "In the air", Game: HeaderGame },
+  "lay-off": { title: "For somebody else", Game: LayOffGame },
   save: { title: "In goal", Game: KeeperGame },
 } as const;
 

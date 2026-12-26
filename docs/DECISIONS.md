@@ -376,3 +376,9 @@ Meeting someone, moving in, proposing and marrying have a fixed chance in a week
 A corner is chosen, not timed. In the run-up two team-mates run to the posts and somebody comes short. Markers really follow them or fall behind, and the circles show how much room there is. Somebody in the box always gets free, so there is always a good choice, and it can be seen before the last moment to choose. Straight at goal is possible, and rarely goes in.
 
 **Consequences:** Only single choices, most of them safe ones, are still only rolled.
+
+## 076. The safe choice in front of goal is seen as well
+
+**Why:** Shooting was played and passing was rolled, so whoever chose the safe way missed the best part. Five of those choices are now one play: the ball comes in as it does for a header or a first-time finish, the moment to go is the same, and it goes to a team-mate who runs in and shoots without stopping it. The player times it; the team-mate scores or not by chance, helped a little by how good the player is. He is never offside, and a mistake never gives away a goal.
+
+**Consequences:** "Stop it, and keep the attack going" became "Lay it back for somebody arriving", so that the words fit what is seen. Reading a pass in midfield uses the step in front of a striker from 075. Choices about where to stand (hold the line, step up for offside, keep the shape) stay rolled: there is nothing to time in them.

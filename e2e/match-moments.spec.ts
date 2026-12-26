@@ -264,6 +264,12 @@ for (const { path, stage, missed, tally } of [
     missed: /He turns past you|He gets his shot away/,
     tally: "0 stopped from 1",
   },
+  {
+    path: "/lay-off",
+    stage: "The lay-off",
+    missed: "You miss it",
+    tally: "0 scored from 1",
+  },
   { path: "/corner", stage: "The corner", missed: "Headed away", tally: "0 came off from 1" },
   {
     path: "/aerial",
@@ -320,6 +326,14 @@ for (const { position, id, choice, stage, verb, told } of [
     stage: "The block",
     verb: "Throw yourself",
     told: /Defending · /,
+  },
+  {
+    position: "ST",
+    id: "back-across",
+    choice: /Head it back across goal/,
+    stage: "The lay-off",
+    verb: "Head it to him",
+    told: /For a team-mate · /,
   },
   {
     position: "CB",

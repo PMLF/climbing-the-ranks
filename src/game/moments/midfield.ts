@@ -260,12 +260,15 @@ export const MIDFIELD: readonly Moment[] = [
         ]),
         tackle: "slide",
       },
-      option("read-it", "risky", "vision", "Let him come, and read the pass", [
-        "He does not pass. He shoots, and your keeper gets you out of it.",
-        "You guess the wrong side, and only a block at the end keeps it out.",
-        "You step into the lane, and the pass hits you on the foot.",
-        "You take the pass off his toe, play it forward at once, and your striker scores.",
-      ]),
+      {
+        ...option("read-it", "risky", "vision", "Let him come, and read the pass", [
+          "He does not pass. He shoots, and your keeper gets you out of it.",
+          "You guess the wrong side, and only a block at the end keeps it out.",
+          "You step into the lane, and the pass hits you on the foot.",
+          "You take the pass off his toe, play it forward at once, and your striker scores.",
+        ]),
+        stop: "front",
+      },
     ],
   },
   {
@@ -382,12 +385,15 @@ export const MIDFIELD: readonly Moment[] = [
       "The strikers pull the centre-backs apart, and the cross drops into the gap.",
     ],
     options: [
-      option("head-down", "safe", "vision", "Head it down for somebody else", [
-        "You head it down to the keeper.",
-        "You head it down, and there is a scramble with no winner. Corner.",
-        "You head it down, and it stays in the box.",
-        "You head it down, and your striker taps it in.",
-      ]),
+      {
+        ...option("head-down", "safe", "vision", "Head it down for somebody else", [
+          "You head it down to the keeper.",
+          "You head it down, and there is a scramble with no winner. Corner.",
+          "You head it down, and it stays in the box.",
+          "You head it down, and your striker taps it in.",
+        ]),
+        layOff: { by: "head", right: 0.8, out: 8 },
+      },
       {
         ...option("head-it", "balanced", "strength", "Head it at goal", [
           "You mistime the jump, and the ball hits you on the ear.",

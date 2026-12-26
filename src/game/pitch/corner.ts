@@ -283,7 +283,13 @@ const LATE = { at: -0.5, met: "missed", flight: null } satisfies Header;
 const NOBODY = { at: null, met: "missed", flight: null } satisfies Header;
 
 /** Somebody who runs to where a ball is headed, jumping or not. */
-function heads(spot: Vec, heading: number, time: number, how: Header | null, ball: Vec): Placed {
+export function headed(
+  spot: Vec,
+  heading: number,
+  time: number,
+  how: Header | null,
+  ball: Vec,
+): Placed {
   const turn = Math.PI - (heading * Math.PI) / 180;
   const [cos, sin, dx, dz] = [Math.cos(turn), Math.sin(turn), ball[0] - spot[0], ball[2] - spot[2]];
   const seen: Vec = [dx * cos - dz * sin, ball[1], dx * sin + dz * cos];
@@ -306,7 +312,7 @@ export function cornerMan(
   if (who === "closer") return runs(short.closer, short.arrives - 0.1);
   if (who === "post") {
     const how = !play ? null : play.to === null ? CLEAN : NOBODY;
-    return heads([side * 5.2, 0, 3.6], side * 90, time - CLEARED_AT, how, ball);
+    return headed([side * 5.2, 0, 3.6], side * 90, time - CLEARED_AT, how, ball);
   }
   const to = who === "near" || who === "nearMarker" ? "near" : "far";
   const { meets, arrives, heading, marker } = corner[to];
@@ -314,9 +320,9 @@ export function cornerMan(
   const his = play?.to === to;
   const cleared = play?.ending === "cleared";
   if (who === to)
-    return heads(meets, heading, own, !play ? null : !his ? NOBODY : cleared ? LATE : CLEAN, ball);
+    return headed(meets, heading, own, !play ? null : !his ? NOBODY : cleared ? LATE : CLEAN, ball);
   if (!marker.tight) return runs(marker.line, arrives - 0.1);
-  return heads(
+  return headed(
     add(meets, marker.beside),
     heading,
     own,

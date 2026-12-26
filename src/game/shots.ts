@@ -2,6 +2,7 @@ import type { Risk } from "./dice";
 import { highBall, type Aerial, type Duty, type HighBall } from "./pitch/aerial";
 import { BEST_SWING, serve } from "./pitch/finish";
 import type { Meeting } from "./pitch/meeting";
+import { layOffFinish, layOffOf, type LaidOff, type LayOff } from "./pitch/layoff";
 import type { BallSpot, MomentResult, ShotSpot } from "./moments";
 import { BALL_RADIUS } from "./pitch/strike";
 import type { Chance } from "./pitch/aim";
@@ -181,6 +182,92 @@ export function finishAt(
     window: clamp(0.24 + 0.016 * modifier, 0.16, 0.38) * MOMENT_LONG[risk],
   };
 }
+
+/** A cross to send on to a team-mate. */
+export function layOffAt(
+  { by, ...at }: BallSpot & { by: Meeting["by"] },
+  modifier: number,
+  rng: Rng,
+  risk: Risk,
+): LayOff {
+  const meeting =
+    by === "head"
+      ? headerAt(at, modifier, rng, risk)
+      : finishAt({ ...at, drops: false }, modifier, rng, risk);
+  return layOffOf(meeting, layOffFinish(modifier), rng);
+}
+
+/** What is told of it. The texts must fit what is seen, with the head or with the foot. */
+export const LAY_OFF_OUTCOME: Record<
+  LaidOff["result"],
+  {
+    result: MomentResult;
+    rating: number;
+    note: string;
+    texts: Record<Meeting["by"], readonly string[]>;
+  }
+> = {
+  assist: {
+    result: "assist",
+    rating: 1,
+    note: "You set up a goal",
+    texts: {
+      head: [
+        "You head it down into his path, and he hits it before it can bounce twice. Goal.",
+        "Everybody looks at you, and you give it to somebody else. He scores.",
+      ],
+      foot: [
+        "You lay it into his path, and he puts it in without breaking his stride.",
+        "Everybody expects the shot. You give it to the man beside you, and he scores.",
+      ],
+    },
+  },
+  "mate saved": {
+    result: "chance",
+    rating: 0.5,
+    note: "Chance made",
+    texts: {
+      head: [
+        "You head it down for him. He hits it well, and the keeper is there.",
+        "The header is right on his foot. The shot is right at the keeper.",
+      ],
+      foot: [
+        "You lay it off, he hits it first time, and the keeper saves.",
+        "A good ball, a decent shot, a better save.",
+      ],
+    },
+  },
+  loose: {
+    result: "keep",
+    rating: 0,
+    note: "Not quite",
+    texts: {
+      head: [
+        "It comes off the side of your head and drops short of him. You win it back, further out.",
+        "You do not get hold of it. It bounces around, and your team starts again.",
+      ],
+      foot: [
+        "It comes off your shin and rolls short of him. You start again, further out.",
+        "You do not catch it properly. A team-mate has to run back for it.",
+      ],
+    },
+  },
+  missed: {
+    result: "lost",
+    rating: -0.5,
+    note: "Missed",
+    texts: {
+      head: [
+        "It goes over you, and he has run all that way for nothing.",
+        "You are up, and the ball is not where you are. Goal kick.",
+      ],
+      foot: [
+        "It runs past you, and past him as well.",
+        "You reach for it, and there is only grass there. A defender takes it away.",
+      ],
+    },
+  },
+};
 
 /** A cross into the player's own box. */
 export function aerialAt(

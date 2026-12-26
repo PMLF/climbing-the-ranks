@@ -22,6 +22,7 @@ import {
   playOpen,
   playAerial,
   playCorner,
+  playLayOff,
   playStop,
   playMeeting,
   playMoment,
@@ -40,6 +41,7 @@ import type { Aerial } from "./pitch/aerial";
 import type { CornerPlay, Delivery } from "./pitch/corner";
 import type { Stopped } from "./pitch/stop";
 import type { Header, Leap } from "./pitch/header";
+import type { LaidOff } from "./pitch/layoff";
 import type { Dive, KeeperPlay } from "./pitch/dive";
 import type { Tackle } from "./pitch/tackle";
 import { nowHeard, wasHeard } from "./heard";
@@ -483,6 +485,18 @@ export function submitStop(
   if (save.phase !== "match" || !save.match) return null;
   const draft = copy(save);
   const play = playStop(draft, optionId, at);
+  return play && { save: draft, play };
+}
+
+/** The same, for a cross to send on to a team-mate. */
+export function submitLayOff(
+  save: Save,
+  optionId: string,
+  at: number | null,
+): { save: Save; play: LaidOff } | null {
+  if (save.phase !== "match" || !save.match) return null;
+  const draft = copy(save);
+  const play = playLayOff(draft, optionId, at);
   return play && { save: draft, play };
 }
 

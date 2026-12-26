@@ -171,6 +171,8 @@ export interface MomentOption {
   finish?: BallSpot & { drops: boolean };
   /** Set when the choice is dealing with a cross into the player's own box in 3D. */
   aerial?: BallSpot & { duty: Duty };
+  /** Set when the choice is sending a cross on to a team-mate in 3D: where it is met. */
+  layOff?: BallSpot & { by: "head" | "foot" };
   /** Set when the choice is stopping a forward near goal in 3D, and how. */
   stop?: StopStyle;
 }
@@ -186,7 +188,8 @@ export const isPlayable = (option: MomentOption): boolean =>
   option.header !== undefined ||
   option.finish !== undefined ||
   option.aerial !== undefined ||
-  option.stop !== undefined;
+  option.stop !== undefined ||
+  option.layOff !== undefined;
 
 /** Metres to the right of the goal's middle, seen by the shooter, and out from the line. */
 export interface ShotSpot {

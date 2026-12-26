@@ -6,6 +6,7 @@ import {
   submitOpen,
   submitAerial,
   submitCorner,
+  submitLayOff,
   submitStop,
   submitMeeting,
   submitSave,
@@ -15,6 +16,7 @@ import {
 import {
   aerialFor,
   cornerSetup,
+  layOffFor,
   stopFor,
   meetingFor,
   facedShot,
@@ -40,6 +42,7 @@ import {
   FinishGame,
   HeaderGame,
   KeeperGame,
+  LayOffGame,
   ShotGame,
   StopGame,
   TackleGame,
@@ -107,11 +110,13 @@ export function MatchMoment({
   const aerial = aerialFor(save, optionId);
   const open = openSetup(save);
   const stop = stopFor(save, optionId);
+  const layOff = layOffFor(save, optionId);
   const corner = cornerSetup(save);
   const moment = getMoment(match?.timeline[match.cursor]?.momentId ?? "");
   const whole = moment !== undefined && isWhole(moment);
   if (!match) return null;
-  if (!chance && !duel && !faced && !cross && !aerial && !open && !stop && !corner) return null;
+  if (!chance && !duel && !faced && !cross && !aerial && !open && !stop && !corner && !layOff)
+    return null;
   const Meet = cross?.by === "foot" ? FinishGame : HeaderGame;
   const [own, other] = [match.homeId, match.awayId].map((id) => getTeam(id));
   const [ours, theirs] = match.playerSide === "home" ? [own!, other!] : [other!, own!];
@@ -164,6 +169,12 @@ export function MatchMoment({
     return made?.play ?? null;
   }
 
+  function layItOff(at: number | null) {
+    const made = submitLayOff(save, optionId, at);
+    if (made) keep(made.save);
+    return made?.play ?? null;
+  }
+
   function deliver(to: Delivery | null) {
     const made = submitCorner(save, to);
     if (made) keep(made.save);
@@ -183,6 +194,7 @@ export function MatchMoment({
       else if (cross) head(null);
       else if (aerial) rise(null);
       else if (stop) block(null);
+      else if (layOff) layItOff(null);
       else if (corner) deliver(null);
       else tackle(null);
     }
@@ -280,6 +292,17 @@ export function MatchMoment({
                 cast,
                 caption,
                 take: block,
+                onStart: () => setState("started"),
+                onDone: onClose,
+              }}
+            />
+          ) : layOff ? (
+            <LayOffGame
+              ball={layOff}
+              match={{
+                cast,
+                caption,
+                take: layItOff,
                 onStart: () => setState("started"),
                 onDone: onClose,
               }}

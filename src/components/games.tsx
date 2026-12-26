@@ -34,6 +34,10 @@ export const HeaderGame = dynamic(
   () => import("./MeetingGame").then((module) => module.HeaderGame),
   { ssr: false, loading: Loading },
 );
+export const LayOffGame = dynamic(
+  () => import("./LayOffGame").then((module) => module.LayOffGame),
+  { ssr: false, loading: Loading },
+);
 export const StopGame = dynamic(() => import("./StopGame").then((module) => module.StopGame), {
   ssr: false,
   loading: Loading,
