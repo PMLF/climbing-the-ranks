@@ -4,6 +4,7 @@ import { BONDS } from "./bonds";
 import { CLUB } from "./club";
 import { CONSEQUENCES } from "./consequences";
 import { ECHOES } from "./echoes";
+import { EVENING } from "./evening";
 import { EVERYDAY } from "./everyday";
 import { GOOD_THINGS } from "./goodthings";
 import { HOME } from "./home";
@@ -40,4 +41,5 @@ export const STORIES: readonly StoryEvent[] = [
   ...VETERAN,
   ...PRIME,
   ...LATE,
+  ...EVENING,
 ];
