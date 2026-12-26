@@ -12,7 +12,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 - The match report says what a goal does to the match, and there is something new to hear at half-time.
 - What people say at the start of a scene fits the scene: a dozen lines used to borrow a stock sentence that could be about anything. Quiet weeks have twelve more lines and do not repeat one until the others have been told.
 - Three more ways of leaving a club and more to say on meeting somebody again, for careers with many moves.
-- A quick free kick and a winger against his full-back are played out in 3D as well, made up afresh each time.
+- A quick free kick, a winger against his full-back and a full-back with space down the side are played out in 3D as well, made up afresh each time.
 - Twelve more scenes that come from the last match, the town or the time of life: a match ball that nobody stops writing on, a name nobody can pronounce, the floodlights going out.
 - Defenders and midfielders can stay on their feet and take the ball off a forward in 3D: the safe choice next to the sliding tackle, with a longer good moment and no card for a foul.
 - Eighteen more scenes with the national team, kept for players who have been called up for years: the armband for one match, the friendly on an island, the kit man who has never seen a second half, whether to go on.

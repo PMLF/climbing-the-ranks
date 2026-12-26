@@ -1046,7 +1046,7 @@ const MOMENTS: readonly StoryEvent[] = [
     ["rival"],
     { minAge: 27, minWeek: 12, maxWeek: 34 },
     [
-      "You had a man in your position in the youth teams who was better than you. Everybody knew it, also you. He is on the radio this morning. He is stopping, at your age. The left knee, the fourth time.",
+      "You had a man in your position in the youth teams who was better than you. Everybody knew it, and so did you. He is on the radio this morning. He is stopping, at your age. The left knee, the fourth time.",
       [
         "rival",
         "I played against him once. I had nightmares about it. And now we are the ones still here.",

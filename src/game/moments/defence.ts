@@ -410,6 +410,7 @@ export const DEFENCE: readonly Moment[] = [
       "The winger takes his man inside with him, and leaves you the whole side.",
       "You get the ball back from the corner flag. The box is full, and they are looking at you.",
     ],
+    open: "wing",
     positions: ["LB", "RB"],
     options: [
       option("wait-for-help", "safe", "composure", "Keep it, and wait for help", [
@@ -424,15 +425,12 @@ export const DEFENCE: readonly Moment[] = [
         "You put it between the keeper and the defence, and somebody has to kick it behind.",
         "You put it on your striker's forehead, and it is headed in.",
       ]),
-      {
-        ...option("have-a-go", "risky", "technique", "Cut inside and have a go", [
-          "You cut inside, on to a foot that is not your friend.",
-          "You hit it well. It goes just over.",
-          "The keeper can only push it out, and your winger taps it in.",
-          "You cut inside, hit it, and it goes in. You have no idea how to celebrate.",
-        ]),
-        shotFrom: { right: 4.5, out: 18 },
-      },
+      option("have-a-go", "risky", "technique", "Cut inside and have a go", [
+        "You cut inside, on to a foot that is not your friend.",
+        "You hit it well. It goes just over.",
+        "The keeper can only push it out, and your winger taps it in.",
+        "You cut inside, hit it, and it goes in. You have no idea how to celebrate.",
+      ]),
     ],
   },
 ];
