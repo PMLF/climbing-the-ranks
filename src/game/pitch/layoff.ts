@@ -188,7 +188,7 @@ export function layOffMan(
   const kick =
     who === "mate" && target ? kickAt(mate, arrives, false, [target[0], 0, 0]).kick : null;
   // Everybody stops once it has gone wrong, or been struck.
-  const struck = who === "holder" ? -0.3 : play?.flight ? arrives : 0.2;
+  const struck = who === "holder" ? -0.95 : play?.flight ? arrives : 0.2;
   const settled = play ? struck : undefined;
   return { ...placeOf(line), pose: runnerPose(line, time, kick, settled) };
 }

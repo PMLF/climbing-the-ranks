@@ -83,7 +83,7 @@ describe.each(PLACES)("sending it on with the $by from $right, $out", (place) =>
           now.forEach((man, i) => expect(distance(man, before[i]!) / 0.04).toBeLessThan(8));
           now.forEach((man, i) => {
             for (const other of now.slice(i + 1))
-              expect(distance(man, other)).toBeGreaterThan(0.55);
+              expect(distance(man, other)).toBeGreaterThan(0.6);
           });
           before = now;
         }
