@@ -272,7 +272,7 @@ export const DEFENCE: readonly Moment[] = [
       "Your keeper rolls it to you with a look that says “sorry”.",
       "They are pressing with three. You have the ball, and a gap that is closing.",
     ],
-    open: "midfield",
+    open: "play-out",
     options: [
       option("nearest", "safe", "composure", "Give it to the nearest midfielder", [
         "The pass is soft, and they have it thirty yards from your goal.",
@@ -286,11 +286,11 @@ export const DEFENCE: readonly Moment[] = [
         "You hit it sixty yards, on to a chest.",
         "You hit it sixty yards, the winger does the rest, and his cross is headed in.",
       ]),
-      option("middle-of-them", "risky", "technique", "Play it through the middle of them", [
-        "It is cut out, and for a few seconds it is all very bad.",
-        "A yard too far in front of him. Goal kick.",
-        "You take out six of them with one pass, and your striker scores.",
-        "You play it, follow it, and get it back in their box. You had not expected to be there, and you finish as if you had.",
+      option("carry-it", "risky", "technique", "Carry it past the first of them", [
+        "He takes it off you, and for a few seconds it is all very bad.",
+        "You get past him, and push it too far. Goal kick.",
+        "You go past one, then another, and look up. One pass, and your striker scores.",
+        "You keep going, and nobody stops you, so you keep going. You had not expected to be in their box, and you finish as if you had.",
       ]),
     ],
   },

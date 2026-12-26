@@ -282,12 +282,15 @@ export const MIDFIELD: readonly Moment[] = [
         "You get back, the lines close, and they go backwards.",
         "You get back so quickly that they pass it to where you are standing.",
       ]),
-      option("straight-back", "balanced", "strength", "Go straight back at him", [
-        "He turns you, and there is a hole where you had been. The shot goes over.",
-        "You clatter into him. Free kick, and a talk with the referee.",
-        "You get it back before he has looked up.",
-        "You get it back, and their whole midfield is behind you.",
-      ]),
+      {
+        ...option("straight-back", "balanced", "strength", "Go straight back at him", [
+          "He turns you, and there is a hole where you had been. The shot goes over.",
+          "You clatter into him. Free kick, and a talk with the referee.",
+          "You get it back before he has looked up.",
+          "You get it back, and their whole midfield is behind you.",
+        ]),
+        tackle: true,
+      },
       option("all-press", "risky", "vision", "Send everybody forward to press", [
         "One pass beats all of you. The shot comes back off the bar.",
         "They play through the first of you and the second. Your keeper has to come out.",

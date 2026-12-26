@@ -31,6 +31,7 @@ export const TEMPLATES = [
   "clearance",
   "overlap",
   "sweeper",
+  "play-out",
 ] as const;
 export type Template = (typeof TEMPLATES)[number];
 
@@ -160,6 +161,18 @@ const SHAPES: Readonly<Record<Template, Shape>> = {
     },
     mates: { mate: near, winger: wing },
     spare: 0,
+  },
+  // A defender on the ball in his own half, with their forwards coming.
+  "play-out": {
+    out: [58, 64],
+    wide: [0, 12],
+    acts: {
+      safe: pass("mate"),
+      balanced: pass("winger", { lofted: true }),
+      risky: { kind: "carry", shoot: false },
+    },
+    mates: { mate: near, winger: wing },
+    spare: 1,
   },
 };
 
