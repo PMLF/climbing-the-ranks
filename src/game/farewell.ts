@@ -665,6 +665,175 @@ const FAREWELLS: Record<DepartureReason, readonly [Template, ...Template[]]> = {
         ),
       ],
     },
+    {
+      title: "A form in three copies",
+      lines: [
+        {
+          text: "Before you can leave, somebody has to sign that you have given everything back. {R} is standing in the doorway of the kit room and reading the list out loud.",
+        },
+        {
+          who: "R",
+          text: "Eleven shirts, four pairs of shorts, one kettle. A kettle? Whose kettle is that?",
+        },
+      ],
+      options: (role) => [
+        option(
+          "kettle",
+          "safe",
+          "composure",
+          "Leave the kettle here",
+          "It stays. Somebody has to make the tea.",
+          role,
+          [
+            "It is not yours. It never was, and its owner has been looking for it since Christmas.",
+            "It goes on the list as missing all the same.",
+            "He puts it back on the shelf, exactly where it was.",
+            "He writes your name on it with a marker. Nobody else will ever be allowed to use it.",
+          ],
+        ),
+        option(
+          "ask",
+          "balanced",
+          "vision",
+          "Ask what you could have done better here",
+          "Before you sign it. What would you have told me, if I had asked?",
+          role,
+          [
+            "He has a list for that as well, and it is longer.",
+            "“Nothing now,” he says, and signs.",
+            "He thinks about it, and says one thing. You write it on the back of your hand.",
+            "He says one thing, and it is the thing that you had always hoped nobody had noticed. Now you can do something about it.",
+          ],
+          {
+            success: [{ type: "xp", attribute: "vision", amount: 15 }],
+            triumph: [{ type: "xp", attribute: "vision", amount: 25 }],
+          },
+        ),
+        option(
+          "keep",
+          "risky",
+          "charisma",
+          "Keep one shirt, and say so",
+          "Ten shirts. You can count them. Ten.",
+          role,
+          [
+            "It is taken off your last wages, with a letter.",
+            "He counts them again. You put it back.",
+            "“Ten,” he says, and does not look at the bag.",
+            "“Ten,” he says, and puts another one on top. It is the one from your first match.",
+          ],
+        ),
+      ],
+    },
+    {
+      title: "The wrong exit",
+      lines: [
+        {
+          text: "You have said goodbye to everybody and driven off, and now you are back, because you left your passport in your locker. {R} is still there.",
+        },
+        { who: "R", text: "That was a lovely speech. Do we have to do all of it again?" },
+      ],
+      options: (role) => [
+        option(
+          "quick",
+          "safe",
+          "composure",
+          "Take the passport and go",
+          "I was never here.",
+          role,
+          [
+            "The door shuts behind you, with the passport on the other side of it.",
+            "It is a very long corridor the second time.",
+            "He salutes. You are laughing until you reach the motorway.",
+            "He salutes. When you open the passport at the border, there is a team photo in it.",
+          ],
+        ),
+        option(
+          "real",
+          "balanced",
+          "charisma",
+          "Say what you left out the first time",
+          "I forgot something else. I was happy here.",
+          role,
+          [
+            "He looks at his watch, and then he is sorry that he did.",
+            "“You will be happy there as well,” he says, and it does not help.",
+            "It is quiet for a moment. “So were we,” he says.",
+            "It is quiet for a moment. “So were we,” he says, and walks you to the car, and waves until you are round the corner.",
+          ],
+        ),
+        option(
+          "again",
+          "risky",
+          "charisma",
+          "Give the whole speech again",
+          "Dear friends. When I first came through that door...",
+          role,
+          [
+            "Two new players walk in halfway through and think that it is for them.",
+            "He goes on tidying up.",
+            "He claps in all the wrong places.",
+            "He knows it by heart already, and says it with you, louder and better.",
+          ],
+        ),
+      ],
+    },
+    {
+      title: "Somebody has to have your locker",
+      lines: [
+        {
+          text: "Inside the door of your locker there are nine names, scratched one under the other: everybody who had it before you. Yours is the tenth. {R} has brought a screwdriver.",
+        },
+        {
+          who: "R",
+          text: "They are getting new ones in the summer. I thought that you might want the door.",
+        },
+      ],
+      options: (role) => [
+        option(
+          "stay",
+          "safe",
+          "composure",
+          "Ask him to put it on the new one",
+          "It belongs here. Number eleven will want to know.",
+          role,
+          [
+            "By August it has been thrown away.",
+            "It does not fit the new ones. He leans it against the wall.",
+            "He screws it on. It is crooked, and it is staying.",
+            "He screws it on. In the autumn he sends you a photo, and there is an eleventh name.",
+          ],
+        ),
+        option(
+          "ring",
+          "balanced",
+          "vision",
+          "Look for the other nine",
+          "Do you know who they were? All of them?",
+          role,
+          [
+            "Two of them owe him money.",
+            "He knows four. The others are only names.",
+            "He knows seven, and tells you about them until the lights go out.",
+            "He knows all nine. The first one still comes to every match, and you find him in row four and shake his hand.",
+          ],
+        ),
+        option(
+          "take",
+          "risky",
+          "strength",
+          "Take the door with you",
+          "Hold it at the bottom. It goes on the back seat.",
+          role,
+          [
+            "It goes through the back window.",
+            "It is too long by the width of a hand.",
+            "It hangs in your new hall. Visitors ask, and you tell them.",
+            "It hangs in your new hall. The first thing that you do is scratch the name of the club into it, so that you never have to explain.",
+          ],
+        ),
+      ],
+    },
   ],
 };
 
@@ -851,6 +1020,38 @@ const WARM_ANSWERS: readonly Answers[] = [
         "He has become careful with money. He says that he will think about it.",
         "You shake on it. You have rarely wanted a dinner so much.",
         "By kick-off both dressing rooms know, and nobody wants to be the reason that you pay.",
+      ],
+    ],
+  ],
+  [
+    [
+      "Show him a photo from home",
+      "Quick. Look. This is the kitchen, before and after.",
+      [
+        "Your manager sees two telephones in the tunnel, and one of them is yours.",
+        "The screen has gone black. You both look at your own faces.",
+        "He has one of his own. His is worse, and you both feel better.",
+        "He has one of his own. By the time the referee comes there are nine of you standing round two telephones.",
+      ],
+    ],
+    [
+      "Ask him what he would tell your team",
+      "If you were still one of us, what would you say about them?",
+      [
+        "He tells you, and all of it is wrong, and he enjoyed it.",
+        "“That I miss you,” he says. It is no use at all.",
+        "He says nothing. He only looks at their full-back, once, for a little too long.",
+        "“That you should shoot more,” he says. You shoot more.",
+      ],
+    ],
+    [
+      "Do the old handshake, all of it",
+      "Do you still know it? The long one?",
+      [
+        "He remembers the version with the jump. You remember the one without.",
+        "Your hands have forgotten it.",
+        "All eleven parts. Half of the stand is watching, and nobody understands any of it.",
+        "All eleven parts. By Monday children are doing it in both towns.",
       ],
     ],
   ],

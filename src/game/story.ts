@@ -165,7 +165,12 @@ function matchesPlayer(save: Save, need: Requirements): boolean {
   const country = countryName(getClub(save.clubId).country);
   if (need.countries && !need.countries.includes(getClub(save.clubId).country)) return false;
   if (need.abroad && country === player.nationality) return false;
-  return !(need.newLanguage && sharesLanguage(country, player.nationality));
+  if (!need.newLanguage) return true;
+  // Someone who already played in this language has had time to learn it.
+  const before = need.newClub ? save.history.at(-1)?.clubId : undefined;
+  const spoken = [player.nationality];
+  if (before) spoken.push(countryName(getClub(before).country));
+  return !spoken.some((other) => sharesLanguage(country, other));
 }
 
 export function meetsRequirements(save: Save, event: StoryEvent): boolean {

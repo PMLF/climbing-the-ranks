@@ -11,7 +11,7 @@ import {
 import { currentScene, newGame, submitChoice, submitTraining } from "./game";
 import { sharesLanguage, type Role } from "./people";
 import { emptyPoints } from "./player";
-import { ensurePeople, goodbyeTo } from "./story";
+import { ensurePeople, goodbyeTo, meetsRequirements } from "./story";
 import { holderKey, reasonFor } from "./staff";
 import { saveSchema, type Save } from "./state";
 
@@ -195,6 +195,21 @@ describe("languages", () => {
     expect(sharesLanguage("England", "Nigeria")).toBe(true);
     expect(sharesLanguage("Italy", "Portugal")).toBe(false);
     expect(sharesLanguage("Spain", "Japan")).toBe(false);
+  });
+
+  it("is only a problem on arriving from somewhere it is not spoken", () => {
+    const lost = getEvent("language")!;
+    const at = (clubId: string, beforeId: string) => {
+      const save = start(6);
+      const past = { season: "2026/27", division: 2, position: 5, average: 6.8 };
+      save.history = [{ ...past, clubId: beforeId, appearances: 20, goals: 0, assists: 0 }];
+      save.clubId = clubId;
+      save.week = 5;
+      return meetsRequirements(save, lost);
+    };
+    expect(at("crewe-railwaymen", "torrense-sc")).toBe(true);
+    expect(at("blackburn-roses", "crewe-railwaymen")).toBe(false);
+    expect(at("varzinista-sc", "torrense-sc")).toBe(false);
   });
 });
 

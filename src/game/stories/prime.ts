@@ -699,7 +699,7 @@ const MOMENTS: readonly StoryEvent[] = [
     ["captain", "coach"],
     { minAge: 20, minWeek: 5, match: true },
     [
-      "In the last match it was monkey noises, from one corner of the ground, every time your left back touched the ball. He is twenty. This week he has trained without a word, and there is another match to come.",
+      "In the last match it was monkey noises, from one corner of the ground, every time the youngest of you touched the ball. He is twenty. This week he has trained without a word, and there is another match to come.",
       ["captain", "If it happens again, we do it together or not at all. So what do we do?"],
     ],
     [

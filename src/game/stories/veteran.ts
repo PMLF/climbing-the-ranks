@@ -434,7 +434,7 @@ export const VETERAN: readonly StoryEvent[] = [
         "Explain what the player is thinking",
         "He has no idea where his left back is. I know that face.",
         [
-          "He hears it in the car on the way home. So does the left back.",
+          "He hears it in the car on the way home. So do three left backs.",
           "You talk through a goal.",
           "For the first time, a listener writes, she understood offside.",
           "The clip where you explain one single throw-in is watched by half the country.",
