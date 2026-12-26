@@ -14,6 +14,7 @@ import {
   skipScene,
 } from "./engine";
 import { contextSchema, outcomeSchema, requestSchema, sceneSchema } from "./schema";
+import { applyEffects, ensurePeople } from "../story";
 import { SEEDS } from "./seeds";
 
 const choices = {
@@ -149,12 +150,25 @@ describe("generated scenes", () => {
     expect(save.story!.current).toBeNull();
   });
 
-  it("ignores a partner stage that skips ahead", () => {
-    const next = applyOutcome(opened(), safeReply, {
+  it("leaves marrying and separating to the player", () => {
+    const save = opened();
+    save.player.age = 24;
+    const cast = ensurePeople(save, ["partner"]);
+    applyEffects(save, [{ type: "partner", stage: "together" }], cast);
+    const over = {
       ...ending,
-      consequences: { ...ending.consequences, partner: "married" },
-    });
-    expect(next.tags).not.toContain("married");
+      consequences: { ...ending.consequences, partner: "over" as const },
+    };
+    expect(applyOutcome(save, safeReply, over).tags).toContain("has-partner");
+    // Someone who has been treated badly for long enough does go.
+    save.relationships[cast.partner!] = -40;
+    expect(applyOutcome(save, safeReply, over).tags).not.toContain("has-partner");
+
+    for (const partner of ["engaged", "married"]) {
+      const asked = { ...ending, consequences: { ...ending.consequences, partner } };
+      expect(outcomeSchema.safeParse(asked).success).toBe(false);
+    }
+    expect(outcomeSchema.safeParse(over).success).toBe(true);
   });
 
   it("can be skipped when the model is not there", () => {

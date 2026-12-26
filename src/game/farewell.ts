@@ -20,279 +20,652 @@ interface Template {
 
 const stays = (role: Role) => [{ type: "stay" as const, role }];
 
-const FAREWELLS: Record<DepartureReason, Template> = {
-  choice: {
-    title: "A goodbye",
-    lines: [
-      { text: "{R} catches you by the lockers, a bag over one shoulder." },
-      {
-        who: "R",
-        text: "I have agreed to go somewhere else. I wanted you to hear it from me first.",
-      },
-      { who: "R", text: "It is not about you. It is a chance I may not get twice." },
-    ],
-    options: (role) => [
-      option("wish", "safe", "composure", "Wish him well", "Go and take it. You earned it.", role, [
-        "It comes out flat, as if you could not care less.",
-        "An awkward handshake and not much else.",
-        "He hugs you and promises to keep in touch.",
-        "He presses a lucky coin into your hand. “Mine ran out here.”",
-      ]),
-      option(
-        "why",
-        "balanced",
-        "charisma",
-        "Ask him what really decided it",
-        "Why now? Truthfully.",
-        role,
-        [
-          "It sounds like an accusation. He picks up his bag.",
-          "He gives you the version he gave the press.",
-          "He tells you about home, money and an offer he cannot turn down.",
-          "You talk for an hour. He tells you what he wishes he had known at your age.",
-        ],
-        { triumph: [{ type: "xp", attribute: "composure", amount: 20 }] },
-      ),
-      option(
-        "stay",
-        "risky",
-        "charisma",
-        "Ask him to stay",
-        "Do not go. Give it one more year.",
-        role,
-        [
-          "“Easy for you to say.” You have never heard him so cold.",
-          "He shakes his head. It is done.",
-          "He sits back down, and after a long while, takes out his phone to call it off.",
-          "He laughs, tears up the plan and says you owe him a season.",
-        ],
-        { success: stays(role), triumph: stays(role) },
-      ),
-    ],
-  },
-  "wants-out": {
-    title: "Clearing the locker",
-    lines: [
-      { text: "{R} is emptying his locker, hard enough for the whole room to hear." },
-      { who: "R", text: "I have asked to leave. I cannot do this place any more." },
-      { who: "R", text: "And you know you are part of why." },
-    ],
-    options: (role) => [
-      option(
-        "silent",
-        "safe",
-        "composure",
-        "Say nothing and let him go",
-        "(You hold his eye and say nothing.)",
-        role,
-        [
-          "He takes your silence as agreement, and tells people so.",
-          "He leaves without looking back.",
-          "He pauses at the door, nods once and goes.",
-          "Your calm takes the heat out of it. “Maybe it was not all you,” he says.",
-        ],
-      ),
-      option(
-        "sorry",
-        "balanced",
-        "charisma",
-        "Apologise for your part",
-        "If I made it worse, I am sorry.",
-        role,
-        [
-          "“Too late for that,” and the locker slams.",
-          "He shrugs. The damage is done.",
-          "He accepts it. You part on decent terms.",
-          "He stops packing. “Say that again.” By the evening he has withdrawn the request.",
-        ],
-        { triumph: stays(role) },
-      ),
-      option(
-        "running",
-        "risky",
-        "composure",
-        "Tell him he is running away",
-        "So that is it? You run?",
-        role,
-        [
-          "It ends with the two of you being pulled apart.",
-          "He calls you something that cannot be taken back.",
-          "It stings, and he knows you are right. He still goes.",
-          "He glares, then unpacks. “Fine. I am staying to beat you.”",
-        ],
-        { triumph: stays(role) },
-      ),
-    ],
-  },
-  "pushed-out": {
-    title: "Told to find a club",
-    withCoach: true,
-    lines: [
-      { text: "{coach} has told {R} to find another club. {R} finds you in the car park." },
-      { who: "R", text: "He wants me gone. Did you know about this?" },
-    ],
-    options: (role) => [
-      option(
-        "out",
-        "safe",
-        "composure",
-        "Say you are sorry and stay out of it",
-        "I am sorry. I did not know.",
-        role,
-        [
-          "He thinks you did know.",
-          "“Everyone is sorry,” he says.",
-          "He thanks you for being honest.",
-          "He says you are the only one who bothered to look him in the eye.",
-        ],
-      ),
-      option(
-        "word",
-        "balanced",
-        "charisma",
-        "Promise to put in a word, quietly",
-        "Let me talk to him. No promises.",
-        "coach",
-        [
-          "The manager does not like being lobbied, least of all by you.",
-          "The manager listens and changes nothing.",
-          "The manager hears you out. It is not enough, but he notes who spoke up.",
-          "The manager sleeps on it and keeps him.",
-        ],
-        { disaster: [{ type: "tag", tag: "coach-doubts" }], triumph: stays(role) },
-      ),
-      option(
-        "fight",
-        "risky",
-        "charisma",
-        "Go to the manager now and fight for him",
-        "Give me five minutes with the boss.",
-        "coach",
-        [
-          "“You can go with him,” the manager says, and he is not joking.",
-          "You are thrown out of the office.",
-          "The manager is furious, then thoughtful. He stays.",
-          "The manager says he wishes more of the squad had your nerve. He stays.",
-        ],
+const FAREWELLS: Record<DepartureReason, readonly [Template, ...Template[]]> = {
+  choice: [
+    {
+      title: "A goodbye",
+      lines: [
+        { text: "{R} catches you by the lockers, a bag over one shoulder." },
         {
-          disaster: [{ type: "tag", tag: "coach-doubts" }],
-          success: stays(role),
-          triumph: [...stays(role), { type: "tag", tag: "coach-backer" }],
+          who: "R",
+          text: "I have agreed to go somewhere else. I wanted you to hear it from me first.",
         },
-      ),
-    ],
-  },
-  sacked: {
-    title: "The manager's last morning",
-    lines: [
-      { text: "The whiteboard is already wiped. {R} is putting photographs into a box." },
-      { who: "R", text: "They have let me go. Do not look like that, it is the job." },
-    ],
-    options: (role) => [
-      option(
-        "thanks",
-        "safe",
-        "composure",
-        "Thank him for the chance",
-        "You gave me a chance. Thank you.",
-        role,
-        [
-          "Your voice goes, and he has to comfort you instead.",
-          "He nods without really hearing it.",
-          "“You were worth it,” he says.",
-          "He writes a number on a card. “Wherever I end up, ring me.”",
-        ],
-      ),
-      option(
-        "advice",
-        "balanced",
-        "vision",
-        "Ask what you still need to learn",
-        "What should I work on?",
-        role,
-        [
-          "“Reading the room, for a start.”",
-          "He is too tired for it today.",
-          "He draws it on the empty board.",
-          "He talks you through your whole game. You will remember it for years.",
-        ],
+        { who: "R", text: "It is not about you. It is a chance I may not get twice." },
+      ],
+      options: (role) => [
+        option(
+          "wish",
+          "safe",
+          "composure",
+          "Wish him well",
+          "Go and take it. You earned it.",
+          role,
+          [
+            "It comes out flat, as if you could not care less.",
+            "An awkward handshake and not much else.",
+            "He hugs you and promises to keep in touch.",
+            "He presses a lucky coin into your hand. “Mine ran out here.”",
+          ],
+        ),
+        option(
+          "why",
+          "balanced",
+          "charisma",
+          "Ask him what really decided it",
+          "Why now? Truthfully.",
+          role,
+          [
+            "It sounds like an accusation. He picks up his bag.",
+            "He gives you the version he gave the press.",
+            "He tells you about home, money and an offer he cannot turn down.",
+            "You talk for an hour. He tells you what he wishes he had known at your age.",
+          ],
+          { triumph: [{ type: "xp", attribute: "composure", amount: 20 }] },
+        ),
+        option(
+          "stay",
+          "risky",
+          "charisma",
+          "Ask him to stay",
+          "Do not go. Give it one more year.",
+          role,
+          [
+            "“Easy for you to say.” You have never heard him so cold.",
+            "He shakes his head. It is done.",
+            "He sits back down, and after a long while, takes out his phone to call it off.",
+            "He laughs, tears up the plan and says you owe him a season.",
+          ],
+          { success: stays(role), triumph: stays(role) },
+        ),
+      ],
+    },
+    {
+      title: "One last lift",
+      lines: [
         {
-          success: [{ type: "xp", attribute: "vision", amount: 15 }],
-          triumph: [{ type: "xp", attribute: "vision", amount: 35 }],
+          text: "{R} offers you a lift home. He drives past your street without noticing, and then round the block again.",
         },
-      ),
-      option(
-        "public",
-        "risky",
-        "charisma",
-        "Say publicly that the club is wrong",
-        "I will say it to anyone who asks.",
-        role,
-        [
-          "The board hears, and your next contract talk is very short.",
-          "It causes a fuss and helps nobody.",
-          "He is moved that you would stick your neck out.",
-          "Supporters take up your words. He leaves to applause.",
-        ],
         {
-          disaster: [{ type: "reputation", amount: -6 }],
-          triumph: [{ type: "reputation", amount: 5 }],
+          who: "R",
+          text: "I sign on Thursday. Somewhere else. I have been trying to tell you since the bridge.",
         },
-      ),
-    ],
-  },
-  "you-go": {
-    title: "Your turn to leave",
-    lines: [
-      { text: "Your boots are in a carrier bag. {R} is waiting by the gate." },
-      { who: "R", text: "So it is true, then. You are going." },
-    ],
-    options: (role) => [
-      option(
-        "thank",
-        "safe",
-        "composure",
-        "Thank him for everything",
-        "I would not be going without you.",
-        role,
-        [
-          "It sounds rehearsed.",
-          "He pats your shoulder and walks off.",
-          "He pretends something is in his eye.",
-          "He gives you the dressing room's farewell: all of them, out of nowhere, singing.",
-        ],
-      ),
-      option(
-        "explain",
-        "balanced",
-        "charisma",
-        "Explain why you are going",
-        "I have to find out how good I am.",
-        role,
-        [
-          "He hears that this place was never good enough for you.",
-          "He does not really understand.",
-          "He understands. He would have done the same.",
-          "“Then go and find out. And tell me what it is like up there.”",
-        ],
-      ),
-      option(
-        "outgrown",
-        "risky",
-        "charisma",
-        "Say you have outgrown the place",
-        "Honestly? I am better than this.",
-        role,
-        [
-          "It goes round the club in an hour. You will not be welcomed back.",
-          "He looks at you for a long time and turns away.",
-          "“Arrogant,” he grins. “Prove it.”",
-          "He roars with laughter. “At last, some nerve. Go on.”",
-        ],
-        { disaster: [{ type: "reputation", amount: -4 }] },
-      ),
-    ],
-  },
+      ],
+      options: (role) => [
+        option(
+          "drive",
+          "safe",
+          "composure",
+          "Tell him to keep driving",
+          "Go round again. I am in no hurry.",
+          role,
+          [
+            "Neither of you says a word for three laps, and it is not the good kind of silence.",
+            "He runs out of petrol, and then out of things to say.",
+            "You go round until it is dark, and laugh about people who left years ago.",
+            "He drives you all the way out to the sea. You get home at two, with sand in your shoes.",
+          ],
+          { triumph: [{ type: "morale", amount: 5 }] },
+        ),
+        option(
+          "learn",
+          "balanced",
+          "vision",
+          "Ask what he would do in your place",
+          "If you were me, what would you do next?",
+          role,
+          [
+            "“Drive more slowly,” he says, and that is all you get.",
+            "He says that everybody has to find that out alone.",
+            "He tells you the one thing he would have done sooner.",
+            "He switches off the engine and goes through your whole game, one hand on the wheel as if it were the ball.",
+          ],
+          { triumph: [{ type: "xp", attribute: "vision", amount: 20 }] },
+        ),
+        option(
+          "wait",
+          "risky",
+          "charisma",
+          "Ask him to give it one more season",
+          "You have not signed yet. Turn round.",
+          role,
+          [
+            "“I knew you would make this difficult.” He stops the car, and you walk the rest.",
+            "“It is done,” he says. “It was done in March.”",
+            "He says nothing until your door. Then he takes out his phone and rings his agent.",
+            "He turns the car round in the middle of the road. People sound their horns. He is staying.",
+          ],
+          { success: stays(role), triumph: stays(role) },
+        ),
+      ],
+    },
+    {
+      title: "Boots on the bench",
+      lines: [
+        {
+          text: "{R} is giving things away: shin pads, a kettle, a plant that somehow never died. There is a pair of boots on the bench with your name on a piece of tape.",
+        },
+        {
+          who: "R",
+          text: "I got an offer. I thought about it for a week, and I still said yes. The plant needs water on Mondays.",
+        },
+      ],
+      options: (role) => [
+        option(
+          "plant",
+          "safe",
+          "composure",
+          "Take the plant and shake his hand",
+          "Mondays. I will write it down.",
+          role,
+          [
+            "You drop it on the way to the car.",
+            "It is a short goodbye. There are four more people behind you waiting for the kettle.",
+            "“If it dies, do not tell me,” he says, and holds on to your hand a bit longer.",
+            "He writes to you every Monday after that. One word: “Water.”",
+          ],
+        ),
+        option(
+          "speech",
+          "balanced",
+          "charisma",
+          "Get the whole room to stand up for him",
+          "Everybody up. He hates this, so do it properly.",
+          role,
+          [
+            "Half of them have already gone home. He pretends not to mind.",
+            "They clap, he goes red, and somebody asks about the kettle.",
+            "They bang on the lockers until the kit man comes in to complain.",
+            "They sing him all the way to his car. He has to sit in it for a while before he can drive.",
+          ],
+          { triumph: [{ type: "morale", amount: 6 }] },
+        ),
+        option(
+          "boots",
+          "risky",
+          "charisma",
+          "Give the boots back and tell him to stay",
+          "I do not want these. I want you in them.",
+          role,
+          [
+            "He looks at the boots, and puts them in the bin.",
+            "“They would not fit me now,” he says. “I am already gone.”",
+            "He sits down with the boots in his lap. The next day, all his things are back on the peg.",
+            "“Damn you,” he says. He puts them on, right there, and goes out and trains.",
+          ],
+          { success: stays(role), triumph: stays(role) },
+        ),
+      ],
+    },
+  ],
+  "wants-out": [
+    {
+      title: "Clearing the locker",
+      lines: [
+        { text: "{R} is emptying his locker, hard enough for the whole room to hear." },
+        { who: "R", text: "I have asked to leave. I cannot do this place any more." },
+        { who: "R", text: "And you know you are part of why." },
+      ],
+      options: (role) => [
+        option(
+          "silent",
+          "safe",
+          "composure",
+          "Say nothing and let him go",
+          "(You hold his eye and say nothing.)",
+          role,
+          [
+            "He takes your silence as agreement, and tells people so.",
+            "He leaves without looking back.",
+            "He pauses at the door, nods once and goes.",
+            "Your calm takes the heat out of it. “Maybe it was not all you,” he says.",
+          ],
+        ),
+        option(
+          "sorry",
+          "balanced",
+          "charisma",
+          "Apologise for your part",
+          "If I made it worse, I am sorry.",
+          role,
+          [
+            "“Too late for that,” and the locker slams.",
+            "He shrugs. The damage is done.",
+            "He accepts it. You part on decent terms.",
+            "He stops packing. “Say that again.” By the evening he has withdrawn the request.",
+          ],
+          { triumph: stays(role) },
+        ),
+        option(
+          "running",
+          "risky",
+          "composure",
+          "Tell him he is running away",
+          "So that is it? You run?",
+          role,
+          [
+            "It ends with the two of you being pulled apart.",
+            "He calls you something that cannot be taken back.",
+            "It stings, and he knows you are right. He still goes.",
+            "He glares, then unpacks. “Fine. I am staying to beat you.”",
+          ],
+          { triumph: stays(role) },
+        ),
+      ],
+    },
+    {
+      title: "The other end of the car park",
+      lines: [
+        {
+          text: "For a week {R} has parked at the other end of the car park. Today he waits there until you come.",
+        },
+        {
+          who: "R",
+          text: "I have told them I want to go. You will hear a reason. That will not be the real one.",
+        },
+        { who: "R", text: "The real one is that I am tired of being angry with you." },
+      ],
+      options: (role) => [
+        option(
+          "nod",
+          "safe",
+          "composure",
+          "Let him say it, and leave it there",
+          "All right. Look after yourself.",
+          role,
+          [
+            "“That is it?” he says. “That is exactly what I mean.”",
+            "He gets into the car and does not look up again.",
+            "He nods. It is the calmest talk the two of you have had for a year.",
+            "He winds down the window. “You could have shouted,” he says. “Thank you.”",
+          ],
+        ),
+        option(
+          "ask",
+          "balanced",
+          "charisma",
+          "Ask him when it went wrong",
+          "Tell me when it started. I would like to know.",
+          role,
+          [
+            "He gives you the date. He gives you the minute.",
+            "“If you have to ask,” he says.",
+            "It was something you said on a bus and forgot. He did not. You part on better terms.",
+            "It takes an hour, on the bonnet of his car, and at the end he rings the office and says forget it.",
+          ],
+          { triumph: stays(role) },
+        ),
+        option(
+          "stay",
+          "risky",
+          "composure",
+          "Tell him to stay and be angry with you",
+          "Then be angry. Just do it here, where I can use it.",
+          role,
+          [
+            "He tells the others that you laughed at him. It is not a good week.",
+            "“You always need the last word,” he says, and has it himself.",
+            "He almost smiles. He still goes.",
+            "He looks at you for a long time. On Monday he parks next to you.",
+          ],
+          { triumph: stays(role) },
+        ),
+      ],
+    },
+  ],
+  "pushed-out": [
+    {
+      title: "Told to find a club",
+      withCoach: true,
+      lines: [
+        { text: "{coach} has told {R} to find another club. {R} finds you in the car park." },
+        { who: "R", text: "He wants me gone. Did you know about this?" },
+      ],
+      options: (role) => [
+        option(
+          "out",
+          "safe",
+          "composure",
+          "Say you are sorry and stay out of it",
+          "I am sorry. I did not know.",
+          role,
+          [
+            "He thinks you did know.",
+            "“Everyone is sorry,” he says.",
+            "He thanks you for being honest.",
+            "He says you are the only one who bothered to look him in the eye.",
+          ],
+        ),
+        option(
+          "word",
+          "balanced",
+          "charisma",
+          "Promise to put in a word, quietly",
+          "Let me talk to him. No promises.",
+          "coach",
+          [
+            "The manager does not like being lobbied, least of all by you.",
+            "The manager listens and changes nothing.",
+            "The manager hears you out. It is not enough, but he notes who spoke up.",
+            "The manager sleeps on it and keeps him.",
+          ],
+          { disaster: [{ type: "tag", tag: "coach-doubts" }], triumph: stays(role) },
+        ),
+        option(
+          "fight",
+          "risky",
+          "charisma",
+          "Go to the manager now and fight for him",
+          "Give me five minutes with the boss.",
+          "coach",
+          [
+            "“You can go with him,” the manager says, and he is not joking.",
+            "You are thrown out of the office.",
+            "The manager is furious, then thoughtful. He stays.",
+            "The manager says he wishes more of the squad had your nerve. He stays.",
+          ],
+          {
+            disaster: [{ type: "tag", tag: "coach-doubts" }],
+            success: stays(role),
+            triumph: [...stays(role), { type: "tag", tag: "coach-backer" }],
+          },
+        ),
+      ],
+    },
+    {
+      title: "A number with somebody else on it",
+      withCoach: true,
+      lines: [
+        {
+          text: "The new list of shirt numbers is on the wall, and {R} is not on it. {coach} walks past without stopping.",
+        },
+        { who: "R", text: "Nobody told me. I had to read it on a wall, next to the lunch menu." },
+      ],
+      options: (role) => [
+        option(
+          "sit",
+          "safe",
+          "composure",
+          "Sit with him until he has read it enough",
+          "Come on. The soup is bad anyway.",
+          role,
+          [
+            "“I do not need anyone to sit with me,” he says, loudly.",
+            "He eats nothing, and neither do you.",
+            "After a while he asks you what you would do. You tell him, and he listens.",
+            "He says that you will be the one he rings when he has found somewhere. He does.",
+          ],
+        ),
+        option(
+          "letter",
+          "balanced",
+          "vision",
+          "Help him to find a good club",
+          "Who do you know? No, better: who knows you?",
+          role,
+          [
+            "The first person you ring tells the newspapers.",
+            "Everyone says that they will ring back.",
+            "By Friday there are three clubs, and one of them is a good one.",
+            "By Friday there are four, and he chooses. He leaves with his head up.",
+          ],
+          { triumph: [{ type: "morale", amount: 5 }] },
+        ),
+        option(
+          "wall",
+          "risky",
+          "charisma",
+          "Take the list down and carry it to the manager",
+          "There is a mistake on this. I have brought it with me.",
+          "coach",
+          [
+            "He takes the list, crosses out your name as well, and hands it back.",
+            "“There is no mistake,” he says, without looking up.",
+            "He looks at the list for a long time. That evening there is a new one, with one more name.",
+            "“Good,” he says. “I wondered whether anybody would.” The name goes back up in his own handwriting.",
+          ],
+          {
+            disaster: [{ type: "tag", tag: "coach-doubts" }],
+            success: stays(role),
+            triumph: [...stays(role), { type: "tag", tag: "coach-backer" }],
+          },
+        ),
+      ],
+    },
+  ],
+  sacked: [
+    {
+      title: "The manager's last morning",
+      lines: [
+        { text: "The whiteboard is already wiped. {R} is putting photographs into a box." },
+        { who: "R", text: "They have let me go. Do not look like that, it is the job." },
+      ],
+      options: (role) => [
+        option(
+          "thanks",
+          "safe",
+          "composure",
+          "Thank him for the chance",
+          "You gave me a chance. Thank you.",
+          role,
+          [
+            "Your voice goes, and he has to comfort you instead.",
+            "He nods without really hearing it.",
+            "“You were worth it,” he says.",
+            "He writes a number on a card. “Wherever I end up, ring me.”",
+          ],
+        ),
+        option(
+          "advice",
+          "balanced",
+          "vision",
+          "Ask what you still need to learn",
+          "What should I work on?",
+          role,
+          [
+            "“Reading the room, for a start.”",
+            "He is too tired for it today.",
+            "He draws it on the empty board.",
+            "He talks you through your whole game. You will remember it for years.",
+          ],
+          {
+            success: [{ type: "xp", attribute: "vision", amount: 15 }],
+            triumph: [{ type: "xp", attribute: "vision", amount: 35 }],
+          },
+        ),
+        option(
+          "public",
+          "risky",
+          "charisma",
+          "Say publicly that the club is wrong",
+          "I will say it to anyone who asks.",
+          role,
+          [
+            "The board hears, and your next contract talk is very short.",
+            "It causes a fuss and helps nobody.",
+            "He is moved that you would stick your neck out.",
+            "Supporters take up your words. He leaves to applause.",
+          ],
+          {
+            disaster: [{ type: "reputation", amount: -6 }],
+            triumph: [{ type: "reputation", amount: 5 }],
+          },
+        ),
+      ],
+    },
+    {
+      title: "On the radio",
+      lines: [
+        {
+          text: "You hear it on the car radio, at a red light. When you get to the ground, {R} is still taking training, because nobody has told him that it is official.",
+        },
+        { who: "R", text: "I saw the photographers. I thought that I would finish the drill." },
+      ],
+      options: (role) => [
+        option(
+          "finish",
+          "safe",
+          "composure",
+          "Finish the drill with him",
+          "Same again, from the left?",
+          role,
+          [
+            "Nobody can hit a pass. It is the worst session of the year.",
+            "You finish it in silence.",
+            "It is the best session of the year. He blows the whistle, and nobody goes in.",
+            "He gives you the whistle. “In case you ever need one,” he says.",
+          ],
+          { triumph: [{ type: "morale", amount: 4 }] },
+        ),
+        option(
+          "asks",
+          "balanced",
+          "vision",
+          "Ask him what he saw in you",
+          "Why did you pick me? The first time.",
+          role,
+          [
+            "“We had injuries,” he says.",
+            "He cannot remember, and it hurts him more than you.",
+            "“You looked over your shoulder before the ball came,” he says. “Nobody else did.”",
+            "He tells you about a wet Tuesday that you had forgotten, and every single thing you did on it.",
+          ],
+          {
+            success: [{ type: "xp", attribute: "vision", amount: 15 }],
+            triumph: [{ type: "xp", attribute: "vision", amount: 35 }],
+          },
+        ),
+        option(
+          "walk",
+          "risky",
+          "charisma",
+          "Walk him out past the photographers",
+          "We go through the front. All of us.",
+          role,
+          [
+            "Someone shouts a question, and you answer it. That was a mistake.",
+            "It makes the pictures bigger, and nothing else.",
+            "He keeps his back straight all the way to the car.",
+            "The whole squad walks out behind him. It is on every front page, and he comes out of it well.",
+          ],
+          {
+            disaster: [{ type: "reputation", amount: -5 }],
+            triumph: [{ type: "reputation", amount: 5 }],
+          },
+        ),
+      ],
+    },
+  ],
+  "you-go": [
+    {
+      title: "Your turn to leave",
+      lines: [
+        { text: "Your boots are in a carrier bag. {R} is waiting by the gate." },
+        { who: "R", text: "So it is true, then. You are going." },
+      ],
+      options: (role) => [
+        option(
+          "thank",
+          "safe",
+          "composure",
+          "Thank him for everything",
+          "I would not be going without you.",
+          role,
+          [
+            "It sounds rehearsed.",
+            "He pats your shoulder and walks off.",
+            "He pretends something is in his eye.",
+            "He gives you the dressing room's farewell: all of them, out of nowhere, singing.",
+          ],
+        ),
+        option(
+          "explain",
+          "balanced",
+          "charisma",
+          "Explain why you are going",
+          "I have to find out how good I am.",
+          role,
+          [
+            "He hears that this place was never good enough for you.",
+            "He does not really understand.",
+            "He understands. He would have done the same.",
+            "“Then go and find out. And tell me what it is like up there.”",
+          ],
+        ),
+        option(
+          "outgrown",
+          "risky",
+          "charisma",
+          "Say you have outgrown the place",
+          "Honestly? I am better than this.",
+          role,
+          [
+            "It goes round the club in an hour. You will not be welcomed back.",
+            "He looks at you for a long time and turns away.",
+            "“Arrogant,” he grins. “Prove it.”",
+            "He roars with laughter. “At last, some nerve. Go on.”",
+          ],
+          { disaster: [{ type: "reputation", amount: -4 }] },
+        ),
+      ],
+    },
+    {
+      title: "The last one out",
+      lines: [
+        {
+          text: "You have handed in your key, your parking card and a tracksuit that was never yours. {R} is sitting on your peg.",
+        },
+        {
+          who: "R",
+          text: "They have already asked me who should get it. I said that it was still warm.",
+        },
+      ],
+      options: (role) => [
+        option(
+          "sit",
+          "safe",
+          "composure",
+          "Sit down next to him for a minute",
+          "Move up.",
+          role,
+          [
+            "Your lift is waiting, and sounds its horn the whole time.",
+            "You both look at the floor. It could do with a clean.",
+            "Neither of you says much. It is a good minute.",
+            "He has scratched your initials into the wood behind the hook. They are small, and they are staying.",
+          ],
+          { triumph: [{ type: "morale", amount: 5 }] },
+        ),
+        option(
+          "choose",
+          "balanced",
+          "vision",
+          "Tell him who should have the peg",
+          "Give it to the quiet one. You will see.",
+          role,
+          [
+            "“He left yesterday,” he says. You had not noticed.",
+            "He writes it down and does not look sure.",
+            "He nods. He had thought of the same one.",
+            "The quiet one sends you a photo in September. He is on the peg, and he has just scored.",
+          ],
+        ),
+        option(
+          "back",
+          "risky",
+          "charisma",
+          "Tell him that you will be back one day",
+          "Keep it warm. I am coming back.",
+          role,
+          [
+            "“They all say that,” he says, and he sounds tired.",
+            "He smiles, and does not believe you.",
+            "“Then bring something for the shelf,” he says. By that he means a trophy.",
+            "He takes out a pen and writes it on the wall, with the date, and makes you sign it.",
+          ],
+        ),
+      ],
+    },
+  ],
 };
 
 export const REUNION_TONES = ["warm", "cold", "warm-again", "cold-again"] as const;
@@ -436,10 +809,18 @@ function cast(role: Role, lines: Template["lines"]): StoryEvent["lines"] {
   }));
 }
 
-export function farewellEvent(reason: DepartureReason, role: Role): StoryEvent {
-  const template = FAREWELLS[reason];
+/** How many ways there are of telling a goodbye for this reason. */
+export const farewellWords = (reason: DepartureReason): number => FAREWELLS[reason].length;
+
+export function farewellEvent(
+  reason: DepartureReason,
+  role: Role,
+  words = 0,
+): StoryEvent | undefined {
+  const template = FAREWELLS[reason][words];
+  if (!template) return undefined;
   return {
-    id: `farewell:${reason}:${role}`,
+    id: `farewell:${reason}:${role}${words > 0 ? `:${words}` : ""}`,
     title: template.title,
     roles: template.withCoach ? [role, "coach"] : [role],
     weight: 0,

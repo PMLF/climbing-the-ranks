@@ -1,12 +1,12 @@
-import { breakFrom, type Break } from "./pitch/break";
 import {
-  CHOICES,
-  decideAttack,
+  decideOpen,
   shotFrom,
   type Attack,
   type Decision,
+  type OpenPlay,
   type Skill,
-} from "./pitch/attack";
+} from "./pitch/open";
+import { openPlay } from "./pitch/generate";
 import { RISK_LABELS, rollCheck } from "./dice";
 import { settle, type Fixture } from "./competitions";
 import {
@@ -26,14 +26,24 @@ import { describeAim, riskOf, takeShot, type Aim, type Chance } from "./pitch/ai
 import type { Flight } from "./pitch/ball";
 import { createRng, hashSeed } from "./rng";
 import { decideTackle, type Tackle } from "./pitch/tackle";
-import { decideHeader, type Header, type Leap } from "./pitch/header";
+import type { Header, Leap } from "./pitch/header";
+import { decideAerial, type Aerial, type HighBall } from "./pitch/aerial";
+import { wayOfMeeting, type Meeting } from "./pitch/meeting";
 import { decideDive, faceShot, type Dive, type Faced, type KeeperPlay } from "./pitch/dive";
 import {
-  ATTACK_OUTCOME,
+  OPEN_OUTCOME,
+  openRating,
   skillFor,
   blurFor,
   chanceFor,
-  crossOf,
+  freeKickSpot,
+  AERIAL_OUTCOME,
+  aerialAt,
+  finishAt,
+  headerAt,
+  KEEPER_OUTCOME,
+  staked,
+  tellFinish,
   headerOutcome,
   saveOutcome,
   shotOutcome,
@@ -59,6 +69,8 @@ import { clubIn, divisionId } from "./world";
  */
 
 const ENTER_AFTER = 2;
+/** How likely a penalty is to be among the moments a match could have. */
+const RARELY = 0.12;
 const LAST_MINUTE = 88;
 
 /** Whether a match is between countries rather than clubs. */
@@ -147,7 +159,8 @@ export function prepareMatch(
     }
   }
   if (playing) {
-    const pool = rng.shuffle(momentsFor(group));
+    const all = momentsFor(group).filter(({ rare }) => !rare || rng.chance(RARELY));
+    const pool = rng.shuffle(all);
     const minutes = momentMinutes(rng, selection, group).filter(
       (minute) => exitMinute === null || minute < exitMinute,
     );
@@ -444,8 +457,11 @@ export function playMoment(draft: Save, optionId: string): boolean {
 
 /** Where a shot is taken from and how steady the player is, or null if the choice is no shot. */
 export function shotChance(save: Save, optionId: string): Chance | null {
-  const option = currentChoice(save, optionId)?.option;
-  return option?.shotFrom ? chanceFor(option.shotFrom, momentModifier(save, option)) : null;
+  const choice = currentChoice(save, optionId);
+  if (!choice?.option.shotFrom) return null;
+  const { match, option } = choice;
+  const from = option.shotFrom!.wall ? freeKickSpot(drawn(save, match, "spot")) : option.shotFrom!;
+  return chanceFor(from, momentModifier(save, option));
 }
 
 /**
@@ -468,69 +484,127 @@ export function playShot(draft: Save, optionId: string, aim: Aim): Flight | null
   return flight;
 }
 
-/** The cross to head at goal and how well the player times a jump, or null for other choices. */
-export function crossFor(save: Save, optionId: string): { chance: Chance; window: number } | null {
-  const option = currentChoice(save, optionId)?.option;
-  return option?.header ? crossOf(option.header, momentModifier(save, option)) : null;
+/** What comes of a choice is drawn from the match, so asking again gives the same. */
+const drawn = (save: Save, match: MatchState, what: string) =>
+  createRng(hashSeed(diceSeed(save), what, match.fixtureId, match.cursor));
+
+/** The cross to send at goal first time with this choice, or null for other choices. */
+export function meetingFor(save: Save, optionId: string): Meeting | null {
+  const choice = currentChoice(save, optionId);
+  if (!choice) return null;
+  const { match, option } = choice;
+  const modifier = momentModifier(save, option);
+  const rng = drawn(save, match, "cross");
+  if (option.header) return headerAt(option.header, modifier, rng, option.risk);
+  return option.finish ? finishAt(option.finish, modifier, rng, option.risk) : null;
 }
 
-/** A header in place of a roll. `leap` is null if the player never jumped. */
-export function playHeader(draft: Save, optionId: string, leap: Leap | null): Header | null {
+/** A header or a first-time finish in place of a roll. `leap` is null if nobody moved. */
+export function playMeeting(draft: Save, optionId: string, leap: Leap | null): Header | null {
   const choice = currentChoice(draft, optionId);
-  const cross = crossFor(draft, optionId);
-  if (!choice || !cross) return null;
+  const meeting = meetingFor(draft, optionId);
+  if (!choice || !meeting) return null;
   const { match, entry } = choice;
-  const rng = createRng(hashSeed(diceSeed(draft), "header", match.fixtureId, match.cursor));
-  const header = decideHeader(leap, cross.window, cross.chance, rng);
-  const risk = leap ? riskOf(leap.aim, cross.chance) : "safe";
-  const timing = { cleanly: "Well timed", badly: "Badly timed", missed: "Missed" }[header.met];
-  record(match, entry.minute, headerOutcome(header, risk), {
-    text: tellHeader(header, rng),
-    detail: `Header · ${timing}`,
+  const rng = drawn(draft, match, "header");
+  const way = wayOfMeeting(meeting);
+  const made = way.decide(leap, rng);
+  const risk = leap ? riskOf(leap.aim, way.chance) : "safe";
+  const timing = { cleanly: "Well timed", badly: "Badly timed", missed: "Missed" }[made.met];
+  const [what, tell] =
+    meeting.by === "head"
+      ? (["Header", tellHeader] as const)
+      : (["First time", tellFinish] as const);
+  record(match, entry.minute, headerOutcome(made, risk), {
+    text: tell(made, rng),
+    detail: `${what} · ${timing}`,
   });
   advanceMatch(draft);
-  return header;
+  return made;
 }
 
-/** What the player can do with the attack being decided now, or null for other moments. */
-export function attackSkill(save: Save): Skill | null {
-  const choices = CHOICES.map((id) => currentChoice(save, id));
-  if (!choices[0]?.moment.onTheBreak) return null;
-  const [pass, shoot, through] = choices.map((choice) => momentModifier(save, choice!.option));
-  return skillFor({ pass: pass!, shoot: shoot!, through: through! });
-}
-
-/** How everyone runs in the attack being decided now. It is the same however often it is asked. */
-export function attackSetup(save: Save): Break | null {
-  const { match } = save;
-  return (
-    match && breakFrom(createRng(hashSeed(diceSeed(save), "break", match.fixtureId, match.cursor)))
+/** The cross to deal with in the player's own box with this choice, or null for others. */
+export function aerialFor(save: Save, optionId: string): HighBall | null {
+  const choice = currentChoice(save, optionId);
+  if (!choice?.option.aerial) return null;
+  const { match, option } = choice;
+  return aerialAt(
+    option.aerial!,
+    momentModifier(save, option),
+    drawn(save, match, "cross"),
+    option.risk,
   );
 }
 
-/** The whole attack in place of a roll. `decision` is null if the player never chose. */
-export function playAttack(draft: Save, decision: Decision | null): Attack | null {
-  const skill = attackSkill(draft);
-  const on = attackSetup(draft);
-  const choice = currentChoice(draft, decision?.choice ?? "pass");
-  if (!skill || !on || !choice) return null;
-  const { match, entry } = choice;
+/** The same, in place of a roll. `at` is null if the player never jumped. */
+export function playAerial(draft: Save, optionId: string, at: number | null): Aerial | null {
+  const choice = currentChoice(draft, optionId);
+  const ball = aerialFor(draft, optionId);
+  if (!choice || !ball) return null;
+  const { match, entry, option } = choice;
+  const rng = drawn(draft, match, "aerial");
+  const play = decideAerial(at, ball, rng);
+  const { result, rating, note, texts } =
+    AERIAL_OUTCOME[ball.duty === "head" ? "defender" : "keeper"][play.result];
+  const outcome = { result, rating: staked(rating, option.risk) };
+  record(match, entry.minute, outcome, { text: rng.pick(texts), detail: `In the air · ${note}` });
+  advanceMatch(draft);
+  return play;
+}
+
+const RISK_ORDER = ["safe", "balanced", "risky"] as const;
+
+/** Plays are the same every time they are asked for, so the last one is kept. */
+let lastOpen: { seed: number; play: OpenPlay } | null = null;
+
+/**
+ * The open play being decided now and what the player can do with it, or null for other
+ * moments. It is the same however often it is asked for.
+ */
+export function openSetup(save: Save): { play: OpenPlay; skill: Skill } | null {
+  const { match } = save;
+  const entry = match?.kickedOff ? match.timeline[match.cursor] : undefined;
+  const moment = entry?.kind === "moment" && entry.momentId ? getMoment(entry.momentId) : undefined;
+  if (!match || !moment?.open) return null;
+  const seed = hashSeed(diceSeed(save), "open", match.fixtureId, match.cursor);
+  if (lastOpen?.seed !== seed) {
+    lastOpen = { seed, play: openPlay(moment.open, createRng(seed)) };
+  }
+  const { play } = lastOpen;
+  const [safe, balanced, risky] = RISK_ORDER.map((risk) =>
+    momentModifier(
+      save,
+      moment.options.find((option) => option.risk === risk)!,
+    ),
+  );
+  const modifiers = { safe: safe!, balanced: balanced!, risky: risky! };
+  return { play, skill: skillFor(modifiers, play.acts) };
+}
+
+/** The whole play in place of a roll. `decision` is null if the player never chose. */
+export function playOpen(draft: Save, decision: Decision | null): Attack | null {
+  const setup = openSetup(draft);
+  const match = draft.match;
+  const entry = match?.timeline[match.cursor];
+  if (!setup || !match || !entry) return null;
+  const { play, skill } = setup;
   const rng = createRng(hashSeed(diceSeed(draft), "attack", match.fixtureId, match.cursor));
-  const attack = decideAttack(on, decision, skill, rng);
-  const { ending, shot } = attack;
-  if (decision && shot && (ending === "goal" || ending === "missed")) {
-    const risk = riskOf(decision.aim, shotFrom(on, decision.at, skill.unsteady));
-    record(match, entry.minute, shotOutcome(shot.flight, risk), {
-      text: tellShot(shot.flight, rng),
-      detail: `Shot on the break · Aimed ${describeAim(decision.aim).toLowerCase()}`,
-    });
-  } else if (ending !== "goal" && ending !== "missed") {
-    const outcome = ATTACK_OUTCOME[ending];
-    const how = { pass: "Pass", through: "Through ball", shoot: "Shot" };
+  const attack = decideOpen(play, decision, skill, rng);
+  const { ending, shot, choice } = attack;
+  if (ending === "goal" || ending === "missed") {
+    const { aim, at } = decision!;
+    const outcome = shotOutcome(shot!.flight, riskOf(aim, shotFrom(play, at, skill.unsteady)));
     record(match, entry.minute, outcome, {
-      text: rng.pick(outcome.texts),
-      detail: attack.choice ? `${how[attack.choice]} · ${outcome.note}` : outcome.note,
+      text: tellShot(shot!.flight, rng),
+      detail: `${attack.carry ? "Past the defender, and a shot" : "Shot"} · Aimed ${describeAim(aim).toLowerCase()}`,
     });
+  } else {
+    const keeping = getMoment(entry.momentId ?? "")?.group === "GK";
+    const { result, note, texts } =
+      keeping && ending in KEEPER_OUTCOME
+        ? KEEPER_OUTCOME[ending as keyof typeof KEEPER_OUTCOME]
+        : OPEN_OUTCOME[ending];
+    const rating = openRating(ending, choice ?? "balanced");
+    record(match, entry.minute, { result, rating }, { text: rng.pick(texts), detail: note });
   }
   advanceMatch(draft);
   return attack;
@@ -583,7 +657,7 @@ export function playSave(draft: Save, optionId: string, dive: Dive | null): Keep
   const { match, entry } = choice;
   const rng = createRng(hashSeed(diceSeed(draft), "save", match.fixtureId, match.cursor));
   const play = decideDive(shot.faced, dive);
-  const outcome = saveOutcome(play);
+  const outcome = saveOutcome(play, choice.option.risk);
   record(match, entry.minute, outcome, {
     text: tellSave(play, dive !== null, rng),
     detail: `Facing a shot · ${outcome.note}`,

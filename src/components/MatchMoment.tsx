@@ -3,30 +3,40 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   submitMoment,
-  submitAttack,
-  submitHeader,
+  submitOpen,
+  submitAerial,
+  submitMeeting,
   submitSave,
   submitShot,
   submitTackle,
 } from "@/game/game";
 import {
-  attackSetup,
-  attackSkill,
-  crossFor,
+  aerialFor,
+  meetingFor,
   facedShot,
   matchScore,
+  openSetup,
   shotChance,
   tackleChance,
 } from "@/game/matchplay";
+import { getMoment } from "@/game/moments";
 import type { Dive } from "@/game/pitch/dive";
-import type { Decision } from "@/game/pitch/attack";
+import type { Decision } from "@/game/pitch/open";
 import type { Leap } from "@/game/pitch/header";
 import type { Position } from "@/game/player";
 import { hashSeed } from "@/game/rng";
 import type { Save } from "@/game/state";
 import { kitsFor } from "@/game/clubs/kits";
 import { getTeam } from "@/game/national/nations";
-import { AttackGame, HeaderGame, KeeperGame, ShotGame, TackleGame } from "./games";
+import {
+  AerialGame,
+  AttackGame,
+  FinishGame,
+  HeaderGame,
+  KeeperGame,
+  ShotGame,
+  TackleGame,
+} from "./games";
 import { castFor } from "./pitch/looks";
 import { useMomentChoice } from "./useMomentChoice";
 import styles from "./shot.module.css";
@@ -86,21 +96,26 @@ export function MatchMoment({
   const chance = shotChance(save, optionId);
   const window = tackleChance(save, optionId);
   const faced = facedShot(save, optionId);
-  const cross = crossFor(save, optionId);
-  const skill = attackSkill(save);
-  if (!match || (!chance && window === null && !faced && !cross && !skill)) return null;
+  const cross = meetingFor(save, optionId);
+  const aerial = aerialFor(save, optionId);
+  const open = openSetup(save);
+  const whole = open !== null || getMoment(match?.timeline[match.cursor]?.momentId ?? "")?.deadBall;
+  if (!match || (!chance && window === null && !faced && !cross && !aerial && !open)) return null;
+  const Meet = cross?.by === "foot" ? FinishGame : HeaderGame;
   const [own, other] = [match.homeId, match.awayId].map((id) => getTeam(id));
   const [ours, theirs] = match.playerSide === "home" ? [own!, other!] : [other!, own!];
   const score = matchScore(match);
   const minute = match.timeline[match.cursor]?.minute ?? 0;
 
   const worn = kitsFor(own!, other!);
-  const cast = castFor(
+  const kits = castFor(
     ours === own ? worn.home : worn.away,
     ours === own ? worn.away : worn.home,
     SHIRT_NUMBER[save.player.position],
     hashSeed(save.seed, "opponent", theirs.id),
   );
+  // A goalkeeper with the ball at his feet is still dressed as one.
+  const cast = save.player.position === "GK" ? { ...kits, player: kits.goalie } : kits;
   const caption = `${minute}′ · ${own!.short} ${score.home}–${score.away} ${other!.short}`;
 
   function keep(next: Save) {
@@ -121,13 +136,19 @@ export function MatchMoment({
   }
 
   function head(leap: Leap | null) {
-    const made = submitHeader(save, optionId, leap);
+    const made = submitMeeting(save, optionId, leap);
     if (made) keep(made.save);
     return made?.header ?? null;
   }
 
+  function rise(at: number | null) {
+    const made = submitAerial(save, optionId, at);
+    if (made) keep(made.save);
+    return made?.play ?? null;
+  }
+
   function attack(decision: Decision | null) {
-    const made = submitAttack(save, decision);
+    const made = submitOpen(save, decision);
     if (made) keep(made.save);
     return made?.attack ?? null;
   }
@@ -135,8 +156,9 @@ export function MatchMoment({
   /** Closing the picture while it is running lets the forward, or the cross, go by. */
   function closed() {
     if (state === "started") {
-      if (skill) attack(null);
+      if (open) attack(null);
       else if (cross) head(null);
+      else if (aerial) rise(null);
       else tackle(null);
     }
     onClose();
@@ -144,7 +166,7 @@ export function MatchMoment({
 
   function roll() {
     // There are three choices to roll for, so they are offered instead.
-    if (skill) choose(false);
+    if (whole) choose(false);
     else update(submitMoment(save, optionId));
     onClose();
   }
@@ -163,7 +185,7 @@ export function MatchMoment({
           <h2 className={styles.title}>{title}</h2>
           {/* Its space is kept, so the picture does not change size as the ball is struck. */}
           <span className={state === "open" ? styles.ways : styles.unseen}>
-            {skill ? null : (
+            {whole ? null : (
               <button type="button" className={ui.linkButton} onClick={roll}>
                 Roll instead
               </button>
@@ -214,10 +236,10 @@ export function MatchMoment({
                 onDone: onClose,
               }}
             />
-          ) : skill ? (
+          ) : open ? (
             <AttackGame
-              on={attackSetup(save)!}
-              skill={skill}
+              on={open.play}
+              skill={open.skill}
               match={{
                 cast,
                 caption,
@@ -226,9 +248,20 @@ export function MatchMoment({
                 onDone: onClose,
               }}
             />
+          ) : aerial ? (
+            <AerialGame
+              ball={aerial}
+              match={{
+                cast,
+                caption,
+                take: rise,
+                onStart: () => setState("started"),
+                onDone: onClose,
+              }}
+            />
           ) : cross ? (
-            <HeaderGame
-              cross={cross}
+            <Meet
+              meeting={cross}
               match={{
                 cast,
                 caption,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { getEvent, isCommon } from "./events";
 import { canRetire, mustRetire, newGame, retire, startNextSeason } from "./game";
 import { choices, playSeason, startClub, step } from "./playthrough";
 import { clubFixtures, seasonFor } from "./seasonData";
@@ -36,12 +37,35 @@ describe("seasons", () => {
     }
   });
 
-  it("goes on season after season until the player retires", () => {
-    let save = career(6);
+  it("goes on until the player retires, and tells what is not ordinary only once", () => {
+    let save = newGame(choices("CM"), startClub, 6);
+    const told = new Map<string, number>();
+    const play = () => {
+      for (let guard = 0; save.phase !== "done" && guard < 900; guard++) {
+        const before = save.scene;
+        save = step(save);
+        const id = save.scene?.eventId;
+        if (id && id !== before?.eventId) told.set(id, (told.get(id) ?? 0) + 1);
+      }
+    };
+    play();
     let guard = 0;
     while (!mustRetire(save) && guard++ < 30) {
-      save = playSeason(startNextSeason(save, save.offers[0] ?? save.clubId));
+      const before = save.scene;
+      save = startNextSeason(save, save.offers[0] ?? save.clubId);
+      const id = save.scene?.eventId;
+      if (id && save.scene !== before) told.set(id, (told.get(id) ?? 0) + 1);
+      play();
     }
+    const again = [...told].filter(([id, times]) => {
+      // This player changes clubs every summer, so there are always people to part from.
+      if (/^(farewell|reunion):/.test(id)) return times > 3;
+      const event = getEvent(id);
+      return times > 1 && event && !isCommon(event) && !event.again;
+    });
+    expect(again).toEqual([]);
+    expect(told.size).toBeGreaterThan(150);
+    expect(Math.max(...told.values())).toBeLessThan(8);
     expect(save.player.age).toBe(39);
     expect(save.history).toHaveLength(23);
     const parsed = saveSchema.safeParse(save);

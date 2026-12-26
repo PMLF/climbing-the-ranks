@@ -1,6 +1,6 @@
 import type { Risk } from "../dice";
 import type { Rng } from "../rng";
-import { fly, GOAL, resultOf, type Flight, type Shot } from "./ball";
+import { fly, GOAL, resultOf, type Flight, type Shot, type Wall } from "./ball";
 import { BALL_RADIUS } from "./strike";
 import { clamp, type Vec } from "./vec";
 
@@ -24,6 +24,10 @@ export interface Chance {
   unsteady: number;
   /** Set for a header: how fast it goes, in metres per second. */
   speed?: number;
+  /** Set for a free kick: spin, and who is in the way. */
+  bend?: number;
+  dip?: number;
+  wall?: Wall;
 }
 export const PRACTICE: Chance = { spot: SPOT, unsteady: 1 };
 
@@ -67,11 +71,13 @@ export function aimFromKey(aim: Aim, key: string): Aim | null {
 export const spread = (aim: Aim, { unsteady }: Chance): number =>
   unsteady * (0.35 + 0.55 * (Math.abs(aim.x) / GOAL.halfWidth) + 0.22 * (aim.y / GOAL.height));
 
-export const shotAt = (aim: Aim, { spot, speed }: Chance): Shot => ({
+export const shotAt = (aim: Aim, { spot, speed, bend, dip, wall }: Chance): Shot => ({
   from: spot,
   target: aim,
   speed: speed ?? SPEED,
-  bend: speed === undefined ? CURL : 0,
+  bend: bend ?? (speed === undefined ? CURL : 0),
+  dip,
+  wall,
 });
 
 /** `turn` and `out` run from 0 to 1 and cover the ring evenly. */
@@ -124,6 +130,7 @@ export function describeAim(aim: Aim): string {
 export function describeResult({ result, crossing }: Flight): string {
   if (result === "goal") return "Goal!";
   if (result === "saved") return "Saved";
+  if (result === "blocked") return "Into the wall";
   if (result === "post") return crossing[1] > GOAL.height ? "Off the bar" : "Off the post";
   return crossing[1] > GOAL.height ? "Over the bar" : "Wide";
 }

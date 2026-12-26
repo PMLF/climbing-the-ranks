@@ -68,7 +68,7 @@ export const outcomeSchema = z.object({
       morale: change.default("same"),
       reputation: change.default("same"),
       injuryWeeks: z.number().int().min(0).max(30).default(0),
-      partner: z.enum(["dating", "together", "engaged", "married", "over"]).nullish(),
+      partner: z.enum(["dating", "together", "over"]).nullish(),
       leaving: z.object({ role, reason: z.enum(["choice", "wants-out", "pushed-out"]) }).nullish(),
       /** Something that is now true and should be remembered. */
       fact: text(220).nullish(),

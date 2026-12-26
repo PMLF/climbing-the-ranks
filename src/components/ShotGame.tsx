@@ -59,8 +59,8 @@ export interface MatchShot {
   onDone: () => void;
 }
 
-export function ShotGame({ match }: { match?: MatchShot }) {
-  const chance = match?.chance ?? PRACTICE;
+export function ShotGame({ match, practice = PRACTICE }: { match?: MatchShot; practice?: Chance }) {
+  const chance = match?.chance ?? practice;
   const cast = match?.cast ?? PRACTICE_CAST;
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<ShotScene | null>(null);

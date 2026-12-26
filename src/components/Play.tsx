@@ -102,7 +102,7 @@ export function Play() {
   }
 
   return (
-    <ProfileProvider save={save}>
+    <ProfileProvider save={save} update={update}>
       <main id="main" className={game.game}>
         <header className={game.top}>
           <Badge club={club} size={36} />

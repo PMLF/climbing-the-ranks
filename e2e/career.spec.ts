@@ -343,8 +343,11 @@ test("a team-mate says goodbye, and a card shows where they are going", async ({
   }, JSON.stringify(save));
   await page.goto("/play");
   const story = page.getByRole("log", { name: "Your story" });
-  await expect(story).toContainText("A goodbye");
-  await page.getByRole("button", { name: /Wish him well/ }).click();
+  // There are several ways to say goodbye. The safe answer comes first and lets him go.
+  await expect(story).toContainText(/A goodbye|One last lift|Boots on the bench/);
+  await page
+    .getByRole("button", { name: /Wish him well|Tell him to keep driving|Take the plant/ })
+    .click();
   const card = story.locator("[class*=transfer]").first();
   await expect(card).toContainText("Your team-mate");
   await expect(card).toContainText("joins");

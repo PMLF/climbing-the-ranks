@@ -97,11 +97,14 @@ export abstract class PitchView {
     for (const stand of this.stands) stand.cheer(this.still ? 0 : Math.max(0, since));
   }
 
-  /** The point on the goal line under a point of the picture (-1 to 1 each way), if any. */
-  protected onGoalLine({ x, y }: { x: number; y: number }): Aim | null {
+  /**
+   * The point above the goal line, or a line `out` metres in front of it, under a point of the
+   * picture (-1 to 1 each way), if any.
+   */
+  protected onGoalLine({ x, y }: { x: number; y: number }, out = 0): Aim | null {
     const eye = this.camera.position;
     const ray = new Vector3(x, y, 0.5).unproject(this.camera).sub(eye);
-    const far = -eye.z / ray.z;
+    const far = (out - eye.z) / ray.z;
     if (!(far > 0) || !Number.isFinite(far)) return null;
     const hit = eye.clone().addScaledVector(ray, far);
     return { x: hit.x, y: hit.y };

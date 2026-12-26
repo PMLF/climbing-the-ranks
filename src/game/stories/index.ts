@@ -7,13 +7,17 @@ import { ECHOES } from "./echoes";
 import { EVERYDAY } from "./everyday";
 import { GOOD_THINGS } from "./goodthings";
 import { HOME } from "./home";
+import { LATE } from "./late";
 import { LEGACY } from "./legacy";
 import { LIFE } from "./life";
 import { MATCHDAYS } from "./matchdays";
+import { PRIME } from "./prime";
 import { SEASONED } from "./seasoned";
 import { SPOTLIGHT } from "./spotlight";
 import { SQUAD } from "./squad";
 import { TROUBLES } from "./troubles";
+import { VETERAN } from "./veteran";
+import { WORKING } from "./working";
 
 /** Storylines that run over weeks and seasons, and scenes on their own. */
 export const STORIES: readonly StoryEvent[] = [
@@ -32,4 +36,8 @@ export const STORIES: readonly StoryEvent[] = [
   ...MATCHDAYS,
   ...ECHOES,
   ...CONSEQUENCES,
+  ...WORKING,
+  ...VETERAN,
+  ...PRIME,
+  ...LATE,
 ];

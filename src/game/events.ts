@@ -95,6 +95,8 @@ export interface Requirements {
   oldClub?: boolean;
   /** Only for an attacker who has played this season and not scored. */
   goalless?: boolean;
+  /** Only when this person thinks badly of the player. */
+  cold?: Role;
   /** Only these positions. */
   positions?: string[];
 }
@@ -119,10 +121,10 @@ export interface StoryEvent {
   requires?: Requirements;
   /** Follow-up events only happen when a choice scheduled them. */
   followUp?: boolean;
-  /** May come back every season for as long as its requirements hold. */
+  /** Once with each partner, or with each agent, rather than once in a career. */
   again?: boolean;
-  /** Happens once in a career. */
-  once?: boolean;
+  /** May come back, but only after this many seasons. */
+  rest?: number;
   /** The start of a storyline: not while several are already running. */
   opensStory?: boolean;
   /** A chapter that only makes sense at the club where the story began. */
@@ -982,6 +984,48 @@ export const EVENTS: readonly StoryEvent[] = [
   ...STORIES,
 ];
 
+/**
+ * What is ordinary in a footballer's life, season after season: it may come back after some
+ * years. Everything else happens once in a career.
+ */
+const COMMON: ReadonlySet<string> = new Set([
+  "agent-window",
+  "angry-supporters",
+  "benched-talk",
+  "best-of-the-losers",
+  "christmas-morning",
+  "contract-talk",
+  "derby-week",
+  "final-week",
+  "fitness-test",
+  "gone-down",
+  "gone-up",
+  "journalist-interview",
+  "knock-in-training",
+  "language",
+  "match-ball",
+  "morning-after",
+  "nought",
+  "old-ground",
+  "on-a-run",
+  "partner-evening",
+  "slump",
+  "the-maths",
+  "the-word",
+  "through-your-hands",
+  "video-session",
+  "won-without-me",
+]);
+
+/** An ordinary scene that has come up stays away for this many seasons after that one. */
+const REST = 4;
+
+/** Seasons before a scene may come back, or null when it comes up once in a career. */
+export const restOf = (event: StoryEvent): number | null =>
+  event.rest ?? (COMMON.has(event.id) ? REST : null);
+
+export const isCommon = (event: StoryEvent): boolean => restOf(event) !== null;
+
 const eventById = new Map(
   [...EVENTS, ...PRESEASON, ...RETURNING, ...ALL_NATIONAL_SCENES, ...ALL_GALA_SCENES].map(
     (event) => [event.id, event],
@@ -999,7 +1043,7 @@ export function getEvent(id: string): StoryEvent | undefined {
     return tone ? reunionEvent(tone, role as Role, Number(words)) : undefined;
   }
   const reason = REASONS.find((entry) => entry === flavour);
-  return reason ? farewellEvent(reason, role as Role) : undefined;
+  return reason ? farewellEvent(reason, role as Role, Number(words)) : undefined;
 }
 
 /** Short scenes for weeks with no decision to make. */
@@ -1010,4 +1054,14 @@ export const QUIET_WEEK_LINES: readonly string[] = [
   "The week passes in a blur of drills and video sessions.",
   "A normal week, which is how every career is built.",
   "You spend the week on the training ground and early nights.",
+];
+
+/** For a summer with nothing new to tell. */
+export const QUIET_SUMMER_LINES: readonly string[] = [
+  "Pre-season again. The hill is the same hill. You know by now where to breathe.",
+  "Three weeks of running, two dull friendlies, and a peg with your name on it.",
+  "The summer is over before the tan is. The first morning back is all handshakes and heart rates.",
+  "New training kit, old jokes. By the second week it is as if nobody had ever been away.",
+  "You come back a day early, as you always do, and find the groundsman on his own with the sprinklers.",
+  "A month of ice, pasta and early nights. Nothing happens, which is how a good pre-season goes.",
 ];

@@ -1,5 +1,5 @@
 import type { StoryEvent } from "../events";
-import { bal, bond, milestone, moment, morale, rep, risky, safe, tag, xp } from "./build";
+import { bal, bond, moment, morale, rep, risky, safe, tag, xp } from "./build";
 
 /** The small things a season is made of. */
 export const EVERYDAY: readonly StoryEvent[] = [
@@ -54,7 +54,7 @@ export const EVERYDAY: readonly StoryEvent[] = [
       ),
     ],
   ),
-  milestone(
+  moment(
     "driving-test",
     "Clutch, mirror, panic",
     ["sibling", "parent2"],

@@ -5,7 +5,7 @@ import { clubCompetitions, clubStaff, clubStanding, peopleAtClub } from "@/game/
 import { TRAIT_FLAWS, TRAIT_STRENGTHS } from "@/game/people";
 import { hashSeed } from "@/game/rng";
 import type { PersonRecord, Save } from "@/game/state";
-import type { Segment } from "@/game/story";
+import { planTalk, plannedTalk, talksWith, type Segment, type Talk } from "@/game/story";
 import { backstoryOf, bondBetween, bondSentence, describePerson } from "@/game/characters";
 import { getNation, getTeam, isNation, nationOf, NATIONS } from "@/game/national/nations";
 import {
@@ -69,7 +69,62 @@ export function Avatar({ name, large = false }: { name: string; large?: boolean 
   );
 }
 
-function PersonProfile({ save, person }: { save: Save; person: PersonRecord }) {
+const TALK_LABELS: Record<Talk, string> = {
+  "move-in": "Ask her to move in",
+  proposal: "Ask her to marry you",
+  "break-up": "End the relationship",
+  divorce: "Ask for a divorce",
+};
+
+/** What the player can decide about their partner. It happens in this week's scene. */
+function Relationship({
+  save,
+  person,
+  update,
+}: {
+  save: Save;
+  person: PersonRecord;
+  update: (next: Save) => void;
+}) {
+  const talks = talksWith(save, person.key);
+  if (talks.length === 0) return null;
+  const planned = plannedTalk(save);
+  return (
+    <section aria-labelledby="the-two-of-you">
+      <h3 id="the-two-of-you" className={styles.sectionTitle}>
+        The two of you
+      </h3>
+      <div className={styles.row}>
+        {talks.map((talk) => (
+          <button
+            key={talk}
+            type="button"
+            className={styles.buttonSecondary}
+            aria-pressed={planned === talk}
+            onClick={() => update(planTalk(save, planned === talk ? null : talk))}
+          >
+            {TALK_LABELS[talk]}
+          </button>
+        ))}
+      </div>
+      <p className={styles.muted} role="status">
+        {planned
+          ? "You will talk the next time you plan a week. Press it again to think better of it."
+          : "It is up to you. Nothing here happens by itself."}
+      </p>
+    </section>
+  );
+}
+
+function PersonProfile({
+  save,
+  person,
+  update,
+}: {
+  save: Save;
+  person: PersonRecord;
+  update: (next: Save) => void;
+}) {
   const { openClub } = useProfiles();
   const feeling = save.relationships[person.key] ?? 0;
   const club = person.clubId ? getClub(person.clubId) : null;
@@ -107,6 +162,7 @@ function PersonProfile({ save, person }: { save: Save; person: PersonRecord }) {
         tone={feeling >= 15 ? "good" : feeling <= -15 ? "bad" : "info"}
         text={feelingWord(feeling)}
       />
+      <Relationship save={save} person={person} update={update} />
       {bonds.length > 0 ? (
         <ul className={styles.list}>
           {bonds.map((sentence) => (
@@ -219,7 +275,15 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
  * Lets any name on the screen open that person's or club's profile. Wrap the game screen in
  * this, then use `Segments`, `PersonChip` and `ClubChip` for names.
  */
-export function ProfileProvider({ save, children }: { save: Save; children: ReactNode }) {
+export function ProfileProvider({
+  save,
+  update,
+  children,
+}: {
+  save: Save;
+  update: (next: Save) => void;
+  children: ReactNode;
+}) {
   const [target, setTarget] = useState<Target | null>(null);
   const person = target?.kind === "person" ? save.people[target.key] : undefined;
   const club = target?.kind === "club" ? getTeam(target.id) : undefined;
@@ -259,7 +323,7 @@ export function ProfileProvider({ save, children }: { save: Save; children: Reac
         subtitle={subtitle}
         onClose={() => setTarget(null)}
       >
-        {person ? <PersonProfile save={save} person={person} /> : null}
+        {person ? <PersonProfile save={save} person={person} update={update} /> : null}
         {club && isNation(club.id) ? <NationProfile save={save} nationId={club.id} /> : null}
         {club && !isNation(club.id) ? <ClubProfile save={save} clubId={club.id} /> : null}
       </Popup>

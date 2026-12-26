@@ -4,8 +4,7 @@ import { dueThread } from "./ai/context";
 import { remember } from "./ai/memory";
 import type { Mood, Stage } from "./chatterLines";
 import { chatter, pastLine, PLAYER_LINES, reaction } from "./dialogue";
-import { QUIET_WEEK_LINES, getEvent, type StoryEvent } from "./events";
-import { farewellEvent } from "./farewell";
+import { QUIET_SUMMER_LINES, QUIET_WEEK_LINES, getEvent, type StoryEvent } from "./events";
 import { addJournal, pushFeed, resultLine, startScene } from "./feed";
 import { selectInvolvement } from "./match";
 import {
@@ -13,8 +12,9 @@ import {
   isFullTime,
   isInternational,
   kickOff,
-  playAttack,
-  playHeader,
+  playOpen,
+  playAerial,
+  playMeeting,
   playMoment,
   playSave,
   playShot,
@@ -26,7 +26,8 @@ import { breakAfter, carryOnAway, finishInternational, nameSquad, playNext } fro
 import { NATIONAL_ROLES, type Role } from "./people";
 import type { Aim } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
-import type { Attack, Decision } from "./pitch/attack";
+import type { Attack, Decision } from "./pitch/open";
+import type { Aerial } from "./pitch/aerial";
 import type { Header, Leap } from "./pitch/header";
 import type { Dive, KeeperPlay } from "./pitch/dive";
 import type { Tackle } from "./pitch/tackle";
@@ -54,6 +55,7 @@ import {
 import { newNational, newWorldStanding, SAVE_VERSION, type FeedItem, type Save } from "./state";
 import {
   changeAgent,
+  goodbyeTo,
   isTurningPoint,
   meetsRequirements,
   moveClub,
@@ -237,11 +239,7 @@ export function skipRemovedScene(save: Save): Save {
     playNext(draft);
     return draft;
   }
-  if (draft.preseason === null) return afterScene(draft, null);
-  draft.preseason = null;
-  draft.phase = "training";
-  pushFeed(draft, weekDivider(draft));
-  return draft;
+  return draft.preseason === null ? afterScene(draft, null) : beginSeason(draft);
 }
 
 /** Step 1: plan the week's training. Moves on to the scene, or plays the quiet week. */
@@ -328,12 +326,15 @@ export function submitChoice(save: Save, optionId: string): Save {
   });
 }
 
-/** One scene opens every later pre-season: one that fits, and not one from recent years. */
-function returning(save: Save): StoryEvent {
-  const fits = RETURNING.filter((event) => meetsRequirements(save, event));
-  const longest = Math.min(...fits.map((event) => save.lastSeen[event.id] ?? -1));
-  const options = fits.filter((event) => (save.lastSeen[event.id] ?? -1) === longest);
-  return createRng(hashSeed(save.seed, "returning", save.season)).pick(options);
+/** One scene opens every later pre-season, for as long as there are new ones to tell. */
+function returning(save: Save): StoryEvent | undefined {
+  const fresh = RETURNING.filter(
+    (event) => !save.everSeen.includes(event.id) && meetsRequirements(save, event),
+  );
+  if (fresh.length === 0) return undefined;
+  // The first day at a new club is only told in the summer it happens.
+  const now = fresh.filter((event) => event.requires?.newClub);
+  return createRng(hashSeed(save.seed, "returning", save.season)).pick(now.length ? now : fresh);
 }
 
 /** A first pre-season introduces everyone; later ones are one scene long. */
@@ -354,6 +355,11 @@ function nextChapter(draft: Save, finished: StoryEvent): Save {
     startScene(draft, event);
     return draft;
   }
+  return beginSeason(draft);
+}
+
+/** Pre-season is over: the first week of the season. */
+function beginSeason(draft: Save): Save {
   draft.preseason = null;
   draft.scene = null;
   draft.phase = "training";
@@ -427,26 +433,38 @@ export function submitTackle(
   return tackle && { save: draft, tackle };
 }
 
-/** The same, for a cross headed at goal in 3D. */
-export function submitHeader(
+/** The same, for a cross sent at goal first time in 3D. */
+export function submitMeeting(
   save: Save,
   optionId: string,
   leap: Leap | null,
 ): { save: Save; header: Header } | null {
   if (save.phase !== "match" || !save.match) return null;
   const draft = copy(save);
-  const header = playHeader(draft, optionId, leap);
+  const header = playMeeting(draft, optionId, leap);
   return header && { save: draft, header };
 }
 
+/** The same, for a cross into the player's own box. */
+export function submitAerial(
+  save: Save,
+  optionId: string,
+  at: number | null,
+): { save: Save; play: Aerial } | null {
+  if (save.phase !== "match" || !save.match) return null;
+  const draft = copy(save);
+  const play = playAerial(draft, optionId, at);
+  return play && { save: draft, play };
+}
+
 /** The same, for an attack played in 3D, where the choice is made on the run. */
-export function submitAttack(
+export function submitOpen(
   save: Save,
   decision: Decision | null,
 ): { save: Save; attack: Attack } | null {
   if (save.phase !== "match" || !save.match) return null;
   const draft = copy(save);
-  const attack = playAttack(draft, decision);
+  const attack = playOpen(draft, decision);
   return attack && { save: draft, attack };
 }
 
@@ -853,15 +871,25 @@ export function startNextSeason(save: Save, clubId: string): Save {
   inviteToGala(draft);
   draft.preseason = 0;
   const leaving = draft.departures[0];
+  const parting = farewellTo && goodbyeTo(draft, "you-go", farewellTo.role);
   if (leaving) {
-    startScene(draft, farewellEvent(leaving.reason, leaving.role), {
+    startScene(draft, goodbyeTo(draft, leaving.reason, leaving.role), {
       [leaving.role]: leaving.key,
     });
-  } else if (farewellTo) {
-    startScene(draft, farewellEvent("you-go", farewellTo.role), {
-      [farewellTo.role]: farewellTo.key,
-    });
-  } else startScene(draft, returning(draft));
+  } else if (parting && !draft.everSeen.includes(parting.id)) {
+    startScene(draft, parting, { [farewellTo!.role]: farewellTo!.key });
+  } else {
+    const event = returning(draft);
+    if (!event) {
+      const quiet = createRng(hashSeed(draft.seed, "summer", draft.season));
+      pushFeed(draft, {
+        type: "narration",
+        segments: [{ type: "text", text: quiet.pick(QUIET_SUMMER_LINES) }],
+      });
+      return beginSeason(draft);
+    }
+    startScene(draft, event);
+  }
   return draft;
 }
 

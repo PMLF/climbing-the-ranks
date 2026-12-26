@@ -1,7 +1,9 @@
 import { rollCheck, REWARDS, type Roll, type Risk, type Tier } from "./dice";
 import {
   EVENTS,
+  isCommon,
   getEvent,
+  restOf,
   type Effect,
   type EventOption,
   type Outcome,
@@ -34,7 +36,7 @@ import {
   tooOldFor,
 } from "./world";
 import { describePerson } from "./characters";
-import { reunionWords } from "./farewell";
+import { farewellEvent, farewellWords, reunionWords, type DepartureReason } from "./farewell";
 
 /**
  * The story engine. Functions that take a `draft` change it directly: callers pass a
@@ -116,12 +118,17 @@ function matchesWeek(save: Save, need: Requirements): boolean {
   );
 }
 
+/** Someone who feels like this about the player, or worse, is not going to stay for long. */
+const COLD = -20;
+export const isCold = (save: Save, key: string): boolean => relationshipOf(save, key) <= COLD;
+
 /** Places from the top that count as a title race, and from the bottom as trouble. */
 const NEAR_TOP = 2;
 const NEAR_BOTTOM = 4;
 
 /** Whether the club's season is the kind a scene is about. */
 function matchesSeason(save: Save, need: Requirements): boolean {
+  if (need.cold && !isCold(save, holderKey(save, need.cold))) return false;
   const last = save.history.at(-1);
   if (need.moved) {
     if (last?.clubId !== save.clubId) return false;
@@ -174,20 +181,33 @@ export function meetsRequirements(save: Save, event: StoryEvent): boolean {
   );
 }
 
-/** A scene that has come up stays away for this many seasons after that one, if it can. */
-const REST = 4;
-/** With a new reason for it, or when little else is left, this many are enough. */
-const SHORT_REST = 1;
-/** Fewer scenes than this to choose from, and the older ones may come back sooner. */
-const ENOUGH = 8;
+/** Whether a scene may come up as far as earlier seasons are concerned. */
+function isFresh(save: Save, event: StoryEvent): boolean {
+  if (!save.everSeen.includes(event.id)) return true;
+  const rest = restOf(event);
+  return rest !== null && save.season - (save.lastSeen[event.id] ?? 0) > rest;
+}
 
-/** Whether a scene is still too fresh in the memory, unless there is a new reason for it. */
-function resting(save: Save, event: StoryEvent, rest: number): boolean {
-  const last = save.lastSeen[event.id];
-  if (event.again || last === undefined) return false;
-  const since = save.season - last;
-  const caused = event.requires?.tagsAll?.some((tag) => (save.causes[tag]?.season ?? -1) > last);
-  return since <= (caused ? SHORT_REST : rest);
+/** With someone new in this place, the scenes that are once with each of them may come up. */
+function startAfresh(draft: Save, role: Role): void {
+  draft.everSeen = draft.everSeen.filter((id) => {
+    const event = getEvent(id);
+    return !(event?.again && event.roles.includes(role));
+  });
+}
+
+/** Which way of telling a goodbye or a reunion has not been used for longest. */
+export function freshWords(save: Save, kind: string, flavour: string, count: number): number {
+  const last = Array.from({ length: count }, () => -1);
+  for (const [id, season] of Object.entries(save.lastSeen)) {
+    const [seenKind, seenFlavour, , words = "0"] = id.split(":");
+    const at = Number(words);
+    if (seenKind !== kind || seenFlavour !== flavour || !(at < count)) continue;
+    last[at] = Math.max(last[at] ?? -1, season);
+  }
+  const longest = Math.min(...last);
+  const free = last.flatMap((season, words) => (season === longest ? [words] : []));
+  return createRng(hashSeed(save.seed, kind, flavour, save.season, save.week)).pick(free);
 }
 
 /** How many storylines can be running before no new one starts. */
@@ -205,24 +225,24 @@ function storiesFull(save: Save): boolean {
   return running >= STORYLINES_AT_ONCE || begun >= STORYLINES_A_SEASON;
 }
 
-/** The events that could happen this week: those not seen for longest, if there are enough. */
+/** The events that could happen this week. */
 export function eligibleEvents(save: Save): StoryEvent[] {
   const full = storiesFull(save);
-  const fitting = EVENTS.filter(
+  return EVENTS.filter(
     (event) =>
       !event.followUp &&
       !save.seenEvents.includes(event.id) &&
       !(event.opensStory && full) &&
-      !(event.once && save.everSeen.includes(event.id)) &&
-      !resting(save, event, SHORT_REST) &&
+      isFresh(save, event) &&
       meetsRequirements(save, event),
   );
-  for (let rest = REST; rest > SHORT_REST; rest--) {
-    const rested = fitting.filter((event) => !resting(save, event, rest));
-    if (rested.length >= ENOUGH) return rested;
-  }
-  return fitting;
 }
+
+/**
+ * How likely a scene is in a week when so many could come up. Fewer left means more quiet
+ * weeks, so that a career does not run out of them in its first years.
+ */
+const sceneChance = (left: number): number => clamp(left / 60, 0.2, 0.6);
 
 export interface Scene {
   eventId: string;
@@ -256,9 +276,9 @@ function reunion(draft: Save): Scene | null {
   draft.reunions[old.key] = draft.season;
   const cold = (draft.relationships[old.key] ?? 0) <= -15;
   const tone = again ? (cold ? "cold-again" : "warm-again") : cold ? "cold" : "warm";
-  const words = createRng(hashSeed(draft.seed, "reunion", draft.season)).int(0, 99);
+  const words = freshWords(draft, "reunion", tone, reunionWords(tone));
   return {
-    eventId: `reunion:${tone}:${old.role}:${words % reunionWords(tone)}`,
+    eventId: `reunion:${tone}:${old.role}:${words}`,
     cast: { [old.role]: old.key },
   };
 }
@@ -288,6 +308,10 @@ function nextChapterDue(draft: Save): Scene | null {
   return null;
 }
 
+/** A goodbye, told in a way that has not been used for longest. */
+export const goodbyeTo = (save: Save, reason: DepartureReason, role: Role): StoryEvent =>
+  farewellEvent(reason, role, freshWords(save, "farewell", reason, farewellWords(reason)))!;
+
 /**
  * Chooses this week's scene: a goodbye that is due comes first, then a follow-up, then a
  * reunion, and otherwise there is a chance of a random eligible event. Scenes not seen
@@ -297,7 +321,7 @@ export function pickScene(draft: Save, { invent = true } = {}): Scene | null {
   const goodbye = draft.departures.find((entry) => entry.week <= draft.week);
   if (goodbye) {
     return {
-      eventId: `farewell:${goodbye.reason}:${goodbye.role}`,
+      eventId: goodbyeTo(draft, goodbye.reason, goodbye.role).id,
       cast: { [goodbye.role]: goodbye.key },
     };
   }
@@ -306,24 +330,15 @@ export function pickScene(draft: Save, { invent = true } = {}): Scene | null {
   const rng = createRng(hashSeed(draft.seed, "scene", draft.season, draft.week));
   const familiar = rng.chance(0.7) ? reunion(draft) : null;
   if (familiar) return familiar;
-  // Careers written by a model only take the scenes the game itself has to tell.
-  if (!invent) return null;
-  if (!rng.chance(0.85)) return null;
-  const candidates = eligibleEvents(draft);
-  if (candidates.length === 0) return null;
-  const steps = candidates.filter((event) => event.share);
-  const others = candidates.filter((event) => !event.share);
-  const weigh = (event: StoryEvent) =>
-    event.weight * (draft.everSeen.includes(event.id) ? 0.35 : 1);
+  // Careers written by a model only take the scenes the game itself has to tell. Getting
+  // married is one of them, because the engagement was the player's own decision.
+  const candidates = eligibleEvents(draft).filter(({ id }) => invent || id === "wedding");
   // The big steps in a life come first, each with a chance of its own.
+  const step = candidates.find((event) => event.share && rng.chance(event.share));
+  const others = candidates.filter((event) => !event.share);
+  if (!step && (others.length === 0 || !rng.chance(sceneChance(others.length)))) return null;
   const eventId =
-    steps.find((event) => rng.chance(event.share ?? 0))?.id ??
-    rng.weighted(
-      (others.length > 0 ? others : steps).map((event) => ({
-        item: event.id,
-        weight: weigh(event),
-      })),
-    );
+    step?.id ?? rng.weighted(others.map((event) => ({ item: event.id, weight: event.weight })));
   return { eventId, cause: causeOf(draft, eventId) };
 }
 
@@ -353,7 +368,9 @@ export function isTurningPoint(
 ): boolean {
   const extreme = tier === "disaster" || tier === "triumph";
   // Among the scenes that stand alone, only a big risk that went very well or very badly.
-  if (event.once && !event.opensStory) return extreme && risk === "risky";
+  if (!event.followUp && !event.opensStory) {
+    return extreme && risk === "risky" && !event.again && !isCommon(event);
+  }
   // The end of a storyline: nothing more follows from it.
   return Boolean(
     event.followUp &&
@@ -368,6 +385,7 @@ export function changeAgent(draft: Save): void {
   const old = draft.people[holderKey(draft, "agent")];
   if (old) old.status = "retired";
   draft.agentCount = Math.min(60, draft.agentCount + 1);
+  startAfresh(draft, "agent");
   draft.tags = [...draft.tags.filter((tag) => !AGENT_TAGS.includes(tag)), "new-agent"];
 }
 
@@ -541,6 +559,37 @@ export function moveClub(draft: Save, clubId: string): void {
   draft.tags = draft.tags.filter((tag) => !CLUB_TAGS.includes(tag));
 }
 
+/** What the player can decide to talk about with their partner. */
+export type Talk = "move-in" | "proposal" | "break-up" | "divorce";
+
+/** What there is to talk about. It is up to the player, never to the dice. */
+export function talksWith(save: Save, key: string): Talk[] {
+  const has = (name: string) => save.tags.includes(name);
+  if (key !== holderKey(save, "partner") || !has("has-partner")) return [];
+  if (has("married")) return ["divorce"];
+  const mayAsk = (talk: Talk) => save.player.age >= 20 && !save.seenEvents.includes(talk);
+  const talks: Talk[] = [];
+  if (!has("living-together") && mayAsk("move-in")) talks.push("move-in");
+  if (!has("engaged") && mayAsk("proposal")) talks.push("proposal");
+  return [...talks, "break-up"];
+}
+
+/** The talk the player has decided on for this week, if any. */
+export const plannedTalk = (save: Save): Talk | null =>
+  (save.scheduled.find((entry) => TALKS.includes(entry.eventId as Talk))?.eventId as Talk) ?? null;
+
+const TALKS: readonly Talk[] = ["move-in", "proposal", "break-up", "divorce"];
+
+/** Decides on a talk for this week, or on none after all. */
+export function planTalk(save: Save, talk: Talk | null): Save {
+  const key = holderKey(save, "partner");
+  if (talk && !talksWith(save, key).includes(talk)) return save;
+  const scheduled = save.scheduled.filter((entry) => !TALKS.includes(entry.eventId as Talk));
+  // Before anything else that is due.
+  if (talk) scheduled.push({ eventId: talk, week: 0, cast: { partner: key } });
+  return { ...save, scheduled };
+}
+
 const PARTNER_TAGS = ["dating-someone", "has-partner", "living-together", "engaged", "married"];
 
 /** Moves a relationship on, or ends it. A wife takes the player's last name after her own. */
@@ -564,6 +613,7 @@ function partnership(
       delete draft.relationships[key];
     }
     draft.partnerCount += 1;
+    startAfresh(draft, "partner");
     return;
   }
   person.bond = stage;

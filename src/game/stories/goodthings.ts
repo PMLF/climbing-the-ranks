@@ -1,5 +1,5 @@
 import type { StoryEvent } from "../events";
-import { bal, milestone, moment, morale, rep, risky, safe, tag, xp } from "./build";
+import { bal, moment, morale, rep, risky, safe, tag, xp } from "./build";
 
 /** Not everything is a crisis. */
 export const GOOD_THINGS: readonly StoryEvent[] = [
@@ -45,7 +45,7 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
       ),
     ],
   ),
-  milestone(
+  moment(
     "first-big-pay",
     "The first proper payslip",
     ["parent"],
@@ -96,7 +96,7 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
       ),
     ],
   ),
-  milestone(
+  moment(
     "song",
     "They have written you a song",
     ["captain"],
@@ -147,7 +147,7 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
       ),
     ],
   ),
-  milestone(
+  moment(
     "shirt-in-the-street",
     "Your name on a stranger's back",
     ["journalist"],
@@ -243,7 +243,7 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
       ),
     ],
   ),
-  milestone(
+  moment(
     "old-coach",
     "The one who taught you",
     ["parent"],
@@ -293,7 +293,7 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
       ),
     ],
   ),
-  milestone(
+  moment(
     "rescue-dog",
     "A face through the bars",
     ["sibling"],
@@ -442,7 +442,7 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
       ),
     ],
   ),
-  milestone(
+  moment(
     "wedding-guest",
     "Best man material",
     ["friend"],

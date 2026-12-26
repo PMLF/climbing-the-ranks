@@ -1,4 +1,5 @@
 import type { StoryEvent } from "../events";
+import { MORE_DURING, MORE_FINALS, MORE_KNOCKOUTS, MORE_RETURNS } from "./camps";
 import { bal, bond, chapter, morale, paths, rep, risky, safe, xp } from "../stories/build";
 
 /**
@@ -914,22 +915,14 @@ const WATCHED = chapter(
 
 export const NATIONAL_SCENES = {
   firstCall: FIRST_CALL,
-  returns: RETURNS,
-  during: DURING,
-  finalsCall: FINALS_CALL,
-  knockout: KNOCKOUT,
+  returns: [...RETURNS, ...MORE_RETURNS],
+  during: [...DURING, ...MORE_DURING],
+  /** In this order: one for each of the summers with a finals in it. */
+  finals: [FINALS_CALL, ...MORE_FINALS],
+  knockouts: [KNOCKOUT, ...MORE_KNOCKOUTS],
   afterDebut: AFTER_DEBUT,
   leftOut: LEFT_OUT,
   watched: WATCHED,
 } as const;
 
-export const ALL_NATIONAL_SCENES: readonly StoryEvent[] = [
-  FIRST_CALL,
-  ...RETURNS,
-  ...DURING,
-  FINALS_CALL,
-  KNOCKOUT,
-  AFTER_DEBUT,
-  LEFT_OUT,
-  WATCHED,
-];
+export const ALL_NATIONAL_SCENES: readonly StoryEvent[] = Object.values(NATIONAL_SCENES).flat();

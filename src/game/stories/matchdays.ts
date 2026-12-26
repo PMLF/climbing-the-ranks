@@ -1,12 +1,12 @@
 import type { StoryEvent } from "../events";
-import { bal, bond, milestone, moment, morale, rep, risky, safe, tag, xp } from "./build";
+import { bal, bond, moment, morale, rep, risky, safe, tag, xp } from "./build";
 
 /**
  * Scenes that come straight from what has happened on the pitch. Each one only comes up when
  * the results say it should, and then it is likely.
  */
 export const MATCHDAYS: readonly StoryEvent[] = [
-  milestone(
+  moment(
     "first-goal",
     "The first one",
     ["parent", "friend"],
@@ -730,7 +730,7 @@ export const MATCHDAYS: readonly StoryEvent[] = [
     ],
     22,
   ),
-  milestone(
+  moment(
     "long-service",
     "A key of your own",
     ["captain", "journalist"],

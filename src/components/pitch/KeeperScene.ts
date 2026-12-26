@@ -79,17 +79,18 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
     this.shooter.group.position.set(spot[0], 0, spot[2]);
     this.shooter.group.rotation.y = Math.PI + Math.atan2(spot[0], spot[2]);
     this.lastCall = this.faced.arrival - 0.02;
+    this.keeper.group.position.z = this.faced.stands;
   }
 
   /** At the point touched on the goal, or without one, at the middle of the ring. */
   protected inputAt(point: Pointed | null): Dive {
     const guess = reading(this.faced, this.time, this.blur);
-    const at = (point && this.onGoalLine(point)) ?? guess;
+    const at = (point && this.onGoalLine(point, this.faced.stands)) ?? guess;
     return { at: this.time, x: at.x, y: at.y };
   }
 
-  protected settledAt(): number {
-    return this.faced.arrival;
+  protected settledAt({ flight }: KeeperPlay): number {
+    return flight.arrival;
   }
 
   protected override pace(): number {
@@ -106,7 +107,7 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
     const flight = play?.flight;
     const ball = time <= 0 ? faced.shot.from : (flight ?? faced.flight).positionAt(time);
     rollTo(this.ball, ball);
-    const since = time - faced.arrival;
+    const since = time - (flight?.arrival ?? Infinity);
     this.goal.bulge(ball, flight?.result === "goal" && since > 0 ? netGive(since) : 0);
     this.cheer(play?.saved ? since : 0);
     this.guide();
@@ -118,14 +119,16 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
     air.far = this.replaying ? 95 : 130;
     // Watched again from the front, where the dive is seen best.
     if (this.replaying) {
-      const { target, from } = faced.shot;
+      const { from } = faced.shot;
+      const target = faced.meets;
+      const near = faced.stands;
       const x = clamp(target.x * 0.5, -1.4, 1.4);
-      const out = this.aspect < 1 ? 13 : 10.5;
+      const out = near + (this.aspect < 1 ? 13 : 10.5);
       // To the side of the ball's path, or it would fly into the picture.
-      const passing = mix([target.x, 0, 0], from, out / from[2])[0];
-      return { from: [passing - Math.sign(target.x) * 2.6, 1.7, out], at: [x, 1.1, 0] };
+      const passing = mix([target.x, 0, 0], from, Math.min(1, out / from[2]))[0];
+      return { from: [passing - Math.sign(target.x) * 2.6, 1.7, out], at: [x, 1.1, near] };
     }
-    return { from: [0, 3.6, -15], at: [0, 1.35, 1] };
+    return { from: [0, 3.6, -15 + faced.stands * 0.6], at: [0, 1.35, 1] };
   }
 
   /** The ring always holds the spot the ball is going to. */
@@ -134,8 +137,9 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
     this.ring.visible = this.spot.visible = shown;
     if (!shown) return;
     const { x, y, r } = reading(this.faced, this.time, this.blur);
-    this.ring.position.set(x, y, -0.05);
+    const z = this.faced.stands - 0.05;
+    this.ring.position.set(x, y, z);
     this.ring.scale.setScalar(r);
-    this.spot.position.set(x, y, -0.05);
+    this.spot.position.set(x, y, z);
   }
 }

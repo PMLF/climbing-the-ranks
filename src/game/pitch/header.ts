@@ -72,11 +72,15 @@ export function leapTiming(time: number, window: number): number {
 
 export const CROSS_TIME = 1.4;
 const GRAVITY = -9.81;
-/** Where it is crossed from: out on the right, near the goal line. */
-export const crossedFrom = ({ spot }: Chance): Vec => [spot[0] + 20, BALL_RADIUS, spot[2] - 3.5];
+/** Where it is crossed from: out on the wing, near the goal line. `side` is 1 for the right. */
+export const crossedFrom = ({ spot }: Chance, side: 1 | -1 = 1): Vec => [
+  spot[0] + side * 20,
+  BALL_RADIUS,
+  Math.max(2, spot[2] - 3.5),
+];
 
-export function crossAt(time: number, chance: Chance): Vec {
-  const from = crossedFrom(chance);
+export function crossAt(time: number, chance: Chance, side: 1 | -1 = 1): Vec {
+  const from = crossedFrom(chance, side);
   const { spot } = chance;
   const flown = Math.max(0, time + CROSS_TIME);
   const up = (spot[1] - from[1]) / CROSS_TIME - (GRAVITY * CROSS_TIME) / 2;
@@ -157,7 +161,7 @@ const HANDS = {
   loose: [0.29, -0.4, 0.1],
 } satisfies Record<string, Vec>;
 
-function hands(since: number, snap: number): Pair<Vec> {
+function swungHands(since: number, snap: number): Pair<Vec> {
   let hand = mix(HANDS.back, HANDS.up, smooth(since, -0.12, 0.1));
   hand = mix(hand, HANDS.wide, smooth(since, 0.08, snap - 0.06));
   hand = mix(hand, HANDS.pulled, smooth(since, snap - 0.1, snap + 0.08));
@@ -166,13 +170,34 @@ function hands(since: number, snap: number): Pair<Vec> {
   return [[-hand[0], hand[1], hand[2]], hand];
 }
 
-export function headerPose(time: number, header: Header | null, ball: Vec): Skeleton {
+/** Where the hands go instead, for a goalkeeper: given the chest, once in the air. */
+export type Hands = (time: number, chest: Vec) => Pair<Vec>;
+
+export function headerPose(
+  time: number,
+  header: Header | null,
+  ball: Vec,
+  hands?: Hands,
+): Skeleton {
+  const body = headerBody(time, header, ball);
+  if (!hands || !header || header.at === null) return buildSkeleton(body);
+  const own = smooth(time, header.at + GATHER - 0.08, Math.min(-0.04, header.at + GATHER + 0.26));
+  const now = buildSkeleton(body);
+  const wanted = hands(time, now.chest);
+  // A keeper goes up tall, without throwing the head at it.
+  return buildSkeleton({
+    ...body,
+    reach: [mix(now.hands[0], wanted[0], own), mix(now.hands[1], wanted[1], own)],
+  });
+}
+
+function headerBody(time: number, header: Header | null, ball: Vec): Body {
   const at = header?.at ?? Infinity;
   if (time <= at) {
     // The ball went over, so there is no reason to go on running.
     const over = header ? Math.max(0, time) : 0;
     const body = running(time - (0.6 * over * over) / (over + 0.5));
-    return buildSkeleton({ ...body, lookAt: ball });
+    return { ...body, lookAt: ball };
   }
 
   const { leaves, push, stride, drift, snap } = plan(at);
@@ -237,18 +262,18 @@ export function headerPose(time: number, header: Header | null, ball: Vec): Skel
       [0.12, 0.15, 1],
       [-0.12, 0.15, 1],
     ],
-    hands: hands(since, snap),
+    hands: swungHands(since, snap),
     lookAt: ball,
   };
   const leaving = (index: 0 | 1) =>
     index === push ? smooth(since, 0, 0.16) : smooth(since, -0.14, 0.12);
-  return buildSkeleton({
+  return {
     ...blend(since <= 0 ? run : left, jumping, {
       body: smooth(own, 0, GATHER),
       feet: [leaving(0), leaving(1)],
     }),
     lookAt: ball,
-  });
+  };
 }
 
 /** How far short of the ball's place the player is, to follow with a camera. */

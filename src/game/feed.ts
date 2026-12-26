@@ -22,7 +22,7 @@ export function startScene(
   const cast = { ...buildCast(draft, { ...event, roles: rest }), ...chosen };
   draft.seenEvents.push(event.id);
   draft.lastSeen[event.id] = draft.season;
-  if (!draft.everSeen.includes(event.id) && draft.everSeen.length < 300) {
+  if (!draft.everSeen.includes(event.id) && draft.everSeen.length < 900) {
     draft.everSeen.push(event.id);
   }
   draft.scene = { eventId: event.id, cast };

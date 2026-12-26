@@ -1,9 +1,9 @@
 import type { StoryEvent } from "../events";
-import { bal, injury, milestone, moment, morale, rep, risky, safe, tag, xp } from "./build";
+import { bal, injury, moment, morale, rep, risky, safe, tag, xp } from "./build";
 
 /** The things that go wrong in an ordinary week. */
 export const TROUBLES: readonly StoryEvent[] = [
-  milestone(
+  moment(
     "burgled",
     "The door is open",
     ["parent"],

@@ -99,7 +99,6 @@ export function opening(
     roles,
     weight,
     requires,
-    once: true,
     opensStory: true,
     quiet: true,
     lines: lines(written),
@@ -126,11 +125,6 @@ export function chapter(
     lines: lines(written),
     options,
   };
-}
-
-/** A scene on its own that would make no sense a second time. */
-export function milestone(...scene: Parameters<typeof moment>): StoryEvent {
-  return { ...moment(...scene), once: true };
 }
 
 export function moment(

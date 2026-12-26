@@ -1,15 +1,7 @@
 import { CircleGeometry, Group, Mesh, RingGeometry } from "three";
-import { aimAt, aimFromKey, spread, type Aim, type Chance } from "@/game/pitch/aim";
-import {
-  CROSS_TIME,
-  crossAt,
-  crossedFrom,
-  headerPose,
-  LAST_JUMP,
-  leapTiming,
-  type Header,
-  type Leap,
-} from "@/game/pitch/header";
+import { aimAt, aimFromKey, spread, type Aim } from "@/game/pitch/aim";
+import type { Header, Leap } from "@/game/pitch/header";
+import type { Way } from "@/game/pitch/meeting";
 import { keeperPose } from "@/game/pitch/keeper";
 import { strikePose } from "@/game/pitch/strike";
 import { clamp, mix, smooth } from "@/game/pitch/vec";
@@ -24,8 +16,8 @@ const PACE = 0.7;
 /** The first look is at whoever crosses it. */
 const LEAD_IN = -2.5;
 
-/** Heading a cross at goal, watched from behind the player. */
-export class HeaderScene extends TimedScene<Leap, Header> {
+/** Sending a cross at goal first time, watched from behind the player. */
+export class MeetingScene extends TimedScene<Leap, Header> {
   private readonly player: Figure;
   private readonly crosser: Figure;
   private readonly keeper: Figure;
@@ -38,29 +30,27 @@ export class HeaderScene extends TimedScene<Leap, Header> {
   private readonly centre: Mesh;
   private readonly run = new Group();
   private readonly wing = new Group();
+  private guideSize = 1;
   private clock = 0;
   protected readonly from = LEAD_IN;
-  protected readonly lastCall = LAST_JUMP;
+  protected lastCall: number;
   protected override readonly lead = 1.35;
   protected override readonly across = [36, 46] as const;
 
-  /** `window` is how many seconds are good enough for a clean header. */
   constructor(
     canvas: HTMLCanvasElement,
     protected readonly events: TimedEvents<Leap, Header>,
-    private chance: Chance,
-    private readonly window: number,
+    private way: Way,
     private aim: Aim,
     /** Called when the arrow keys move the aim. */
     private readonly onAim: (aim: Aim) => void,
     cast: Cast,
   ) {
-    super(canvas, cast.fans, 6);
+    super(canvas, cast.fans, 7);
+    this.lastCall = way.lastCall;
     this.player = new Figure(cast.player, cast.number);
     this.crosser = new Figure(cast.mate, cast.number === 7 ? 11 : 7);
     this.keeper = new Figure(cast.keeper);
-    // Movements are worked out towards +z; here the goal is the other way.
-    this.run.rotation.y = Math.PI;
     this.run.add(this.player.group);
     this.wing.add(this.crosser.group);
     this.ring = new Mesh(new RingGeometry(0.33, 0.38, 48), guideMaterial(true));
@@ -84,20 +74,29 @@ export class HeaderScene extends TimedScene<Leap, Header> {
   }
 
   /** Another cross, for practice. */
-  serve(chance: Chance): void {
-    this.chance = chance;
+  serve(way: Way): void {
+    this.way = way;
+    this.lastCall = way.lastCall;
     this.stand();
     this.reset();
   }
 
   private stand(): void {
-    const { spot } = this.chance;
-    this.run.position.set(spot[0], 0, spot[2]);
-    const from = crossedFrom(this.chance);
+    const { chance, place, servedFrom: from } = this.way;
+    const { spot } = chance;
+    this.run.position.set(...place.at);
+    this.run.rotation.y = place.turn;
     this.wing.position.set(from[0], 0, from[2]);
     this.wing.rotation.y = Math.atan2(spot[0] - from[0], spot[2] - from[2]);
-    this.ring.position.set(...spot);
-    this.disc.position.set(...spot);
+    // In the air it faces the camera; for a ball at the feet it lies on the grass.
+    const low = spot[1] < 1;
+    for (const mark of [this.ring, this.disc]) {
+      mark.position.set(spot[0], low ? 0.012 : spot[1], spot[2]);
+      mark.rotation.x = low ? -Math.PI / 2 : 0;
+      Object.assign(mark.material, { depthTest: low });
+    }
+    this.ring.scale.setScalar(low ? 1.9 : 1);
+    this.guideSize = low ? 1.9 : 1;
   }
 
   override key(name: string): boolean {
@@ -127,15 +126,14 @@ export class HeaderScene extends TimedScene<Leap, Header> {
 
   protected draw(passed: number): CameraShot {
     this.clock += passed;
-    const { time, play, chance } = this;
-    const { spot } = chance;
+    const { time, play, way } = this;
+    const { spot } = way.chance;
     const flight = play?.flight ?? null;
-    const ball = flight && time > 0 ? flight.positionAt(time) : crossAt(time, chance);
+    const ball = flight && time > 0 ? flight.positionAt(time) : way.ballAt(time);
     rollTo(this.ball, ball);
-    // Seen from the player: +z is towards the goal.
-    const pose = headerPose(time, play, [spot[0] - ball[0], ball[1], spot[2] - ball[2]]);
+    const pose = way.pose(time, play, ball);
     this.player.pose(pose);
-    this.crosser.pose(strikePose(time + CROSS_TIME));
+    this.crosser.pose(strikePose(time + way.travels));
     this.keeper.pose(keeperPose(time, flight, this.clock));
     const since = flight ? time - flight.arrival : 0;
     const scored = flight?.result === "goal" && since > 0;
@@ -143,36 +141,36 @@ export class HeaderScene extends TimedScene<Leap, Header> {
     this.cheer(scored ? since : 0);
 
     this.guide();
-    const z = spot[2] - pose.pelvis[2];
+    const z = way.out(time, pose);
     if (this.replaying) {
       // From the far side, with the player, the ball and the goal in one picture.
       const back = clamp(7 / this.aspect, 7, 9);
       return {
-        from: [spot[0] - back, 1.7, spot[2] + back * 0.42],
-        at: [spot[0] - 0.2, 1.5, spot[2] - 0.6],
+        from: [spot[0] - way.side * back, 1.7, spot[2] + back * 0.42],
+        at: [spot[0] - way.side * 0.2, spot[1] < 1 ? 1 : 1.5, spot[2] - 0.6],
       };
     }
     // First the cross being hit, then round to the goal in time to choose a corner.
     // A phone held upright has no room for both players at once.
     const wide = this.aspect < 1 ? 17 : 8;
-    const turned = this.still ? 1 : smooth(time, -CROSS_TIME - 0.25, -CROSS_TIME + 0.55);
+    const turned = this.still ? 1 : smooth(time, -way.travels - 0.25, -way.travels + 0.55);
     return {
-      from: [spot[0] * 0.5 - 1.1, 2.9, Math.max(z, spot[2] - 0.5) + 8.6],
-      at: mix([spot[0] + wide, 1.2, spot[2] - 2], [spot[0] * 0.25, 1.2, 0], turned),
+      from: [spot[0] * 0.5 - way.side * 1.1, 2.9, Math.max(z, spot[2] - 0.5) + 8.6],
+      at: mix([spot[0] + way.side * wide, 1.2, spot[2] - 2], [spot[0] * 0.25, 1.2, 0], turned),
     };
   }
 
   private guide(): void {
     const waiting = !this.play;
     this.target.visible = this.centre.visible = waiting;
-    this.ring.visible = this.disc.visible = this.open && this.time > -CROSS_TIME;
+    this.ring.visible = this.disc.visible = this.open && this.time > -this.way.travels;
     if (!waiting) return;
     const { x, y } = this.aim;
     this.target.position.set(x, y, 0.14);
-    this.target.scale.setScalar(spread(this.aim, this.chance));
+    this.target.scale.setScalar(spread(this.aim, this.way.chance));
     this.centre.position.set(x, y, 0.14);
-    const good = leapTiming(this.time, this.window);
-    this.disc.scale.setScalar(Math.max(0.01, good));
+    const good = this.way.timing(this.time);
+    this.disc.scale.setScalar(Math.max(0.01, good) * this.guideSize);
     Object.assign(this.disc.material, { opacity: good === 1 ? 0.95 : 0.4 });
   }
 }

@@ -18,8 +18,16 @@ export const AttackGame = dynamic(
   () => import("./AttackGame").then((module) => module.AttackGame),
   { ssr: false, loading: Loading },
 );
+export const FinishGame = dynamic(
+  () => import("./MeetingGame").then((module) => module.FinishGame),
+  { ssr: false, loading: Loading },
+);
+export const AerialGame = dynamic(
+  () => import("./AerialGame").then((module) => module.AerialGame),
+  { ssr: false, loading: Loading },
+);
 export const HeaderGame = dynamic(
-  () => import("./HeaderGame").then((module) => module.HeaderGame),
+  () => import("./MeetingGame").then((module) => module.HeaderGame),
   { ssr: false, loading: Loading },
 );
 export const TackleGame = dynamic(

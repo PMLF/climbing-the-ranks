@@ -1,4 +1,4 @@
-import { CLASH, difference, kit, type Kit } from "@/game/clubs/kits";
+import { CLASH, difference, type Kit } from "@/game/clubs/kits";
 import type { Look } from "./Figure";
 
 /** Everything drawn on the 3D pitch gets its colour here. */
@@ -47,23 +47,35 @@ export interface Cast {
   fans: readonly string[];
 }
 
+/** Goalkeepers wear a colour of their own when their club's would clash. */
+const KEEPER_SHIRTS = ["#e0b13a", "#e8622c", "#8a4fc4"] as const;
+
+/** The training vest of a side, over the shirts of the club. */
+const BIBS = { orange: "#f07a1f", yellow: "#f3e04a" } as const;
+
+/** Practice is one half of the squad against the other. */
 export const PRACTICE_CAST: Cast = {
-  player: HOME_LOOK,
+  player: { ...HOME_LOOK, bib: BIBS.orange },
   number: 9,
-  mate: { ...HOME_LOOK, skin: "#8a5a3c", hair: "#17120f" },
-  keeper: KEEPER_LOOK,
-  goalie: { ...KEEPER_LOOK, skin: HOME_LOOK.skin, hair: HOME_LOOK.hair },
-  forward: {
-    ...HOME_LOOK,
-    ...clothes(kit("red white solid white")),
-    skin: "#8a5a3c",
-    hair: "#17120f",
+  mate: { ...HOME_LOOK, skin: "#8a5a3c", hair: "#17120f", bib: BIBS.orange },
+  keeper: {
+    ...KEEPER_LOOK,
+    shirt: KEEPER_SHIRTS[2],
+    trim: KEEPER_SHIRTS[2],
+    socks: KEEPER_SHIRTS[2],
   },
+  goalie: {
+    ...KEEPER_LOOK,
+    shirt: KEEPER_SHIRTS[2],
+    trim: KEEPER_SHIRTS[2],
+    socks: KEEPER_SHIRTS[2],
+    skin: HOME_LOOK.skin,
+    hair: HOME_LOOK.hair,
+  },
+  forward: { ...HOME_LOOK, skin: "#8a5a3c", hair: "#17120f", bib: BIBS.yellow },
   fans: ["#1f7d52", "#aeb8b1", "#2c4a3b", "#66756c", "#a08f62"],
 };
 
-/** Goalkeepers wear a colour of their own when their club's would clash. */
-const KEEPER_SHIRTS = ["#e0b13a", "#e8622c", "#8a4fc4"] as const;
 /** The player in goal: a colour nobody else on the pitch wears. */
 function goalieIn(forward: string): Look {
   const shirt = KEEPER_SHIRTS.find((color) => difference(color, forward) > CLASH)!;

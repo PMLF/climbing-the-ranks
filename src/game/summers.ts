@@ -55,6 +55,7 @@ function summer(
 
 const bond = (role: Role, amount: number): Effect => ({ type: "relationship", role, amount });
 const xp = (attribute: Attribute, amount: number): Effect => ({ type: "xp", attribute, amount });
+const rep = (amount: number): Effect => ({ type: "reputation", amount });
 const morale = (amount: number): Effect => ({ type: "morale", amount });
 const tag = (name: string): Effect => ({ type: "tag", tag: name });
 
@@ -392,6 +393,479 @@ export const SUMMERS: readonly StoryEvent[] = [
           "You win the first sprint, and the whole row stands up. The cushion goes to your manager.",
         ],
         { disaster: [morale(-6)], triumph: [morale(12)] },
+      ),
+    ],
+  ),
+  summer(
+    "summer-altitude",
+    "Two thousand metres",
+    ["coach", "captain"],
+    { minAge: 19 },
+    [
+      "Pre-season is in the mountains this year. There is no signal, no shop, and not enough air. On the first morning, a cow overtakes the back group.",
+      ["coach", "In two weeks you will thank me. Until then, I do not want to hear it."],
+    ],
+    [
+      reply(
+        "safe",
+        ["composure", "coach", "Run at your own pace", "I will get there. Do not wait."],
+        [
+          "Your pace turns out to be the cow's.",
+          "You get there. It is dark.",
+          "By the second week you are talking on the hills.",
+          "By the second week you are the one at the front who looks back.",
+        ],
+        { triumph: [xp("pace", 25)] },
+      ),
+      reply(
+        "balanced",
+        [
+          "charisma",
+          "captain",
+          "Get the back group through it together",
+          "Nobody walks alone. Not even you two.",
+        ],
+        [
+          "You all get lost together.",
+          "You all come last together, in one long line.",
+          "The ones at the back start to sing. It annoys the ones at the front.",
+          "At the end the front group comes back down to walk the last part with you.",
+        ],
+        { triumph: [bond("captain", 7), morale(5)] },
+      ),
+      reply(
+        "risky",
+        [
+          "strength",
+          "coach",
+          "Race the manager to the top",
+          "You as well. Come on. You said that it was good for us.",
+        ],
+        [
+          "He used to be a mountain runner. Nobody had told you.",
+          "You both have to sit down halfway, on the same stone.",
+          "You beat him by a minute, and he does not speak at dinner.",
+          "You arrive together. He gives you his hand on the last stone, or you give him yours.",
+        ],
+        { disaster: [morale(-4)], triumph: [bond("coach", 9)] },
+      ),
+    ],
+  ),
+  summer(
+    "summer-wrong-hotel",
+    "The other hotel",
+    ["friend", "coach"],
+    {},
+    [
+      "The training camp has been booked into the wrong hotel. It is full of dancers. There is a championship, and the only pitch is also the car park.",
+      [
+        "friend",
+        "They get up earlier than we do. One of them has just told me that I have terrible posture.",
+      ],
+    ],
+    [
+      reply(
+        "safe",
+        [
+          "composure",
+          "coach",
+          "Train around them",
+          "We take the car park until ten. After that it belongs to the tango.",
+        ],
+        [
+          "Somebody kicks a ball into a sequin dress.",
+          "The tango starts at nine.",
+          "It works, as long as nobody looks at the clock.",
+          "They watch you train and you watch them dance. Both sides clap.",
+        ],
+      ),
+      reply(
+        "balanced",
+        [
+          "technique",
+          "friend",
+          "Ask them to teach you footwork",
+          "Show me that again. Slowly. The thing with the heel.",
+        ],
+        [
+          "You tread on a semi-finalist.",
+          "It is much harder than a step-over.",
+          "Your hips hurt in places that you did not know about, and you turn faster.",
+          "At the end of the week you beat your marker with a tango step. They see it from the balcony, and scream.",
+        ],
+        { success: [xp("technique", 15)], triumph: [xp("technique", 30)] },
+      ),
+      reply(
+        "risky",
+        [
+          "charisma",
+          "friend",
+          "Enter the two of you in the beginners' class",
+          "Number fifty-eight. It is already on your back.",
+        ],
+        [
+          "There are photos. There is a lift in them, and a fall.",
+          "You come last. The judges are very kind about it.",
+          "You come fourth out of nineteen, and he wants to know who the judges were.",
+          "You win a very small cup. It stands in the trophy cabinet, between two big ones.",
+        ],
+        { disaster: [morale(-3)], triumph: [morale(10), bond("friend", 7)] },
+      ),
+    ],
+  ),
+  summer(
+    "summer-new-number",
+    "Which number?",
+    ["captain", "agent"],
+    { newClub: true },
+    [
+      "The kit man at {club} opens a notebook. There are three numbers left: a 2, a 38, and one that nobody wants to say anything about.",
+      [
+        "captain",
+        "It is not cursed. The last three who wore it only had very bad luck. All three.",
+      ],
+    ],
+    [
+      reply(
+        "safe",
+        [
+          "composure",
+          "captain",
+          "Take the 38",
+          "Thirty-eight. Nobody has ever been afraid of a thirty-eight.",
+        ],
+        [
+          "They print it upside down. It takes a moment until somebody sees it.",
+          "The 8 comes off in the wash.",
+          "It is yours, and nobody has ever worn it before you.",
+          "By the winter children are asking for 38 in the club shop, and the shop has run out of eights.",
+        ],
+        { triumph: [morale(6)] },
+      ),
+      reply(
+        "balanced",
+        ["vision", "captain", "Ask about the three men", "Who were they? No, tell me properly."],
+        [
+          "It takes an hour, and at the end you believe in it too.",
+          "A knee, a bus, and a goat. You take the 38.",
+          "It was three knees and an old pitch. The pitch is gone. You take the number.",
+          "You ring the last one of them. He is glad that somebody is wearing it again, and comes to your first match.",
+        ],
+        { triumph: [morale(8)] },
+      ),
+      reply(
+        "risky",
+        [
+          "charisma",
+          "agent",
+          "Take the cursed one, and laugh about it",
+          "Give it here. I have never been lucky, so what can happen?",
+        ],
+        [
+          "You shut your hand in the car door that same afternoon.",
+          "Nobody wants the peg next to yours.",
+          "Nothing happens. After a month, people start to look disappointed.",
+          "Nothing happens, again and again, and by Christmas it is the number that everybody wants.",
+        ],
+        { disaster: [morale(-6)], triumph: [morale(9)] },
+      ),
+    ],
+  ),
+  summer(
+    "summer-flat",
+    "Fourth floor, no lift",
+    ["buddy", "parent2"],
+    { newClub: true, minAge: 18 },
+    [
+      "New club, new town, new flat. The furniture is on the pavement. {buddy} came to help, and has been looking at the staircase for ten minutes.",
+      ["buddy", "What is in this one? It says “kitchen”, and it weighs as much as you do."],
+    ],
+    [
+      reply(
+        "safe",
+        [
+          "composure",
+          "buddy",
+          "Carry it up, piece by piece",
+          "One floor at a time. We have got all day.",
+        ],
+        [
+          "It takes all day and the next one, and the bed does not fit through the door.",
+          "You have to leave the sofa on the third floor. Somebody is using it.",
+          "By evening there are two chairs, a lamp and a pizza. It is home.",
+          "The whole building has helped. You know everybody's name, and somebody has brought a plant.",
+        ],
+        { triumph: [morale(8)] },
+      ),
+      reply(
+        "balanced",
+        [
+          "vision",
+          "parent2",
+          "Ring home and ask how they would do it",
+          "You moved four times with three children. How?",
+        ],
+        [
+          "They come. They bring more furniture.",
+          "“With a lift,” they say.",
+          "You take the legs off. It had not occurred to either of you.",
+          "They talk you through it by telephone, up to the picture hooks. It is the best evening for months.",
+        ],
+        { triumph: [bond("parent2", 7), morale(5)] },
+      ),
+      reply(
+        "risky",
+        ["strength", "buddy", "Use a rope and the window", "I have seen this in a film."],
+        [
+          "There was a car under the window.",
+          "The sofa hangs between the second floor and the third until the fire brigade comes.",
+          "It works, and half the street has come out to watch.",
+          "It works, and a lady on the second floor puts a cake on the sofa as it goes past.",
+        ],
+        { disaster: [morale(-6)], triumph: [morale(9), bond("buddy", 6)] },
+      ),
+    ],
+  ),
+  summer(
+    "summer-friendly-village",
+    "Eleven farmers",
+    ["coach", "friend"],
+    {},
+    [
+      "The first friendly is in a village with more tractors than people. Their goalkeeper is the baker, and he has been up since three. They have been looking forward to this since last July.",
+      ["coach", "Nobody gets hurt, nobody shows off, and everybody stays for the soup."],
+    ],
+    [
+      reply(
+        "safe",
+        [
+          "composure",
+          "coach",
+          "Play properly, and stay for the soup",
+          "Two bowls. It would be rude not to.",
+        ],
+        [
+          "You are ill for three days. It was the soup.",
+          "You win by nine, and it feels wrong.",
+          "You win, and nobody remembers by how much. The soup was very good.",
+          "You win, and stay until dark. The baker shows you his ovens, and you leave with twelve loaves.",
+        ],
+        { triumph: [morale(8)] },
+      ),
+      reply(
+        "balanced",
+        ["charisma", "friend", "Change sides at half-time", "I will play for them. Fair is fair."],
+        [
+          "You score against your own club, and your manager has to laugh with his mouth closed.",
+          "They do not need you. They have a plan, and you are not in it.",
+          "The village goes mad when you all score together.",
+          "The village's first goal in eleven years is yours to set up. The baker is carried off on their shoulders.",
+        ],
+        { disaster: [bond("coach", -4)], triumph: [morale(10), rep(2)] },
+      ),
+      reply(
+        "risky",
+        [
+          "technique",
+          "friend",
+          "Give their number ten a match to remember",
+          "Watch this one. He is really good.",
+        ],
+        [
+          "He nutmegs you, twice. It is on film, and there is a cow in the background.",
+          "He kicks you by mistake, says sorry, and kicks you again.",
+          "The two of you have a match of your own, and the crowd sees nothing else.",
+          "You tell the club's scout about him. In October he is in the under-23s, and he sends you a cheese.",
+        ],
+        { disaster: [morale(-5)], success: [xp("technique", 15)], triumph: [rep(4), morale(6)] },
+      ),
+    ],
+  ),
+  summer(
+    "summer-heat",
+    "Thirty-nine degrees",
+    ["coach", "captain"],
+    { minAge: 20 },
+    [
+      "It has been thirty-nine degrees for a week. Training is at six in the morning. The goalkeepers have started to sleep at the training ground, because it has a cellar.",
+      [
+        "captain",
+        "The ice machine has given up. It just stands there and hums. Like the rest of us.",
+      ],
+    ],
+    [
+      reply(
+        "safe",
+        [
+          "composure",
+          "captain",
+          "Drink, rest, and do what the plan says",
+          "Water, shade, bed. In that order.",
+        ],
+        [
+          "You drink so much that you hear yourself when you run.",
+          "The week goes by like chewing gum.",
+          "You come through it better than most.",
+          "You come through it better than anybody. The doctor puts your numbers up on the wall.",
+        ],
+        { success: [xp("composure", 15)], triumph: [xp("composure", 30)] },
+      ),
+      reply(
+        "balanced",
+        [
+          "charisma",
+          "coach",
+          "Suggest training in the river",
+          "It is wet, it is cold, and it pulls you the wrong way. What more do you want?",
+        ],
+        [
+          "The river takes eleven balls and one assistant coach. The assistant coach comes back.",
+          "He thinks about it for a day, and by then it is raining.",
+          "Running against the current is the hardest thing you have ever done, and nobody wants to get out.",
+          "It is in the plan every summer from now on. They have named the spot after you.",
+        ],
+        { success: [bond("coach", 4)], triumph: [bond("coach", 7), morale(7)] },
+      ),
+      reply(
+        "risky",
+        [
+          "strength",
+          "coach",
+          "Stay on and do extra",
+          "Give me another twenty minutes. The season will not be cooler.",
+        ],
+        [
+          "You wake up in the shade with your feet on a cool box.",
+          "The doctor sends you inside. He does not ask.",
+          "You are tired for a fortnight, and then you fly.",
+          "The others see you out there. One after the other, they come back out.",
+        ],
+        {
+          disaster: [{ type: "injury", weeks: 1 }],
+          success: [xp("strength", 20)],
+          triumph: [xp("strength", 35)],
+        },
+      ),
+    ],
+  ),
+  summer(
+    "summer-new-manager-rules",
+    "House rules",
+    ["coach", "captain"],
+    { minAge: 21 },
+    [
+      "There is a sheet of paper on every peg. It has twenty-two rules on it. Number nine is about socks. Number seventeen only says “No.”",
+      [
+        "captain",
+        "I have asked him what seventeen means. He said that I would know when the time came.",
+      ],
+    ],
+    [
+      reply(
+        "safe",
+        [
+          "composure",
+          "coach",
+          "Learn all twenty-two",
+          "Nine is socks. Eleven is telephones. Seventeen is no.",
+        ],
+        [
+          "You break number four while you are reading number five.",
+          "You know them all. Nobody asks.",
+          "You are the only one who has not paid a fine by September.",
+          "“You can explain seventeen to the others,” says your manager. He still does not tell you what it means.",
+        ],
+        { triumph: [bond("coach", 7)] },
+      ),
+      reply(
+        "balanced",
+        [
+          "charisma",
+          "captain",
+          "Ask for a rule from the players",
+          "We would like to have number twenty-three.",
+        ],
+        [
+          "Twenty-three says that players do not make rules.",
+          "He asks for it in writing, in three copies.",
+          "Twenty-three: on Fridays the music is ours. He signs it.",
+          "Twenty-three is about birthdays, and there is cake. It is the only one that everybody keeps.",
+        ],
+        { success: [bond("captain", 4)], triumph: [bond("captain", 7), morale(6)] },
+      ),
+      reply(
+        "risky",
+        [
+          "composure",
+          "coach",
+          "Break seventeen, to find out what it is",
+          "There is only one way to find out.",
+        ],
+        [
+          "It was that. You run until dinner.",
+          "Nobody notices. That is almost worse.",
+          "He stands behind you and says it: “No.” So that is what it means.",
+          "He laughs, for the first time since he was born. “I wanted to see who would try,” he says.",
+        ],
+        { disaster: [bond("coach", -7)], triumph: [bond("coach", 10)] },
+      ),
+    ],
+  ),
+  summer(
+    "summer-old-shirt-van",
+    "The van",
+    ["friend", "buddy"],
+    { minAge: 24 },
+    [
+      "The kit van has broken down on the way to the first friendly, with everything in it. There is a petrol station, a field, and a man who sells honey.",
+      [
+        "friend",
+        "The match is in ninety minutes. We have eleven players, no shirts, and four kinds of honey.",
+      ],
+    ],
+    [
+      reply(
+        "safe",
+        [
+          "composure",
+          "friend",
+          "Wait for the second van",
+          "They will bring something. They always do.",
+        ],
+        [
+          "They bring the training bibs of the under-nines.",
+          "It starts an hour late, and nobody minds much.",
+          "Everybody lies in the field and looks at the clouds. It is the best hour of the summer.",
+          "The honey man knows somebody who knows somebody. The shirts arrive in a hearse, on time.",
+        ],
+        { triumph: [morale(8)] },
+      ),
+      reply(
+        "balanced",
+        [
+          "vision",
+          "friend",
+          "Borrow the other team's away kit",
+          "We will be them, and they will be them. How bad can it be?",
+        ],
+        [
+          "You pass to the wrong ones for ninety minutes.",
+          "It is two sizes too small. Nobody can lift their arms.",
+          "It is confusing for ten minutes, and then it is fun.",
+          "The referee gives up in the end and counts all the goals together.",
+        ],
+        { triumph: [morale(7)] },
+      ),
+      reply(
+        "risky",
+        ["strength", "buddy", "Push the van", "Everyone behind it. It is only four kilometres."],
+        [
+          "It is downhill after two. Nobody had thought of the brakes.",
+          "You push it to the next bend. There is a hill.",
+          "You arrive covered in dust and in very good spirits.",
+          "The people from the village come to meet you and push as well. Nobody ever talks about the score.",
+        ],
+        { disaster: [{ type: "injury", weeks: 1 }], triumph: [morale(10), bond("friend", 5)] },
       ),
     ],
   ),

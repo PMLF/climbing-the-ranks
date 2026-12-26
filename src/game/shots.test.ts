@@ -1,23 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { newGame, submitAttack, submitHeader, submitSave, submitShot, submitTackle } from "./game";
+import {
+  newGame,
+  submitAerial,
+  submitMeeting,
+  submitOpen,
+  submitSave,
+  submitShot,
+  submitTackle,
+} from "./game";
 import {
   kickOff,
   matchScore,
   matchView,
   playMoment,
-  attackSetup,
-  attackSkill,
-  crossFor,
+  openSetup,
+  meetingFor,
+  aerialFor,
   facedShot,
   prepareMatch,
   shotChance,
   tackleChance,
 } from "./matchplay";
-import { MOMENTS } from "./moments";
+import { isWhole, MOMENTS } from "./moments";
 import { chances, type Aim } from "./pitch/aim";
-import type { Choice } from "./pitch/attack";
-import { WIND_UP } from "./pitch/kick";
+import { spell } from "./pitch/open";
+import type { Risk } from "./dice";
 import { BEST } from "./pitch/header";
+import { BEST_SWING } from "./pitch/finish";
+import { wayOfMeeting } from "./pitch/meeting";
 import { decideTackle } from "./pitch/tackle";
 import { emptyPoints, type Position } from "./player";
 import { nextFixture } from "./seasonData";
@@ -27,22 +37,24 @@ import { parseSave, type Save } from "./state";
 const EDGE = { right: 0.8, out: 19 };
 const CORNER: Aim = { x: 2.7, y: 0.6 };
 
-type Kind = "shotFrom" | "tackle" | "facing" | "header";
+type Kind = "shotFrom" | "tackle" | "facing" | "header" | "finish" | "aerial";
 const POSITIONS: Record<Kind, Position> = {
   shotFrom: "ST",
   tackle: "CB",
   facing: "GK",
   header: "ST",
+  finish: "CM",
+  aerial: "CB",
 };
 
-/** A match that has run up to a moment of one kind, from the first seed that has one. */
-function atChance(seed: number, kind: Kind = "shotFrom"): { save: Save; optionId: string } {
+/** A match that has just kicked off. */
+function started(seed: number, position: Position): Save {
   const save = newGame(
     {
       firstName: "Test",
       lastName: "Player",
       nationality: "Portugal",
-      position: POSITIONS[kind],
+      position,
       backgroundId: "academy",
       strengthId: "silky",
       flawId: "shy",
@@ -55,14 +67,63 @@ function atChance(seed: number, kind: Kind = "shotFrom"): { save: Save; optionId
   const { fixture, season } = nextFixture(save)!;
   prepareMatch(save, fixture, season, { involvement: "started", enterMinute: 0 });
   kickOff(save);
+  return save;
+}
+
+/** A match that has run up to a moment of one kind, from the first seed that has one. */
+function atChance(
+  seed: number,
+  kind: Kind = "shotFrom",
+  position = POSITIONS[kind],
+): { save: Save; optionId: string } {
+  const save = started(seed, position);
   for (;;) {
+    // Penalties are too rare to wait for one.
+    const now = save.match!.timeline[save.match!.cursor];
+    if (kind === "shotFrom" && now?.kind === "moment") now.momentId = "penalty";
     const options = matchView(save)?.moment?.moment.options;
-    if (!options) return atChance(seed + 100, kind);
+    if (!options) return atChance(seed + 100, kind, position);
     const found = options.find((option) => option[kind]);
     if (found) return { save, optionId: found.id };
     playMoment(save, options[0].id);
   }
 }
+
+describe("a free kick in a match", () => {
+  const position = "CM";
+  const atKick = (seed: number) => {
+    const save = started(seed, position);
+    const now = save.match!.timeline[save.match!.cursor]!;
+    if (now.kind !== "moment") throw new Error(`No moment for ${seed}`);
+    now.momentId = "free-kick";
+    return save;
+  };
+
+  it("is never from the same place twice, and has a wall in front", () => {
+    const spots = [1, 2, 3, 4, 5, 6].map((seed) => shotChance(atKick(seed), "over-wall")!);
+    expect(new Set(spots.map(({ spot }) => spot.join())).size).toBe(6);
+    expect(new Set(spots.map(({ spot }) => Math.sign(spot[0]))).size).toBe(2);
+    for (const { wall } of spots) expect(wall!.men.length).toBeGreaterThanOrEqual(3);
+    // Looking again, or choosing something else, does not move the ball.
+    const save = atKick(1);
+    const [low, high] = ["under-wall", "over-wall"].map((id) => shotChance(save, id)!);
+    expect([low!.spot, low!.wall]).toEqual([high!.spot, high!.wall]);
+  });
+
+  it("tells it when the wall stops the ball", () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const save = atKick(seed);
+      const near = Math.sign(shotChance(save, "over-wall")!.spot[0]);
+      const shot = submitShot(save, "over-wall", { x: near * 2.4, y: 0.3 })!;
+      if (shot.flight.result !== "blocked") continue;
+      const line = shot.save.match!.log[save.match!.log.length]!;
+      expect(line.text).toMatch(/wall/);
+      expect(shot.save.match!.addedAgainst).toBe(save.match!.addedAgainst);
+      return;
+    }
+    throw new Error("It never hit the wall");
+  });
+});
 
 describe("a shot in a match", () => {
   it("is steadier for a better, fresher player, and never certain", () => {
@@ -113,17 +174,23 @@ describe("a shot in a match", () => {
   it("is refused where there is no chance to shoot", () => {
     const { save, optionId } = atChance(2);
     expect(submitShot(save, "square-dance", CORNER)).toBeNull();
-    const other = matchView(save)!.moment!.moment.options.find((option) => !option.shotFrom)!;
-    expect(submitShot(save, other.id, CORNER)).toBeNull();
+    const header = atChance(2, "header");
+    expect(submitShot(header.save, header.optionId, CORNER)).toBeNull();
     const after = submitShot(save, optionId, CORNER)!.save;
     expect(submitShot({ ...after, phase: "result" }, optionId, CORNER)).toBeNull();
   });
 
-  it("can come to every outfield position", () => {
-    for (const group of ["ATT", "MID", "DEF"]) {
-      const options = MOMENTS.filter((moment) => moment.group === group).flatMap((m) => m.options);
-      expect(options.some((option) => option.shotFrom)).toBe(true);
+  it("is a penalty, which only comes up now and then", () => {
+    const { save } = atChance(2);
+    expect(matchView(save)!.moment!.moment.id).toBe("penalty");
+    let [penalties, matches] = [0, 0];
+    for (let seed = 1; seed <= 80; seed++) {
+      const { timeline } = started(seed, "ST").match!;
+      matches++;
+      penalties += timeline.filter(({ momentId }) => momentId === "penalty").length;
     }
+    expect(penalties).toBeGreaterThan(0);
+    expect(penalties / matches).toBeLessThan(0.15);
   });
 });
 
@@ -171,7 +238,7 @@ describe("a save in a match", () => {
   it("keeps the score when it is made, and lets a goal in when it is not", () => {
     const { save, optionId } = atChance(4, "facing");
     const { faced } = facedShot(save, optionId)!;
-    const { x, y } = faced.shot.target;
+    const { x, y } = faced.meets;
     const made = submitSave(save, optionId, { at: -0.2, x, y })!;
     expect(made.play.saved).toBe(true);
     expect(made.save.match!.addedAgainst).toBe(save.match!.addedAgainst);
@@ -193,10 +260,13 @@ describe("a save in a match", () => {
     expect(submitSave(striker.save, striker.optionId, null)).toBeNull();
   });
 
-  it("is easier to read for a calmer keeper", () => {
+  it("is easier to read for a better keeper", () => {
     const { save, optionId } = atChance(4, "facing");
     const before = facedShot(save, optionId)!.blur;
-    save.player.attributes.composure += 6;
+    const { attribute } = matchView(save)!.moment!.moment.options.find(
+      ({ id }) => id === optionId,
+    )!;
+    save.player.attributes[attribute] += 6;
     expect(facedShot(save, optionId)!.blur).toBeLessThan(before);
   });
 });
@@ -206,7 +276,7 @@ describe("a header in a match", () => {
     const results = new Set<string>();
     for (let seed = 1; seed <= 25; seed++) {
       const { save, optionId } = atChance(seed, "header");
-      const made = submitHeader(save, optionId, { at: BEST, aim: { x: -2.2, y: 0.6 } })!;
+      const made = submitMeeting(save, optionId, { at: BEST, aim: { x: -2.2, y: 0.6 } })!;
       expect(made.header.met).toBe("cleanly");
       const { result } = made.header.flight!;
       const [before, after] = [save.match!, made.save.match!];
@@ -220,7 +290,7 @@ describe("a header in a match", () => {
 
     const { save, optionId } = atChance(2, "header");
     for (const leap of [null, { at: BEST + 0.32, aim: { x: 0, y: 1 } }]) {
-      const { header, save: after } = submitHeader(save, optionId, leap)!;
+      const { header, save: after } = submitMeeting(save, optionId, leap)!;
       expect(header.flight).toBeNull();
       expect(after.match!.goals).toBe(save.match!.goals);
       expect(after.match!.ratingDelta).toBeLessThan(save.match!.ratingDelta);
@@ -229,96 +299,160 @@ describe("a header in a match", () => {
 
   it("is easier for a stronger player, never certain, and only where there is a cross", () => {
     const { save, optionId } = atChance(2, "header");
-    const before = crossFor(save, optionId)!;
+    const before = meetingFor(save, optionId)!;
     save.player.attributes.strength += 6;
-    const after = crossFor(save, optionId)!;
+    const after = meetingFor(save, optionId)!;
     expect(after.window).toBeGreaterThan(before.window);
-    expect(after.chance.unsteady).toBeLessThan(before.chance.unsteady);
+    const steadiness = (meeting: typeof before) => wayOfMeeting(meeting).chance.unsteady;
+    expect(steadiness(after)).toBeLessThan(steadiness(before));
     save.player.attributes.strength = 60;
-    expect(chances({ x: -2.4, y: 0.6 }, crossFor(save, optionId)!.chance).goal).toBeLessThan(0.75);
+    const best = wayOfMeeting(meetingFor(save, optionId)!).chance;
+    expect(chances({ x: -2.4, y: 0.6 }, best).goal).toBeLessThan(0.8);
     expect(submitShot(save, optionId, CORNER)).toBeNull();
     const shot = atChance(3);
-    expect(submitHeader(shot.save, shot.optionId, null)).toBeNull();
+    expect(submitMeeting(shot.save, shot.optionId, null)).toBeNull();
+  });
+
+  it("comes from either side, and not always to the same place", () => {
+    const crosses = Array.from({ length: 12 }, (_, i) => {
+      const { save, optionId } = atChance(i + 1, "header");
+      return wayOfMeeting(meetingFor(save, optionId)!);
+    });
+    expect(new Set(crosses.map(({ side }) => side)).size).toBe(2);
+    expect(new Set(crosses.map(({ chance }) => chance.spot[0].toFixed(2))).size).toBeGreaterThan(8);
+  });
+});
+
+describe("a first-time finish in a match", () => {
+  it("counts as it is shown, and is lost when nobody swings", () => {
+    const results = new Set<string>();
+    for (let seed = 1; seed <= 25; seed++) {
+      const { save, optionId } = atChance(seed, "finish");
+      const { header, save: after } = submitMeeting(save, optionId, {
+        at: BEST_SWING,
+        aim: { x: -2.4, y: 0.6 },
+      })!;
+      expect(header.met).toBe("cleanly");
+      const { result } = header.flight!;
+      expect(after.match!.goals - save.match!.goals).toBe(result === "goal" ? 1 : 0);
+      expect(after.match!.log.some(({ detail }) => detail === "First time · Well timed")).toBe(
+        true,
+      );
+      results.add(result);
+    }
+    expect(results.has("goal")).toBe(true);
+    expect(results.size).toBeGreaterThan(1);
+    const { save, optionId } = atChance(2, "finish");
+    const { match } = submitMeeting(save, optionId, null)!.save;
+    expect(match!.ratingDelta).toBeLessThan(save.match!.ratingDelta);
+    expect(match!.addedAgainst).toBe(save.match!.addedAgainst);
+  });
+});
+
+describe("a cross into the player's own box", () => {
+  it("is cleared by a good jump, and only a keeper's mistake is a goal", () => {
+    for (const position of ["CB", "GK"] as const) {
+      const { save, optionId } = atChance(3, "aerial", position);
+      const won = submitAerial(save, optionId, BEST)!;
+      expect(won.play.result).toBe("won");
+      expect(won.save.match!.ratingDelta).toBeGreaterThan(save.match!.ratingDelta);
+      for (const at of [null, BEST - 0.6]) {
+        const lost = submitAerial(save, optionId, at)!;
+        expect(lost.play.result).toBe("lost");
+        expect(lost.play.against!.result === "goal").toBe(position === "GK");
+        expect(lost.save.match!.addedAgainst - save.match!.addedAgainst).toBe(
+          position === "GK" ? 1 : 0,
+        );
+        expect(parseSave(JSON.parse(JSON.stringify(lost.save)))).not.toBeNull();
+      }
+    }
+    const shot = atChance(3);
+    expect(aerialFor(shot.save, shot.optionId)).toBeNull();
+    expect(submitAerial(shot.save, shot.optionId, 0)).toBeNull();
+  });
+});
+
+describe("a goalkeeper out of the box", () => {
+  it("plays it out, or is punished for waiting", () => {
+    const save = atAttack(2, "GK");
+    const { play, skill } = openSetup(save)!;
+    for (const choice of ["safe", "balanced", "risky"] as const) {
+      const { from, to } = spell(play, choice, skill);
+      const { save: after } = submitOpen(save, { choice, at: (from + to) / 2, aim: CORNER })!;
+      expect(after.match!.ratingDelta).toBeGreaterThan(save.match!.ratingDelta);
+      expect(after.match!.addedAgainst).toBe(save.match!.addedAgainst);
+    }
+    const { match } = submitOpen(save, null)!.save;
+    expect(match!.addedAgainst).toBe(save.match!.addedAgainst + 1);
   });
 });
 
 /** A match that has run up to an attack that is played as a whole. */
-function atBreak(seed: number, position: Position): Save {
-  const save = newGame(
-    {
-      firstName: "Test",
-      lastName: "Player",
-      nationality: "Portugal",
-      position,
-      backgroundId: "academy",
-      strengthId: "silky",
-      flawId: "shy",
-      points: { ...emptyPoints(), technique: 5 },
-    },
-    "torrense-sc",
-    seed,
-  );
-  save.week = 3;
-  const { fixture, season } = nextFixture(save)!;
-  prepareMatch(save, fixture, season, { involvement: "started", enterMinute: 0 });
-  kickOff(save);
+function atAttack(seed: number, position: Position): Save {
+  const save = started(seed, position);
   for (;;) {
     const moment = matchView(save)?.moment?.moment;
-    if (!moment) return atBreak(seed + 100, position);
-    if (moment.onTheBreak) return save;
+    if (!moment) return atAttack(seed + 100, position);
+    if (moment.open) return save;
     playMoment(save, moment.options[0].id);
   }
 }
 
 describe("an attack in a match", () => {
-  const onTime = (save: Save) => attackSetup(save)!.level - WIND_UP - 0.05;
-  const take = (save: Save, choice: Choice, at = onTime(save)) =>
-    submitAttack(save, { choice, at, aim: CORNER })!;
+  const take = (save: Save, choice: Risk) => {
+    const { play, skill } = openSetup(save)!;
+    const { from, to } = spell(play, choice, skill);
+    return submitOpen(save, { choice, at: (from + to) / 2, aim: CORNER })!;
+  };
 
-  it.each(["ST", "CM"] as const)("comes up for a %s and counts for what it was", (position) => {
-    const seen = new Set<string>();
-    for (let seed = 1; seed <= 25; seed++) {
-      const save = atBreak(seed, position);
-      for (const choice of ["pass", "shoot", "through"] as const) {
-        const { save: after, attack } = take(save, choice);
-        const [was, now] = [save.match!, after.match!];
-        expect(now.cursor).toBeGreaterThan(was.cursor);
-        expect(now.goals - was.goals).toBe(attack.ending === "goal" ? 1 : 0);
-        expect(now.assists - was.assists).toBe(attack.ending === "assist" ? 1 : 0);
-        const line = now.log.find(({ detail }) => /Pass|Shot|Through/.test(detail ?? ""))!;
-        expect(line.text).not.toBe("");
-        seen.add(attack.ending);
+  it.each(["ST", "CM", "RB"] as const)(
+    "comes up for a %s and counts for what it was",
+    (position) => {
+      const seen = new Set<string>();
+      for (let seed = 1; seed <= 25; seed++) {
+        const save = atAttack(seed, position);
+        for (const choice of ["safe", "balanced", "risky"] as const) {
+          const { save: after, attack } = take(save, choice);
+          const [was, now] = [save.match!, after.match!];
+          expect(now.cursor).toBeGreaterThan(was.cursor);
+          expect(now.goals - was.goals).toBe(attack.ending === "goal" ? 1 : 0);
+          expect(now.assists - was.assists).toBe(attack.ending === "assist" ? 1 : 0);
+          expect(now.addedAgainst).toBe(was.addedAgainst);
+          const line = now.log[was.log.length]!;
+          expect(line.text).not.toBe("");
+          expect(line.detail).not.toBe("");
+          seen.add(attack.ending);
+        }
       }
-    }
-    expect([...seen]).toEqual(expect.arrayContaining(["goal", "missed", "kept", "assist"]));
-  });
+      expect([...seen]).toEqual(expect.arrayContaining(["goal", "missed", "assist"]));
+      expect(seen).not.toContain("offside");
+    },
+  );
 
   it("ends the same way every time, and survives saving", () => {
-    const save = atBreak(3, "ST");
-    const once = take(save, "through").save;
-    expect(take(save, "through").save.match).toEqual(once.match);
+    const save = atAttack(3, "ST");
+    const once = take(save, "risky").save;
+    expect(take(save, "risky").save.match).toEqual(once.match);
     expect(parseSave(JSON.parse(JSON.stringify(once)))).not.toBeNull();
   });
 
   it("is lost when nothing is chosen, without a goal at the other end", () => {
-    const save = atBreak(4, "CM");
-    const { save: after, attack } = submitAttack(save, null)!;
+    const save = atAttack(4, "CM");
+    const { save: after, attack } = submitOpen(save, null)!;
     expect(attack.ending).toBe("tackled");
     expect(after.match!.addedAgainst).toBe(save.match!.addedAgainst);
   });
 
   it("can still be rolled for, and is not offered for other moments", () => {
-    const save = atBreak(5, "ST");
-    expect(attackSkill(save)).not.toBeNull();
-    expect(playMoment(save, "through")).toBe(true);
-    const { save: other } = atChance(5);
-    expect(attackSkill(other)).toBeNull();
-    expect(submitAttack(other, null)).toBeNull();
+    const save = atAttack(5, "ST");
+    expect(playMoment(save, matchView(save)!.moment!.moment.options[2].id)).toBe(true);
+    const { save: other } = atChance(5, "header");
+    expect(openSetup(other)).toBeNull();
+    expect(submitOpen(other, null)).toBeNull();
   });
 
-  it("has the three choices in order wherever it comes up", () => {
-    for (const moment of MOMENTS.filter(({ onTheBreak }) => onTheBreak)) {
-      expect(moment.options.map(({ id }) => id)).toEqual(["pass", "shoot", "through"]);
+  it("has its choices from safe to risky wherever all of it is played", () => {
+    for (const moment of MOMENTS.filter(isWhole)) {
       expect(moment.options.map(({ risk }) => risk)).toEqual(["safe", "balanced", "risky"]);
     }
   });

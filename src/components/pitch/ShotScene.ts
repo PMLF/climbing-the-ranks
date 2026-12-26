@@ -11,6 +11,7 @@ import { shotAt, SPOT, spread, type Aim, type Chance } from "@/game/pitch/aim";
 import { fly, type Flight } from "@/game/pitch/ball";
 import { keeperPose } from "@/game/pitch/keeper";
 import { STRIKE_START, strikePose } from "@/game/pitch/strike";
+import { wallPose } from "@/game/pitch/wall";
 import { clamp, mix, smooth, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
 import { SCENERY, type Cast } from "./looks";
@@ -39,6 +40,7 @@ const IDLE_SWAY = 0.09;
 export class ShotScene extends PitchView {
   private readonly shooter: Figure;
   private readonly keeper: Figure;
+  private readonly wall: readonly Figure[];
   private readonly ball = buildBall();
   private readonly goal: Goal = buildGoal();
   private readonly dots: InstancedMesh;
@@ -48,6 +50,8 @@ export class ShotScene extends PitchView {
   private clock = 0;
   private time = STRIKE_START;
   private flight: Flight | null = null;
+  /** The same shot, from where the keeper stands. */
+  private faced: Flight | null = null;
   private playing = false;
   private announced = false;
 
@@ -64,10 +68,19 @@ export class ShotScene extends PitchView {
     super(canvas, cast.fans, 9.5);
     this.shooter = new Figure(cast.player, cast.number);
     this.keeper = new Figure(cast.keeper);
+    this.keeper.group.position.x = chance.wall?.keeper ?? 0;
     const { spot } = chance;
     // The strike is worked out with the ball at the origin, shooting towards +z.
     this.shooter.group.position.set(spot[0], 0, spot[2]);
     this.shooter.group.rotation.y = Math.PI + Math.atan2(spot[0], spot[2]);
+
+    this.wall = (chance.wall?.men ?? []).map(([x, , z], i) => {
+      const skin = SCENERY.faces[(i + 1) % SCENERY.faces.length]!;
+      const man = new Figure({ ...cast.forward, skin });
+      man.group.position.set(x, 0, z);
+      man.group.rotation.y = Math.atan2(spot[0] - x, spot[2] - z);
+      return man;
+    });
 
     const aim = new MeshBasicMaterial({ color: SCENERY.aim, toneMapped: false, fog: false });
     this.dots = new InstancedMesh(new SphereGeometry(1, 10, 8), aim, DOTS);
@@ -78,6 +91,7 @@ export class ShotScene extends PitchView {
       this.goal.group,
       this.shooter.group,
       this.keeper.group,
+      ...this.wall.map(({ group }) => group),
       this.ball,
       this.dots,
       this.ring,
@@ -115,6 +129,8 @@ export class ShotScene extends PitchView {
   play(flight: Flight): void {
     this.reset();
     this.flight = flight;
+    const [x, y, z] = flight.crossing;
+    this.faced = { ...flight, crossing: [x - this.keeper.group.position.x, y, z] };
     this.playing = true;
     this.setAim(null);
   }
@@ -122,6 +138,7 @@ export class ShotScene extends PitchView {
   /** Back to waiting for the next shot. */
   reset(): void {
     this.flight = null;
+    this.faced = null;
     this.playing = false;
     this.announced = false;
     this.time = STRIKE_START;
@@ -153,10 +170,15 @@ export class ShotScene extends PitchView {
     // Before the run-up: a slight sway, so nobody stands like a statue.
     const sway = flight || this.still ? 0 : ((1 - Math.cos(clock * 2.2)) / 2) * IDLE_SWAY;
     this.shooter.pose(strikePose(time + sway));
-    this.keeper.pose(keeperPose(time, flight, clock));
+    // A ball that hits the wall never gets as far as the keeper.
+    this.keeper.pose(keeperPose(time, flight?.result === "blocked" ? null : this.faced, clock));
 
     const ball = flight && time > 0 ? flight.positionAt(time) : this.chance.spot;
     rollTo(this.ball, ball);
+    for (const man of this.wall) {
+      const seen = man.group.worldToLocal(new Vector3(...ball));
+      man.pose(wallPose(flight ? time : STRIKE_START, seen.toArray()));
+    }
 
     const since = flight ? time - flight.arrival : -1;
     const scored = flight?.result === "goal" && since > 0;
@@ -171,11 +193,15 @@ export class ShotScene extends PitchView {
     if (this.flight && this.view !== "behind") return this.closeCamera(ball);
     // Comes forward with the run-up, then follows the ball in to see the save or the goal.
     const run = this.flight && !this.still ? smooth(time, STRIKE_START + 0.4, 0.1) : 0;
-    const near = this.flight && !this.still ? smooth(time, 0.05, 1.5) : 0;
+    // A ball that hits the wall never gets there, so the camera stays to see it come back.
+    const follows = this.flight && this.flight.result !== "blocked" && !this.still;
+    const near = follows ? smooth(time, 0.05, 1.5) : 0;
     const narrow = clamp((1.25 - this.aspect) / 0.7, 0, 1);
     const waiting: Vec = [-0.2 - 0.2 * narrow, 3.2 + 0.4 * narrow, 31.5 + 1.5 * narrow];
     const striking: Vec = [1 - 0.5 * narrow, 2.9 + 0.5 * narrow, 29 + narrow];
-    const scoring: Vec = [0.5, 2.1, 12.5 + 3 * narrow];
+    // From close in the player would be standing in the way, so it goes past to one side.
+    const aside = this.chance.spot[2] < 14 ? 3.2 : 0.5;
+    const scoring: Vec = [aside, 2.1, 12.5 + 3 * narrow];
     return {
       from: mix(this.around(mix(waiting, striking, run)), scoring, near),
       at: mix(this.around([0, 0.6 - 0.4 * narrow, 6]), [0, 1.25 + 0.7 * narrow, 0], near),

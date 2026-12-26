@@ -1,5 +1,13 @@
 import type { Rng } from "../rng";
-import { fly, keeperReach, withinReach, type Flight, type Shot } from "./ball";
+import {
+  CATCH_DEPTH,
+  CATCH_WIDTH,
+  fly,
+  keeperReach,
+  withinReach,
+  type Flight,
+  type Shot,
+} from "./ball";
 import { curve } from "./curve";
 import { QUICKEST, type Save } from "./keeper";
 import { BALL_RADIUS } from "./strike";
@@ -15,7 +23,10 @@ import { clamp, mix, type Vec } from "./vec";
 
 export interface Faced {
   shot: Shot;
-  /** Seconds from the strike to the goal line. */
+  /** How far off the line the keeper is. The nearer to the ball, the less there is to cover. */
+  stands: number;
+  /** Where and when the ball gets as far as the keeper: across and up, seconds from the strike. */
+  meets: { x: number; y: number };
   arrival: number;
   /** The ball as it comes, before anything is done about it. */
   flight: Flight;
@@ -40,7 +51,10 @@ export interface KeeperPlay {
 const SPEED = 24;
 
 /** A shot on target, more often towards the corners than at the keeper. */
-export function faceShot(rng: Rng, spot: { right: number; out: number; speed?: number }): Faced {
+export function faceShot(
+  rng: Rng,
+  spot: { right: number; out: number; speed?: number; stands?: number },
+): Faced {
   const side = rng.chance(0.5) ? -1 : 1;
   const target = { x: side * (0.3 + 2.8 * Math.sqrt(rng.next())), y: 0.2 + 1.8 * rng.next() };
   const shot: Shot = {
@@ -52,10 +66,15 @@ export function faceShot(rng: Rng, spot: { right: number; out: number; speed?: n
   const turn = rng.next() * Math.PI * 2;
   const out = 0.85 * Math.sqrt(rng.next());
   const flight = fly(shot, false);
+  const stands = spot.stands ?? 0;
+  const arrival = flight.arrival * (1 - stands / spot.out);
+  const [x, y] = stands ? flight.positionAt(arrival) : [target.x, target.y];
   return {
     shot,
     flight,
-    arrival: flight.arrival,
+    stands,
+    meets: { x, y },
+    arrival,
     doubt: { x: Math.cos(turn) * out, y: Math.sin(turn) * out },
   };
 }
@@ -77,7 +96,7 @@ export function reading(
   blur: number,
 ): { x: number; y: number; r: number } {
   const r = Math.max(0.2, SHARPEN(time) * blur);
-  const { target } = faced.shot;
+  const target = faced.meets;
   return { x: target.x + faced.doubt.x * r, y: target.y + faced.doubt.y * r, r };
 }
 
@@ -103,30 +122,50 @@ function handsAt(dive: Dive, arrival: number): { hands: Vec; reach: number } {
 
 /** Decides it. `dive` is null if the keeper never moved. */
 export function decideDive(faced: Faced, dive: Dive | null): KeeperPlay {
-  const { shot, arrival } = faced;
+  const { arrival, meets } = faced;
   const made = dive && dive.at < arrival ? dive : { at: arrival - 0.2, x: 0, y: HOME[1] };
   const { hands } = handsAt(made, arrival);
-  const off = Math.hypot(hands[0] - shot.target.x, hands[1] - shot.target.y);
+  const off = Math.hypot(hands[0] - meets.x, hands[1] - meets.y);
   // Too late for a dive, only a ball close to the body can still be stopped.
   const time = Math.max(0, arrival - made.at - SET_OFF);
   const late = time < QUICKEST;
-  const near = Math.hypot(shot.target.x, shot.target.y - HOME[1]) < BLOCK;
+  const near = Math.hypot(meets.x, meets.y - HOME[1]) < BLOCK;
   const saved = off <= GLOVES && (!late || near);
   return {
     saved,
-    flight: fly(shot, saved),
+    flight: stopped(faced, saved),
     save: {
-      crossing: [shot.target.x, shot.target.y, 0],
+      crossing: [meets.x, meets.y, 0],
       arrival,
       dive: {
         start: Math.max(made.at + SET_OFF, arrival - DIVE_TIME, 0.02),
         // Close enough to save means the hands find the ball.
         hands: saved
-          ? [shot.target.x, shot.target.y, 0]
+          ? [meets.x, meets.y, 0]
           : late
             ? mix(HOME, hands, (0.6 * time) / QUICKEST)
             : hands,
       },
+    },
+  };
+}
+
+/** The ball once the keeper has had his say. In front of the goal it is stopped on the way. */
+function stopped({ shot, flight, stands, meets, arrival }: Faced, saved: boolean): Flight {
+  if (!stands || !saved) return fly(shot, saved);
+  const from: Vec = [shot.from[0], shot.from[1], shot.from[2] - stands];
+  const own = fly({ ...shot, from, target: meets }, true);
+  // Held a little in front of him, or pushed away from where he is.
+  const held = Math.abs(meets.x) < CATCH_WIDTH;
+  const front = held ? arrival * (1 - CATCH_DEPTH / from[2]) : arrival;
+  return {
+    ...own,
+    arrival,
+    positionAt: (time) => {
+      if (time <= front) return flight.positionAt(time);
+      if (held) return flight.positionAt(front);
+      const [x, y, z] = own.positionAt(own.arrival + time - arrival);
+      return [x, y, z + stands];
     },
   };
 }

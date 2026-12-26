@@ -6,7 +6,14 @@ import { ROLES, type Role } from "../people";
 import type { Attribute } from "../player";
 import { createRng, hashSeed } from "../rng";
 import type { Save, Story } from "../state";
-import { applyEffects, ensurePeople, renderSegments, renderText, rollModifier } from "../story";
+import {
+  applyEffects,
+  ensurePeople,
+  isCold,
+  renderSegments,
+  renderText,
+  rollModifier,
+} from "../story";
 import { careerWeek, dueThread, pickSeeds, seedText, threadText, buildContext } from "./context";
 import { remember } from "./memory";
 import {
@@ -156,15 +163,13 @@ export function openScene(save: Save, scene: GeneratedScene, request: StoryReque
 
 const STEP = { "much-better": 2, better: 1, same: 0, worse: -1, "much-worse": -2 } as const;
 
-/** Which partner stage may follow which. */
+/** How the player and a partner may move on. To marry is for the player to decide, not the model. */
 function partnerAllowed(save: Save, key: string | undefined, stage: string): boolean {
   const bond = key ? save.people[key]?.bond : undefined;
   if (save.player.age < 18) return false;
-  if (stage === "over") return Boolean(key);
+  if (stage === "over") return bond === "dating" || Boolean(key && isCold(save, key));
   if (stage === "dating") return !bond;
-  if (stage === "together") return bond === "dating";
-  if (stage === "engaged") return bond === "together";
-  return bond === "engaged";
+  return stage === "together" && bond === "dating";
 }
 
 /** Turns what the model suggests into the game's own effects, with the game's sizes. */

@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { getEvent, EVENTS } from "./events";
-import { REASONS, REUNION_TONES, farewellEvent, reunionEvent, reunionWords } from "./farewell";
+import {
+  REASONS,
+  REUNION_TONES,
+  farewellEvent,
+  farewellWords,
+  reunionEvent,
+  reunionWords,
+} from "./farewell";
 import { currentScene, newGame, submitChoice, submitTraining } from "./game";
 import { sharesLanguage, type Role } from "./people";
 import { emptyPoints } from "./player";
-import { ensurePeople } from "./story";
+import { ensurePeople, goodbyeTo } from "./story";
 import { holderKey, reasonFor } from "./staff";
 import { saveSchema, type Save } from "./state";
 
@@ -43,7 +50,13 @@ const atGoodbye = (save: Save) =>
 
 describe("scenes about leaving and meeting again", () => {
   const events = [
-    ...ROLES.flatMap((role) => REASONS.map((reason) => farewellEvent(reason, role))),
+    ...ROLES.flatMap((role) =>
+      REASONS.flatMap((reason) =>
+        Array.from({ length: farewellWords(reason) }, (_, words) =>
+          farewellEvent(reason, role, words)!,
+        ),
+      ),
+    ),
     ...ROLES.flatMap((role) =>
       REUNION_TONES.flatMap((tone) =>
         Array.from({ length: reunionWords(tone) }, (_, words) => reunionEvent(tone, role, words)!),
@@ -106,14 +119,14 @@ describe("scenes about leaving and meeting again", () => {
 describe("a goodbye", () => {
   it("comes before anything else that week, with the person who is going", () => {
     const save = atGoodbye(leaving(4, "choice"));
-    expect(save.scene?.eventId).toBe("farewell:choice:friend");
+    expect(save.scene?.eventId).toMatch(/^farewell:choice:friend/);
     expect(save.scene?.cast.friend).toBe(save.departures[0]?.key);
   });
 
   it("ends with them gone, and a card saying where", () => {
     const before = atGoodbye(leaving(4, "choice"));
     const key = before.scene?.cast.friend ?? "";
-    const after = submitChoice(before, "wish");
+    const after = submitChoice(before, currentScene(before)!.event.options[0]!.id);
     expect(after.departures).toEqual([]);
     expect(after.people[key]?.clubId).not.toBe(after.clubId);
     expect(after.feed).toContainEqual(
@@ -179,5 +192,19 @@ describe("languages", () => {
     expect(sharesLanguage("England", "Nigeria")).toBe(true);
     expect(sharesLanguage("Italy", "Portugal")).toBe(false);
     expect(sharesLanguage("Spain", "Japan")).toBe(false);
+  });
+});
+
+describe("the words for it", () => {
+  it("are not the same again until all of them have been used", () => {
+    const save = leaving(4, "choice");
+    const used = new Set<string>();
+    for (let season = 1; season <= farewellWords("choice"); season++) {
+      save.season = season;
+      const { id } = goodbyeTo(save, "choice", season % 2 ? "friend" : "captain");
+      save.lastSeen[id] = season;
+      used.add(id.split(":")[3] ?? "0");
+    }
+    expect(used.size).toBe(farewellWords("choice"));
   });
 });

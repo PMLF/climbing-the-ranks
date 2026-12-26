@@ -1,254 +1,13 @@
-import type { Effect, StoryEvent } from "./events";
+import type { StoryEvent } from "./events";
+import { MEETINGS, OVER } from "./meetings";
 import { option } from "./preseason";
-
-type Outcomes = Parameters<typeof option>[7];
-
-const OVER: Effect[] = [{ type: "partner", stage: "over" }];
-const date = (inWeeks: number): Effect[] => [
-  { type: "partner", stage: "dating" },
-  { type: "schedule", eventId: "first-date", inWeeks },
-];
-/** Nothing comes of a first meeting unless both of them want it to. */
-const UNLESS_LUCKY: Outcomes = {
-  disaster: OVER,
-  setback: OVER,
-  success: OVER,
-  triumph: date(2),
-};
-const DATE_SOON: Outcomes = {
-  disaster: OVER,
-  setback: OVER,
-  success: date(2),
-  triumph: date(1),
-};
-const DATE_OR_MORE: Outcomes = {
-  disaster: OVER,
-  setback: OVER,
-  success: date(1),
-  triumph: [{ type: "partner", stage: "together" }],
-};
 
 /**
  * A life outside football: meeting someone, being together, and perhaps marrying. It
  * starts from 18, and each step depends on how the ones before it went.
  */
 export const ROMANCE: readonly StoryEvent[] = [
-  {
-    id: "meet-someone",
-    title: "A seat at the end of the table",
-    roles: ["partner"],
-    weight: 9,
-    share: 0.05,
-    again: true,
-    requires: { minAge: 18, tagsNone: ["has-partner", "dating-someone"] },
-    lines: [
-      {
-        text: "At a quiet birthday dinner you end up next to {partner}, who has no idea who you are. It is a relief.",
-      },
-      { who: "partner", text: "So what do you do? No, wait. Let me guess." },
-    ],
-    options: [
-      option(
-        "chat",
-        "safe",
-        "composure",
-        "Enjoy the evening and leave it there",
-        "Guess away.",
-        "partner",
-        [
-          "You talk about yourself all night, and she is glad to leave.",
-          "A pleasant hour. You never learn each other's number.",
-          "A good evening, and a wave goodbye.",
-          "As you leave, she writes her number on your hand.",
-        ],
-        {
-          disaster: [{ type: "partner", stage: "over" }],
-          setback: [{ type: "partner", stage: "over" }],
-          success: [{ type: "partner", stage: "over" }],
-          triumph: [
-            { type: "partner", stage: "dating" },
-            { type: "schedule", eventId: "first-date", inWeeks: 2 },
-          ],
-        },
-      ),
-      option(
-        "number",
-        "balanced",
-        "charisma",
-        "Ask for her number",
-        "Can I see you again?",
-        "partner",
-        [
-          "You ask in front of everyone and she is mortified.",
-          "“Maybe,” she says, which you both know means no.",
-          "She types it into your phone herself.",
-          "She had hers ready. “Took you long enough.”",
-        ],
-        {
-          disaster: [{ type: "partner", stage: "over" }],
-          setback: [{ type: "partner", stage: "over" }],
-          success: [
-            { type: "partner", stage: "dating" },
-            { type: "schedule", eventId: "first-date", inWeeks: 2 },
-          ],
-          triumph: [
-            { type: "partner", stage: "dating" },
-            { type: "schedule", eventId: "first-date", inWeeks: 1 },
-          ],
-        },
-      ),
-      option(
-        "ask-out",
-        "risky",
-        "charisma",
-        "Ask her out on the spot",
-        "Dinner. Just us. Tomorrow.",
-        "partner",
-        [
-          "She says no, clearly, and the whole table hears.",
-          "“You are very sure of yourself,” she says, and turns away.",
-          "She laughs, thinks about it, and says yes.",
-          "“I was going to ask you,” she says.",
-        ],
-        {
-          disaster: [{ type: "partner", stage: "over" }],
-          setback: [{ type: "partner", stage: "over" }],
-          success: [
-            { type: "partner", stage: "dating" },
-            { type: "schedule", eventId: "first-date", inWeeks: 1 },
-          ],
-          triumph: [{ type: "partner", stage: "together" }],
-        },
-      ),
-    ],
-  },
-  {
-    id: "meet-laundrette",
-    title: "Somebody else's socks",
-    roles: ["partner"],
-    weight: 9,
-    share: 0.05,
-    again: true,
-    requires: { minAge: 18, tagsNone: ["has-partner", "dating-someone"] },
-    lines: [
-      {
-        text: "The washing machine at home is broken, so you are in a launderette at nine in the evening. Somebody has taken your washing out and folded it. {partner} is still holding one of your socks.",
-      },
-      { who: "partner", text: "I needed the machine. I am sorry. You have a lot of socks." },
-    ],
-    options: [
-      option(
-        "thanks",
-        "safe",
-        "composure",
-        "Thank her and fold the rest yourself",
-        "It is the job. I go through them.",
-        "partner",
-        [
-          "You turn all of hers pink with your red shirt.",
-          "She nods and goes back to her book.",
-          "You fold next to each other in silence, and it is a good silence.",
-          "At the door she turns round. “Same time next week?” she says.",
-        ],
-        UNLESS_LUCKY,
-      ),
-      option(
-        "coffee",
-        "balanced",
-        "charisma",
-        "Offer her a coffee from the machine",
-        "It is terrible. That is the point of it.",
-        "partner",
-        [
-          "The machine takes your money and pours it on her washing.",
-          "“I do not drink coffee,” she says, kindly.",
-          "You drink two each, and her washing has been dry for an hour.",
-          "She misses her last bus and does not seem to mind.",
-        ],
-        DATE_SOON,
-      ),
-      option(
-        "sock",
-        "risky",
-        "charisma",
-        "Tell her to keep the sock",
-        "Then you have to give it back some time.",
-        "partner",
-        [
-          "She drops it on the floor and changes machines.",
-          "“I have socks,” she says.",
-          "She writes her number on the label of your shirt.",
-          "She has it on when she opens the door to you on Friday. It is far too big.",
-        ],
-        DATE_OR_MORE,
-      ),
-    ],
-  },
-  {
-    id: "meet-train",
-    title: "Coach fourteen",
-    roles: ["partner"],
-    weight: 9,
-    share: 0.05,
-    again: true,
-    requires: { minAge: 18, tagsNone: ["has-partner", "dating-someone"] },
-    lines: [
-      {
-        text: "The train has been standing in a field for two hours. The only free seat is opposite {partner}, who has a pack of cards and nobody to play with.",
-      },
-      {
-        who: "partner",
-        text: "Two hours, and nobody in here has said a word. Can you play anything?",
-      },
-    ],
-    options: [
-      option(
-        "play",
-        "safe",
-        "composure",
-        "Play until the train moves",
-        "Deal. What are we playing for?",
-        "partner",
-        [
-          "You are a bad loser. It turns out that she had wondered about that.",
-          "The train moves after five minutes.",
-          "You owe her eleven euros and have not laughed so much for months.",
-          "The train arrives, and neither of you gets up. She finishes the hand first, and then asks for your number.",
-        ],
-        UNLESS_LUCKY,
-      ),
-      option(
-        "swap",
-        "balanced",
-        "charisma",
-        "Tell her that you want a rematch",
-        "Not here. Somewhere that does not smell of brakes.",
-        "partner",
-        [
-          "Her stop comes, and so does the person who is meeting her.",
-          "“Maybe the next time we break down,” she says.",
-          "She writes a place and a time on the ace of hearts.",
-          "“You will lose again,” she says. She has already put it in her diary.",
-        ],
-        DATE_SOON,
-      ),
-      option(
-        "walk",
-        "risky",
-        "charisma",
-        "Suggest walking to the next town",
-        "It is five kilometres. How bad can it be?",
-        "partner",
-        [
-          "The train passes you after ten minutes. She waves from it.",
-          "She looks at the rain, and then at you, and picks up her book.",
-          "It is nine kilometres. You know everything about each other by the sixth.",
-          "It is nine kilometres, and there is a bakery at the end that opens at five. You both still talk about that bread.",
-        ],
-        DATE_OR_MORE,
-      ),
-    ],
-  },
+  ...MEETINGS,
   {
     id: "first-date",
     title: "First date",
@@ -323,6 +82,81 @@ export const ROMANCE: readonly StoryEvent[] = [
     ],
   },
   {
+    id: "first-walk",
+    title: "Nine kilometres of nothing",
+    roles: ["partner"],
+    weight: 0,
+    followUp: true,
+    lines: [
+      {
+        text: "Her idea: no restaurant, no cinema, only the path along the river. {partner} has brought sandwiches, and has forgotten which one is which.",
+      },
+      { who: "partner", text: "One of them has got mustard in it. A lot of mustard. Choose." },
+    ],
+    options: [
+      option(
+        "listen",
+        "safe",
+        "composure",
+        "Take a sandwich and let her talk",
+        "Mustard. Of course. Go on, I am listening.",
+        "partner",
+        [
+          "You look at your watch once. Once is enough.",
+          "It is a nice walk, and at the end of it you both say so. That is all you both say.",
+          "She talks for five kilometres, and then wants to know everything about you.",
+          "Neither of you sees the sign, and you end up in the next town.",
+        ],
+        {
+          disaster: OVER,
+          setback: OVER,
+          success: [{ type: "partner", stage: "together" }],
+          triumph: [{ type: "partner", stage: "together" }],
+        },
+      ),
+      option(
+        "worries",
+        "balanced",
+        "vision",
+        "Tell her about the thing you are afraid of",
+        "I do not know who I am when I am not playing. There. That is it.",
+        "partner",
+        [
+          "It is a lot for the third kilometre.",
+          "She is kind about it. Too kind.",
+          "She tells you hers. It is spiders, and also something else.",
+          "“Then we will find out,” she says. We. You both hear it.",
+        ],
+        {
+          disaster: OVER,
+          setback: OVER,
+          success: [{ type: "partner", stage: "together" }],
+          triumph: [{ type: "partner", stage: "together" }],
+        },
+      ),
+      option(
+        "swim",
+        "risky",
+        "charisma",
+        "Jump into the river in your clothes",
+        "Hold my shoes.",
+        "partner",
+        [
+          "It is up to your knees, and there is a pushchair in it.",
+          "She holds your shoes. She does not come in.",
+          "She laughs so loudly that a dog joins you.",
+          "She jumps in after you. You go home on the bus, dripping, and nobody sits near you.",
+        ],
+        {
+          disaster: OVER,
+          setback: OVER,
+          success: [{ type: "partner", stage: "together" }],
+          triumph: [{ type: "partner", stage: "together" }],
+        },
+      ),
+    ],
+  },
+  {
     id: "partner-evening",
     title: "Two places at once",
     roles: ["partner", "coach"],
@@ -371,12 +205,11 @@ export const ROMANCE: readonly StoryEvent[] = [
         "This week it has to be football.",
         "partner",
         [
-          "She is gone when you get home. So are her things.",
+          "She is asleep when you get home, and your dinner is in the bin with the candles still in it.",
           "A long silence that lasts most of the week.",
           "She does not love it, but she understands.",
           "She turns up at the training ground with food for both of you.",
         ],
-        { disaster: [{ type: "partner", stage: "over" }] },
       ),
     ],
   },
@@ -452,13 +285,278 @@ export const ROMANCE: readonly StoryEvent[] = [
     ],
   },
   {
-    id: "proposal",
+    id: "the-future",
+    title: "Where this is going",
+    roles: ["partner", "parent"],
+    weight: 9,
+    share: 0.05,
     again: true,
+    requires: { minAge: 23, tagsAll: ["living-together"], tagsNone: ["engaged", "married"] },
+    lines: [
+      {
+        text: "You are both doing the dishes after somebody else's wedding. {partner} still has confetti on her sleeve.",
+      },
+      {
+        who: "partner",
+        text: "I am not asking. I would only like to know what you think about it.",
+      },
+    ],
+    options: [
+      option(
+        "as-we-are",
+        "safe",
+        "composure",
+        "Say that you do not want to get married",
+        "I love this. I do not need a paper for it.",
+        "partner",
+        [
+          "She nods for a long time, and dries the same plate twice.",
+          "“All right,” she says. It is not quite all right.",
+          "“Good to know,” she says, and means it. “Pass me the pan.”",
+          "“Thank goodness,” she says. “I have been dreading the hats.”",
+        ],
+      ),
+      option(
+        "one-day",
+        "balanced",
+        "charisma",
+        "Say that you do, but not yet",
+        "Yes. Not this year. But yes.",
+        "partner",
+        [
+          "“One day,” she repeats. She has heard you say that about the shelf in the hall.",
+          "She asks when, and you do not know.",
+          "She puts the confetti in your hair.",
+          "“Then I will wait for you to ask,” she says. “Do not do it at a football ground.”",
+        ],
+      ),
+      option(
+        "now",
+        "risky",
+        "charisma",
+        "Ask her, with the tea towel in your hand",
+        "What about you and me?",
+        "partner",
+        [
+          "She thinks that you are joking, and laughs. Then she sees your face.",
+          "“Ask me again when you are not holding a tea towel,” she says.",
+          "“Yes,” she says. “Obviously.” The water runs over.",
+          "“Yes.” You ring both your families with wet hands, and nobody can understand a word.",
+        ],
+        {
+          success: [{ type: "partner", stage: "engaged" }],
+          triumph: [
+            { type: "partner", stage: "engaged" },
+            { type: "morale", amount: 8 },
+          ],
+        },
+      ),
+    ],
+  },
+  {
+    id: "partner-doubts",
+    title: "The bag in the hall",
+    roles: ["partner", "buddy"],
+    weight: 9,
+    share: 0.2,
+    again: true,
+    requires: { tagsAll: ["has-partner"], cold: "partner" },
+    lines: [
+      {
+        text: "There is a bag in the hall when you come home. It is packed, and {partner} is sitting next to it with her coat on.",
+      },
+      {
+        who: "partner",
+        text: "I did not want to be gone when you came in. But I have been on my own in this for months.",
+      },
+    ],
+    options: [
+      option(
+        "let-go",
+        "safe",
+        "composure",
+        "Tell her that she is right, and let her go",
+        "You deserve better than this. I mean that.",
+        "partner",
+        [
+          "You carry the bag down for her, and it is the longest staircase you know.",
+          "She leaves her key on the shelf.",
+          "You sit in the hall together for an hour before she goes. It is the best talk you have had all year.",
+          "You part as two people who wish each other well. It takes a while to see how rare that is.",
+        ],
+        {
+          disaster: OVER,
+          setback: OVER,
+          success: OVER,
+          triumph: OVER,
+        },
+      ),
+      option(
+        "chance",
+        "balanced",
+        "charisma",
+        "Ask her for one more chance",
+        "Give me until the summer. If nothing has changed by then, I will carry that bag myself.",
+        "partner",
+        [
+          "“I have waited for a lot of summers,” she says. She goes.",
+          "She takes off her coat. The bag stays in the hall.",
+          "She unpacks half of it.",
+          "You unpack it together. At the bottom is a photo of the two of you. She had not been going to leave that behind.",
+        ],
+        {
+          disaster: OVER,
+          setback: [{ type: "relationship", role: "partner", amount: 14 }],
+          success: [{ type: "relationship", role: "partner", amount: 25 }],
+          triumph: [{ type: "relationship", role: "partner", amount: 40 }],
+        },
+      ),
+      option(
+        "listen",
+        "risky",
+        "vision",
+        "Sit down on the floor and ask her what you have missed",
+        "Tell me all of it. I will not say anything until you have finished.",
+        "partner",
+        [
+          "It takes three hours, and at the end there is nothing left to stay for.",
+          "You say something after ten minutes. Even so, she stays the night.",
+          "You had not known the half of it. She can see that.",
+          "It is getting light when she has finished. You ring the club and say you will be late. She had not thought that you could do that.",
+        ],
+        {
+          disaster: OVER,
+          setback: [{ type: "relationship", role: "partner", amount: 16 }],
+          success: [{ type: "relationship", role: "partner", amount: 25 }],
+          triumph: [{ type: "relationship", role: "partner", amount: 40 }],
+        },
+      ),
+    ],
+  },
+  {
+    id: "break-up",
+    title: "The end of something",
+    roles: ["partner", "buddy"],
+    weight: 0,
+    followUp: true,
+    lines: [
+      {
+        text: "You have asked {partner} to sit down. The television is off, and she has noticed that.",
+      },
+      { who: "partner", text: "You are going to say something, and I am not going to like it." },
+    ],
+    options: [
+      option(
+        "kind",
+        "safe",
+        "composure",
+        "Tell her that it is over",
+        "It is not working for me any more. I am sorry.",
+        "partner",
+        [
+          "It comes out wrong, and she hears every word of it.",
+          "“All right,” she says. She does not look at you again.",
+          "She cries, and so do you. Nobody has done anything wrong.",
+          "“I knew,” she says. “I am glad you did not do it by phone.” You help her find the cat.",
+        ],
+        { disaster: OVER, setback: OVER, success: OVER, triumph: OVER },
+      ),
+      option(
+        "why",
+        "balanced",
+        "charisma",
+        "Tell her, and tell her why",
+        "I owe you the reason too.",
+        "partner",
+        [
+          "The reason sounds terrible when you say it out loud.",
+          "She argues with the reason, and there is no answer to that.",
+          "She does not agree, but she understands.",
+          "It is the most honest hour the two of you have had. She thanks you for it, months later.",
+        ],
+        { disaster: OVER, setback: OVER, success: OVER, triumph: OVER },
+      ),
+      option(
+        "stay",
+        "risky",
+        "charisma",
+        "Stop in the middle, and say that you want to try",
+        "No. Wait. That is not what I want at all.",
+        "partner",
+        [
+          "“You cannot do that to somebody,” she says. She stays, and does not talk to you for a week.",
+          "“Then what was that?” she asks. You do not know.",
+          "She takes your hand. “Say it earlier next time,” she says.",
+          "You talk until four in the morning. In the end you are both hungry, and the only thing in the house is cereal.",
+        ],
+      ),
+    ],
+  },
+  {
+    id: "divorce",
+    title: "Two signatures",
+    roles: ["partner", "buddy"],
+    weight: 0,
+    followUp: true,
+    lines: [
+      {
+        text: "You have asked {partner} to sit down at the kitchen table. The wedding photo is on the wall behind her, so you have to look at both.",
+      },
+      { who: "partner", text: "Say it. I can see that you have been practising." },
+    ],
+    options: [
+      option(
+        "kind",
+        "safe",
+        "composure",
+        "Tell her that you want a divorce",
+        "I do not think that we are good for each other any more.",
+        "partner",
+        [
+          "It is in the newspaper before the lawyers have a file for it.",
+          "It takes a year and forty letters.",
+          "You share everything down the middle, and the lawyer says that he has never had such an easy one.",
+          "You sign on a Tuesday morning and have a coffee together afterwards. Nobody at the next table would have guessed.",
+        ],
+        { disaster: OVER, setback: OVER, success: OVER, triumph: OVER },
+      ),
+      option(
+        "why",
+        "balanced",
+        "charisma",
+        "Tell her, and tell her why",
+        "I am hardly ever here, and when I am, I am not here either.",
+        "partner",
+        [
+          "“And it took you this long to notice?” she says.",
+          "She has reasons of her own, and hers are better.",
+          "She listens to the end. “I know,” she says. “I have been married to you.”",
+          "You both laugh, once, in the middle of it. That is what you will remember.",
+        ],
+        { disaster: OVER, setback: OVER, success: OVER, triumph: OVER },
+      ),
+      option(
+        "stay",
+        "risky",
+        "charisma",
+        "Stop in the middle, and say that you want to try",
+        "No. I want to find out how to do this properly. With you.",
+        "partner",
+        [
+          "“Do not ever do that to me again,” she says.",
+          "“Then find out,” she says. “I am not going to do it for you.”",
+          "There is a woman with an office and a box of tissues, every second Monday. It helps.",
+          "You take the photo down, clean the glass and hang it up again. A bit straighter.",
+        ],
+      ),
+    ],
+  },
+  {
+    id: "proposal",
+    followUp: true,
     title: "The question",
     roles: ["partner"],
-    weight: 11,
-    share: 0.08,
-    requires: { minAge: 22, tagsAll: ["living-together"], tagsNone: ["engaged", "married"] },
+    weight: 0,
     lines: [
       { text: "You have had a ring in your boot bag for a week. {partner} is making tea." },
       { who: "partner", text: "Why are you being so weird?" },
@@ -508,7 +606,7 @@ export const ROMANCE: readonly StoryEvent[] = [
         "Come down here a minute.",
         "partner",
         [
-          "She says no, in front of everyone.",
+          "She says no, in front of everyone. You are still together in the car, and neither of you knows what to say.",
           "She says yes for the cameras and no in the car.",
           "The stand roars as she says yes.",
           "It is the most watched clip of the month.",
@@ -519,7 +617,6 @@ export const ROMANCE: readonly StoryEvent[] = [
             { type: "partner", stage: "engaged" },
             { type: "tag", tag: "known-face" },
           ],
-          disaster: [{ type: "partner", stage: "over" }],
         },
       ),
     ],

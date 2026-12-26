@@ -14,7 +14,7 @@ import {
   weekPreview,
 } from "@/game/game";
 import { momentModifier } from "@/game/matchplay";
-import { isPlayable } from "@/game/moments";
+import { isPlayable, isWhole } from "@/game/moments";
 import {
   ATTRIBUTE_NAMES,
   INTENSITIES,
@@ -215,7 +215,7 @@ function MatchControls({
   if (live.atDecision && moment) {
     const minute = state.timeline[state.cursor]?.minute ?? live.minute;
     // Choosing is part of playing this one, so there is one way in.
-    const whole = moment.moment.onTheBreak && play.in3d;
+    const whole = isWhole(moment.moment) && play.in3d;
     return (
       <>
         <Ask
@@ -232,9 +232,10 @@ function MatchControls({
               onPlay({ save, optionId: moment.moment.options[0].id, title: moment.moment.title })
             }
           >
-            <span className={styles.optionLabel}>Run at them</span>
+            <span className={styles.optionLabel}>Play it</span>
             <span className={styles.optionHint}>
-              Pass, shoot or play it in behind: choose on the run · you play it in 3D
+              {moment.moment.open ? "Look up and choose on the run" : "You take it"} · you play it
+              in 3D
             </span>
           </button>
         ) : null}
@@ -253,7 +254,7 @@ function MatchControls({
             }
           />
         ))}
-        {play.able && (moment.moment.onTheBreak || moment.moment.options.some(isPlayable)) ? (
+        {play.able && (isWhole(moment.moment) || moment.moment.options.some(isPlayable)) ? (
           <label className={game.momentChoice}>
             <input
               type="checkbox"

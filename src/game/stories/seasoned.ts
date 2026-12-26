@@ -1,5 +1,5 @@
 import type { StoryEvent } from "../events";
-import { bal, bond, later, milestone, moment, morale, rep, risky, safe, tag, xp } from "./build";
+import { bal, bond, later, moment, morale, rep, risky, safe, tag, xp } from "./build";
 
 /** Life for a player who is no longer the new boy, up to the last seasons. */
 export const SEASONED: readonly StoryEvent[] = [
@@ -808,7 +808,7 @@ export const SEASONED: readonly StoryEvent[] = [
       ),
     ],
   ),
-  milestone(
+  moment(
     "three-hundred",
     "A shirt in a frame",
     ["captain", "parent2"],

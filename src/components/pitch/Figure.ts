@@ -16,6 +16,9 @@ import { BONES, type Skeleton } from "@/game/pitch/body";
 import type { KitPattern } from "@/game/clubs/kits";
 import type { Vec } from "@/game/pitch/vec";
 
+/** Also the numbers on a training vest. */
+const EYES = "#1b1512";
+
 export interface Look {
   shirt: string;
   trim: string;
@@ -28,6 +31,8 @@ export interface Look {
   pattern?: KitPattern;
   /** Goalkeepers wear long sleeves and gloves. */
   gloves?: string;
+  /** The colour of a training vest worn over the shirt. */
+  bib?: string;
 }
 
 /** Makes the top wider than the bottom, for a chest above a waist. */
@@ -118,7 +123,7 @@ export class Figure {
     const skin = material(look.skin);
     const hair = material(look.hair);
     const boots = material(look.boots);
-    const eyes = material("#1b1512");
+    const eyes = material(EYES);
     const hands = look.gloves ? material(look.gloves) : skin;
 
     const { pattern } = look;
@@ -129,14 +134,19 @@ export class Figure {
       this.pictures.push(torso.map as CanvasTexture);
     }
     this.part("torso", taper(box(0.44, 0.58, 0.26, 0.09), 0.12, 0.58), torso);
-    if (!pattern) this.part("band", taper(box(0.485, 0.085, 0.29, 0.04), 0.02, 0.085), trim);
+    // A vest hangs loose, so it is a little bigger than the shirt and hides its stripe.
+    if (look.bib)
+      this.part("bib", taper(box(0.485, 0.5, 0.305, 0.09), 0.1, 0.5), material(look.bib));
+    else if (!pattern) this.part("band", taper(box(0.485, 0.085, 0.29, 0.04), 0.02, 0.085), trim);
     this.part("hips", box(0.39, 0.25, 0.26, 0.08), shorts);
     this.part("neck", box(0.13, 0.2, 0.13, 0.05), skin);
     this.part("head", box(0.27, 0.32, 0.29, 0.085), skin);
     this.part("hair", box(0.294, 0.18, 0.296, 0.075), hair);
     if (number !== undefined) {
       const print = material("#ffffff");
-      const map = numberPicture(number, look.trim, patterned ? look.shirt : null);
+      const map = look.bib
+        ? numberPicture(number, EYES, null)
+        : numberPicture(number, look.trim, patterned ? look.shirt : null);
       this.pictures.push(map);
       Object.assign(print, { map, transparent: true });
       this.part("number", new PlaneGeometry(0.24, 0.24), print);
@@ -198,9 +208,13 @@ export class Figure {
     const hipFront = new Vector3(0, 1, 0).cross(v(skeleton.hipRight)).normalize();
 
     this.set("torso", between(pelvis, chest, 0.6), up, chestFront);
+    if (this.parts.bib) this.set("bib", between(pelvis, chest, 0.6), up, chestFront);
     if (this.parts.band) this.set("band", between(pelvis, chest, 0.78), up, chestFront);
     if (this.parts.number) {
-      const back = between(pelvis, chest, 0.42).addScaledVector(chestFront, -0.136);
+      const back = between(pelvis, chest, 0.42).addScaledVector(
+        chestFront,
+        this.parts.bib ? -0.158 : -0.136,
+      );
       this.set("number", back, up, chestFront.clone().negate());
     }
     this.set("hips", pelvis, v(skeleton.hipRight).cross(hipFront).negate(), hipFront);

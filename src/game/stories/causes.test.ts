@@ -263,18 +263,19 @@ describe("scenes that depend on what happened", () => {
 });
 
 describe("the pace of a career", () => {
-  it("leaves a scene alone for some seasons, unless there is a new reason", () => {
-    const seen = { ...midSeason(), season: 6, tags: ["coach-doubts"] };
+  it("tells a scene once in a career, unless it is ordinary in football", () => {
+    const save = { ...midSeason(), season: 6, tags: ["coach-doubts"] };
     const can = (id: string, save: Save) => eligibleEvents(save).some((event) => event.id === id);
-    const doubts = (season: number) => ({
-      "coach-doubts": { title: "", choice: "", season, week: 3 },
+    const told = (id: string, season: number) => ({
+      ...save,
+      everSeen: [id],
+      lastSeen: { [id]: season },
     });
-    expect(can("doubts-door", seen)).toBe(true);
-    expect(can("doubts-door", { ...seen, lastSeen: { "doubts-door": 4 } })).toBe(false);
-    const again = { ...seen, lastSeen: { "doubts-door": 4 }, causes: doubts(6) };
-    expect(can("doubts-door", again)).toBe(true);
-    expect(can("doubts-door", { ...again, lastSeen: { "doubts-door": 5 } })).toBe(false);
-    expect(can("doubts-door", { ...seen, lastSeen: { "doubts-door": 1 } })).toBe(true);
+    expect(can("doubts-door", save)).toBe(true);
+    expect(can("doubts-door", told("doubts-door", 0))).toBe(false);
+    // Interviews are part of the job.
+    expect(can("journalist-interview", told("journalist-interview", 2))).toBe(false);
+    expect(can("journalist-interview", told("journalist-interview", 1))).toBe(true);
   });
 
   it("begins at most two storylines in a season", () => {
@@ -283,22 +284,6 @@ describe("the pace of a career", () => {
     expect(opens(save)).toBeGreaterThan(3);
     expect(opens({ ...save, seenEvents: ["next-locker"] })).toBeGreaterThan(3);
     expect(opens({ ...save, seenEvents: ["next-locker", "two-clients"] })).toBe(0);
-  });
-
-  it("lets older scenes come back sooner rather than have nothing to tell", () => {
-    const save = { ...midSeason(), season: 3 };
-    const all = eligibleEvents(save).map((event) => event.id);
-    const usual = all.filter((id) => !getEvent(id)!.once);
-    // Everything that could come up did, two seasons ago.
-    const told = (season: number) => ({
-      ...save,
-      everSeen: all,
-      lastSeen: Object.fromEntries(all.map((id) => [id, season])),
-    });
-    expect(usual.length).toBeGreaterThan(5);
-    expect(eligibleEvents(told(1)).map((event) => event.id)).toEqual(expect.arrayContaining(usual));
-    // Last season is too soon, whatever is left.
-    expect(eligibleEvents(told(2)).filter((event) => !event.again)).toEqual([]);
   });
 
   it("gives the big steps in a life a chance that new scenes do not dilute", () => {

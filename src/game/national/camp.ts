@@ -47,10 +47,16 @@ export function nextInternational(save: Save) {
 const say = (draft: Save, text: string) =>
   pushFeed(draft, { type: "narration", segments: [{ type: "text", text }] });
 
-const unseen = (save: Save, events: readonly StoryEvent[]) => {
-  const fresh = events.filter((event) => !save.everSeen.includes(event.id));
-  return fresh.length > 0 ? fresh : events.filter((event) => !save.seenEvents.includes(event.id));
-};
+/** Each of these scenes comes up once in a career. After that, the breaks are about the football. */
+const unseen = (save: Save, events: readonly StoryEvent[]) =>
+  events.filter((event) => !save.everSeen.includes(event.id));
+
+const FAMILIAR = [
+  "Your name is on the list again. You pack without having to think about it.",
+  "The call comes, you say yes, and the bag is by the door before you have put the phone down.",
+  "The same hotel, the same corridor. Somebody has kept your chair free.",
+  "Another call-up. You know the driver, the driver knows you, and he asks about your knee.",
+];
 
 /**
  * The squad is named. Returns true if the player is in it: the story then waits for their
@@ -73,7 +79,7 @@ export function nameSquad(draft: Save, window: Window): boolean {
     // The conversation about it comes in the following week. In summer there is none.
     if (window.id === "summer") return false;
     const next = before && known ? NATIONAL_SCENES.leftOut : known ? null : NATIONAL_SCENES.watched;
-    if (next && !draft.seenEvents.includes(next.id)) follow(draft, next);
+    if (next && !draft.everSeen.includes(next.id)) follow(draft, next);
     return false;
   }
 
@@ -84,14 +90,14 @@ export function nameSquad(draft: Save, window: Window): boolean {
   const event = !draft.everSeen.includes(NATIONAL_SCENES.firstCall.id)
     ? NATIONAL_SCENES.firstCall
     : window.id === "summer"
-      ? NATIONAL_SCENES.finalsCall
+      ? unseen(draft, NATIONAL_SCENES.finals)[0]
       : returns.length > 0
         ? rng.pick(returns)
-        : null;
+        : undefined;
   addJournal(draft, `Called up by ${nation.name}.`);
   if (event) startScene(draft, event);
   else {
-    say(draft, "Your name is on the list again. You pack without having to think about it.");
+    say(draft, rng.pick(FAMILIAR));
     playNext(draft);
   }
   return true;
@@ -160,13 +166,12 @@ export function carryOnAway(draft: Save): void {
   if (!fixture) return goHome(draft);
   draft.player.energy = Math.min(100, draft.player.energy + RECOVERY);
   const rng = createRng(hashSeed(draft.seed, "camp-scene", fixture.id));
-  if (fixture.decider !== "none" && !draft.seenEvents.includes(NATIONAL_SCENES.knockout.id)) {
-    return startScene(draft, NATIONAL_SCENES.knockout);
-  }
+  const [knockout] = unseen(draft, NATIONAL_SCENES.knockouts);
+  const toldNow = NATIONAL_SCENES.knockouts.some(({ id }) => draft.seenEvents.includes(id));
+  if (fixture.decider !== "none" && knockout && !toldNow) return startScene(draft, knockout);
   const scenes = unseen(draft, NATIONAL_SCENES.during).filter(
     // Only new players sing.
-    (event) =>
-      event.id !== "nt-song" || (draft.national.caps <= 5 && !draft.everSeen.includes(event.id)),
+    (event) => event.id !== "nt-song" || draft.national.caps <= 5,
   );
   if (scenes.length > 0 && rng.chance(0.45)) return startScene(draft, rng.pick(scenes));
   playNext(draft);

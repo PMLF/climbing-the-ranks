@@ -26,13 +26,29 @@ export interface Shot {
   speed: number;
   /** Sideways bend: how hard it curls, in metres per second squared. */
   bend: number;
+  /** Topspin: how much harder than its weight it is pulled down, in metres per second squared. */
+  dip?: number;
+  wall?: Wall;
 }
 
-export type Result = "goal" | "saved" | "post" | "off target";
+/** Opponents in the way of a free kick. */
+export interface Wall {
+  /** Where each of them stands. */
+  men: readonly Vec[];
+  /** How far from the middle the keeper stands, on the side the wall leaves open. */
+  keeper: number;
+}
+/** Half a man's width, and how high the wall is at the top of its jump. */
+const MAN = 0.25;
+const WALL_TOP = 2.24;
+/** The keeper sees a ball that comes over a wall this much later. */
+const UNSIGHTED = 0.07;
+
+export type Result = "goal" | "saved" | "post" | "off target" | "blocked";
 
 export interface Flight {
   result: Result;
-  /** Seconds until the ball reaches the goal line. */
+  /** Seconds until the ball reaches the goal line, or the wall if that stops it. */
   arrival: number;
   /** Where it crosses the goal line. */
   crossing: Vec;
@@ -55,31 +71,63 @@ export function withinReach(crossing: Vec, reach: number): boolean {
   return Math.hypot(across, up) < 1;
 }
 
-function outcome(crossing: Vec, arrival: number): Result {
-  const x = Math.abs(crossing[0]);
-  const y = crossing[1];
+function outcome(crossing: Vec, arrival: number, keeper: number): Result {
+  const [right, y] = crossing;
+  const x = Math.abs(right);
   const clear = BALL_RADIUS + GOAL.post;
   const width = GOAL.halfWidth + GOAL.post;
   const height = GOAL.height + GOAL.post;
   if (x > width + clear || y > height + clear) return "off target";
   if (Math.abs(x - width) < clear || Math.abs(y - height) < clear) return "post";
-  return canSave(crossing, arrival) ? "saved" : "goal";
+  return canSave([right - keeper, y, 0], arrival) ? "saved" : "goal";
 }
 
 const crossingOf = (shot: Shot): Vec => [shot.target.x, Math.max(BALL_RADIUS, shot.target.y), 0];
 const arrivalOf = (shot: Shot): number => distance(shot.from, crossingOf(shot)) / shot.speed;
 
+/** The path to the goal line, before anything stops the ball. */
+function pathOf(shot: Shot): { start: Vec; pull: Vec; at: (time: number) => Vec } {
+  const arrival = arrivalOf(shot);
+  const pull: Vec = [shot.bend, GRAVITY - (shot.dip ?? 0), 0];
+  const start = sub(scale(sub(crossingOf(shot), shot.from), 1 / arrival), scale(pull, arrival / 2));
+  return {
+    start,
+    pull,
+    at: (time) => add(shot.from, add(scale(start, time), scale(pull, (time * time) / 2))),
+  };
+}
+
+/** When the ball hits the wall, or null if it goes past or over it. */
+export function blockedAt(shot: Shot): number | null {
+  if (!shot.wall) return null;
+  const { start, at } = pathOf(shot);
+  for (const [x, , z] of shot.wall.men) {
+    // It is level with the man when it is as far from the goal as he is.
+    const time = (z - shot.from[2]) / start[2];
+    const [ballX, height] = at(time);
+    if (Math.abs(ballX - x) < MAN + BALL_RADIUS && height < WALL_TOP + BALL_RADIUS) return time;
+  }
+  return null;
+}
+
 /** What a shot will come to, without working out its flight. */
-export const resultOf = (shot: Shot): Result => outcome(crossingOf(shot), arrivalOf(shot));
+export const resultOf = (shot: Shot): Result =>
+  blockedAt(shot) !== null
+    ? "blocked"
+    : outcome(
+        crossingOf(shot),
+        arrivalOf(shot) - (shot.wall ? UNSIGHTED : 0),
+        shot.wall?.keeper ?? 0,
+      );
 
 /** `saved` says how it ends when the keeper is played by someone, and not worked out here. */
 export function fly(shot: Shot, saved?: boolean): Flight {
   const target = crossingOf(shot);
-  const arrival = arrivalOf(shot);
-  const pull: Vec = [shot.bend, GRAVITY, 0];
-  const start = sub(scale(sub(target, shot.from), 1 / arrival), scale(pull, arrival / 2));
-  const result = saved === undefined ? outcome(target, arrival) : saved ? "saved" : "goal";
-  const held = result === "saved" && Math.abs(target[0]) < CATCH_WIDTH;
+  const arrival = blockedAt(shot) ?? arrivalOf(shot);
+  const { start, pull, at: along } = pathOf(shot);
+  const result = saved === undefined ? resultOf(shot) : saved ? "saved" : "goal";
+  const keeper = shot.wall?.keeper ?? 0;
+  const held = result === "saved" && Math.abs(target[0] - keeper) < CATCH_WIDTH;
 
   const points: Vec[] = [shot.from];
   let at = shot.from;
@@ -91,15 +139,14 @@ export function fly(shot: Shot, saved?: boolean): Flight {
       continue;
     }
     if (!crossed && time <= arrival) {
-      const flown = add(scale(start, time), scale(pull, (time * time) / 2));
-      at = add(shot.from, flown);
+      at = along(time);
       velocity = add(start, scale(pull, time));
       // A shot hit along the ground stays on it.
       if (at[1] < BALL_RADIUS) at = [at[0], BALL_RADIUS, at[2]];
     } else {
       if (!crossed) {
         crossed = true;
-        velocity = afterLine(result, velocity, target);
+        velocity = afterLine(result, velocity, target[0] - keeper);
       }
       velocity = add(velocity, [0, GRAVITY * STEP, 0]);
       at = add(at, scale(velocity, STEP));
@@ -119,10 +166,11 @@ export function fly(shot: Shot, saved?: boolean): Flight {
   };
 }
 
-/** What the keeper's hands or the woodwork do to the ball. */
-function afterLine(result: Result, velocity: Vec, at: Vec): Vec {
-  const side = Math.sign(at[0]) || 1;
+/** What the keeper's hands or the woodwork do to the ball, `right` of the keeper. */
+function afterLine(result: Result, velocity: Vec, right: number): Vec {
+  const side = Math.sign(right) || 1;
   if (result === "saved") return [side * 4.5, 1.6, 3.2];
+  if (result === "blocked") return [velocity[0] * 0.3 + 1.5, 2.5, -velocity[2] * 0.22];
   if (result === "post") return [velocity[0] * 0.3 - side * 2, 1, -velocity[2] * 0.4];
   return velocity;
 }
