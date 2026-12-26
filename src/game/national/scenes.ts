@@ -1,4 +1,5 @@
 import type { StoryEvent } from "../events";
+import { LATER_DURING, LATER_FINALS, LATER_KNOCKOUTS, LATER_RETURNS } from "./years";
 import { MORE_DURING, MORE_FINALS, MORE_KNOCKOUTS, MORE_RETURNS } from "./camps";
 import { bal, bond, chapter, morale, paths, rep, risky, safe, xp } from "../stories/build";
 
@@ -915,11 +916,11 @@ const WATCHED = chapter(
 
 export const NATIONAL_SCENES = {
   firstCall: FIRST_CALL,
-  returns: [...RETURNS, ...MORE_RETURNS],
-  during: [...DURING, ...MORE_DURING],
+  returns: [...RETURNS, ...MORE_RETURNS, ...LATER_RETURNS],
+  during: [...DURING, ...MORE_DURING, ...LATER_DURING],
   /** In this order: one for each of the summers with a finals in it. */
-  finals: [FINALS_CALL, ...MORE_FINALS],
-  knockouts: [KNOCKOUT, ...MORE_KNOCKOUTS],
+  finals: [FINALS_CALL, ...MORE_FINALS, ...LATER_FINALS],
+  knockouts: [KNOCKOUT, ...MORE_KNOCKOUTS, ...LATER_KNOCKOUTS],
   afterDebut: AFTER_DEBUT,
   leftOut: LEFT_OUT,
   watched: WATCHED,

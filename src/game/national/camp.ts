@@ -11,6 +11,7 @@ import { assess } from "./callup";
 import { getTeam, nationOf } from "./nations";
 import { nationalSeasonFor } from "./save";
 import { NATIONAL_SCENES } from "./scenes";
+import { nowHeard, wasHeard } from "../heard";
 import { FINALS, nationalFixture, WINDOWS, type Window } from "./season";
 
 /**
@@ -49,13 +50,28 @@ const say = (draft: Save, text: string) =>
 
 /** Each of these scenes comes up once in a career. After that, the breaks are about the football. */
 const unseen = (save: Save, events: readonly StoryEvent[]) =>
-  events.filter((event) => !save.everSeen.includes(event.id));
+  events.filter(
+    ({ id, requires }) =>
+      !save.everSeen.includes(id) && save.national.caps >= (requires?.minCaps ?? 0),
+  );
+
+/** How often a break begins with a scene, and how often there is one between two matches. */
+const ON_ARRIVAL = 0.5;
+const BETWEEN = 0.35;
 
 const FAMILIAR = [
   "Your name is on the list again. You pack without having to think about it.",
   "The call comes, you say yes, and the bag is by the door before you have put the phone down.",
   "The same hotel, the same corridor. Somebody has kept your chair free.",
   "Another call-up. You know the driver, the driver knows you, and he asks about your knee.",
+  "You are called up. At the club they have stopped clapping about it, and somebody asks for a shirt.",
+  "The list is read out on the radio. Your name comes between two others, where it always comes.",
+  "Same squad, same tracksuit, one more hole in the bag.",
+  "You land in the rain. There are eleven people behind the fence, and one of them has a drum.",
+  "They have painted the corridor. Apart from that, it is as if you had never been away.",
+  "Your seat on the bus is free. It is not written on it anywhere.",
+  "The message comes at noon, as it always does. You had looked at the telephone at five to.",
+  "On the first evening everybody talks at the same time. On the second it is about football.",
 ];
 
 /**
@@ -91,13 +107,16 @@ export function nameSquad(draft: Save, window: Window): boolean {
     ? NATIONAL_SCENES.firstCall
     : window.id === "summer"
       ? unseen(draft, NATIONAL_SCENES.finals)[0]
-      : returns.length > 0
+      : returns.length > 0 && rng.chance(ON_ARRIVAL)
         ? rng.pick(returns)
         : undefined;
   addJournal(draft, `Called up by ${nation.name}.`);
   if (event) startScene(draft, event);
   else {
-    say(draft, rng.pick(FAMILIAR));
+    const fresh = FAMILIAR.filter((line) => !wasHeard(draft, line));
+    const line = rng.pick(fresh.length > 0 ? fresh : FAMILIAR);
+    if (fresh.length > 0) nowHeard(draft, line);
+    say(draft, line);
     playNext(draft);
   }
   return true;
@@ -173,7 +192,7 @@ export function carryOnAway(draft: Save): void {
     // Only new players sing.
     (event) => event.id !== "nt-song" || draft.national.caps <= 5,
   );
-  if (scenes.length > 0 && rng.chance(0.45)) return startScene(draft, rng.pick(scenes));
+  if (scenes.length > 0 && rng.chance(BETWEEN)) return startScene(draft, rng.pick(scenes));
   playNext(draft);
 }
 

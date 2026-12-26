@@ -278,6 +278,24 @@ describe("away with the national team", () => {
     throw new Error("Nobody made a debut");
   });
 
+  it("keeps its later stories for those who have been there for years", () => {
+    const opened = (caps: number) =>
+      Array.from({ length: 60 }, (_, seed) => {
+        const save = readyForCallUp(seed + 1);
+        save.national.caps = caps;
+        save.everSeen.push("nt-first-call");
+        const called = nextWeek(save);
+        return called.national.camp ? (currentScene(called)?.event.id ?? "none") : null;
+      }).filter((id) => id !== null);
+    const needs = (id: string) => getEvent(id)?.requires?.minCaps ?? 0;
+    const early = opened(5);
+    expect(early.every((id) => needs(id) <= 5)).toBe(true);
+    // Not every break begins with something to answer.
+    expect(early).toContain("none");
+    expect(new Set(early).size).toBeGreaterThan(3);
+    expect(opened(110).some((id) => needs(id) >= 34)).toBe(true);
+  });
+
   it("keeps the people of the country apart from those of the club", () => {
     let save = nextWeek(readyForCallUp());
     save = submitChoice(save, currentScene(save)!.event.options[0]!.id);

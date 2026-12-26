@@ -100,6 +100,8 @@ export interface Requirements {
   goalless?: boolean;
   /** Only when this person thinks badly of the player. */
   cold?: Role;
+  /** Only after this many matches for the country. */
+  minCaps?: number;
   /** Only these positions. */
   positions?: string[];
 }

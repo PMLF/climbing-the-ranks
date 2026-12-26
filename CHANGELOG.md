@@ -8,6 +8,10 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 - Moments in 3D are made up as they come, so no two are alike: breaks, killer passes, cutting inside, overlaps, playing out of defence, a goalkeeper with the ball at his feet or running out of his box. Offside counts. Each one is checked before it is shown, so there is always a way to succeed.
 - More to play in 3D: first-time finishes, crosses into your own box as a defender or a goalkeeper, a keeper who comes out, penalties, and free kicks over a wall that jumps.
+- Forty-eight kinds of moment in matches instead of nineteen, ten or more for each position, most of them in 3D: rebounds, cut-backs, the far post, one on one with a full-back, a winger running at you, long throws, playing out from the back, shots from the side, a pass back to the keeper. They come up in turn, each told in several ways.
+- The match report says what a goal does to the match, and there is something new to hear at half-time.
+- Eighteen more scenes with the national team, kept for players who have been called up for years: the armband for one match, the friendly on an island, the kit man who has never seen a second half, whether to go on.
+- Twenty scenes for the later years, among them two storylines: the wooden stand, and a man who has nothing to do on Mondays.
 - No two forwards run alike when you tackle: short and long touches, from either side, anywhere outside the box.
 - Orange and yellow bibs in practice.
 - About a hundred more scenes, among them six storylines (a tackle that hurts somebody, a book about you, nights without sleep, a team of eight-year-olds, a house, what comes after football), more with the national team, more in pre-season, more ways to meet someone, and many for the second half of a career.
@@ -33,6 +37,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 - A scene comes up once in a career, unless it is ordinary in football. Goodbyes and reunions are told in several ways.
 - You decide about love: ask to move in, propose or end it from your partner's profile. A partner only leaves after things have gone badly, and not without warning.
+- People react less often to what is ordinary, in many more words, and do not say the same thing again for years.
 - On phones the camera in open play is higher, so everybody can be seen.
 
 - Seasons no longer play out with the same dice. The same week of each season used to repeat its luck.
@@ -42,6 +47,9 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 - A first call-up from 34 is only for someone clearly good enough.
 
 ### Fixed
+
+- Scenes keep to the time of year: Christmas training is at Christmas, and it no longer snows in Portugal.
+- An agent who is a woman is no longer called “he”.
 
 - Messages between weeks come back after eight seasons at the earliest, with about 200 new ones. Someone who did not play is no longer told how well he did.
 - Meeting somebody from the past has more openings, and different answers.

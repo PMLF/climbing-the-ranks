@@ -346,3 +346,19 @@ Meeting someone, moving in, proposing and marrying have a fixed chance in a week
 **Why:** An open play, a penalty and a free kick are one decision made on the pitch, so in 3D they have one button. By dice they keep their three choices. A penalty has its own table of results, because most of them go in.
 
 **Consequences:** Penalties and free kicks are rare in the draw of moments. A free kick is the first shot with other people in the way: the wall covers the near side and jumps, and the keeper stands on the other. The dots show when the ball would hit the wall. Late in a run, holding the ball, and a goalkeeper staying on his line are still only rolled.
+
+## 071. Moments and words come round in turn
+
+**Why:** Each position had four or five kinds of moment, always with the same first sentence, so a striker read each of them more than sixty times in four seasons. There are now ten or more for each position. A career keeps how often each kind has come up: the ones that have come up least go first, and each one goes through its ways of being told before it starts again. Penalties and free kicks stay rare.
+
+**Consequences:** In four simulated seasons a kind of moment comes up about 25 times, and its openings take turns. New moments need no new code when they use a movement the game already has: a spot to head, shoot or save from, or a template for open play. A test checks that every spot can be scored from by the worst player and is not certain for the best.
+
+## 072. People may be silent
+
+**Why:** After every choice somebody said one of four stock sentences. Now most ordinary outcomes speak for themselves, and what is said is not said again for eight seasons. When someone has nothing new to say, they say nothing.
+
+**Consequences:** The same record serves messages between weeks, reactions and half-time (`src/game/heard.ts`).
+
+## 073. Agents, and others who may be men or women
+
+**Why:** Texts are written once, and some people in them may be either. A text writes `{agent:he}`, `{agent:him}` or `{agent:his}`, and the game puts in the right word. Labels of choices avoid the question.
