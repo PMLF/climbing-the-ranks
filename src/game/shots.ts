@@ -9,7 +9,7 @@ import type { Act, Ending, Skill } from "./pitch/open";
 import { GOAL, type Flight, type Result } from "./pitch/ball";
 import { BEST, headerFrom, type Header } from "./pitch/header";
 import type { KeeperPlay } from "./pitch/dive";
-import type { TackleResult } from "./pitch/tackle";
+import type { TackleResult, TackleStyle } from "./pitch/tackle";
 import { clamp, type Vec } from "./pitch/vec";
 import { freeKick } from "./pitch/wall";
 import type { Rng } from "./rng";
@@ -54,47 +54,78 @@ export function shotOutcome(
 }
 
 /** How many seconds of each touch are good enough to win the ball, for a player's modifier. */
-export const tackleWindow = (modifier: number): number => clamp(0.26 + 0.03 * modifier, 0.16, 0.5);
+export const tackleWindow = (modifier: number, risk: Risk): number =>
+  clamp(0.26 + 0.03 * modifier, 0.16, 0.5) * MOMENT_LONG[risk];
 
 export const TACKLE_OUTCOME: Record<
   TackleResult,
-  { result: MomentResult; rating: number; note: string; texts: readonly string[] }
+  {
+    result: MomentResult;
+    rating: number;
+    note: string;
+    texts: Record<TackleStyle, readonly string[]>;
+  }
 > = {
   won: {
     result: "clear",
     rating: 0.9,
     note: "Ball won",
-    texts: [
-      "You wait for the heavy touch, slide in and take the ball cleanly.",
-      "A clean slide, ball first. He has to jump over you and keep running without it.",
-    ],
+    texts: {
+      slide: [
+        "You wait for the heavy touch, slide in and take the ball cleanly.",
+        "A clean slide, ball first. He has to jump over you and keep running without it.",
+      ],
+      stand: [
+        "You run beside him, wait, and take the ball off his toe standing up.",
+        "He looks up for a moment, and in that moment you put your foot in. You run on with the ball.",
+        "You stay on your feet, and he has nothing to jump over and nothing to run with.",
+      ],
+    },
   },
   loose: {
     result: "keep",
     rating: 0.1,
     note: "Loose ball",
-    texts: [
-      "You get a toe to it and the ball runs loose. A team-mate boots it away.",
-      "You poke it off his foot, but only just. It runs out for a throw-in.",
-    ],
+    texts: {
+      slide: [
+        "You get a toe to it and the ball runs loose. A team-mate boots it away.",
+        "You poke it off his foot, but only just. It runs out for a throw-in.",
+      ],
+      stand: [
+        "You get a foot in, and the ball runs loose. A team-mate is there first.",
+        "You poke it away from him, and it rolls out for a throw-in.",
+      ],
+    },
   },
   foul: {
     result: "keep",
     rating: -0.6,
     note: "Foul",
-    texts: [
-      "The ball is at his feet and you take the man. Free kick.",
-      "You mistime it and bring him down. The whistle goes at once.",
-    ],
+    texts: {
+      slide: [
+        "The ball is at his feet and you take the man. Free kick.",
+        "You mistime it and bring him down. The whistle goes at once.",
+      ],
+      stand: [
+        "You put your foot in and there is only a leg there. Free kick.",
+        "He is quicker to the ball than you are, and you catch his ankle. The whistle goes.",
+      ],
+    },
   },
   beaten: {
     result: "beaten",
     rating: -1.1,
     note: "You were beaten",
-    texts: [
-      "You never go in. He reaches the box and shoots, and your keeper has to save.",
-      "You run alongside him until it is too late. He shoots just wide.",
-    ],
+    texts: {
+      slide: [
+        "You never go in. He reaches the box and shoots, and your keeper has to save.",
+        "You run alongside him until it is too late. He shoots just wide.",
+      ],
+      stand: [
+        "You wait for the right moment, and it goes by. He shoots, and your keeper saves.",
+        "You run along beside him and never put a foot in. He shoots just over.",
+      ],
+    },
   },
 };
 

@@ -362,3 +362,9 @@ Meeting someone, moving in, proposing and marrying have a fixed chance in a week
 ## 073. Agents, and others who may be men or women
 
 **Why:** Texts are written once, and some people in them may be either. A text writes `{agent:he}`, `{agent:him}` or `{agent:his}`, and the game puts in the right word. Labels of choices avoid the question.
+
+## 074. Staying on your feet is a tackle too
+
+**Why:** Jockeying the forward was only a roll, next to a sliding tackle that could be played. It is the same duel, with the same touches and the same circle on the grass, but the defender steps across and puts a foot in. The good moment lasts longer because it is the safe choice, it is worth less, and a foul costs a free kick and no card.
+
+**Consequences:** `TackleStyle` is `slide` or `stand`, and a moment's option names the one it uses. How long the good moment is and what it is worth now follow the risk of the option, as with every other play.

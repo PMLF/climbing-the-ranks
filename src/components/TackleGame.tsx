@@ -20,8 +20,10 @@ const WORDS: Record<TackleResult, string> = {
   beaten: "He is past you",
 };
 const PRACTICE_WINDOW = 0.32;
-const anyDuel = () =>
-  duelOf(PRACTICE_WINDOW, createRng(crypto.getRandomValues(new Uint32Array(1))[0]!));
+const anyDuel = () => {
+  const rng = createRng(crypto.getRandomValues(new Uint32Array(1))[0]!);
+  return duelOf(PRACTICE_WINDOW, rng, rng.pick(["slide", "stand"]));
+};
 
 /** `duel` is the one that comes in a match. */
 export function TackleGame({ match, duel }: { match?: InMatch<number, Tackle>; duel?: Duel }) {
@@ -33,7 +35,7 @@ export function TackleGame({ match, duel }: { match?: InMatch<number, Tackle>; d
       name="The tackle"
       verb="Tackle"
       tally="won"
-      help="Slide in when he has pushed the ball away from his feet: the circle around it is full. The further he pushes it, the longer you have. Too early or too late and you take the man. Tap the picture, the button or Space."
+      help="Go in when he has pushed the ball away from his feet: the circle around it is full. The further he pushes it, the longer you have. Too early or too late and you take the man. Tap the picture, the button or Space."
       make={(canvas, events) =>
         new TackleScene(canvas, events, first, match?.cast ?? PRACTICE_CAST)
       }

@@ -242,12 +242,15 @@ export const MIDFIELD: readonly Moment[] = [
       "A loose pass, and their midfielder is away. You are the one who can catch him.",
     ],
     options: [
-      option("slow-him", "safe", "composure", "Get goal side and slow him down", [
-        "He goes past you as if you were a gate, and shoots at your keeper.",
-        "You slow him down, and he finds a pass all the same. It comes to nothing.",
-        "You get goal side, he looks for help, and the danger is gone.",
-        "You get goal side, he hesitates, and you take it off him standing up.",
-      ]),
+      {
+        ...option("slow-him", "safe", "composure", "Get goal side and slow him down", [
+          "He goes past you as if you were a gate, and shoots at your keeper.",
+          "You slow him down, and he finds a pass all the same. It comes to nothing.",
+          "You get goal side, he looks for help, and the danger is gone.",
+          "You get goal side, he hesitates, and you take it off him standing up.",
+        ]),
+        tackle: "stand",
+      },
       {
         ...option("slide-in", "balanced", "strength", "Slide in", [
           "You slide, he hops, and his shot hits the post.",
@@ -255,7 +258,7 @@ export const MIDFIELD: readonly Moment[] = [
           "You take the ball and leave him standing.",
           "You take the ball, get up, and your team is running the other way.",
         ]),
-        tackle: true,
+        tackle: "slide",
       },
       option("read-it", "risky", "vision", "Let him come, and read the pass", [
         "He does not pass. He shoots, and your keeper gets you out of it.",
@@ -289,7 +292,7 @@ export const MIDFIELD: readonly Moment[] = [
           "You get it back before he has looked up.",
           "You get it back, and their whole midfield is behind you.",
         ]),
-        tackle: true,
+        tackle: "slide",
       },
       option("all-press", "risky", "vision", "Send everybody forward to press", [
         "One pass beats all of you. The shot comes back off the bar.",

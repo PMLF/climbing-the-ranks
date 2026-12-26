@@ -636,26 +636,34 @@ export function playOpen(draft: Save, decision: Decision | null): Attack | null 
  */
 export function tackleChance(save: Save, optionId: string): Duel | null {
   const choice = currentChoice(save, optionId);
-  if (!choice?.option.tackle) return null;
+  const style = choice?.option.tackle;
+  if (!choice || !style) return null;
   const { match, option } = choice;
   const rng = createRng(hashSeed(diceSeed(save), "duel", match.fixtureId, match.cursor));
-  return duelOf(tackleWindow(momentModifier(save, option)), rng);
+  return duelOf(tackleWindow(momentModifier(save, option), option.risk), rng, style);
 }
 
-/** A sliding tackle in place of a roll. `start` is when it was made, or null for never. */
+/** A tackle in place of a roll. `start` is when it was made, or null for never. */
 export function playTackle(draft: Save, optionId: string, start: number | null): Tackle | null {
   const choice = currentChoice(draft, optionId);
   const duel = tackleChance(draft, optionId);
   if (!choice || !duel) return null;
-  const { match, entry } = choice;
+  const { match, entry, option } = choice;
   const rng = createRng(hashSeed(diceSeed(draft), "tackle", match.fixtureId, match.cursor));
   const tackle = decideTackle(start, duel);
   const outcome = TACKLE_OUTCOME[tackle.result];
-  record(match, entry.minute, outcome, {
-    text: rng.pick(outcome.texts),
-    detail: `Sliding tackle · ${outcome.note}`,
-  });
-  if (tackle.result === "foul") booking(draft, entry.minute, "balanced");
+  const { result, rating, note, texts } = outcome;
+  record(
+    match,
+    entry.minute,
+    { result, rating: staked(rating, option.risk) },
+    {
+      text: rng.pick(texts[duel.style]),
+      detail: `${duel.style === "slide" ? "Sliding" : "Standing"} tackle · ${note}`,
+    },
+  );
+  // A foot in the wrong place is a free kick; going down and missing is a card.
+  if (tackle.result === "foul" && duel.style === "slide") booking(draft, entry.minute, option.risk);
   advanceMatch(draft);
   return tackle;
 }

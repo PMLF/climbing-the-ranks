@@ -1,3 +1,4 @@
+import type { TackleStyle } from "../pitch/tackle";
 import type { Risk, Tier } from "../dice";
 import type { Duty } from "../pitch/aerial";
 import type { Template } from "../pitch/generate";
@@ -159,8 +160,8 @@ export interface MomentOption {
   texts: Record<Tier, string>;
   /** Set when the choice is a shot at goal, which can be taken in 3D instead of rolled. */
   shotFrom?: ShotSpot;
-  /** Set when the choice is a sliding tackle, which can be timed in 3D instead of rolled. */
-  tackle?: true;
+  /** Set when the choice is a tackle, which can be timed in 3D instead of rolled. */
+  tackle?: TackleStyle;
   /** Set when the choice is facing a shot, which can be done in 3D: where it comes from. */
   facing?: ShotFaced;
   /** Set when the choice is heading a cross at goal in 3D: where the ball is met. */
@@ -177,7 +178,7 @@ export const isWhole = ({ open, deadBall }: Moment): boolean =>
 
 export const isPlayable = (option: MomentOption): boolean =>
   option.shotFrom !== undefined ||
-  option.tackle === true ||
+  option.tackle !== undefined ||
   option.facing !== undefined ||
   option.header !== undefined ||
   option.finish !== undefined ||

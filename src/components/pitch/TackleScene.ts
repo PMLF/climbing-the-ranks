@@ -22,7 +22,7 @@ import { TimedScene, type TimedEvents } from "./TimedScene";
 /** They come into the picture running, with time to see the first touches. */
 const LEAD_IN = -1.6;
 
-/** Draws one sliding tackle, watched from the touchline. */
+/** Draws one tackle, sliding or standing, watched from the touchline. */
 export class TackleScene extends TimedScene<number, Tackle> {
   private readonly defender: Figure;
   private readonly forward: Figure;
@@ -88,7 +88,7 @@ export class TackleScene extends TimedScene<number, Tackle> {
     this.guide(ball[0], ball[2]);
 
     // A little ahead of them, looking back, and far enough away for both on a phone.
-    const along = duel.out - runSoFar(time, tackle);
+    const along = duel.out - runSoFar(time, tackle, duel);
     const back = clamp(6.4 / Math.min(1, this.aspect * 1.25), 6.4, 8.2);
     return {
       from: [duel.across + side * back, 1.9, along - 2.8],

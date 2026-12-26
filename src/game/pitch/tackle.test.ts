@@ -22,6 +22,7 @@ const drawn = Array.from({ length: 60 }, (_, seed) => duelOf(WINDOW, createRng(s
 /** One of every rhythm there is. */
 const duels = [...new Map(drawn.map((duel) => [duel.strides.join(), duel])).values()];
 const named = duels.map((duel) => [duel.strides.join("-"), duel] as const);
+const bothWays = duels.flatMap((duel) => [duel, { ...duel, style: "stand" as const }]);
 const starts = (duel: Duel) =>
   Array.from({ length: Math.floor(lastCall(duel) / 0.02) }, (_, i) => i * 0.02);
 const each = (duel: Duel, result: Tackle["result"]) =>
@@ -93,14 +94,14 @@ describe("the movement", () => {
     const all = each(duel, result);
     return [...new Set([all[0]!, all[Math.floor(all.length / 2)]!, all.at(-1)!])];
   };
-  const cases = duels.flatMap((duel) =>
+  const cases = bothWays.flatMap((duel) =>
     (["won", "loose", "foul", "beaten"] as const).flatMap((result) =>
       (result === "beaten" ? [decideTackle(null, duel)] : some(duel, result)).map(
-        (tackle) => [`${duel.strides.join("-")} ${result}`, tackle, duel] as const,
+        (tackle) => [`${duel.style} ${duel.strides.join("-")} ${result}`, tackle, duel] as const,
       ),
     ),
   );
-  const slides = cases.filter(([, { result }]) => result !== "beaten");
+  const made = cases.filter(([, { result }]) => result !== "beaten");
 
   it.each(cases)("holds together when it ends %s", (_, tackle, duel) => {
     for (const pose of [defenderPose, forwardPose]) {
@@ -124,17 +125,33 @@ describe("the movement", () => {
     }
   });
 
-  it.each(slides)("puts the boot on the ball when it arrives (%s)", (_, tackle, duel) => {
-    const boot = defenderPose(tackle.contact, tackle, duel).ankles[0];
+  it.each(made)("puts the boot on the ball when it arrives (%s)", (_, tackle, duel) => {
+    const { ankles } = defenderPose(tackle.contact, tackle, duel);
+    // The far leg when he slides, the near one when he stays up.
+    const boot = ankles[duel.style === "slide" ? 0 : 1];
     expect(distance(boot, tackledBall(tackle.contact, tackle, duel))).toBeLessThan(0.25);
   });
 
-  it.each(slides)("never sends one player through the other (%s)", (_, tackle, duel) => {
+  it.each(made)("never sends one player through the other (%s)", (_, tackle, duel) => {
     for (let time = tackle.start; time < tackle.contact + 1.5; time += STEP) {
       const defender = defenderPose(time, tackle, duel);
       const forward = forwardPose(time, tackle, duel);
       for (const point of [defender.chest, defender.head]) {
         expect(distance(point, forward.pelvis), `${time - tackle.contact}`).toBeGreaterThan(0.33);
+      }
+    }
+  });
+
+  it("stays on his feet, and keeps the ball he has won", () => {
+    for (const [, tackle, duel] of made.filter(([, , { style }]) => style === "stand")) {
+      for (let time = tackle.start; time < tackle.contact + 1.5; time += STEP) {
+        const defender = defenderPose(time, tackle, duel);
+        expect(defender.pelvis[1]).toBeGreaterThan(0.75);
+        if (tackle.result !== "won" || time < tackle.contact) continue;
+        const ball = tackledBall(time, tackle, duel);
+        const forward = forwardPose(time, tackle, duel).pelvis;
+        expect(distance(ball, defender.pelvis)).toBeLessThan(3);
+        expect(distance(ball, forward)).toBeGreaterThan(1.2);
       }
     }
   });

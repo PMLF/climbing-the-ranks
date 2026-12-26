@@ -20,7 +20,13 @@ import { BEST, crossAt, decideHeader, headerFrom, headerPose } from "@/game/pitc
 import { ballAtFeet, kickerBody, struckAt } from "@/game/pitch/kick";
 import { keeperPose } from "@/game/pitch/keeper";
 import { BALL_RADIUS, strikePose } from "@/game/pitch/strike";
-import { decideTackle, defenderPose, forwardPose, tackledBall } from "@/game/pitch/tackle";
+import {
+  decideTackle,
+  defenderPose,
+  forwardPose,
+  tackledBall,
+  type Duel,
+} from "@/game/pitch/tackle";
 import type { Vec } from "@/game/pitch/vec";
 import { createRng } from "@/game/rng";
 
@@ -63,7 +69,8 @@ const ball = buildBall();
 scene.add(figure.group, ball);
 
 /** With `tackle`, the time the slide starts, both players of a tackle are drawn. */
-const duel = {
+const duel: Duel = {
+  style: query.has("stand") ? "stand" : "slide",
   window: number("window", 0.35),
   strides: (query.get("strides") ?? "2,2,2").split(",").map(Number),
   mirrored: false,

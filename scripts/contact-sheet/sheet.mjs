@@ -4,7 +4,8 @@
  *   node scripts/contact-sheet/sheet.mjs OUT_DIR "name|from=-0.5&to=0.05&view=side" ...
  *
  * The striker by default; add x and y (where the ball crosses the line) for the keeper.
- * Add tackle (the time the slide starts) for a tackle, with the defender in green.
+ * Add tackle (the time it starts) for a tackle, with the defender in green, and stand for one
+ * made standing up.
  * Add header (seconds the jump is late, 0 for a perfect one) for a header.
  * Add kick (when the ball is struck, in seconds of running) for a run with the ball, with
  * yaw (degrees to the right), inside for a pass and rate for the speed.

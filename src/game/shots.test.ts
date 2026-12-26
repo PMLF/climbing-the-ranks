@@ -28,7 +28,7 @@ import type { Risk } from "./dice";
 import { BEST } from "./pitch/header";
 import { BEST_SWING } from "./pitch/finish";
 import { wayOfMeeting } from "./pitch/meeting";
-import { decideTackle } from "./pitch/tackle";
+import { decideTackle, type TackleStyle } from "./pitch/tackle";
 import { emptyPoints, type Position } from "./player";
 import { nextFixture } from "./seasonData";
 import { chanceFor } from "./shots";
@@ -75,6 +75,8 @@ function atChance(
   seed: number,
   kind: Kind = "shotFrom",
   position = POSITIONS[kind],
+  /** Of tackles, the ones made this way. */
+  style: TackleStyle = "slide",
 ): { save: Save; optionId: string } {
   const save = started(seed, position);
   for (;;) {
@@ -82,8 +84,10 @@ function atChance(
     const now = save.match!.timeline[save.match!.cursor];
     if (kind === "shotFrom" && now?.kind === "moment") now.momentId = "penalty";
     const options = matchView(save)?.moment?.moment.options;
-    if (!options) return atChance(seed + 100, kind, position);
-    const found = options.find((option) => option[kind]);
+    if (!options) return atChance(seed + 100, kind, position, style);
+    const found = options.find((option) =>
+      kind === "tackle" ? option.tackle === style : option[kind],
+    );
     if (found) return { save, optionId: found.id };
     playMoment(save, options[0].id);
   }
@@ -217,6 +221,18 @@ describe("a tackle in a match", () => {
     expect(parseSave(JSON.parse(JSON.stringify({ ...save, match: foul })))).not.toBeNull();
   });
 
+  it("is worth less standing up, and costs less too", () => {
+    const { save, optionId } = atChance(3, "tackle", "CB", "stand");
+    expect(optionId).toBe("jockey");
+    const moved = (result: string) =>
+      submitTackle(save, optionId, when(save, optionId, result))!.save;
+    const change = (next: Save) => next.match!.ratingDelta - save.match!.ratingDelta;
+    expect(change(moved("won"))).toBeCloseTo(0.6, 5);
+    expect(change(moved("foul"))).toBeCloseTo(-0.4, 5);
+    expect(moved("foul").match!.booked).toBe(false);
+    expect(JSON.stringify(moved("won").match!.log)).toContain("Standing tackle · Ball won");
+  });
+
   it("costs rating, but no goal, when nobody slides", () => {
     const { save, optionId } = atChance(3, "tackle");
     const { match } = submitTackle(save, optionId, null)!.save;
@@ -230,7 +246,7 @@ describe("a tackle in a match", () => {
     expect(tackleChance(save, optionId)).toEqual(before);
     save.player.attributes.strength += 6;
     expect(tackleChance(save, optionId)!.window).toBeGreaterThan(before.window);
-    expect(submitTackle(save, "jockey", 1)).toBeNull();
+    expect(submitTackle(save, "step", 1)).toBeNull();
     expect(submitShot(save, optionId, CORNER)).toBeNull();
   });
 });

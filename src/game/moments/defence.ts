@@ -15,12 +15,15 @@ export const DEFENCE: readonly Moment[] = [
       "The flag stays down. He is away, and you are the only one level with him.",
     ],
     options: [
-      option("jockey", "safe", "composure", "Stay on your feet and jockey him", [
-        "He wrong-foots you and is through, but your keeper saves you.",
-        "He gets a shot off, but the keeper saves.",
-        "You stay with him until he runs out of room.",
-        "You force him wide and take the ball away cleanly.",
-      ]),
+      {
+        ...option("jockey", "safe", "composure", "Stay on your feet and jockey him", [
+          "He wrong-foots you and is through, but your keeper saves you.",
+          "He gets a shot off, but the keeper saves.",
+          "You stay with him until he runs out of room.",
+          "You force him wide and take the ball away cleanly.",
+        ]),
+        tackle: "stand",
+      },
       {
         ...option("slide", "balanced", "strength", "Commit to a sliding tackle", [
           "You miss. He rounds the keeper too, and hits the post.",
@@ -28,7 +31,7 @@ export const DEFENCE: readonly Moment[] = [
           "A perfectly timed tackle wins the ball.",
           "You win the ball, get up with it and play it forward. The whole back line is shouting your name.",
         ]),
-        tackle: true,
+        tackle: "slide",
       },
       option("step", "risky", "vision", "Step up to catch him offside", [
         "He is onside and through on goal, but puts it wide. You were lucky.",
@@ -165,12 +168,15 @@ export const DEFENCE: readonly Moment[] = [
     ],
     positions: ["LB", "RB"],
     options: [
-      option("show-the-line", "safe", "composure", "Stay on your feet and show him the line", [
-        "He goes down the line and past you, and his cross goes across the whole goal.",
-        "He gets his cross in. It is not much of a cross.",
-        "You show him the line until there is no more of it.",
-        "You show him the line, and he runs out over it with the ball. Your bench stands up and claps.",
-      ]),
+      {
+        ...option("show-the-line", "safe", "composure", "Stay on your feet and show him the line", [
+          "He goes down the line and past you, and his cross goes across the whole goal.",
+          "He gets his cross in. It is not much of a cross.",
+          "You show him the line until there is no more of it.",
+          "You show him the line, and he runs out over it with the ball. Your bench stands up and claps.",
+        ]),
+        tackle: "stand",
+      },
       {
         ...option("slide-across", "balanced", "strength", "Slide in as he goes past", [
           "You slide, and he is not there any more. He shoots into the side netting.",
@@ -178,7 +184,7 @@ export const DEFENCE: readonly Moment[] = [
           "You take the ball, and he goes over the boards.",
           "You take the ball, get up before he does, and you have the whole wing to yourself.",
         ]),
-        tackle: true,
+        tackle: "slide",
       },
       option("step-in", "risky", "vision", "Step in front of the pass to him", [
         "You step in, they play it behind you, and your keeper has to come out and save.",
