@@ -375,8 +375,8 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
       risky(
         "charisma",
         "friend",
-        "Announce that you will score whoever it is",
-        "Anyone. I am scoring.",
+        "Announce that you will knock out whoever it is",
+        "Anyone. We are going through.",
         [
           "It is filmed. It will be played back.",
           "Groans all round.",

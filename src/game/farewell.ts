@@ -718,6 +718,11 @@ const REUNIONS: Record<ReunionTone, readonly Meeting[]> = {
       "{R} gets off the other bus and stands there until you have seen him.",
       "They asked me what you were like. I took my time over that answer.",
     ],
+    [
+      "Two names on a list",
+      "They have put you both down for the same interview before the match, on the same small sofa. {R} is already on it, in the middle.",
+      "I will move up when they turn the camera on.",
+    ],
   ],
   "warm-again": [
     [
@@ -735,6 +740,16 @@ const REUNIONS: Record<ReunionTone, readonly Meeting[]> = {
       "Every few years it happens: a fixture list, a tunnel, and {R}.",
       "We should do this on purpose some day. With food.",
     ],
+    [
+      "The thing with the bus",
+      "{R} is telling somebody a story at the side of the pitch. You hear your own name, and then the word “bus”.",
+      "There he is. Ask him yourself. Ask him about the bus.",
+    ],
+    [
+      "One row of seats",
+      "You come out early to look at the pitch. Somebody is already sitting there, in the third row, with his feet up. It is {R}.",
+      "I always come out early. I got that from you, I think. Or you from me.",
+    ],
   ],
   "cold-again": [
     [
@@ -747,59 +762,160 @@ const REUNIONS: Record<ReunionTone, readonly Meeting[]> = {
       "It has been years, and {R} still looks at you as if it had been yesterday.",
       "Do you know, I cannot even remember how it started. I only remember that it was you.",
     ],
+    [
+      "The wrong door",
+      "You open the wrong door at the wrong ground, and in the room behind it is {R}, with one boot on.",
+      "All these doors, and you find that one.",
+    ],
   ],
 };
 
 /** How many ways there are of meeting someone again in this mood. */
 export const reunionWords = (tone: ReunionTone): number => REUNIONS[tone].length;
 
-const reunionOptions = (tone: ReunionTone, role: Role): EventOption[] => [
-  option(
-    "shake",
-    "safe",
-    "composure",
-    "Shake hands and get your head right",
-    "Good to see you. After the match.",
-    role,
-    [
-      "You are still thinking about it at half-time.",
-      "A stiff handshake that stays with you.",
-      "A quick, decent moment, and your mind is on the game.",
-      tone.startsWith("warm")
-        ? "He pulls you into a hug in front of both teams."
-        : "He holds on to your hand a second longer. It is as close to peace as you will get.",
-    ],
-  ),
-  option(
-    "talk",
-    "balanced",
-    "charisma",
-    "Take a minute to clear the air",
-    "Have you got a minute? Properly.",
-    role,
-    [
-      "An old argument starts again and the referee has to wait.",
-      "Neither of you finds the words.",
-      "Whatever it was, it matters less now.",
-      "By the time the teams walk out, it is as if you never parted.",
-    ],
-  ),
-  option(
-    "needle",
-    "risky",
-    "composure",
-    "Promise him an afternoon to forget",
-    "Hope you slept well. You will need it.",
-    role,
-    [
-      "He says he will make you pay for that, and he means it.",
-      "He is not amused, and neither is your manager.",
-      "He grins. It is on, and you are sharper for it.",
-      "You see it in his face: you are already inside his head.",
-    ],
-    { triumph: [{ type: "xp", attribute: "composure", amount: 20 }] },
-  ),
+type Answer = readonly [label: string, reply: string, outcomes: [string, string, string, string]];
+/** What the player can do about it: a safe, a balanced and a risky answer. */
+type Answers = readonly [Answer, Answer, Answer];
+
+const TALK: Answer = [
+  "Take a minute to clear the air",
+  "Have you got a minute? Properly.",
+  [
+    "An old argument starts again and the referee has to wait.",
+    "Neither of you finds the words.",
+    "Whatever it was, it matters less now.",
+    "By the time the teams walk out, it is as if you never parted.",
+  ],
 ];
+const NEEDLE: Answer = [
+  "Promise him an afternoon to forget",
+  "Hope you slept well. You will need it.",
+  [
+    "He says he will make you pay for that, and he means it.",
+    "He is not amused, and neither is your manager.",
+    "He grins. It is on, and you are sharper for it.",
+    "You see it in his face: you are already inside his head.",
+  ],
+];
+
+const WARM_ANSWERS: readonly Answers[] = [
+  [
+    [
+      "Shake hands and get your head right",
+      "Good to see you. After the match.",
+      [
+        "You are still thinking about it at half-time.",
+        "A stiff handshake that stays with you.",
+        "A quick, decent moment, and your mind is on the game.",
+        "He pulls you into a hug in front of both teams.",
+      ],
+    ],
+    [
+      "Ask how he really is",
+      "And you? Not the version for the cameras.",
+      [
+        "He tells you. The bus is waiting, and it is not a short story.",
+        "“Fine,” he says. You both know that it is the version for the cameras.",
+        "It is a good minute, and it does you both good.",
+        "He says that nobody has asked him that in a year.",
+      ],
+    ],
+    NEEDLE,
+  ],
+  [
+    [
+      "Give him your number again, for later",
+      "It is a new one. Use it this time.",
+      [
+        "You spend the first half wondering whether it was wise to be seen laughing.",
+        "He writes it on his hand, and washes his hands.",
+        "He rings on Sunday. You talk about everything but the match.",
+        "There is a message before you are home: a photo of the two of you, years ago, with terrible hair.",
+      ],
+    ],
+    [
+      "Swap shirts now, before anyone can lose",
+      "Now. In an hour one of us will be in a mood.",
+      [
+        "Your kit man sees it. He has not brought a second one.",
+        "His is two sizes too small, and somebody takes a picture.",
+        "You hang it up at home, next to the old one.",
+        "Under his, he has one of yours on. He has kept it all this time.",
+      ],
+    ],
+    [
+      "Bet him dinner on the match",
+      "The loser pays. The winner chooses. You will hate it.",
+      [
+        "Somebody hears the word “bet”, and you both have to explain it to a man in a blazer.",
+        "He has become careful with money. He says that he will think about it.",
+        "You shake on it. You have rarely wanted a dinner so much.",
+        "By kick-off both dressing rooms know, and nobody wants to be the reason that you pay.",
+      ],
+    ],
+  ],
+];
+
+const COLD_ANSWERS: readonly Answers[] = [
+  [
+    [
+      "Shake hands and get your head right",
+      "Good to see you. After the match.",
+      [
+        "You are still thinking about it at half-time.",
+        "A stiff handshake that stays with you.",
+        "A quick, decent moment, and your mind is on the game.",
+        "He holds on to your hand a second longer. It is as close to peace as you will get.",
+      ],
+    ],
+    TALK,
+    NEEDLE,
+  ],
+  [
+    [
+      "Nod, and keep walking",
+      "Afternoon.",
+      [
+        "He says something behind your back, and you turn round. That was what he wanted.",
+        "It is a long way to the dressing room with somebody looking at you.",
+        "You are past him, and it is over, and you can think about football.",
+        "“Is that all?” he says. That is all. He is still standing there when you look back.",
+      ],
+    ],
+    [
+      "Say that you were wrong too",
+      "It was not only you. I have had time to think about it.",
+      [
+        "“Not only me?” he says. It was the word “only”.",
+        "He nods, as you nod at somebody who has got your order wrong.",
+        "He does not know what to do with that. In the end he puts out his hand.",
+        "He looks at the floor for a while. “I had a speech ready,” he says. “Now what do I do with it?”",
+      ],
+    ],
+    [
+      "Tell him that you never think about him",
+      "Sorry, where was it that we met?",
+      [
+        "He tells you where, and when, and what you said. He has thought about it a lot.",
+        "It sounded better in your head.",
+        "One of his new team-mates laughs, and he has to laugh too.",
+        "He goes looking for you all afternoon, and forgets the ball.",
+      ],
+    ],
+  ],
+];
+
+const reunionOptions = (tone: ReunionTone, role: Role, words: number): EventOption[] => {
+  const all = tone.startsWith("warm") ? WARM_ANSWERS : COLD_ANSWERS;
+  const [safe, balanced, risky] = all[words % all.length]!;
+  return [
+    option("shake", "safe", "composure", safe[0], safe[1], role, safe[2]),
+    option("talk", "balanced", "charisma", balanced[0], balanced[1], role, balanced[2]),
+    option("needle", "risky", "composure", risky[0], risky[1], role, risky[2], {
+      triumph: [{ type: "xp", attribute: "composure", amount: 20 }],
+    }),
+  ];
+};
 
 /** Puts a role into the "{R}" places of a template. */
 function cast(role: Role, lines: Template["lines"]): StoryEvent["lines"] {
@@ -841,6 +957,6 @@ export function reunionEvent(tone: ReunionTone, role: Role, words = 0): StoryEve
     weight: 0,
     followUp: true,
     lines: cast(role, [{ text }, { who: "R", text: says }]),
-    options: reunionOptions(tone, role),
+    options: reunionOptions(tone, role, words),
   };
 }

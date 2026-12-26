@@ -631,7 +631,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
         "This is nothing. Wait.",
         "journalist",
         [
-          "You do not score again for weeks, and nobody lets you forget it.",
+          "It is over by Saturday, and nobody lets you forget what you said.",
           "It sounds big-headed.",
           "A headline you can live up to.",
           "It becomes your catchphrase, whether you like it or not.",

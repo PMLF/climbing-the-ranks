@@ -202,7 +202,7 @@ export const SUMMERS: readonly StoryEvent[] = [
         [
           "They are very good, and very friendly, which is worse.",
           "One of them has your locker.",
-          "One is a winger, really, and the other one is homesick. You take him to dinner.",
+          "One of them plays somewhere else, really, and the other one is homesick. You take him to dinner.",
           "They both ask you how things work here. You notice that you know everything.",
         ],
         { triumph: [morale(7), xp("charisma", 25)] },

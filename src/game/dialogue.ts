@@ -92,11 +92,27 @@ const FROM_THE_PAST = [
   "Heard good things. Do not let it change you.",
   "If we play each other this year, I am not going to be nice.",
   "The place is not the same. Come and see us.",
+  "They still tell the story about you and the fire alarm. It gets longer every year.",
+  "I found a photo of the whole squad. Half of us have no hair now.",
+  "We have your picture in the corridor. It hangs a little crooked. Nobody dares.",
+  "I am in your town on Tuesday. One coffee. You pay.",
+  "Your record on the hill has gone. I thought that you would rather hear it from me.",
+  "I coach the under-eights now. One of them runs like you. I have told his parents to be brave.",
+  "Somebody at the club still gets your mail. It is mostly pizza.",
+  "I told my new team about the bus and the goat. They do not believe me. Please write to them.",
+  "The cook has retired. She asked for you to be told.",
+  "I saw you warming up on television. You still tie the left one twice.",
+  "I opened the bakery. The one I always talked about. Nobody thought that I would, me included.",
+  "We were not that good, were we? But I have never laughed so much.",
 ];
 
+/** Whether the player has heard these words before, and not too long ago. */
+type Heard = (text: string) => boolean;
+const never: Heard = () => false;
+
 /** Something not heard lately, or null when it has all been said. */
-export function pastLine(rng: Rng, heard: ReadonlySet<string> = new Set()): string | null {
-  const fresh = FROM_THE_PAST.filter((line) => !heard.has(line));
+export function pastLine(rng: Rng, heard: Heard = never): string | null {
+  const fresh = FROM_THE_PAST.filter((line) => !heard(line));
   return fresh.length > 0 ? rng.pick(fresh) : null;
 }
 
@@ -114,14 +130,14 @@ export function chatter(
   moods: Mood[],
   tags: string[],
   rng: Rng,
-  { stage, heard = new Set() }: { stage?: Stage; heard?: ReadonlySet<string> } = {},
+  { stage, heard = never }: { stage?: Stage; heard?: Heard } = {},
 ): Chatter | null {
   if (people.length === 0) return null;
   const memories = MEMORIES.filter((memory) => tags.includes(memory.tag)).flatMap((memory) =>
     people
       .filter((person) => person.role === memory.role)
       .map((person) => ({ person, text: memory.line }))
-      .filter((memory) => !heard.has(memory.text)),
+      .filter((memory) => !heard(memory.text)),
   );
   if (memories.length > 0 && rng.chance(0.25)) return rng.pick(memories);
 
@@ -129,12 +145,12 @@ export function chatter(
     const rivalry = people.find((other) => bondBetween(person, other) === "tension");
     if (rivalry && rng.chance(0.12)) {
       const text = `Between you and me, ${rivalry.name}, ${describePerson(rivalry, person.clubId ?? "")}, and I are not really talking. Stay out of it if you can.`;
-      if (!heard.has(text)) return { person, text };
+      if (!heard(text)) return { person, text };
     }
     for (const mood of [...moods, "quiet" as const]) {
-      const lines = CHATTER[person.role][mood]?.filter((line) => !heard.has(line)) ?? [];
+      const lines = CHATTER[person.role][mood]?.filter((line) => !heard(line)) ?? [];
       const staged = stage && mood === "quiet" ? (STAGE_LINES[stage][person.role] ?? []) : [];
-      const options = [...lines, ...staged.filter((line) => !heard.has(line))];
+      const options = [...lines, ...staged.filter((line) => !heard(line))];
       if (options.length > 0) return { person, text: rng.pick(options) };
     }
   }

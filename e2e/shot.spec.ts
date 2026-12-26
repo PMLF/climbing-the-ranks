@@ -74,6 +74,29 @@ test.describe("the 3D shot", () => {
     expect(problems).toEqual([]);
   });
 
+  test("can be a free kick over a wall", async ({ page }) => {
+    const problems: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") problems.push(message.text());
+    });
+    await page.goto("/free-kick");
+    const missing = page.getByText("needs 3D graphics");
+    await expect(stage(page).or(missing)).toBeVisible();
+    test.skip(await missing.isVisible(), "No WebGL in this browser");
+    await stage(page).focus();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("status")).toHaveText(
+      /^(Goal!|Saved|Into the wall|Off the post|Off the bar|Wide|Over the bar)$/,
+      { timeout: 30_000 },
+    );
+    await expect(page.getByText(/^[01] goals? from 1$/)).toBeVisible();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
+      .analyze();
+    expect(results.violations).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
   test("fits a small phone without sideways scrolling", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await open(page);

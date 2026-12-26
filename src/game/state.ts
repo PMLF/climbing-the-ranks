@@ -396,6 +396,8 @@ export const saveSchema = z.object({
     .default([]),
   /** The season each scene last came up in, so that it does not come back too soon. */
   lastSeen: z.record(z.string().max(60), z.number().int().min(0)).default({}),
+  /** The season each message between weeks was last heard in, by a short hash of its words. */
+  heard: z.record(z.string().max(12), z.number().int().min(0)).default({}),
   /** Scenes seen in any season, so new ones are favoured. */
   everSeen: z.array(z.string().max(60)).max(900).default([]),
   /** The latest comings and goings elsewhere. */

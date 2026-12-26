@@ -126,6 +126,7 @@ export function newGame(
     departures: [],
     everSeen: [],
     lastSeen: {},
+    heard: {},
     worldNews: [],
     reunions: {},
     causes: {},
@@ -614,10 +615,13 @@ function moodsOf(save: Save): Mood[] {
   if (match) {
     if (match.goals > 0) moods.push("scored");
     if (match.involvement === "unused") moods.push("benched");
-    const mine = match.homeId === save.clubId;
-    const [home = 0, away = 0] = (match.score.split(" ")[0] ?? "").split("–").map(Number);
-    const margin = mine ? home - away : away - home;
-    moods.push(margin > 0 ? "won" : margin < 0 ? "lost" : "drew");
+    // Only someone who played is told how it went.
+    if (match.involvement === "started" || match.involvement === "substitute") {
+      const mine = match.homeId === save.clubId;
+      const [home = 0, away = 0] = (match.score.split(" ")[0] ?? "").split("–").map(Number);
+      const margin = mine ? home - away : away - home;
+      moods.push(margin > 0 ? "won" : margin < 0 ? "lost" : "drew");
+    }
   }
   if (save.injuredUntil >= save.week) moods.unshift("injured");
   if (save.player.energy < 40) moods.push("tired");
@@ -631,6 +635,10 @@ function stageOf(save: Save): Stage | undefined {
   if (save.history.at(-1)?.clubId !== save.clubId && save.week <= 15) return "new";
   return save.player.age <= 20 ? "young" : undefined;
 }
+
+/** Seasons before the same words are worth hearing again. */
+const HEARD_REST = 8;
+const lineKey = (text: string): string => hashSeed(text).toString(36);
 
 /** Now and then someone gets in touch between weeks. */
 function addChatter(draft: Save): void {
@@ -646,20 +654,27 @@ function addChatter(draft: Save): void {
       // Not someone met only once, and not someone from before.
       (person.role !== "partner" || draft.tags.includes("has-partner")),
   );
-  const heard = new Set(draft.feed.flatMap((item) => (item.type === "speech" ? [item.text] : [])));
+  const heard = (text: string): boolean => {
+    const season = draft.heard[lineKey(text)];
+    return season !== undefined && draft.season - season < HEARD_REST;
+  };
+  const say = (who: string, text: string) => {
+    draft.heard[lineKey(text)] = draft.season;
+    pushFeed(draft, { type: "speech", who, text });
+  };
   // Now and then it is someone from a past dressing room who still thinks well of you.
   const old = everyone.filter(
     (person) => person.metAt && !around.includes(person) && relationshipOf(draft, person.key) >= 15,
   );
   if (old.length > 0 && rng.chance(0.2)) {
     const text = pastLine(rng, heard);
-    if (text) pushFeed(draft, { type: "speech", who: rng.pick(old).key, text });
+    if (text) say(rng.pick(old).key, text);
     return;
   }
   // A mix of moods keeps the same person from always saying the same kind of thing.
   const moods = rng.shuffle(moodsOf(draft)).slice(0, 2);
   const line = chatter(around, moods, draft.tags, rng, { stage: stageOf(draft), heard });
-  if (line) pushFeed(draft, { type: "speech", who: line.person.key, text: line.text });
+  if (line) say(line.person.key, line.text);
 }
 
 /**

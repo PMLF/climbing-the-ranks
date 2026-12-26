@@ -99,7 +99,7 @@ export const EVERYDAY: readonly StoryEvent[] = [
           "It was a small space, and it is a bigger one now.",
           "Six attempts. A dog watches all of them.",
           "In one go. You would like someone to have filmed it.",
-          "Somebody did film it. It has more views than your goals.",
+          "Somebody did film it. It has more views than anything you have done on a pitch.",
         ],
         { disaster: [morale(-7), tag("mocked")], triumph: [morale(8), rep(2)] },
       ),
@@ -213,7 +213,7 @@ export const EVERYDAY: readonly StoryEvent[] = [
     ["captain", "journalist"],
     { minWeek: 5, match: true },
     [
-      "A ball boy threw you the ball back so fast last week that you nearly scored from it. Today he is standing outside the dressing room in a tie. He has been told off for not being neutral.",
+      "A ball boy threw you the ball back so fast last week that it nearly ended in a goal. Today he is standing outside the dressing room in a tie. He has been told off for not being neutral.",
       ["captain", "He is eleven. He is allowed to have a side."],
     ],
     [

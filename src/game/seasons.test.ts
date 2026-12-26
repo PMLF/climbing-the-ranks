@@ -40,10 +40,16 @@ describe("seasons", () => {
   it("goes on until the player retires, and tells what is not ordinary only once", () => {
     let save = newGame(choices("CM"), startClub, 6);
     const told = new Map<string, number>();
+    let messages = 0;
     const play = () => {
       for (let guard = 0; save.phase !== "done" && guard < 900; guard++) {
         const before = save.scene;
+        const { heard } = save;
         save = step(save);
+        for (const [line, season] of Object.entries(save.heard)) {
+          if (heard[line] === undefined) messages++;
+          else if (heard[line] !== season) expect(season - heard[line]).toBeGreaterThanOrEqual(8);
+        }
         const id = save.scene?.eventId;
         if (id && id !== before?.eventId) told.set(id, (told.get(id) ?? 0) + 1);
       }
@@ -64,6 +70,7 @@ describe("seasons", () => {
       return times > 1 && event && !isCommon(event) && !event.again;
     });
     expect(again).toEqual([]);
+    expect(messages).toBeGreaterThan(200);
     expect(told.size).toBeGreaterThan(150);
     expect(Math.max(...told.values())).toBeLessThan(8);
     expect(save.player.age).toBe(39);

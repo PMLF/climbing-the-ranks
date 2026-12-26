@@ -42,6 +42,9 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- Messages between weeks come back after eight seasons at the earliest, with about 200 new ones. Someone who did not play is no longer told how well he did.
+- Meeting somebody from the past has more openings, and different answers.
+- Scenes no longer speak of goals to a goalkeeper.
 - League matches are at home and away in turn. Clubs used to play for months away and then for months at home. A season already begun ends as it started.
 - A choice that affects somebody twice says so once.
 - The player meets someone new once a season at most, and a first date with somebody else is a different evening. A date that never happened is let go in the summer.
