@@ -382,3 +382,17 @@ A corner is chosen, not timed. In the run-up two team-mates run to the posts and
 **Why:** Shooting was played and passing was rolled, so whoever chose the safe way missed the best part. Five of those choices are now one play: the ball comes in as it does for a header or a first-time finish, the moment to go is the same, and it goes to a team-mate who runs in and shoots without stopping it. The player times it; the team-mate scores or not by chance, helped a little by how good the player is. He is never offside, and a mistake never gives away a goal.
 
 **Consequences:** "Stop it, and keep the attack going" became "Lay it back for somebody arriving", so that the words fit what is seen. Reading a pass in midfield uses the step in front of a striker from 075. Choices about where to stand (hold the line, step up for offside, keep the shape) stay rolled: there is nothing to time in them.
+
+## 077. Two more choices that were only rolled
+
+**Why:** A lob from far out is the ordinary shot at goal with a slow, high ball and a keeper who is off the line. The metres to run back come off the time there is to react, so the same rule decides it. A miss goes over the bar and not into the grass, which is why aiming low does not make it easy: a good player scores about one in four. Holding off a defender is the lay-back of 076, with the ball played in from midfield and somebody at the player's back. The team-mate shoots from further out, so he scores less often.
+
+## 078. Set pieces are earned
+
+**Why:** Any forward could be handed a penalty, and any midfielder a free kick, from the first week. In a real team it is a matter of standing. There are now two lists at the club, penalties and free kicks, with three places: not on it, second, and first. Going up takes starts for the club (10, then 25), the manager's trust, and composure for penalties or technique for free kicks, measured against the level of the club, so a bigger club asks for more. The manager changes one thing at a time, with weeks in between, and says so. Becoming second leads to a scene where the player can ask to be first, so there is a way that depends on a choice as well.
+
+Two penalties missed in a row, or a manager who cannot stand the player, costs a place. Missed free kicks do not, because most are missed. A new club starts from nothing.
+
+How often they come follows real football: about 0.12 penalties a match for the first choice, and only now and then for the second, when the first is not on the pitch. They no longer depend on the position, except that goalkeepers do not take them. A country has its own takers, so being first at the club only makes the player second there, until they have 15 caps and the level.
+
+**Consequences:** Careers that are not on a list never see these moments. Old saves start off the list and count starts from now on. Corners are still for any midfielder.

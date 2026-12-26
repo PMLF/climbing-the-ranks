@@ -11,13 +11,18 @@ export const MIDFIELD: readonly Moment[] = [
     kind: "attack",
     title: "The free kick",
     openings: [
-      "A foul just outside the box. The referee walks the wall back ten yards and sprays his line. {captain} steps away from the ball and leaves it to you.",
+      "A foul just outside the box. The referee walks the wall back ten yards and sprays his line. Your team-mates leave the ball to you without being asked.",
       "You are brought down just outside the box. The wall is still arguing about where it should stand.",
-      "Twenty yards and a bit. Two of you stand over the ball, and the other one says: “Yours.”",
+      "Twenty yards and a bit. A team-mate stands over the ball next to you, for show. Everybody in the ground knows whose it is.",
       "A free kick from the place where you stay behind after every training. The wall shuffles into line.",
     ],
+    asSecond: [
+      "A free kick just outside the box. The man who takes these is on the bench, with ice on his ankle. {captain} steps away from the ball and leaves it to you.",
+      "Twenty yards out, and the usual taker is not on the pitch. Two of you stand over the ball, and the other one says: “Yours.”",
+      "The regular taker is out today, so it is your free kick. The wall is not sure who you are, and you can see it asking.",
+    ],
     deadBall: true,
-    rare: true,
+    takes: "freeKicks",
     options: [
       option(
         "keeper-side",

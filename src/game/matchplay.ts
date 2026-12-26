@@ -14,11 +14,13 @@ import {
   POSITION_GROUP,
   getMoment,
   momentsFor,
+  setPiece,
   type Moment,
   type MomentOption,
   type MomentResult,
 } from "./moments";
 import { MATCH_ENERGY, attributeModifier, flawModifier } from "./player";
+import { afterMatch, chanceOf, SET_PIECES, standingIn } from "./takers";
 import { halfTime } from "./dialogue";
 import { nowHeard, wasHeard } from "./heard";
 import { tellCard, tellGoal } from "./commentary";
@@ -89,8 +91,6 @@ import { clubIn, divisionId } from "./world";
  */
 
 const ENTER_AFTER = 2;
-/** How likely a penalty is to be among the moments a match could have. */
-const RARELY = 0.12;
 const LAST_MINUTE = 88;
 
 /** Whether a match is between countries rather than clubs. */
@@ -145,6 +145,24 @@ function momentMinutes(
   return [rng.int(start, middle), rng.int(Math.min(middle + 1, LAST_MINUTE), LAST_MINUTE)];
 }
 
+/** The penalties and free kicks the player gets to take, by which of the moments they are. */
+function setPiecesFor(
+  save: Save,
+  fixture: Fixture,
+  { involvement }: Selection,
+  count: number,
+): Map<number, Moment> {
+  const rng = createRng(hashSeed(diceSeed(save), "set-pieces", fixture.id));
+  const taken = new Map<number, Moment>();
+  for (const piece of SET_PIECES) {
+    const standing = standingIn(save, piece, isNation(fixture.home));
+    const comes = rng.chance(chanceOf(piece, standing, involvement === "started"));
+    const at = rng.int(0, Math.max(0, count - 1));
+    if (comes && at < count && !taken.has(at)) taken.set(at, setPiece(piece));
+  }
+  return taken;
+}
+
 /**
  * Sets up the week's match: the goals it would have had, and the player's key moments if
  * they play. Nothing happens until the player kicks off.
@@ -179,17 +197,18 @@ export function prepareMatch(
     }
   }
   if (playing) {
-    const all = momentsFor(draft.player.position).filter(({ rare }) => !rare || rng.chance(RARELY));
+    const all = momentsFor(draft.player.position);
     // Whatever has come up least comes first, so that nothing returns before the rest has been seen.
     const { told } = draft;
-    const least = Math.min(...all.map(({ id, rare }) => (rare ? Infinity : (told[id] ?? 0))));
-    const turn = ({ id, rare }: Moment) => (rare ? least : (told[id] ?? 0));
+    const turn = ({ id }: Moment) => told[id] ?? 0;
     const pool = rng.shuffle(all).sort((a, b) => turn(a) - turn(b));
     const minutes = momentMinutes(rng, selection, group).filter(
       (minute) => exitMinute === null || minute < exitMinute,
     );
+    const taken = setPiecesFor(draft, fixture, selection, minutes.length);
+    const others = pool.values();
     minutes.forEach((minute, index) => {
-      const moment = pool[index % pool.length];
+      const moment = taken.get(index) ?? others.next().value;
       if (!moment) return;
       const telling = told[moment.id] ?? 0;
       timeline.push({ minute, kind: "moment", momentId: moment.id, telling });
@@ -369,7 +388,11 @@ export interface MatchView {
 }
 
 /** How a moment begins: each way of telling it in turn, from a different one in every career. */
-function openingOf({ id, openings }: Moment, seed: number, telling = 0): string {
+function openingOf({ id, openings, asSecond, takes }: Moment, save: Save, telling = 0): string {
+  const { seed, match } = save;
+  if (asSecond && takes && standingIn(save, takes, isInternational(match)) !== "first") {
+    return asSecond[(hashSeed(seed, "opening", id) + telling) % asSecond.length]!;
+  }
   return openings[(hashSeed(seed, "opening", id) + telling) % openings.length]!;
 }
 
@@ -386,14 +409,9 @@ export function matchView(save: Save): MatchView | null {
     moment: moment
       ? {
           moment,
-          segments: renderSegments(
-            openingOf(moment, save.seed, entry?.telling),
-            save,
-            castKeys(save),
-            {
-              opponentId,
-            },
-          ),
+          segments: renderSegments(openingOf(moment, save, entry?.telling), save, castKeys(save), {
+            opponentId,
+          }),
         }
       : null,
   };
@@ -456,6 +474,7 @@ function record(
   } else if (result === "concede") {
     match.addedAgainst += 1;
   }
+  match.timeline[match.cursor]!.scored = result === "goal";
   match.ratingDelta += rating;
   match.log.push({
     minute,
@@ -882,6 +901,7 @@ export function finishMatch(draft: Save): MatchReport | null {
       national.goals += match.goals;
       national.assists += match.assists;
     } else {
+      afterMatch(draft, match);
       const stats = draft.stats;
       stats.appearances += 1;
       if (match.involvement === "started") stats.starts += 1;

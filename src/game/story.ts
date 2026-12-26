@@ -1,3 +1,4 @@
+import { stand, startAgain, takerNote } from "./takers";
 import { rollCheck, REWARDS, type Roll, type Risk, type Tier } from "./dice";
 import {
   EVENTS,
@@ -565,6 +566,7 @@ export function moveClub(draft: Save, clubId: string): void {
     draft.stats.leagueGoals = 0;
   }
   draft.clubId = clubId;
+  startAgain(draft);
   draft.clubs.push({ clubId, fromWeek: draft.week });
   if (draft.clubs.length > 50) draft.clubs.shift();
   draft.tags = draft.tags.filter((tag) => !CLUB_TAGS.includes(tag));
@@ -739,6 +741,11 @@ export function applyEffects(
           ...(cause ? { cause } : {}),
           ...(next?.atClub ? { clubId: draft.clubId } : {}),
         });
+        break;
+      }
+      case "taker": {
+        stand(draft, effect.piece, effect.standing);
+        notes.push(takerNote(effect));
         break;
       }
       case "depart": {

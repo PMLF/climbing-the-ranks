@@ -57,6 +57,7 @@ import {
 } from "./player";
 import { rankSeason, takeSteps, topScorer } from "./ranking";
 import { createRng, hashSeed } from "./rng";
+import { reviewTakers, takerNote } from "./takers";
 import { isOutside, nextWorld, transferOffers } from "./season";
 import {
   clubFixtures,
@@ -66,9 +67,17 @@ import {
   seasonFor,
   setupOf,
 } from "./seasonData";
-import { newNational, newWorldStanding, SAVE_VERSION, type FeedItem, type Save } from "./state";
+import {
+  newNational,
+  newTakers,
+  newWorldStanding,
+  SAVE_VERSION,
+  type FeedItem,
+  type Save,
+} from "./state";
 import {
   changeAgent,
+  ensurePeople,
   goodbyeTo,
   isTurningPoint,
   meetsRequirements,
@@ -168,6 +177,7 @@ export function newGame(
     trophies: [],
     journal: [],
     national: newNational(),
+    takers: newTakers(),
     world: newWorldStanding(),
     story: generated ? { threads: [], facts: [], usedSeeds: [], titles: [], current: null } : null,
   };
@@ -718,6 +728,16 @@ function addChatter(draft: Save): void {
   if (line) say(line.person.key, line.text);
 }
 
+/** Tells the player that the list of penalty or free-kick takers has changed. */
+function tellTakers(draft: Save): boolean {
+  const news = reviewTakers(draft);
+  if (!news) return false;
+  const { coach } = ensurePeople(draft, ["coach"]);
+  if (coach) pushFeed(draft, { type: "speech", who: coach, text: news.text });
+  pushFeed(draft, { type: "effects", items: [takerNote(news)] });
+  return true;
+}
+
 /**
  * Step 5: carry on. After some weeks club football stops for the national teams, and the
  * next week only comes once the player is back. After week 40 the season ends.
@@ -733,7 +753,7 @@ export function nextWeek(save: Save): Save {
     if (window && nameSquad(draft, window)) return draft;
   }
   takeSteps(draft);
-  addChatter(draft);
+  if (!tellTakers(draft)) addChatter(draft);
   draft.week += 1;
   draft.training = null;
   if (draft.week > SEASON_WEEKS) {

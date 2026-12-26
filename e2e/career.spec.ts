@@ -358,6 +358,36 @@ test("a team-mate says goodbye, and a card shows where they are going", async ({
   await expect(page.getByRole("dialog", { name: /Profile/ })).toBeVisible();
 });
 
+test("the manager gives the free kicks to a player who has earned them", async ({ page }) => {
+  const save = goodbyeDay();
+  save.departures = [];
+  save.scene = null;
+  save.phase = "result";
+  save.takers = { ...save.takers, penalties: "second", freeKicks: "second", starts: 30, since: 5 };
+  save.relationships[holderKey(save, "coach")] = 40;
+  save.player.attributes.technique = 20;
+  await page.addInitScript(
+    (value) => {
+      if (!window.localStorage.getItem("climbing-the-ranks:save")) {
+        window.localStorage.setItem("climbing-the-ranks:save", value);
+      }
+    },
+    JSON.stringify(nextWeek(save)),
+  );
+  await page.goto("/play");
+  await expect(page.getByRole("log", { name: "Your story" })).toContainText(
+    "Free kicks: first choice",
+  );
+  const me = page.getByRole("region", { name: "Your player" });
+  if (!(await me.isVisible())) await page.getByRole("button", { name: "You", exact: true }).click();
+  await expect(me).toContainText("Set pieces");
+  await expect(me.getByRole("definition").filter({ hasText: "First choice" })).toHaveCount(1);
+  // What is missing for the other one is there to read.
+  await expect(me).toContainText("Penalties, first choice: better composure.");
+  const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(results.violations).toEqual([]);
+});
+
 test("deleting a career asks in the game's own pop-up", async ({ page }) => {
   await createCareer(page);
   await page.getByRole("link", { name: "Menu" }).click();

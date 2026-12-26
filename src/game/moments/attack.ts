@@ -156,13 +156,18 @@ export const ATTACK: readonly Moment[] = [
     kind: "penalty",
     title: "The penalty",
     openings: [
-      "The referee points to the spot. {captain} picks up the ball, looks around and puts it in your hands.",
-      "A hand, up there where no hand should be. The referee points to the spot, and nobody else is holding out an arm for the ball.",
-      "You were the one who was brought down, and you get up with the ball under your arm. {captain} asks only once whether you are sure.",
+      "The referee points to the spot. Nobody looks around to see whose it is. The ball is already on its way to you.",
+      "A hand, up there where no hand should be. Penalty. You take the ball from {captain}, and neither of you says a word.",
+      "You have hit about a hundred of these in training this month. The referee points to the spot, and you go and fetch the ball.",
       "Penalty. Their keeper walks out to you and says something about your boots. You have not heard him.",
     ],
+    asSecond: [
+      "The referee points to the spot. {captain} picks up the ball, looks around for the usual man and remembers that he has gone off. He puts it in your hands.",
+      "Penalty. The first name on the list is in the stand today, in a coat. The second is yours.",
+      "You were the one who was brought down, and you get up with the ball under your arm. The usual taker is off the pitch. {captain} asks only once whether you are sure.",
+    ],
     deadBall: true,
-    rare: true,
+    takes: "penalties",
     options: [
       option(
         "side-foot",

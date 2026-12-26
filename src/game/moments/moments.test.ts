@@ -64,7 +64,7 @@ describe("what a mistake costs", () => {
 
 describe("variety", () => {
   it.each(POSITIONS)("gives a %s many moments, told in several ways", (position) => {
-    const usual = momentsFor(position).filter(({ rare }) => !rare);
+    const usual = momentsFor(position);
     expect(usual.length).toBeGreaterThanOrEqual(10);
     for (const { id, openings, options } of usual) {
       expect(openings.length, id).toBeGreaterThanOrEqual(3);
@@ -73,8 +73,9 @@ describe("variety", () => {
   });
 
   it("never uses the same words, or the same name, twice", () => {
-    const words = MOMENTS.flatMap(({ openings, options }) => [
+    const words = MOMENTS.flatMap(({ openings, asSecond = [], options }) => [
       ...openings,
+      ...asSecond,
       ...options.flatMap(({ texts }) => Object.values(texts)),
     ]);
     expect(words.filter((text, i) => words.indexOf(text) !== i)).toEqual([]);

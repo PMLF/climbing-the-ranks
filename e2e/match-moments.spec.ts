@@ -41,6 +41,8 @@ function atMoment(position: Position, optionId: string): Save {
     "torrense-sc",
     5,
   );
+  // Penalties are only for whoever takes them.
+  if (optionId === "side-foot") save.takers.penalties = "first";
   for (let guard = 0; guard < 600; guard++) {
     if (save.phase === "training") {
       save = submitTraining(save, { focus: "technique", intensity: "balanced" });

@@ -92,7 +92,7 @@ describe("a season of moments", () => {
         }
         save = step(save, () => "safe");
       }
-      const usual = momentsFor(position).filter(({ rare }) => !rare);
+      const usual = momentsFor(position);
       const times = usual.map(({ id }) => told[id]?.length ?? 0);
       expect(Math.min(...times)).toBeGreaterThan(0);
       expect(Math.max(...times) - Math.min(...times)).toBeLessThanOrEqual(2);

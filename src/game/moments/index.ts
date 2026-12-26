@@ -218,6 +218,8 @@ export interface ShotFaced extends ShotSpot {
 /** Where a cross is met. `right` is towards the side it comes from, which can be either. */
 export type BallSpot = ShotSpot;
 
+export type SetPiece = "penalties" | "freeKicks";
+
 export interface Moment {
   id: string;
   group: MomentGroup;
@@ -237,18 +239,25 @@ export interface Moment {
   corner?: true;
   /** Only for some of the group: a centre-back is seldom out on the wing. */
   positions?: readonly Position[];
-  /** Seldom comes up, unlike the rest. */
-  rare?: true;
+  /**
+   * Only for whoever takes them at the club, from any position but goal. It comes up as often
+   * as in life, and not in turn like the rest.
+   */
+  takes?: SetPiece;
+  /** Ways of telling how it begins for the second in line, when the first is not there. */
+  asSecond?: readonly string[];
 }
 
 export const MOMENTS: readonly Moment[] = [...ATTACK, ...MIDFIELD, ...DEFENCE, ...KEEPER];
 
 export function momentsFor(position: Position): Moment[] {
   return MOMENTS.filter(
-    ({ group, positions }) =>
-      group === POSITION_GROUP[position] && (positions?.includes(position) ?? true),
+    ({ group, positions, takes }) =>
+      !takes && group === POSITION_GROUP[position] && (positions?.includes(position) ?? true),
   );
 }
+
+export const setPiece = (piece: SetPiece): Moment => MOMENTS.find(({ takes }) => takes === piece)!;
 
 export function getMoment(id: string): Moment | undefined {
   return MOMENTS.find((moment) => moment.id === id);

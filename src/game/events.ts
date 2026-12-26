@@ -1,3 +1,4 @@
+import type { SetPiece } from "./moments";
 import { REASONS, REUNION_TONES, farewellEvent, reunionEvent } from "./farewell";
 import { LIFE_EVENTS } from "./scenes";
 import { ROMANCE } from "./romance";
@@ -33,6 +34,8 @@ export type Effect =
   | { type: "stay"; role: Role }
   /** The player gets a new agent. */
   | { type: "new-agent" }
+  /** Another place among those who take penalties or free kicks. */
+  | { type: "taker"; piece: SetPiece; standing: "none" | "second" | "first" }
   | { type: "partner"; stage: "dating" | "together" | "engaged" | "married" | "over" };
 
 export interface Outcome {

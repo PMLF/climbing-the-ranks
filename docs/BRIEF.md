@@ -215,3 +215,4 @@ Game loop and save system only.
 80. The player decides whether to marry and whether to end a relationship. In doubt, the game follows real life.
 81. Moments in 3D vary: each one is made up when it comes, with offside, and is never one the player cannot succeed in. Blocks, a striker with his back to goal and corners are played in 3D too. So is setting up a team-mate in front of goal.
 82. In practice, players wear orange and yellow bibs. Each colour is a side.
+83. Taking penalties and free kicks is something the player has to earn, by gaining status in the team.

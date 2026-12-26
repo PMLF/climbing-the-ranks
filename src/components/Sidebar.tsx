@@ -1,5 +1,6 @@
 "use client";
 
+import { missingFor, SET_PIECE_NAMES, SET_PIECES, STANDING_NAMES } from "@/game/takers";
 import { seasonLabel } from "@/game/calendar";
 import { nationalView } from "@/game/national/view";
 import type { Zone } from "@/game/season";
@@ -33,6 +34,41 @@ function levelClass(value: number): string {
   if (value >= 14) return styles.tier_success ?? "";
   if (value <= 7) return styles.tier_disaster ?? "";
   return "";
+}
+
+/** The player's place among those who take penalties and free kicks, and what is missing. */
+function SetPieces({ save }: { save: Save }) {
+  const wanted = SET_PIECES.flatMap((piece) => {
+    if (save.takers[piece] === "first") return [];
+    const missing = missingFor(save, piece);
+    const next = save.takers[piece] === "none" ? "a place on the list" : "first choice";
+    return [
+      `${SET_PIECE_NAMES[piece]}, ${next}: ${missing.join(", ") || "nothing more, it is up to him now"}.`,
+    ];
+  });
+  return (
+    <>
+      <h2 className={styles.sectionTitle}>Set pieces</h2>
+      <dl className={styles.facts}>
+        {SET_PIECES.map((piece) => (
+          <div key={piece} style={{ display: "contents" }}>
+            <dt>{SET_PIECE_NAMES[piece]}</dt>
+            <dd>{STANDING_NAMES[save.takers[piece]]}</dd>
+          </div>
+        ))}
+      </dl>
+      {wanted.length > 0 ? (
+        <>
+          <p className={`${styles.muted} ${styles.small}`}>What the manager still wants to see:</p>
+          <ul className={`${styles.list} ${styles.small}`}>
+            {wanted.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </>
+  );
 }
 
 /** Who the player is, how they feel, what they can do and what they have done. */
@@ -105,6 +141,8 @@ export function PlayerCard({ save }: { save: Save }) {
         <dt>Average rating</dt>
         <dd>{average}</dd>
       </dl>
+
+      {player.position === "GK" ? null : <SetPieces save={save} />}
 
       <WayToTheTop save={save} />
 

@@ -213,17 +213,9 @@ describe("a shot in a match", () => {
     expect(middle).toBeGreaterThan(0.2);
   });
 
-  it("is a penalty, which only comes up now and then", () => {
+  it("is a penalty, for whoever takes them", () => {
     const { save } = atChance(2);
     expect(matchView(save)!.moment!.moment.id).toBe("penalty");
-    let [penalties, matches] = [0, 0];
-    for (let seed = 1; seed <= 80; seed++) {
-      const { timeline } = started(seed, "ST").match!;
-      matches++;
-      penalties += timeline.filter(({ momentId }) => momentId === "penalty").length;
-    }
-    expect(penalties).toBeGreaterThan(0);
-    expect(penalties / matches).toBeLessThan(0.15);
   });
 });
 

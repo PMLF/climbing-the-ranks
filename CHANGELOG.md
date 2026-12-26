@@ -6,6 +6,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Penalties and free kicks have to be earned. You start off the list, can become second in line, and then first choice, by starting matches, having the feet or the nerve for it and winning the manager's trust. Once you are second you get to ask for them. Miss two penalties in a row, fall out with the manager or change clubs, and you lose your place. Any outfield player can do it, and your panel shows where you stand and what is missing. Saved careers carry on, starting off the list.
+- Two more choices in 3D: a shot from far out over a keeper who is off the line and has to run back, and holding off a defender to lay the ball back.
 - The safe choice in front of goal is played in 3D too: head it down, flick it on or lay it back for a team-mate, and watch what he does with it. A midfielder can also step in front of a pass in 3D.
 - Three more moments in 3D. Getting in the way of a shot: stand up to it, throw yourself at it or take the ball first. A striker with his back to you: wait for him to turn, go round him or step in front. And corners: in the run-up you see who loses his marker, and choose short, near post, far post or straight at goal.
 - Moments in 3D are made up as they come, so no two are alike: breaks, killer passes, cutting inside, overlaps, playing out of defence, a goalkeeper with the ball at his feet or running out of his box. Offside counts. Each one is checked before it is shown, so there is always a way to succeed.

@@ -152,6 +152,8 @@ const matchStateSchema = z.object({
         /** How many times this kind of moment had come up before. */
         telling: z.number().int().min(0).optional(),
         momentId: z.string().max(60).optional(),
+        /** Whether the player scored from it, once it has been played. */
+        scored: z.boolean().optional(),
       }),
     )
     .max(40),
@@ -323,6 +325,28 @@ const weekResultSchema = z.object({
   matches: z.array(matchReportSchema).max(4),
 });
 
+export const STANDINGS = ["none", "second", "first"] as const;
+
+/** The player's place among those who take penalties and free kicks at the club. */
+const takersSchema = z.object({
+  penalties: z.enum(STANDINGS),
+  freeKicks: z.enum(STANDINGS),
+  /** Starts since joining the club. */
+  starts: z.number().int().min(0),
+  /** Penalties missed in a row. */
+  missed: z.number().int().min(0),
+  /** When the list last changed, in weeks since the career began. */
+  since: z.number().int().min(0),
+});
+
+export const newTakers = (): z.infer<typeof takersSchema> => ({
+  penalties: "none",
+  freeKicks: "none",
+  starts: 0,
+  missed: 0,
+  since: 0,
+});
+
 const statsSchema = z.object({
   appearances: z.number().int().min(0),
   starts: z.number().int().min(0),
@@ -334,6 +358,9 @@ const statsSchema = z.object({
   leagueGoals: z.number().int().min(0).default(0),
   rated: z.number().int().min(0),
 });
+
+/** Not on the list, in reserve, or the one who takes them. */
+export type Standing = (typeof STANDINGS)[number];
 
 export const saveSchema = z.object({
   version: z.literal(SAVE_VERSION),
@@ -486,6 +513,7 @@ export const saveSchema = z.object({
   journal: z.array(z.object({ week: z.number().int(), text: z.string().max(300) })).max(120),
   story: storySchema.nullable().default(null),
   national: nationalSchema.default(newNational),
+  takers: takersSchema.default(newTakers),
   world: worldSchema.default(newWorldStanding),
 });
 
