@@ -18,6 +18,13 @@ import type { Save } from "../src/game/state";
 
 const KEY = "climbing-the-ranks:save";
 
+// Drawing in software, as test machines do, is slow: a smaller picture is drawn faster, and on a
+// bad day a whole play still takes its time.
+test.beforeEach(async ({ page, isMobile }) => {
+  test.setTimeout(180_000);
+  if (!isMobile) await page.setViewportSize({ width: 800, height: 600 });
+});
+
 /** A career played until a moment with this choice comes in the middle of a match. */
 function atMoment(position: Position, optionId: string): Save {
   let save = newGame(
@@ -67,15 +74,13 @@ async function open(page: Page, save: Save) {
     [KEY, JSON.stringify(save)],
   );
   await page.goto("/play");
-  await expect(page.getByRole("heading", { name: /′ ·/ })).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByRole("heading", { name: /′ ·/ })).toBeVisible({ timeout: 90_000 });
   const setting = page.getByRole("checkbox", { name: "Play key moments in 3D" });
   test.skip(!(await setting.isVisible()), "No WebGL in this browser");
   return setting;
 }
 
 test.describe("a shot in a match", () => {
-  test.slow();
-
   test("is taken in 3D, counts once, and the match goes on", async ({ page }) => {
     await open(page, atMoment("ST", "side-foot"));
     const before = await goals(page);
@@ -102,11 +107,11 @@ test.describe("a shot in a match", () => {
     await expect(shot.getByRole("button", { name: "Back" })).toBeHidden();
     await expect(shot.getByRole("status")).toHaveText(
       /^(Goal!|Saved|Off the post|Off the bar|Wide|Over the bar)$/,
-      { timeout: 40_000 },
+      { timeout: 90_000 },
     );
     const scored = (await shot.getByRole("status").innerText()) === "Goal!";
     expect(kept.goals - before.goals).toBe(scored ? 1 : 0);
-    await shot.getByRole("button", { name: "Play on" }).click({ timeout: 40_000 });
+    await shot.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
     await expect(shot).toHaveCount(0);
     await expect(page.getByText(/Aimed .* · (Safe|Balanced|Risky)/)).toBeVisible();
     expect(await goals(page)).toEqual(kept);
@@ -117,7 +122,7 @@ test.describe("a shot in a match", () => {
     await setting.uncheck();
     await expect(page.getByRole("button", { name: /you play it in 3D/ })).toHaveCount(0);
     await page.reload();
-    await expect(setting).not.toBeChecked({ timeout: 40_000 });
+    await expect(setting).not.toBeChecked({ timeout: 90_000 });
     await setting.check();
     await page.getByRole("button", { name: /you play it in 3D/ }).click();
     // All of a penalty is played, so rolling means choosing one of three ways.
@@ -132,7 +137,6 @@ test.describe("a shot in a match", () => {
 const SLIDE = /sliding tackle.*you play it in 3D/;
 
 test("a tackle in a match is timed with one key, and counts", async ({ page }) => {
-  test.slow();
   await open(page, atMoment("CB", "slide"));
   const before = await goals(page);
   await page.getByRole("button", { name: SLIDE }).click();
@@ -145,14 +149,13 @@ test("a tackle in a match is timed with one key, and counts", async ({ page }) =
   await page.keyboard.press("Space");
   expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
   await expect(tackle.getByRole("status")).toHaveText(/^(Ball won!|Loose ball|Foul)$/, {
-    timeout: 40_000,
+    timeout: 90_000,
   });
-  await tackle.getByRole("button", { name: "Play on" }).click({ timeout: 40_000 });
+  await tackle.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
   await expect(page.getByText(/Sliding tackle · (Ball won|Loose ball|Foul)/)).toBeVisible();
 });
 
 test("a tackle left unmade lets the forward through", async ({ page }) => {
-  test.slow();
   await open(page, atMoment("CB", "slide"));
   await page.getByRole("button", { name: SLIDE }).click();
   await page.getByRole("button", { name: "Start" }).click();
@@ -164,7 +167,6 @@ test("a tackle left unmade lets the forward through", async ({ page }) => {
 test("the tackle can be practised, and has no accessibility, console or CSP problems", async ({
   page,
 }) => {
-  test.slow();
   const problems: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") problems.push(message.text());
@@ -175,8 +177,8 @@ test("the tackle can be practised, and has no accessibility, console or CSP prob
   await expect(stage.or(missing)).toBeVisible();
   test.skip(await missing.isVisible(), "No WebGL in this browser");
   await page.getByRole("button", { name: "Start" }).click();
-  await expect(page.getByRole("status")).toHaveText("He is past you", { timeout: 60_000 });
-  await page.getByRole("button", { name: "Again" }).click({ timeout: 40_000 });
+  await expect(page.getByRole("status")).toHaveText("He is past you", { timeout: 90_000 });
+  await page.getByRole("button", { name: "Again" }).click({ timeout: 90_000 });
   await expect(page.getByText("0 won from 1")).toBeVisible();
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
@@ -186,7 +188,6 @@ test("the tackle can be practised, and has no accessibility, console or CSP prob
 });
 
 test("a save in a match counts, and leaving does not give a second look", async ({ page }) => {
-  test.slow();
   await open(page, atMoment("GK", "set-dive"));
   const before = await goals(page);
   await page
@@ -200,9 +201,9 @@ test("a save in a match counts, and leaving does not give a second look", async 
   // Kept as a goal from the start, until there is a dive.
   expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
   await page.keyboard.press("Space");
-  await expect(dialog.getByRole("status")).toHaveText(/^(Saved!|Goal)$/, { timeout: 40_000 });
+  await expect(dialog.getByRole("status")).toHaveText(/^(Saved!|Goal)$/, { timeout: 90_000 });
   const words = await dialog.getByRole("status").textContent();
-  await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 40_000 });
+  await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
   const note = words === "Saved!" ? "Saved" : "They scored";
   await expect(page.getByText(`Facing a shot · ${note}`)).toBeVisible();
 });
@@ -210,7 +211,6 @@ test("a save in a match counts, and leaving does not give a second look", async 
 test("saves can be practised, and have no accessibility, console or CSP problems", async ({
   page,
 }) => {
-  test.slow();
   const problems: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") problems.push(message.text());
@@ -222,8 +222,8 @@ test("saves can be practised, and have no accessibility, console or CSP problems
   test.skip(await missing.isVisible(), "No WebGL in this browser");
   await page.getByRole("button", { name: "Start" }).click();
   await stage.click({ position: { x: 80, y: 120 } });
-  await expect(page.getByRole("status")).toHaveText(/^(Saved!|Goal)$/, { timeout: 60_000 });
-  await page.getByRole("button", { name: "Again" }).click({ timeout: 40_000 });
+  await expect(page.getByRole("status")).toHaveText(/^(Saved!|Goal)$/, { timeout: 90_000 });
+  await page.getByRole("button", { name: "Again" }).click({ timeout: 90_000 });
   await expect(page.getByText(/^[01] saved from 1$/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
   const results = await new AxeBuilder({ page })
@@ -234,7 +234,6 @@ test("saves can be practised, and have no accessibility, console or CSP problems
 });
 
 test("a header in a match is aimed and timed with the keyboard, and counts", async ({ page }) => {
-  test.slow();
   await open(page, atMoment("ST", "head-back"));
   const before = await goals(page);
   await page.getByRole("button", { name: /Head it at goal.*you play it in 3D/ }).click();
@@ -250,9 +249,9 @@ test("a header in a match is aimed and timed with the keyboard, and counts", asy
   await expect(dialog.getByRole("button", { name: "Jump", exact: true })).toBeVisible();
   await page.keyboard.press("Space");
   const told = dialog.getByRole("status").filter({ hasNotText: "corner" });
-  await expect(told).not.toBeEmpty({ timeout: 40_000 });
+  await expect(told).not.toBeEmpty({ timeout: 90_000 });
   expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
-  await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 40_000 });
+  await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
   await expect(page.getByText(/Header · (Well timed|Badly timed|Missed)/)).toBeVisible();
 });
 
@@ -276,7 +275,6 @@ for (const { path, stage, missed, tally } of [
   test(`${path} can be practised, and has no accessibility, console or CSP problems`, async ({
     page,
   }) => {
-    test.slow();
     const problems: string[] = [];
     page.on("console", (message) => {
       if (message.type() === "error") problems.push(message.text());
@@ -287,8 +285,8 @@ for (const { path, stage, missed, tally } of [
     await expect(scene.or(missing)).toBeVisible();
     test.skip(await missing.isVisible(), "No WebGL in this browser");
     await page.getByRole("button", { name: "Start" }).click();
-    await expect(page.getByText(missed)).toBeVisible({ timeout: 60_000 });
-    await page.getByRole("button", { name: "Again" }).click({ timeout: 40_000 });
+    await expect(page.getByText(missed)).toBeVisible({ timeout: 90_000 });
+    await page.getByRole("button", { name: "Again" }).click({ timeout: 90_000 });
     await expect(page.getByText(tally)).toBeVisible();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
@@ -341,7 +339,6 @@ for (const { position, id, choice, stage, verb, told } of [
   },
 ] as const) {
   test(`a ${position} plays "${id}" in a match with one key, and it counts`, async ({ page }) => {
-    test.slow();
     await open(page, atMoment(position, id));
     const before = await goals(page);
     await page.getByRole("button", { name: choice }).click();
@@ -350,14 +347,13 @@ for (const { position, id, choice, stage, verb, told } of [
     await page.keyboard.press("Space");
     await expect(dialog.getByRole("button", { name: verb, exact: true })).toBeVisible();
     await page.keyboard.press("Space");
-    await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 60_000 });
+    await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
     expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
     await expect(page.getByText(told)).toBeVisible();
   });
 }
 
 test("an attack in a match is one choice made on the run, and counts", async ({ page }) => {
-  test.slow();
   await open(page, atMoment("CM", "through"));
   const before = await goals(page);
   // Without 3D the three choices are there to roll for.
@@ -374,17 +370,16 @@ test("an attack in a match is one choice made on the run, and counts", async ({ 
   const told = dialog.getByRole("status").filter({ hasNotText: "Shot:" });
   // It may be cut out: that depends on where everybody is.
   await expect(told).toHaveText(/Good pass|Goal! You set it up|The keeper saves it|Cut out/, {
-    timeout: 40_000,
+    timeout: 90_000,
   });
   expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
-  await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 40_000 });
+  await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
   await expect(
     page.getByText(/^ ?\(?(Pass completed|You set up a goal|Chance made|Pass cut out)\)?$/),
   ).toBeVisible();
 });
 
 test("a corner in a match is taken with one key, and it counts", async ({ page }) => {
-  test.slow();
   await open(page, atMoment("CM", "whip-it"));
   const before = await goals(page);
   await page.getByRole("button", { name: /Play it/ }).click();
@@ -393,7 +388,7 @@ test("a corner in a match is taken with one key, and it counts", async ({ page }
   await page.keyboard.press("Space");
   await expect(dialog.getByRole("button", { name: /Near post/ })).toBeVisible();
   await page.keyboard.press("2");
-  await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 60_000 });
+  await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
   expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
   await expect(page.getByText(/Corner · Balanced · /)).toBeVisible();
 });
@@ -401,7 +396,6 @@ test("a corner in a match is taken with one key, and it counts", async ({ page }
 test("attacks can be practised by keyboard and touch, without accessibility, console or CSP problems", async ({
   page,
 }) => {
-  test.slow();
   const problems: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") problems.push(message.text());
@@ -439,10 +433,10 @@ test("attacks can be practised by keyboard and touch, without accessibility, con
     .analyze();
   expect(results.violations).toEqual([]);
   // Nothing was chosen, so the defender gets there.
-  await expect(page.getByText("Tackled")).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("button", { name: "Again" }).click({ timeout: 40_000 });
+  await expect(page.getByText("Tackled")).toBeVisible({ timeout: 90_000 });
+  await page.getByRole("button", { name: "Again" }).click({ timeout: 90_000 });
   await page.getByRole("button", { name: "Start" }).click();
   await page.keyboard.press("2");
-  await expect(page.getByText(/came off from 2/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/came off from 2/)).toBeVisible({ timeout: 90_000 });
   expect(problems).toEqual([]);
 });

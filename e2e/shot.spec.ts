@@ -4,6 +4,13 @@ import { expect, test, type Page } from "@playwright/test";
 const stage = (page: Page) => page.getByRole("application", { name: "The shot" });
 const RESULTS = /^(Goal!|Saved|Off the post|Off the bar|Wide|Over the bar)$/;
 
+// Drawing in software, as test machines do, is slow: a smaller picture is drawn faster, and on a
+// bad day a whole play still takes its time.
+test.beforeEach(async ({ page, isMobile }) => {
+  test.setTimeout(180_000);
+  if (!isMobile) await page.setViewportSize({ width: 800, height: 600 });
+});
+
 /** Opens the shot, or skips the test where this browser cannot draw in 3D at all. */
 async function open(page: Page) {
   await page.goto("/shot");
@@ -13,9 +20,6 @@ async function open(page: Page) {
 }
 
 test.describe("the 3D shot", () => {
-  // Drawing in software, as test machines do, is slow.
-  test.slow();
-
   test("can be aimed, taken and watched again with the keyboard alone", async ({ page }) => {
     await open(page);
     await stage(page).focus();
@@ -26,11 +30,11 @@ test.describe("the 3D shot", () => {
 
     await page.keyboard.press("Space");
     await expect(page.getByText("0 goals from 0")).toBeVisible();
-    await expect(page.getByRole("status")).toHaveText(RESULTS, { timeout: 30_000 });
+    await expect(page.getByRole("status")).toHaveText(RESULTS, { timeout: 90_000 });
     const result = await page.getByRole("status").innerText();
     await expect(page.getByText(/^[01] goals? from 1$/)).toBeVisible();
 
-    await page.getByRole("button", { name: "Watch again" }).click({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Watch again" }).click({ timeout: 90_000 });
     await expect(page.getByRole("status")).toHaveText(result);
     await expect(page.getByText(/^[01] goals? from 1$/)).toBeVisible();
 
@@ -87,7 +91,7 @@ test.describe("the 3D shot", () => {
     await page.keyboard.press("Space");
     await expect(page.getByRole("status")).toHaveText(
       /^(Goal!|Saved|Into the wall|Off the post|Off the bar|Wide|Over the bar)$/,
-      { timeout: 30_000 },
+      { timeout: 90_000 },
     );
     await expect(page.getByText(/^[01] goals? from 1$/)).toBeVisible();
     const results = await new AxeBuilder({ page })
