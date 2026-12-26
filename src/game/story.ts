@@ -163,6 +163,7 @@ function matchesPlayer(save: Save, need: Requirements): boolean {
   if (need.fit && save.injuredUntil >= save.week) return false;
   if (need.newClub && save.history.at(-1)?.clubId === save.clubId) return false;
   const country = countryName(getClub(save.clubId).country);
+  if (need.countries && !need.countries.includes(getClub(save.clubId).country)) return false;
   if (need.abroad && country === player.nationality) return false;
   return !(need.newLanguage && sharesLanguage(country, player.nationality));
 }

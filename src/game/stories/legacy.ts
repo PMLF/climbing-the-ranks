@@ -164,7 +164,7 @@ const APPRENTICE: readonly StoryEvent[] = [
           "He rings once. You are at dinner, and you forget to ring back.",
           "He rings for a month, and then less.",
           "He rings every Sunday. You start to keep Sundays free.",
-          "By spring he does most of the talking. He has twelve goals, and the dog has learned his name.",
+          "Before long he does most of the talking. He has twelve goals, and the dog has learned his name.",
         ],
         paths([], [later("boy-returns", 110)]),
       ),
@@ -552,7 +552,7 @@ const TWO_CLIENTS: readonly StoryEvent[] = [
     "The call that nobody mentioned",
     ["agent", "rival", "journalist"],
     [
-      "{journalist} asks you, in passing, why you turned down the club that rang in the autumn. You did not turn anybody down. Nobody told you that anyone had rung.",
+      "{journalist} asks you, in passing, why you turned down the club that rang. You did not turn anybody down. Nobody told you that anyone had rung.",
       ["journalist", "Your agent said you were not interested. He offered them {rival} instead."],
     ],
     [
@@ -578,7 +578,7 @@ const TWO_CLIENTS: readonly StoryEvent[] = [
         "charisma",
         "agent",
         "Drive to the office and ask",
-        "Who rang in the autumn?",
+        "Which club was it that rang?",
         [
           "“Nobody important,” {agent:he} says. You know a lie when it looks you in the eye.",
           "{agent:He} says {agent:he} was protecting you. {agent:He} may even believe it.",

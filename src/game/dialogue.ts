@@ -1,7 +1,7 @@
 import { CHATTER, STAGE_LINES, type Mood, type Stage } from "./chatterLines";
 import { bondBetween, describePerson } from "./characters";
 import type { Tier } from "./dice";
-import { say, type Person, type Role } from "./people";
+import { voiceOf, type Person, type Role } from "./people";
 import type { Rng } from "./rng";
 
 /** What the player says when choosing an option, by "event/option". */
@@ -44,11 +44,75 @@ export const PLAYER_LINES: Record<string, string> = {
   "benched-talk/demand": "Why am I not playing?",
 };
 
-/** The main person's reaction to how a choice went, in their own voice. */
-export function reaction(person: Person, tier: Tier, feeling: number, rng: Rng): string {
-  if (tier === "triumph" || tier === "success") return say(person, "praise", rng);
-  if (tier === "disaster" && feeling >= 15) return say(person, "comfort", rng);
-  return say(person, "warn", rng);
+/** Whether the player has heard these words before, and not too long ago. */
+type Heard = (text: string) => boolean;
+const never: Heard = () => false;
+
+/** What happened was nothing special: most of the time nobody says anything about it. */
+const REMARKS = 0.4;
+
+/**
+ * The main person's reaction to how a choice went, in their own voice. Nothing, when it is not
+ * worth a word or they have said all they had to say.
+ */
+export function reaction(
+  person: Person,
+  tier: Tier,
+  feeling: number,
+  rng: Rng,
+  heard: Heard = never,
+): string | null {
+  if ((tier === "success" || tier === "setback") && !rng.chance(REMARKS)) return null;
+  const good = tier === "triumph" || tier === "success";
+  const intent = good ? "praise" : tier === "disaster" && feeling >= 15 ? "comfort" : "warn";
+  const fresh = voiceOf(person, intent).filter((line) => !heard(line));
+  return fresh.length > 0 ? rng.pick(fresh) : null;
+}
+
+const HALF_TIME = {
+  ahead: [
+    "Nil–nil. As far as I am concerned it is nil–nil. Out you go.",
+    "Good. They will come at us now. Let them.",
+    "Do not sit back. If you sit back, I will come and sit with you.",
+    "I have nothing to say, so I am going to say it quietly. More of that.",
+    "Drink something. And somebody tell the keeper that he can stop shouting.",
+    "That was a very good half. There is another one.",
+    "They are arguing next door. Can you hear it? Keep it like that.",
+    "Whoever is thinking about tonight, think about the next corner.",
+    "The next goal is the one that matters. Get it.",
+    "I like it. I do not trust it, but I like it.",
+  ],
+  level: [
+    "They are no better than we are. They are no worse either. Somebody has to run more.",
+    "We are playing it as if it were hot. Keep it. It is only a ball.",
+    "Ten yards further up, all of you. That is all I have.",
+    "It is there. You can all feel that it is there.",
+    "Who wants it more? I am asking. I have not seen it yet.",
+    "Stop hitting it long. The grass is free.",
+    "Their left side is tired. I am not going to say it twice.",
+    "One goal. It does not have to be pretty.",
+    "Boots off, shake them out, boots on. New match.",
+    "I have drawn something on the board. Forget it. Just play.",
+  ],
+  behind: [
+    "Look at me. It is forty-five minutes. That is a very long time.",
+    "I am not angry. That is what should worry you.",
+    "Win the first ball. Then the second one. Then we talk about goals.",
+    "Those people out there have paid. Some of them have come by bus.",
+    "Somebody say something. It does not always have to be me.",
+    "We are not losing to them. We are losing to ourselves.",
+    "Heads up. I want to see faces, not hair.",
+    "One goal, and they will start to think. I have seen how they think.",
+    "I had a speech. It was for another half than this one.",
+    "Go out early. Let them find you standing there.",
+  ],
+} as const;
+
+/** What is said in the dressing room, by how the match stands: goals ahead, or behind. */
+export function halfTime(margin: number, rng: Rng, heard: Heard = never): string {
+  const lines = HALF_TIME[margin > 0 ? "ahead" : margin < 0 ? "behind" : "level"];
+  const fresh = lines.filter((line) => !heard(line));
+  return rng.pick(fresh.length > 0 ? fresh : lines);
 }
 
 const MEMORIES: { tag: string; role: Role; line: string }[] = [
@@ -105,10 +169,6 @@ const FROM_THE_PAST = [
   "I opened the bakery. The one I always talked about. Nobody thought that I would, me included.",
   "We were not that good, were we? But I have never laughed so much.",
 ];
-
-/** Whether the player has heard these words before, and not too long ago. */
-type Heard = (text: string) => boolean;
-const never: Heard = () => false;
 
 /** Something not heard lately, or null when it has all been said. */
 export function pastLine(rng: Rng, heard: Heard = never): string | null {

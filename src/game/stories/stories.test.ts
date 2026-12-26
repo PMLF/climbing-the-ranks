@@ -5,7 +5,9 @@ import { ROLES } from "../people";
 import { emptyPoints } from "../player";
 import { holderKey } from "../staff";
 import { saveSchema, type Save } from "../state";
-import { eligibleEvents, ensurePeople, pickScene, renderText } from "../story";
+import { eligibleEvents, ensurePeople, meetsRequirements, pickScene, renderText } from "../story";
+import { weekDate } from "../calendar";
+import { CLUBS } from "../world";
 import { STORIES } from ".";
 
 const start = (seed: number): Save =>
@@ -211,5 +213,42 @@ describe("a storyline", () => {
     const ids = eligibleEvents(save).map((event) => event.id);
     expect(ids).not.toContain("coach-extra-session");
     expect(ids).not.toContain("knee-pop");
+  });
+});
+
+describe("the time of year", () => {
+  const BY = { christmas: 16, winter: 16, spring: 26 } as const;
+
+  it("is never promised when it may already have gone", () => {
+    for (const { id, requires, followUp, options } of STORIES) {
+      const latest = followUp ? 40 : (requires?.maxWeek ?? 40);
+      const text = options.flatMap(({ say, outcomes }) => [
+        say ?? "",
+        ...Object.values(outcomes).map((outcome) => outcome.text),
+      ]);
+      for (const [, season = ""] of text
+        .join(" ")
+        .matchAll(/\b(?:by|until|in) (?:the )?(christmas|winter|spring)\b/gi)) {
+        const before = BY[season.toLowerCase() as keyof typeof BY];
+        expect(latest, `${id}: ${season}`).toBeLessThanOrEqual(before);
+      }
+    }
+  });
+
+  it("is Christmas at Christmas, and snows where it snows", () => {
+    const { minWeek, maxWeek } = getEvent("christmas-morning")!.requires!;
+    expect([minWeek, maxWeek].map((week) => weekDate(2026, week!))).toEqual([
+      "19 December 2026",
+      "19 December 2026",
+    ]);
+    const save = { ...start(3), week: 22 };
+    const snow = getEvent("snow-shovels")!;
+    const at = (clubId: string) =>
+      meetsRequirements(
+        { ...save, clubId },
+        { ...snow, requires: { ...snow.requires, match: undefined } },
+      );
+    expect(at("torrense-sc")).toBe(false);
+    expect(at(CLUBS.find(({ country }) => country === "ENG")!.id)).toBe(true);
   });
 });

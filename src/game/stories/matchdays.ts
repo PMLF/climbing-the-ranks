@@ -403,7 +403,7 @@ export const MATCHDAYS: readonly StoryEvent[] = [
         "charisma",
         "sibling",
         "Bet your family you will score on Saturday",
-        "Saturday. If I do not, I will do the dishes until Christmas.",
+        "Saturday. If I do not, I will do the dishes for a month.",
         [
           "You do the dishes, and there is a video.",
           "You hit the bar. They say the bar does not count.",
@@ -765,7 +765,7 @@ export const MATCHDAYS: readonly StoryEvent[] = [
           "Your next contract offer is smaller. They know you will not leave.",
           "It is read as a lack of ambition.",
           "It means something to people here.",
-          "There is a mural by the station in the spring. It does not look like you at all, and everyone loves it.",
+          "There is a mural by the station a month later. It does not look like you at all, and everyone loves it.",
         ],
         { triumph: [rep(6), morale(6)] },
       ),

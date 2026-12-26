@@ -199,7 +199,7 @@ const THE_HOUSE: readonly StoryEvent[] = [
         "First the field. Then we will see.",
         [
           "The field belongs to three brothers, who do not speak to one another.",
-          "It takes until the winter. The goat does not wait for the papers.",
+          "It takes months. The goat does not wait for the papers.",
           "It is yours. You stand in it for ten minutes, and nobody rings you.",
           "It is yours. Your father has already put up a sign with your name and one spelling mistake.",
         ],
@@ -373,7 +373,7 @@ const WHAT_NEXT: readonly StoryEvent[] = [
         "composure",
         "agent",
         "Leave it empty, and keep the page",
-        "Ask me again in the winter.",
+        "Ask me again in a month or two.",
         [
           "{agent:He} asks you again on Thursday.",
           "The page stays in the car, and goes yellow.",
@@ -638,7 +638,7 @@ const MOMENTS: readonly StoryEvent[] = [
           "“I am not an idiot,” you hear.",
           "Nobody says anything until the station.",
           "There is a timetable on the kitchen table. It has been there for weeks.",
-          "They make friends with half of the train. By spring they have a carriage of their own.",
+          "They make friends with half of the train. Before long they have a carriage of their own.",
         ],
         { success: [bond("parent", 4)], triumph: [bond("parent", 7), morale(5)] },
       ),
@@ -911,8 +911,8 @@ const MOMENTS: readonly StoryEvent[] = [
         [
           "You add a cross.",
           "It helps the knee and annoys the back.",
-          "By the winter you warm up faster than the young ones.",
-          "By the winter there are four of them in there with you, and the oldest is twenty.",
+          "Before long you warm up faster than the young ones.",
+          "Before long there are four of them in there with you, and the oldest is twenty.",
         ],
         { disaster: [morale(-4)], success: [xp("strength", 20)], triumph: [xp("strength", 35)] },
       ),
@@ -1007,7 +1007,7 @@ const MOMENTS: readonly StoryEvent[] = [
         "Try to get through on the telephone",
         "Hello? It is about answer C. I AM answer C.",
         [
-          "It was recorded in the spring.",
+          "It was recorded weeks ago.",
           "You are number eleven in the queue.",
           "They put you on the air for four seconds. She drops her glasses.",
           "They put you on the air. The presenter asks whether you would like to be the joker next week.",

@@ -86,7 +86,7 @@ export const EVERYDAY: readonly StoryEvent[] = [
           "He gets so angry about his left-back that he forgets to tell you to turn.",
           "He says that he does the talking in here.",
           "You park perfectly while he is still explaining.",
-          "He passes you and asks you to go easy on them in the spring.",
+          "He passes you and asks you to go easy on them the next time.",
         ],
         { disaster: [morale(-5)], triumph: [morale(7)] },
       ),
@@ -159,7 +159,7 @@ export const EVERYDAY: readonly StoryEvent[] = [
     "snow-shovels",
     "Eleven centimetres",
     ["captain", "coach"],
-    { minWeek: 19, maxWeek: 28, match: true },
+    { minWeek: 19, maxWeek: 28, match: true, countries: ["ENG", "ITA"] },
     [
       "It has snowed all night, and there is supposed to be a match. At eight in the morning there are two hundred people on the pitch with shovels that they brought from home.",
       ["captain", "They have been here since six. One of them is my dentist."],
@@ -365,7 +365,7 @@ export const EVERYDAY: readonly StoryEvent[] = [
     "christmas-morning",
     "Training on Christmas morning",
     ["coach", "parent"],
-    { minWeek: 20, maxWeek: 22 },
+    { minWeek: 18, maxWeek: 18 },
     [
       "There is a match in two days, so there is training this morning. The car park is empty but for your team, and somebody has put a paper hat on the cone by the gate.",
       [
@@ -414,7 +414,7 @@ export const EVERYDAY: readonly StoryEvent[] = [
         { disaster: [bond("coach", -4)], triumph: [morale(10), bond("coach", 5)] },
       ),
     ],
-    24,
+    25,
   ),
   moment(
     "fox",
@@ -448,7 +448,7 @@ export const EVERYDAY: readonly StoryEvent[] = [
           "It uses the heap as a stepping stone to the kitchen.",
           "The fox ignores it.",
           "It moves in within a week.",
-          "In the spring there are four small ones on the heap, watching you train. Nobody has ever run so straight.",
+          "A few weeks later there are four small ones on the heap, watching you train. Nobody has ever run so straight.",
         ],
         { success: [morale(4)], triumph: [morale(9)] },
       ),
@@ -460,7 +460,7 @@ export const EVERYDAY: readonly StoryEvent[] = [
         [
           "The man in the suit takes it personally. He has a wife and a mortgage.",
           "It goes to a committee.",
-          "It is on the scarves by the winter.",
+          "It is on the scarves within a month.",
           "It walks across the pitch in the middle of a match, stops on the penalty spot, and gets a bigger cheer than you ever have.",
         ],
         { disaster: [morale(-4)], success: [rep(2)], triumph: [rep(4), morale(8)] },

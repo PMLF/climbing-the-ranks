@@ -307,9 +307,9 @@ const KNEE: StoryEvent[] = [
         "composure",
         "coach",
         "Ask for time",
-        "Give me until the spring.",
+        "Give me two months.",
         [
-          "He does not have until the spring. Your minutes disappear.",
+          "He does not have two months. Your minutes disappear.",
           "He says yes and means maybe.",
           "Week by week, the half yard comes back.",
           "He gives you every minute you need, and you repay him.",

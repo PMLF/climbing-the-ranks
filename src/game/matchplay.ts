@@ -19,7 +19,8 @@ import {
   type MomentResult,
 } from "./moments";
 import { MATCH_ENERGY, attributeModifier, flawModifier } from "./player";
-import { say } from "./people";
+import { halfTime } from "./dialogue";
+import { nowHeard, wasHeard } from "./heard";
 import { tellCard, tellGoal } from "./commentary";
 import { holderKey } from "./staff";
 import { describePerson } from "./characters";
@@ -311,20 +312,22 @@ function booking(draft: Save, minute: number, risk: MomentOption["risk"]): void 
   );
 }
 
-/** Someone speaks at half-time, depending on the score. */
+/** Now and then what is said at half-time is worth telling. It depends on the score. */
 function halfTimeTalk(draft: Save, minute: number): void {
   const match = draft.match;
   if (!match) return;
   const score = matchScore(match);
   const margin = match.playerSide === "home" ? score.home - score.away : score.away - score.home;
   const rng = createRng(hashSeed(diceSeed(draft), "half-time", match.fixtureId));
+  if (!rng.chance(0.6)) return;
   const key = castKeys(draft)[rng.chance(0.5) ? "coach" : "captain"];
   const person = key ? draft.people[key] : undefined;
   if (!person) return;
-  const intent = margin > 0 ? "praise" : margin < 0 ? "demand" : "warn";
+  const text = halfTime(margin, rng, (line) => wasHeard(draft, line));
+  if (!wasHeard(draft, text)) nowHeard(draft, text);
   match.log.push({
     minute,
-    text: `at half-time: “${say(person, intent, rng)}”`,
+    text: `at half-time: “${text}”`,
     speaker: person.key,
     tone: "neutral",
   });

@@ -38,6 +38,7 @@ import type { Aerial } from "./pitch/aerial";
 import type { Header, Leap } from "./pitch/header";
 import type { Dive, KeeperPlay } from "./pitch/dive";
 import type { Tackle } from "./pitch/tackle";
+import { nowHeard, wasHeard } from "./heard";
 import { PRESEASON, RETURNING } from "./preseason";
 import {
   INTENSITIES,
@@ -308,11 +309,13 @@ export function submitChoice(save: Save, optionId: string): Save {
   const person = key ? draft.people[key] : undefined;
   if (person && !goodbye && !event.quiet && !outcome.text.includes("“")) {
     const rng = createRng(hashSeed(draft.seed, "reaction", draft.season, draft.week, event.id));
-    pushFeed(draft, {
-      type: "speech",
-      who: person.key,
-      text: reaction(person, outcome.roll.tier, relationshipOf(draft, person.key), rng),
-    });
+    const feeling = relationshipOf(draft, person.key);
+    const heard = (text: string) => wasHeard(draft, text);
+    const text = reaction(person, outcome.roll.tier, feeling, rng, heard);
+    if (text) {
+      nowHeard(draft, text);
+      pushFeed(draft, { type: "speech", who: person.key, text });
+    }
   }
   if (outcome.notes.length > 0) pushFeed(draft, { type: "effects", items: outcome.notes });
 
@@ -637,10 +640,6 @@ function stageOf(save: Save): Stage | undefined {
   return save.player.age <= 20 ? "young" : undefined;
 }
 
-/** Seasons before the same words are worth hearing again. */
-const HEARD_REST = 8;
-const lineKey = (text: string): string => hashSeed(text).toString(36);
-
 /** Now and then someone gets in touch between weeks. */
 function addChatter(draft: Save): void {
   const rng = createRng(hashSeed(draft.seed, "chatter", draft.season, draft.week));
@@ -655,12 +654,9 @@ function addChatter(draft: Save): void {
       // Not someone met only once, and not someone from before.
       (person.role !== "partner" || draft.tags.includes("has-partner")),
   );
-  const heard = (text: string): boolean => {
-    const season = draft.heard[lineKey(text)];
-    return season !== undefined && draft.season - season < HEARD_REST;
-  };
+  const heard = (text: string) => wasHeard(draft, text);
   const say = (who: string, text: string) => {
-    draft.heard[lineKey(text)] = draft.season;
+    nowHeard(draft, text);
     pushFeed(draft, { type: "speech", who, text });
   };
   // Now and then it is someone from a past dressing room who still thinks well of you.

@@ -408,7 +408,7 @@ const LAST_SEASON: readonly StoryEvent[] = [
           "He falls asleep in the middle, and you cannot find the way out.",
           "The nurse sends you home after ten minutes.",
           "You put a team together for Saturday. It is a good one.",
-          "He is back in the spring, eleven kilos lighter. He still has one of the magnets in his pocket, and it is yours.",
+          "He is back within two months, eleven kilos lighter. He still has one of the magnets in his pocket, and it is yours.",
         ],
         {
           success: [morale(7), bond("coach", 7)],

@@ -40,10 +40,29 @@ describe("characters", () => {
   it("answers warmly to a success and, when close, comforts after a disaster", () => {
     const person = people[0]!;
     const rng = () => createRng(4);
-    expect(reaction(person, "success", 0, rng())).not.toBe(reaction(person, "setback", 0, rng()));
+    expect(reaction(person, "triumph", 0, rng())).not.toBe(reaction(person, "disaster", 0, rng()));
     expect(reaction(person, "disaster", 50, rng())).not.toBe(
       reaction(person, "disaster", 0, rng()),
     );
+  });
+
+  it("says nothing rather than the same again, and not much about what is ordinary", () => {
+    const person = people[0]!;
+    const said = new Set<string>();
+    const speak = (tier: "triumph" | "setback") =>
+      Array.from({ length: 200 }, (_, seed) => {
+        const text = reaction(person, tier, 0, createRng(seed), (line) => said.has(line));
+        if (text) said.add(text);
+        return text;
+      }).filter((text) => text !== null);
+    const praise = speak("triumph");
+    expect(praise.length).toBeGreaterThanOrEqual(8);
+    expect(new Set(praise).size).toBe(praise.length);
+    const remarks = Array.from({ length: 200 }, (_, seed) =>
+      reaction(person, "setback", 0, createRng(seed)),
+    ).filter((text) => text !== null);
+    expect(remarks.length).toBeGreaterThan(50);
+    expect(remarks.length).toBeLessThan(110);
   });
 
   it("has something to say for everyone in the player's life, whatever the week was like", () => {

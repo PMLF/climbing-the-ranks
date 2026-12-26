@@ -8,6 +8,7 @@ import { PRESEASON, RETURNING } from "./preseason";
 import type { Risk, Tier } from "./dice";
 import type { Attribute } from "./player";
 import { ROLES, type Role } from "./people";
+import type { Club } from "./world";
 
 /**
  * Story events are data. A small engine (see story.ts) picks which ones can happen
@@ -58,6 +59,8 @@ export interface Requirements {
   maxAge?: number;
   /** Only when playing away from the player's own country. */
   abroad?: boolean;
+  /** Only at clubs in these countries: it does not snow everywhere. */
+  countries?: Club["country"][];
   /** Only where people speak a language the player did not grow up with. */
   newLanguage?: boolean;
   minForm?: number;
