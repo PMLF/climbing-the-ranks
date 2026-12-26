@@ -1,3 +1,4 @@
+import { afterNinety } from "../competitions";
 import type { StandingRow } from "../views";
 import type { Save } from "../state";
 import { assess, type Criterion } from "./callup";
@@ -63,13 +64,10 @@ export function nationalView(save: Save): NationalView {
       .reverse()
       .map((fixture) => {
         const result = season.results[fixture.id]!;
-        const penalties = result.penalties
-          ? ` (${result.penalties.home}–${result.penalties.away} on penalties)`
-          : "";
         return {
           id: fixture.id,
           round: `${season.names[fixture.competition]} · ${fixture.roundName}`,
-          text: `${getNation(fixture.home).name} ${result.home}–${result.away} ${getNation(fixture.away).name}${penalties}`,
+          text: `${getNation(fixture.home).name} ${result.home}–${result.away} ${getNation(fixture.away).name}${afterNinety(result)}`,
         };
       }),
   };

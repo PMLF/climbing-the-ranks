@@ -5,6 +5,8 @@ import {
   chapter,
   depart,
   injury,
+  later,
+  money,
   morale,
   opening,
   paths,
@@ -12,7 +14,6 @@ import {
   risky,
   safe,
   tag,
-  later,
   xp,
 } from "./build";
 
@@ -39,7 +40,12 @@ const BETTING: StoryEvent[] = [
           "He takes it and promises it is the last time.",
           "He looks at the notes for a long while and does not take them.",
         ],
-        paths([later("friend-spiral", 6)], [later("friend-spiral", 11)]),
+        {
+          disaster: [money(-2), later("friend-spiral", 6)],
+          setback: [money(-2), later("friend-spiral", 6)],
+          success: [money(-1), later("friend-spiral", 11)],
+          triumph: [later("friend-spiral", 11)],
+        },
       ),
       bal(
         "charisma",

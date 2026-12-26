@@ -22,6 +22,7 @@ import {
 } from "./player";
 import { createRng, hashSeed } from "./rng";
 import type { Cause, Save } from "./state";
+import { gainWeeks, renew, signFor, yearsLeft } from "./contracts";
 import { isTransferWindow, SEASON_WEEKS, WINTER_WINDOW } from "./calendar";
 import { getTeam, nationOf } from "./national/nations";
 import { clubFixtures, seasonFor } from "./seasonData";
@@ -161,6 +162,7 @@ function matchesPlayer(save: Save, need: Requirements): boolean {
   if (need.minForm !== undefined && player.form < need.minForm) return false;
   if (need.maxForm !== undefined && player.form > need.maxForm) return false;
   if (need.positions && !need.positions.includes(player.position)) return false;
+  if (need.contractEnding && yearsLeft(save) > 1) return false;
   if (need.fit && save.injuredUntil >= save.week) return false;
   if (need.newClub && save.history.at(-1)?.clubId === save.clubId) return false;
   const country = countryName(getClub(save.clubId).country);
@@ -567,6 +569,8 @@ export function moveClub(draft: Save, clubId: string): void {
   }
   draft.clubId = clubId;
   startAgain(draft);
+  // In the summer the terms are agreed before the move.
+  if (draft.week > 1) signFor(draft, clubId);
   draft.clubs.push({ clubId, fromWeek: draft.week });
   if (draft.clubs.length > 50) draft.clubs.shift();
   draft.tags = draft.tags.filter((tag) => !CLUB_TAGS.includes(tag));
@@ -741,6 +745,15 @@ export function applyEffects(
           ...(cause ? { cause } : {}),
           ...(next?.atClub ? { clubId: draft.clubId } : {}),
         });
+        break;
+      }
+      case "money": {
+        const note = gainWeeks(draft, effect.weeks);
+        if (note) notes.push(note);
+        break;
+      }
+      case "renew": {
+        notes.push(renew(draft, effect.factor));
         break;
       }
       case "taker": {

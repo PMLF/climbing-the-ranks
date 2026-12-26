@@ -6,6 +6,9 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Suspensions. A straight red card costs two matches and a second yellow one. Yellow cards add up: five in the league, four in Europe, two for the country. You miss the matches of the kind where you earned it, you are told before you train, and your panel says how long is left. A manager has something to say about a red card.
+- Extra time. A level cup tie goes on to the 120th minute before penalties, often with one more chance for you to decide it. Competitions that go straight to penalties in real life do so here: the English league cup before the semi-finals, the Italian cup before the semi-finals, the Portuguese league cup, and the English and European super cups.
+- Contracts and money. You have a wage and a year in which your contract ends, and clubs say what they pay before you choose one in the summer. Near the end the club talks to you about a new contract, in one of five scenes, or lets you go if you hardly play and are not good enough. What you save pays for a physio or a cook of your own, and choices about money now cost money or bring it in.
 - Shoot-outs. When a cup tie is still level and you are on the pitch, you see it go to penalties, kick by kick, and take yours in 3D or by dice. Whoever is first or second on the penalty list takes one of the first five; anyone else only if it goes on for longer. A goalkeeper faces some of the other side's kicks. What you do decides who goes through.
 - Penalties and free kicks have to be earned. You start off the list, can become second in line, and then first choice, by starting matches, having the feet or the nerve for it and winning the manager's trust. Once you are second you get to ask for them. Miss two penalties in a row, fall out with the manager or change clubs, and you lose your place. Any outfield player can do it, and your panel shows where you stand and what is missing. Saved careers carry on, starting off the list.
 - Two more choices in 3D: a shot from far out over a keeper who is off the line and has to run back, and holding off a defender to lay the ball back.
@@ -45,6 +48,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- A wild challenge is a red card about one time in three, and a yellow one otherwise.
 - Match ratings are closer to real ones. A poor match is a five, not a three, and a very good one an eight. What national team managers ask of goalkeepers, defenders and midfielders has moved with it.
 - A scene comes up once in a career, unless it is ordinary in football. Goodbyes and reunions are told in several ways.
 - You decide about love: ask to move in, propose or end it from your partner's profile. A partner only leaves after things have gone badly, and not without warning.
@@ -59,6 +63,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- The page no longer scrolls into an empty space far below the game.
 - Messages between weeks come from more people: nobody writes twice within four weeks, and somebody from a past club leaves at least fourteen between one and the next.
 - The commentary does not say the same thing twice in a match, two goals no longer come in the same minute, and nobody has made four fouls after ten minutes.
 - Old team-mates know which of you left: somebody who went to another club no longer asks you to come and see the club you are still at.

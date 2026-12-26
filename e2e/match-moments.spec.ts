@@ -10,9 +10,10 @@ import {
   submitMoment,
   submitTraining,
 } from "../src/game/game";
-import { kickOff, matchView, prepareMatch } from "../src/game/matchplay";
+import { kickOff, matchView, playMoment, prepareMatch } from "../src/game/matchplay";
 import { practicePlay } from "../src/game/pitch/generate";
 import { emptyPoints, type Position } from "../src/game/player";
+import { choices, startClub } from "../src/game/playthrough";
 import { createRng } from "../src/game/rng";
 import { seasonFor } from "../src/game/seasonData";
 import type { Save } from "../src/game/state";
@@ -458,22 +459,25 @@ test("attacks can be practised by keyboard and touch, without accessibility, con
   expect(problems).toEqual([]);
 });
 
-/** A cup tie that is level after ninety minutes, up to the player's own kick. */
+/** A cup tie that is level after extra time, up to the player's own kick. */
 function atShootOut(): Save {
-  const start = atMoment("ST", "head-back");
-  const season = seasonFor(start, 40);
-  for (const tie of season.fixtures) {
-    if (tie.decider !== "single" || ![tie.home, tie.away].includes(start.clubId)) continue;
-    for (const penalties of ["first", "second"] as const) {
-      const save = structuredClone(start);
-      save.week = tie.week;
-      save.takers.penalties = penalties;
-      prepareMatch(save, tie, season, { involvement: "started", enterMinute: 0 });
-      Object.assign(save.match!, { exitMinute: null, timeline: [], base: { home: 1, away: 1 } });
-      kickOff(save);
-      // Some of them are over before the player's turn comes.
-      if (matchView(save)?.moment) return save;
-    }
+  for (let seed = 1; seed < 40; seed++) {
+    const save = newGame(choices("ST"), startClub, seed);
+    const season = seasonFor(save, 40);
+    const tie = season.fixtures.find(
+      ({ decider, home, away }) => decider === "single" && [home, away].includes(save.clubId),
+    );
+    if (!tie) continue;
+    save.week = tie.week;
+    save.takers.penalties = "first";
+    prepareMatch(save, tie, season, { involvement: "started", enterMinute: 0 });
+    Object.assign(save.match!, { exitMinute: null, timeline: [], base: { home: 1, away: 1 } });
+    kickOff(save);
+    const { match } = save;
+    const inExtraTime = !match!.shootOut && matchView(save)?.moment;
+    if (inExtraTime) playMoment(save, inExtraTime.moment.options[0].id);
+    // Some of them are over before the player's turn comes.
+    if (match!.extra && match!.shootOut && matchView(save)?.moment) return save;
   }
   throw new Error("No shoot-out gets to the player");
 }
@@ -481,7 +485,8 @@ function atShootOut(): Save {
 test("a shoot-out is taken with one key, and the card counts the kicks", async ({ page }) => {
   await open(page, atShootOut());
   const marks = page.getByRole("img", { name: /penalties scored/ });
-  await expect(marks).toHaveCount(2);
+  // They only show at the end of extra time.
+  await expect(marks).toHaveCount(2, { timeout: 60_000 });
   const axe = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();

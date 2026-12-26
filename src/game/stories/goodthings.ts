@@ -1,5 +1,5 @@
 import type { StoryEvent } from "../events";
-import { bal, moment, morale, rep, risky, safe, tag, xp } from "./build";
+import { bal, moment, money, morale, rep, risky, safe, tag, xp } from "./build";
 
 /** Not everything is a crisis. */
 export const GOOD_THINGS: readonly StoryEvent[] = [
@@ -66,7 +66,7 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
           "It feels surprisingly good.",
           "A year from now you will be glad of every cent.",
         ],
-        { triumph: [morale(5)] },
+        { success: [money(1)], triumph: [morale(5), money(1)] },
       ),
       bal(
         "vision",
@@ -79,7 +79,11 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
           "A very happy evening.",
           "{parent} keeps the receipt for years.",
         ],
-        { success: [morale(8)], triumph: [morale(12)] },
+        {
+          setback: [money(-0.5)],
+          success: [morale(8), money(-0.5)],
+          triumph: [morale(12), money(-0.5)],
+        },
       ),
       risky(
         "charisma",
@@ -92,7 +96,12 @@ export const GOOD_THINGS: readonly StoryEvent[] = [
           "It is ridiculous and you love it.",
           "The squad lines up for a go. The captain goes twice.",
         ],
-        { disaster: [tag("mocked")], triumph: [morale(10), rep(2)] },
+        {
+          disaster: [tag("mocked"), money(-6)],
+          setback: [money(-7)],
+          success: [money(-6)],
+          triumph: [morale(10), rep(2), money(-6)],
+        },
       ),
     ],
   ),

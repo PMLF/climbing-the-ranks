@@ -7,6 +7,7 @@ import {
   isEuropean,
   tableIn,
   type Fixture,
+  afterNinety,
   type MatchResult,
   type Season,
   type TableRow,
@@ -32,10 +33,7 @@ import {
 export function scoreText(fixture: Fixture, result: MatchResult): string {
   const home = getTeam(fixture.home).name;
   const away = getTeam(fixture.away).name;
-  const pens = result.penalties
-    ? ` (${result.penalties.home}–${result.penalties.away} on penalties)`
-    : "";
-  return `${home} ${result.home}–${result.away} ${away}${pens}`;
+  return `${home} ${result.home}–${result.away} ${away}${afterNinety(result)}`;
 }
 
 /** The last week that has been played. */

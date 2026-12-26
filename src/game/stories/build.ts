@@ -55,6 +55,9 @@ export const change = (attribute: Attribute, amount: number): Effect => ({
   attribute,
   amount,
 });
+/** Money gained or spent, in weeks of wages. */
+export const money = (weeks: number): Effect => ({ type: "money", weeks });
+export const renew = (factor: number): Effect => ({ type: "renew", factor });
 export const tag = (name: string): Effect => ({ type: "tag", tag: name });
 export const untag = (name: string): Effect => ({ type: "tag", tag: name, remove: true });
 export const injury = (weeks: number): Effect => ({ type: "injury", weeks });

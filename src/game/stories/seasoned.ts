@@ -1,5 +1,5 @@
 import type { StoryEvent } from "../events";
-import { bal, bond, later, moment, morale, rep, risky, safe, tag, xp } from "./build";
+import { bal, bond, later, moment, money, morale, rep, risky, safe, tag, xp } from "./build";
 
 /** Life for a player who is no longer the new boy, up to the last seasons. */
 export const SEASONED: readonly StoryEvent[] = [
@@ -90,6 +90,7 @@ export const SEASONED: readonly StoryEvent[] = [
           "It goes in a drawer until the next contract talk.",
           "The club offers you a better bonus before you have asked for anything.",
         ],
+        { triumph: [money(4)] },
       ),
       risky(
         "charisma",

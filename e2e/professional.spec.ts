@@ -1,0 +1,123 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { newGame, weekPreview } from "../src/game/game";
+import { isFullTime, kickOff, prepareMatch } from "../src/game/matchplay";
+import { choices, playSeason, startClub, step } from "../src/game/playthrough";
+import { seasonFor } from "../src/game/seasonData";
+import type { Save } from "../src/game/state";
+
+const KEY = "climbing-the-ranks:save";
+
+async function open(page: Page, save: Save, path = "/play") {
+  await page.clock.install();
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!window.localStorage.getItem(key!)) window.localStorage.setItem(key!, value!);
+    },
+    [KEY, JSON.stringify(save)],
+  );
+  await page.goto(path);
+}
+
+async function noViolations(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations).toEqual([]);
+}
+
+/** The player's panel, which is behind a tab on a phone. */
+async function showPlayer(page: Page, isMobile: boolean) {
+  if (isMobile) await page.getByRole("button", { name: "You", exact: true }).last().click();
+}
+
+/** A career in the middle of its first season, before training. */
+function midSeason(): Save {
+  let save = newGame(choices("CM"), startClub, 5);
+  for (let guard = 0; guard < 300; guard++) {
+    if (save.phase === "training" && save.week >= 6 && save.injuredUntil < save.week) {
+      // The match comes straight after training, with no scene in between.
+      if (weekPreview(save).matches.length > 0 && step(save).match) return save;
+    }
+    save = step(save);
+  }
+  throw new Error("No week to train in");
+}
+
+test("a suspended player reads it before training and watches from the stand", async ({
+  page,
+  isMobile,
+}) => {
+  const save = midSeason();
+  for (const area of ["domestic", "europe"] as const) save.discipline[area].ban = 3;
+  await open(page, save);
+  await expect(page.getByText(/you are suspended/).first()).toBeVisible();
+  await showPlayer(page, isMobile);
+  await expect(page.getByText("Suspended for the next 3 league or cup matches.")).toBeVisible();
+  // Only what is inside the page scrolls, never the page itself.
+  const [content, window] = await page.evaluate(() => [
+    document.documentElement.scrollHeight,
+    innerHeight,
+  ]);
+  expect(content).toBeLessThanOrEqual(window!);
+  await noViolations(page);
+  if (isMobile) await page.getByRole("button", { name: "Story", exact: true }).last().click();
+  await page.getByRole("button", { name: "Start the week" }).click();
+  await expect(page.getByText("You are suspended and will watch.")).toBeVisible();
+});
+
+test("help is hired with what has been saved, and let go again", async ({ page, isMobile }) => {
+  const save = midSeason();
+  save.savings = 2000;
+  await open(page, save);
+  await showPlayer(page, isMobile);
+  await expect(page.getByText("€2,000", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Needs €3,600 saved/ })).toBeDisabled();
+  await page.getByRole("button", { name: "Hire: A cook" }).click();
+  await expect(page.getByRole("button", { name: "Let go: A cook" })).toBeVisible();
+  await noViolations(page);
+  await page.getByRole("button", { name: "Let go: A cook" }).click();
+  await expect(page.getByRole("button", { name: "Hire: A cook" })).toBeVisible();
+});
+
+test("a level cup tie goes on to the 120th minute", async ({ page }) => {
+  const save = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    .map((seed) => {
+      const career = newGame(choices("ST"), startClub, seed);
+      const season = seasonFor(career, 40);
+      const tie = season.fixtures.find(
+        ({ competition, home, away }) =>
+          competition === "cup-POR" && [home, away].includes(career.clubId),
+      )!;
+      career.week = tie.week;
+      prepareMatch(career, tie, season, { involvement: "unused", enterMinute: 0 });
+      Object.assign(career.match!, { timeline: [], base: { home: 1, away: 1 } });
+      kickOff(career);
+      return career;
+    })
+    .find(({ match }) => match!.extra && isFullTime(match!))!;
+  await open(page, save);
+  const clock = page.getByTestId("clock");
+  const seen = new Set<string>();
+  await expect(async () => {
+    await page.clock.runFor(1000);
+    seen.add((await clock.textContent())!);
+    expect([...seen].at(-1)).toBe("Full time");
+  }).toPass({ intervals: [50], timeout: 60_000 });
+  expect([...seen].some((minute) => /^1[01]\d′$/.test(minute))).toBe(true);
+  await expect(page.getByText(/There are thirty more to play/)).toBeVisible();
+  await noViolations(page);
+});
+
+test("a club can let the player go, and the others say what they pay", async ({ page }) => {
+  const save = playSeason(newGame(choices("CM"), startClub, 5));
+  save.contract = { wage: 300, until: save.startYear + 1 };
+  save.stats.appearances = 2;
+  for (const key of ["technique", "vision"] as const) save.player.attributes[key] = 1;
+  for (const key of ["pace", "strength", "composure"] as const) save.player.attributes[key] = 1;
+  await open(page, save, "/season");
+  await expect(page.getByText(/have not offered you another/)).toBeVisible();
+  await expect(page.getByText(/a week until 20/).first()).toBeVisible();
+  await expect(page.getByText(/^Stay/)).toHaveCount(0);
+  await noViolations(page);
+});

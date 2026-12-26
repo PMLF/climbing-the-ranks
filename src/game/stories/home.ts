@@ -4,6 +4,8 @@ import {
   bal,
   bond,
   chapter,
+  later,
+  money,
   morale,
   opening,
   paths,
@@ -11,7 +13,6 @@ import {
   risky,
   safe,
   tag,
-  later,
   xp,
 } from "./build";
 
@@ -331,7 +332,7 @@ const CAFE: StoryEvent[] = [
           "A fair deal that you both understand.",
           "You spot that the rent is far too high and get it halved.",
         ],
-        paths([later("cafe-quiet", 10)], [later("cafe-opening", 10)]),
+        paths([money(-4), later("cafe-quiet", 10)], [money(-3), later("cafe-opening", 10)]),
       ),
       risky(
         "charisma",
@@ -345,10 +346,10 @@ const CAFE: StoryEvent[] = [
           "It is on the evening news before the paint is dry.",
         ],
         {
-          disaster: [morale(-8), later("cafe-debts", 8)],
-          setback: [later("cafe-quiet", 10)],
-          success: [rep(3), later("cafe-opening", 10)],
-          triumph: [rep(6), later("cafe-opening", 8)],
+          disaster: [money(-12), morale(-8), later("cafe-debts", 8)],
+          setback: [money(-12), later("cafe-quiet", 10)],
+          success: [money(-12), rep(3), later("cafe-opening", 10)],
+          triumph: [money(-12), rep(6), later("cafe-opening", 8)],
         },
       ),
     ],
@@ -373,7 +374,7 @@ const CAFE: StoryEvent[] = [
           "They agree, relieved if anything.",
           "The one café becomes the place people travel to.",
         ],
-        paths([later("cafe-debts", 20)], [morale(6)]),
+        paths([later("cafe-debts", 20)], [morale(6), money(3)]),
       ),
       bal(
         "vision",

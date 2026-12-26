@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
+import { contractOf, contractText, euros, isEnding, mayStay, termsFrom } from "@/game/contracts";
 import { canRetire, mustRetire, retire, startNextSeason } from "@/game/game";
 import { overallRating } from "@/game/player";
 import { RANKED } from "@/game/ranking";
@@ -35,7 +36,7 @@ function CareerOver({ save }: { save: Save }) {
         <h2 id="totals">In numbers</h2>
         <p>
           {totals.appearances} appearances, {totals.goals} goals, {totals.assists} assists,{" "}
-          {save.trophies.length} honours.
+          {save.trophies.length} honours. {euros(save.savings)} put aside.
         </p>
         {save.world.best !== null && save.world.best <= RANKED ? (
           <p>
@@ -76,7 +77,8 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
   const average =
     save.stats.rated > 0 ? (save.stats.ratingTotal / save.stats.rated).toFixed(2) : "–";
   const offers = save.offers.filter((id) => id !== save.clubId);
-  const choices = summary.outside ? offers : [save.clubId, ...offers];
+  const released = !summary.outside && !mayStay(save);
+  const choices = summary.outside || released ? offers : [save.clubId, ...offers];
   const picked = choice ?? choices[0] ?? save.clubId;
   const finished = mustRetire(save);
 
@@ -111,6 +113,9 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
         </p>
         {summary.outside ? (
           <p>{club.name} have dropped out of the leagues, so you need another club.</p>
+        ) : null}
+        {released ? (
+          <p>Your contract is over, and {club.name} have not offered you another.</p>
         ) : null}
       </section>
       <section className={styles.card} aria-labelledby="you">
@@ -168,8 +173,16 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
                     <br />
                     <span className={styles.muted}>
                       {id === save.clubId
-                        ? "Stay where you are"
+                        ? isEnding(save)
+                          ? "Stay, with a new contract"
+                          : "Stay, on the contract you have"
                         : `Offer · ${divisionName(option.country, option.division)}`}
+                      <br />
+                      {contractText(
+                        id === save.clubId && !isEnding(save)
+                          ? contractOf(save)
+                          : termsFrom(save, id),
+                      )}
                     </span>
                   </span>
                 </label>

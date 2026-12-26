@@ -362,6 +362,8 @@ export function trainWeek(
   plan: TrainingPlan,
   seed: number,
   boost = 1,
+  /** Whether the player has a physio of his own. */
+  cared = false,
 ): TrainingResult {
   const rng = createRng(seed);
   const next: Player = { ...player, attributes: { ...player.attributes }, xp: { ...player.xp } };
@@ -398,9 +400,14 @@ export function trainWeek(
     if (next.attributes[attribute] >= MAX_ATTRIBUTE) next.xp[attribute] = 0;
   }
   const tiredRisk = next.energy < 30 ? 0.06 : 0;
-  const injured = intensity.injury + tiredRisk > 0 && rng.chance(intensity.injury + tiredRisk);
+  const risk = (intensity.injury + tiredRisk) * (cared ? 0.5 : 1);
+  const injured = risk > 0 && rng.chance(risk);
   next.energy = Math.max(0, Math.min(100, next.energy + intensity.energy));
-  return { player: next, gains, injuredWeeks: injured ? rng.int(1, 3) : 0 };
+  return {
+    player: next,
+    gains,
+    injuredWeeks: injured ? Math.max(1, rng.int(1, 3) - (cared ? 1 : 0)) : 0,
+  };
 }
 
 export interface TrainingForecast {

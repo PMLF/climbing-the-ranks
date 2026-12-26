@@ -120,6 +120,13 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
     preview.matches.length > 0
       ? `This week: ${preview.matches.map((match) => `${match.home} v ${match.away}`).join(", then ")}`
       : "No match this week";
+  const missed = preview.matches.filter((match) => match.suspended).length;
+  const ban =
+    missed === 0
+      ? ""
+      : missed < preview.matches.length
+        ? " · you are suspended for one of them"
+        : " · you are suspended";
   if (save.injuredUntil >= save.week) {
     const left = save.injuredUntil - save.week + 1;
     return (
@@ -144,7 +151,10 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
   return (
     <>
       <Ask focusKey={`training-${save.week}`}>Plan your training</Ask>
-      <p className={game.note}>{matches}</p>
+      <p className={game.note}>
+        {matches}
+        {ban}
+      </p>
       <fieldset className={game.chips}>
         <legend>Work on</legend>
         {TRAINING_FOCUS.map((item) => (

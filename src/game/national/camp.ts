@@ -1,6 +1,7 @@
 import { seasonLabel } from "../calendar";
 import type { StoryEvent } from "../events";
 import { addJournal, pushFeed, resultLine, startScene } from "../feed";
+import { isSuspended } from "../discipline";
 import { selectInvolvement } from "../match";
 import { prepareMatch } from "../matchplay";
 import { createRng, hashSeed } from "../rng";
@@ -142,6 +143,7 @@ export function playNext(draft: Save): void {
     // Chances are even for a player at the level of the squad (see startChance).
     clubRating: squadLevel + 6,
     injured: false,
+    suspended: isSuspended(draft, fixture),
     // Newcomers wait for their turn.
     selectionBonus: caps < 3 ? -0.3 : caps < 10 ? -0.1 : 0.15,
   });
@@ -150,11 +152,17 @@ export function playNext(draft: Save): void {
 }
 
 /** After the final whistle: the match joins the story, and the first cap is celebrated. */
-export function finishInternational(draft: Save, report: MatchReport, capsBefore: number): void {
+export function finishInternational(
+  draft: Save,
+  report: MatchReport,
+  capsBefore: number,
+  cards: string | null,
+): void {
   const { national, player } = draft;
   const nation = nationOf(player.nationality);
   national.played += 1;
   pushFeed(draft, { type: "match", report });
+  if (cards) pushFeed(draft, { type: "effects", items: [cards] });
   addJournal(draft, resultLine(report, nation.id));
   if (national.caps > capsBefore) {
     const first = capsBefore === 0;

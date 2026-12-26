@@ -2,7 +2,7 @@
 
 import { submitKickOff, weekPreview } from "@/game/game";
 import { clubStanding, reunions } from "@/game/views";
-import { isInternational } from "@/game/matchplay";
+import { isInternational, lastMinute } from "@/game/matchplay";
 import { kitsFor, type Kit as Outfit } from "@/game/clubs/kits";
 import { getTeam } from "@/game/national/nations";
 import { groupPlace } from "@/game/national/view";
@@ -59,6 +59,7 @@ const ROLE_WORDS = {
   substitute: "You start on the bench.",
   unused: "You are on the bench and not expected to play.",
   injured: "You are injured and will watch.",
+  suspended: "You are suspended and will watch.",
 } as const;
 
 /** What the manager says before a match, depending on your part in it. */
@@ -85,6 +86,11 @@ const TEAM_TALKS = {
     "Get yourself right. We need you back.",
     "Sit with the lads. It helps.",
     "Don't rush it for anyone, me included.",
+  ],
+  suspended: [
+    "Best seat in the house. Think about how you got it.",
+    "Watch the one who has your shirt today. Then come and take it back.",
+    "I would rather have you out there. So would you.",
   ],
 };
 
@@ -208,7 +214,7 @@ export function LiveMatchCard({
   }
   const goals = live.lines.filter((line) => line.tone === "goal" || line.tone === "concede");
   const last = goals[goals.length - 1];
-  const penalties = live.minute >= 90 ? state.shootOut : undefined;
+  const penalties = live.minute >= lastMinute(state) ? state.shootOut : undefined;
   return (
     <section className={game.match} aria-label="Match">
       <div className={game.matchTop}>
@@ -279,9 +285,11 @@ export function MatchSummary({ match }: { match: MatchReport }) {
   const absent =
     match.involvement === "injured"
       ? "You were injured and missed the match."
-      : match.involvement === "unused"
-        ? "You were an unused substitute."
-        : null;
+      : match.involvement === "suspended"
+        ? "You were suspended and missed the match."
+        : match.involvement === "unused"
+          ? "You were an unused substitute."
+          : null;
   return (
     <section
       className={game.match}

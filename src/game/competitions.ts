@@ -49,10 +49,18 @@ export interface Fixture {
 export interface MatchResult {
   home: number;
   away: number;
+  /** The part of the score that came in extra time, if there was any. */
+  extra?: { home: number; away: number };
   /** Penalty shoot-out score, only when a tie was level. */
   penalties?: { home: number; away: number };
   /** The club that went through. */
   winner?: string;
+}
+
+/** What follows a score that ninety minutes did not decide. */
+export function afterNinety({ extra, penalties }: MatchResult): string {
+  if (penalties) return ` (${penalties.home}–${penalties.away} on penalties)`;
+  return extra ? " after extra time" : "";
 }
 
 /** Everything a season is played from. The same setup always gives the same season. */
@@ -63,6 +71,8 @@ export interface SeasonSetup {
   invited: Invited;
   /** Seasons begun before this was put right had clubs away for months, then home for months. */
   oldOrder?: boolean;
+  /** Whether level ties go to extra time. Seasons begun before there was any end without it. */
+  extraTime?: boolean;
 }
 
 /** Results the player decided by playing a match, by fixture id. They replace the simulation. */
@@ -89,18 +99,22 @@ export interface Table {
   carried?: Record<string, number>;
 }
 
+export type Score = { home: number; away: number };
+
 /** Plays one match between two ratings. The seed decides the result. */
 export function simulateMatch(
   seed: number,
   homeRating: number,
   awayRating: number,
   neutral = false,
-): { home: number; away: number } {
+  /** How much of a match is played. */
+  share = 1,
+): Score {
   const rng = createRng(seed);
   const diff = homeRating - awayRating + (neutral ? 0 : HOME_ADVANTAGE);
   const homeAverage = 1.35 * Math.exp(diff / 40);
   const awayAverage = 1.1 * Math.exp(-diff / 40);
-  return { home: rng.poisson(homeAverage), away: rng.poisson(awayAverage) };
+  return { home: rng.poisson(homeAverage * share), away: rng.poisson(awayAverage * share) };
 }
 
 const ratingOf = (setup: SeasonSetup, id: string): number => ratingIn(setup.clubs, id);
@@ -124,15 +138,44 @@ function shootOut(
   return { penalties: { home, away }, winner: home > away ? fixture.home : fixture.away };
 }
 
+/** Competitions that go straight to penalties, and the rounds of them that do not. */
+const STRAIGHT_TO_PENALTIES: Record<string, RegExp | null> = {
+  "league-cup-ENG": /^(Semi-final|Final)/,
+  "cup-ITA": /^(Semi-final|Final)/,
+  "league-cup-POR": null,
+  "super-ENG": null,
+  [EUROPEAN_SUPER_CUP]: null,
+};
+
+function hasExtraTime(setup: SeasonSetup, { competition, roundName }: Fixture): boolean {
+  if (!setup.extraTime) return false;
+  const except = STRAIGHT_TO_PENALTIES[competition];
+  return except === undefined || Boolean(except?.test(roundName));
+}
+
+/** Tired legs: thirty minutes bring a little less than a third of the goals of a match. */
+const EXTRA_SHARE = 0.3;
+
+const extraTime = (setup: SeasonSetup, fixture: Fixture): Score =>
+  simulateMatch(
+    hashSeed(setup.seed, "extra-time", fixture.id),
+    ratingOf(setup, fixture.home),
+    ratingOf(setup, fixture.away),
+    fixture.neutral,
+    EXTRA_SHARE,
+  );
+
 /**
- * Turns a final score into a result. A single tie that is level goes to penalties; a
- * second leg is judged on both matches together.
+ * Turns the score after ninety minutes into a result. A tie that is level goes to extra time,
+ * where the competition has it, and then to penalties; a second leg is judged on both matches
+ * together. `extra` is what happened in extra time, if the player was there to see it.
  */
 export function settle(
   setup: SeasonSetup,
   fixture: Fixture,
-  score: { home: number; away: number },
+  score: Score,
   results: Record<string, MatchResult>,
+  extra?: Score,
 ): MatchResult {
   if (fixture.decider === "none") return score;
   const first = fixture.firstLeg ? results[fixture.firstLeg] : undefined;
@@ -140,7 +183,11 @@ export function settle(
   const home = score.home + (first?.away ?? 0);
   const away = score.away + (first?.home ?? 0);
   if (home !== away) return { ...score, winner: home > away ? fixture.home : fixture.away };
-  return { ...score, ...shootOut(setup, fixture) };
+  if (!hasExtraTime(setup, fixture)) return { ...score, ...shootOut(setup, fixture) };
+  const more = extra ?? extraTime(setup, fixture);
+  const total = { home: score.home + more.home, away: score.away + more.away, extra: more };
+  if (more.home === more.away) return { ...total, ...shootOut(setup, fixture) };
+  return { ...total, winner: more.home > more.away ? fixture.home : fixture.away };
 }
 
 /** A schedule in which everyone meets everyone once (the circle method). */
@@ -930,7 +977,7 @@ export function getSeason(
     .map(([id, result]) => `${id}=${result.home}-${result.away}`)
     .join(",");
   const world = hashSeed(
-    JSON.stringify([setup.clubs, setup.europe, setup.invited, setup.oldOrder]),
+    JSON.stringify([setup.clubs, setup.europe, setup.invited, setup.oldOrder, setup.extraTime]),
   );
   const key = `${setup.seed}:${world}:${throughWeek}:${decided}`;
   const cached = seasonCache.get(key);

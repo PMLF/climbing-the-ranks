@@ -47,6 +47,7 @@ export interface NationalSetup {
   nationId: string;
   /** The year the season starts in. */
   startYear: number;
+  extraTime?: boolean;
 }
 
 export interface NationalSeason {
@@ -81,6 +82,7 @@ export function nationalSeason(setup: NationalSetup, overrides: Overrides = {}):
     clubs: Object.fromEntries(NATIONS.map(({ id, rating }) => [id, { division: 1, rating }])),
     europe: { champions: [], europa: [], conference: [] },
     invited: {},
+    extraTime: setup.extraTime,
   };
   const draw = (...what: (string | number)[]) => createRng(hashSeed(seed, ...what));
   const world = (setup.startYear + 1) % 4 !== 0;

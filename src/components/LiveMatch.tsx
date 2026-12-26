@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { matchView, skipTarget, type MatchView } from "@/game/matchplay";
+import { lastMinute, matchView, skipTarget, type MatchView } from "@/game/matchplay";
 import type { MatchState, Save } from "@/game/state";
 
 /** One minute of the match takes this long on screen. */
@@ -44,7 +44,8 @@ export function useLiveMatch(save: Save | null | undefined, held: boolean): Live
 
   const minute = match ? (clock.fixture === fixture ? clock.minute : resumeMinute(match)) : 0;
   const entry = view?.moment && match ? match.timeline[match.cursor] : undefined;
-  const target = entry ? entry.minute : 90;
+  const end = match ? lastMinute(match) : 90;
+  const target = entry ? entry.minute : end;
   const kickedOff = match?.kickedOff ?? false;
   const running = kickedOff && !paused && !held && minute < target;
 
@@ -70,7 +71,7 @@ export function useLiveMatch(save: Save | null | undefined, held: boolean): Live
     paused,
     running,
     atDecision: kickedOff && Boolean(view.moment) && minute >= target,
-    atFullTime: kickedOff && !view.moment && minute >= 90,
+    atFullTime: kickedOff && !view.moment && minute >= end,
     togglePause: () => setPaused((value) => !value),
     skip: to === null ? null : { to, run: () => setClock({ fixture, minute: to }) },
   };

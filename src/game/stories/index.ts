@@ -13,6 +13,7 @@ import { LEGACY } from "./legacy";
 import { LIFE } from "./life";
 import { MATCHDAYS } from "./matchdays";
 import { PRIME } from "./prime";
+import { RENEWALS } from "./renewals";
 import { SEASONED } from "./seasoned";
 import { SPOTLIGHT } from "./spotlight";
 import { SQUAD } from "./squad";
@@ -32,6 +33,7 @@ export const STORIES: readonly StoryEvent[] = [
   ...GOOD_THINGS,
   ...TROUBLES,
   ...SEASONED,
+  ...RENEWALS,
   ...LEGACY,
   ...BONDS,
   ...EVERYDAY,

@@ -348,7 +348,10 @@ export function isOutside(states: ClubStates, clubId: string): boolean {
   return division > getCountry(club.country as CountryId).divisions.length;
 }
 
-/** Clubs that come in for the player in the summer, judged on how good they have been. */
+/**
+ * Clubs that come in for the player in the summer, judged on how good they have been. More of
+ * them ask about somebody who is `free`, and one always does when he is `stranded` without a club.
+ */
 export function transferOffers(
   seed: number,
   ownClubId: string,
@@ -360,6 +363,7 @@ export function transferOffers(
     reputation: number;
     age: number;
   },
+  { free, stranded }: { free: boolean; stranded: boolean },
 ): string[] {
   const showing =
     player.appearances >= 5 ? Math.max(-4, Math.min(5, (player.averageRating - 6.5) * 4)) : -3;
@@ -371,10 +375,12 @@ export function transferOffers(
   const level = Math.min(player.overall + showing + player.reputation / 25, biggest - 6);
   const interested = others.filter((club) => club.rating >= level - 10 && club.rating <= level + 6);
   const rng = createRng(hashSeed(seed, "offers"));
-  const offers = rng.shuffle(interested).slice(0, player.appearances >= 5 ? 3 : 1);
-  // A player whose club leaves the leagues always finds one that is still in them.
-  if (offers.length === 0 && isOutside(states, ownClubId)) {
-    offers.push(others.sort((a, b) => a.rating - b.rating)[0]!);
+  const offers = rng
+    .shuffle(interested)
+    .slice(0, (player.appearances >= 5 ? 3 : 1) + (free ? 1 : 0));
+  if (offers.length === 0 && (stranded || isOutside(states, ownClubId))) {
+    const far = (club: { rating: number }) => Math.abs(club.rating - level);
+    offers.push(others.sort((a, b) => far(a) - far(b))[0]!);
   }
   return offers.map((club) => club.id);
 }

@@ -103,6 +103,8 @@ function level(
   { of = isTie, exitMinute = null as number | null } = {},
 ): Save {
   const save = career(position);
+  // Straight to penalties; what comes before them has tests of its own.
+  save.extraTime = false;
   const season = seasonFor(save, 40);
   const fixture = season.fixtures.find(of)!;
   save.week = fixture.week;

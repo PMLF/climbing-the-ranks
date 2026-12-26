@@ -418,3 +418,23 @@ Kicks are not goals: they do not change the score, the player's goals or the cou
 **Why:** Each push to `main` took about eighty minutes of machine time, more than half of it in browsers, and a private repository has a monthly allowance. `scripts/ci-browsers.mjs` now chooses. A change to the documents alone needs no browser. Any other change runs in Chromium on a big screen and in the Safari engine on a small one: two engines and both layouts. All five run early on Mondays if anything but documents changed in the week, and whenever asked (`gh workflow run ci.yml`).
 
 **Consequences:** A fault that only shows in Firefox, desktop Safari or Chromium on a phone can be on `main` for up to a week. Before a big change goes in, run them all. Pushes to `main` no longer cancel each other, because each one is only tested for what it changed.
+
+## 082. A red card costs more than the match
+
+**Why:** A player who was sent off played the next week as if nothing had happened. Bans follow the real rules, kept simple: two matches for a straight red, one for a second yellow, and one for the fifth yellow in the league, the fourth in Europe or the second for the country. Each of the three keeps its own count, so a ban at home does not keep anybody out of Europe. Yellow cards are forgotten in the summer, bans are not. A match missed through injury counts towards a ban as well.
+
+**Consequences:** Every reckless challenge that went very wrong used to be a red card. With bans, defenders missed too many matches, so it is now a red card about one time in three.
+
+## 083. Extra time, where real competitions have it
+
+**Why:** Level ties went straight to penalties. They now have thirty minutes more, at a little less than a third of the goals of a match, except where real competitions skip them. `settle` works on the score after ninety minutes; the goals of extra time come after it, so what the player does in the 100th minute counts there and can still lead to penalties.
+
+**Consequences:** A season is played again from its seed every time it is opened. Adding extra time to one that had begun would change results the player has already seen, so `extraTime` is off in old saves until their next season, like `oldOrder`.
+
+## 084. Contracts, wages and what money is for
+
+**Why:** Scenes talked about contracts and money, but there were none. A wage comes from the level of the club, the country, how good and how well known the player is, and his age. It is set to real averages: about €65,000 a week in the first English division, €12,000 in the second and a few hundred for a boy in a small club. It is agreed when signing and stays the same until the next contract, so signing for long has a price. In the last year more clubs come in, and they pay more because there is no fee.
+
+Money has few uses on purpose. Most of a wage is taken to be spent; the rest is saved. It buys two things that matter on the pitch, a physio and a cook, whose prices do not change, so they are a real choice in a small club and nothing to think about in a big one. In scenes, sums are written in weeks of wages, so they mean the same to a boy and to a star. There is no debt.
+
+**Consequences:** A club can let a player go, but there is always another that wants him. Careers from before get a contract from what they would earn today. The renewal used to be one scene that came back; there are five now, each told once, and after that the offer comes in the summer.

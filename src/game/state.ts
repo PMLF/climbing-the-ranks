@@ -88,7 +88,7 @@ const matchReportSchema = z.object({
   home: z.string().max(80),
   away: z.string().max(80),
   score: z.string().max(40),
-  involvement: z.enum(["started", "substitute", "unused", "injured"]),
+  involvement: z.enum(["started", "substitute", "unused", "injured", "suspended"]),
   minutes: z.number().int().min(0).max(130),
   rating: z.number().min(0).max(10).nullable(),
   goals: z.number().int().min(0).max(20),
@@ -120,12 +120,16 @@ const pendingSchema = z.object({
   changes: z.array(z.string().max(200)).max(20),
 });
 
+const scoreSchema = z.object({
+  home: z.number().int().min(0).max(30),
+  away: z.number().int().min(0).max(30),
+});
+
 const matchResultSchema = z.object({
   home: z.number().int().min(0).max(30),
   away: z.number().int().min(0).max(30),
-  penalties: z
-    .object({ home: z.number().int().min(0).max(30), away: z.number().int().min(0).max(30) })
-    .optional(),
+  extra: scoreSchema.optional(),
+  penalties: scoreSchema.optional(),
   winner: z.string().max(80).optional(),
 });
 
@@ -148,14 +152,14 @@ const matchStateSchema = z.object({
   homeId: z.string().max(80),
   awayId: z.string().max(80),
   playerSide: z.enum(["home", "away"]),
-  involvement: z.enum(["started", "substitute", "unused", "injured"]),
+  involvement: z.enum(["started", "substitute", "unused", "injured", "suspended"]),
   /** False while the match card is waiting for the player to kick off. */
   kickedOff: z.boolean(),
   enterMinute: z.number().int().min(0).max(90),
   /** When a starter is taken off, or null if they stay on. */
-  exitMinute: z.number().int().min(0).max(90).nullable().default(null),
+  exitMinute: z.number().int().min(0).max(120).nullable().default(null),
   /** The score the match would have had without the player's decisions. */
-  base: z.object({ home: z.number().int().min(0).max(30), away: z.number().int().min(0).max(30) }),
+  base: scoreSchema,
   timeline: z
     .array(
       z.object({
@@ -178,6 +182,14 @@ const matchStateSchema = z.object({
   assists: z.number().int().min(0).max(30),
   ratingDelta: z.number().min(-20).max(20),
   booked: z.boolean().default(false),
+  /** How the player was sent off, if they were. */
+  sentOff: z.enum(["straight", "second"]).optional(),
+  /** Where a ban from this match is served. */
+  area: z.enum(["domestic", "europe", "country"]).optional(),
+  /** Set once the match has gone to extra time: the goals it would have had there. */
+  extra: scoreSchema.optional(),
+  /** The score after ninety minutes, once there is extra time. */
+  atNinety: scoreSchema.optional(),
   shootOut: shootOutSchema.optional(),
   log: z.array(logLineSchema).max(60),
 });
@@ -362,6 +374,23 @@ export const newTakers = (): z.infer<typeof takersSchema> => ({
   since: 0,
 });
 
+const cardsSchema = z.object({
+  yellows: z.number().int().min(0).max(5),
+  /** Matches still to be missed. */
+  ban: z.number().int().min(0).max(20),
+});
+const disciplineSchema = z.object({
+  domestic: cardsSchema,
+  europe: cardsSchema,
+  country: cardsSchema,
+});
+
+export const newDiscipline = (): z.infer<typeof disciplineSchema> => ({
+  domestic: { yellows: 0, ban: 0 },
+  europe: { yellows: 0, ban: 0 },
+  country: { yellows: 0, ban: 0 },
+});
+
 const statsSchema = z.object({
   appearances: z.number().int().min(0),
   starts: z.number().int().min(0),
@@ -407,6 +436,24 @@ export const saveSchema = z.object({
   invited: z.record(z.string().max(80), z.array(z.string().max(80)).max(8)),
   /** The season was begun when clubs were not yet at home and away in turn. It ends as it began. */
   oldOrder: z.boolean().default(true),
+  /** Level cup ties go to extra time. A season begun before that existed ends without it. */
+  extraTime: z.boolean().default(false),
+  discipline: disciplineSchema.default(newDiscipline),
+  /** What the player has signed, or null in a career from before there were contracts. */
+  contract: z
+    .object({
+      wage: z.number().int().min(0).max(5_000_000),
+      until: z.number().int().min(1990).max(2300),
+    })
+    .nullable()
+    .default(null),
+  /** Euros put aside. */
+  savings: z.number().int().min(0).max(1_000_000_000_000).default(0),
+  /** Who the player pays out of his own pocket. */
+  help: z
+    .array(z.enum(["physio", "cook"]))
+    .max(2)
+    .default([]),
   /** One line for each finished season. */
   history: z
     .array(

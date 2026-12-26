@@ -4,6 +4,8 @@ import {
   bond,
   chapter,
   depart,
+  later,
+  money,
   morale,
   opening,
   paths,
@@ -11,7 +13,6 @@ import {
   risky,
   safe,
   tag,
-  later,
   xp,
 } from "./build";
 
@@ -162,8 +163,8 @@ const TAKEOVER: StoryEvent[] = [
           "It becomes a story the town will tell for years.",
         ],
         paths(
-          [morale(-5), later("owner-collapse", 7)],
-          [rep(6), tag("dressing-room-friend"), later("owner-collapse", 7)],
+          [morale(-5), money(-2), later("owner-collapse", 7)],
+          [rep(6), money(-0.5), tag("dressing-room-friend"), later("owner-collapse", 7)],
         ),
       ),
       risky(
@@ -237,7 +238,7 @@ const TAKEOVER: StoryEvent[] = [
           "It is the act that saves the club. Your name will be on something here for ever.",
         ],
         {
-          disaster: [morale(-8), later("club-saved", 14)],
+          disaster: [morale(-8), money(-8), later("club-saved", 14)],
           setback: [later("club-saved", 12)],
           success: [rep(8), later("club-saved", 10)],
           triumph: [rep(14), tag("known-face"), later("club-saved", 8)],

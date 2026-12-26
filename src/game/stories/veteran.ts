@@ -1,5 +1,5 @@
 import type { StoryEvent } from "../events";
-import { bal, bond, moment, morale, rep, risky, safe, xp } from "./build";
+import { bal, bond, moment, morale, renew, rep, risky, safe, xp } from "./build";
 
 /** The second half of a career: what changes when most of the squad is younger than you. */
 export const VETERAN: readonly StoryEvent[] = [
@@ -350,7 +350,11 @@ export const VETERAN: readonly StoryEvent[] = [
           "You get a better contract and a cooler handshake.",
           "They tear up the old contract. The new one has a sentence about what you mean to the club, and you did not ask for it.",
         ],
-        { disaster: [rep(-4), morale(-4)], triumph: [morale(8)] },
+        {
+          disaster: [rep(-4), morale(-4)],
+          success: [renew(1.15)],
+          triumph: [morale(8), renew(1.4)],
+        },
       ),
     ],
   ),

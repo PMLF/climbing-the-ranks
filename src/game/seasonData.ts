@@ -16,6 +16,7 @@ export function setupOf(save: Save): SeasonSetup {
     europe: save.europe,
     invited: save.invited,
     oldOrder: save.oldOrder,
+    extraTime: save.extraTime,
   };
 }
 

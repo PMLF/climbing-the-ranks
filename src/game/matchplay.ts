@@ -81,7 +81,8 @@ import { settleNational } from "./national/save";
 import type { MatchReport, MatchState, Save, ShootOut } from "./state";
 import { competitionName, seasonFor, setupOf, diceSeed } from "./seasonData";
 import { ensurePeople, formModifier, renderSegments, renderText, type Segment } from "./story";
-import type { MatchResult, Season } from "./competitions";
+import { areaOf } from "./discipline";
+import { afterNinety, type MatchResult, type Score, type Season } from "./competitions";
 import type { Selection } from "./match";
 import { clubIn, divisionId } from "./world";
 
@@ -93,6 +94,9 @@ import { clubIn, divisionId } from "./world";
 
 const ENTER_AFTER = 2;
 const LAST_MINUTE = 88;
+
+/** The minute a match ends in, as far as anybody knows. */
+export const lastMinute = (match: MatchState): number => (match.extra ? 120 : 90);
 
 /** Whether a match is between countries rather than clubs. */
 export const isInternational = (match: { homeId: string } | null): boolean =>
@@ -147,8 +151,12 @@ function momentMinutes(
 }
 
 /** A minute for a goal, with time to restart after whatever else happens in these minutes. */
-function goalMinute(rng: ReturnType<typeof createRng>, taken: readonly number[]): number {
-  const every = Array.from({ length: 89 }, (_, index) => index + 2);
+function goalMinute(
+  rng: ReturnType<typeof createRng>,
+  taken: readonly number[],
+  [from, to]: readonly [number, number] = [2, 90],
+): number {
+  const every = Array.from({ length: to - from + 1 }, (_, index) => index + from);
   const free = every.filter((minute) => taken.every((other) => Math.abs(other - minute) > 1));
   return rng.pick(free.length > 0 ? free : every);
 }
@@ -181,8 +189,13 @@ export function prepareMatch(
   season: Pick<Season, "results" | "names">,
   selection: Selection,
 ): void {
-  const base = season.results[fixture.id];
-  if (!base) throw new Error(`No simulated result for ${fixture.id}`);
+  const result = season.results[fixture.id];
+  if (!result) throw new Error(`No simulated result for ${fixture.id}`);
+  // Extra time is only played if ninety minutes with the player in them end level.
+  const base = {
+    home: result.home - (result.extra?.home ?? 0),
+    away: result.away - (result.extra?.away ?? 0),
+  };
   const rng = createRng(hashSeed(diceSeed(draft), "timeline", fixture.id));
   const group = POSITION_GROUP[draft.player.position];
   const playing = selection.involvement === "started" || selection.involvement === "substitute";
@@ -259,6 +272,7 @@ export function prepareMatch(
     assists: 0,
     ratingDelta: 0,
     booked: false,
+    area: areaOf(fixture),
     log: [],
   };
   draft.phase = "match";
@@ -274,6 +288,7 @@ export function kickOff(draft: Save): void {
     substitute: "You are on the bench.",
     unused: "You watch from the bench.",
     injured: "You watch from the stand, injured.",
+    suspended: "You watch from the stand, suspended.",
   }[match.involvement];
   match.log.push({ minute: 0, text: `Kick-off. ${status}`, tone: "neutral" });
   advanceMatch(draft);
@@ -332,11 +347,49 @@ function advanceMatch(draft: Save): void {
     }
     match.cursor += 1;
   }
+  if (startExtraTime(draft, match)) return advanceMatch(draft);
   shootOutNext(draft);
+}
+
+/** Thirty more minutes for a level tie, in the competitions that play them. */
+function startExtraTime(draft: Save, match: MatchState): boolean {
+  if (match.extra) return false;
+  const extra = settled(draft, match)?.extra;
+  if (!extra) return false;
+  const rng = createRng(hashSeed(diceSeed(draft), "extra-time", match.fixtureId));
+  const minutes = [93, 119] as const;
+  const more: MatchState["timeline"] = [];
+  if (isOnPitch(match, 90) && rng.chance(0.75)) {
+    // One more chance to decide it.
+    const { told } = draft;
+    const pool = rng.shuffle(momentsFor(draft.player.position));
+    const { id } = pool.sort((a, b) => (told[a.id] ?? 0) - (told[b.id] ?? 0))[0]!;
+    const telling = told[id] ?? 0;
+    told[id] = telling + 1;
+    more.push({ minute: rng.int(...minutes), kind: "moment", momentId: id, telling });
+  }
+  for (const side of ["home", "away"] as const) {
+    for (let i = 0; i < extra[side]; i++) {
+      const taken = more.map(({ minute }) => minute);
+      more.push({ minute: goalMinute(rng, taken, minutes), kind: "goal", side });
+    }
+  }
+  match.atNinety = matchTotal(match);
+  match.extra = { home: extra.home, away: extra.away };
+  match.timeline.push(...more.sort((a, b) => a.minute - b.minute));
+  match.log.push({
+    minute: 90,
+    text: "Level after ninety minutes. There are thirty more to play.",
+    tone: "neutral",
+  });
+  return true;
 }
 
 /** Minutes and entries that a match may hold; the save is checked against them. */
 const MOST_ENTRIES = 40;
+
+/** What half an hour more takes out of those who play it. */
+const EXTRA_TIME_ENERGY = 8;
 
 /**
  * After a cup tie that is still level, for a player who is on the pitch: goes on with the
@@ -346,7 +399,7 @@ function shootOutNext(draft: Save): void {
   const match = draft.match;
   if (!match) return;
   const say = (text: string, tone: "neutral" | "good" | "bad" = "neutral") =>
-    match.log.push({ minute: 90, text, tone });
+    match.log.push({ minute: lastMinute(match), text, tone });
   match.shootOut ??= startShootOut(draft, match);
   const { shootOut } = match;
   if (!shootOut) return;
@@ -356,7 +409,7 @@ function shootOutNext(draft: Save): void {
       const momentId = shootOut.turn === null ? "their-kick" : "shoot-out";
       const telling = draft.told[momentId] ?? 0;
       draft.told[momentId] = telling + 1;
-      match.timeline.push({ minute: 90, kind: "moment", momentId, telling });
+      match.timeline.push({ minute: lastMinute(match), kind: "moment", momentId, telling });
       return;
     }
     const kick = shootOut.kicks.length;
@@ -373,7 +426,7 @@ const ownFirst = (match: MatchState, { home, away }: Score): [number, number] =>
 
 /** The shoot-out of a match that needs one and has the player in it, before the first kick. */
 function startShootOut(draft: Save, match: MatchState): ShootOut | undefined {
-  if (!isOnPitch(match, 90) || !settled(draft, match)?.penalties) return undefined;
+  if (!isOnPitch(match, lastMinute(match)) || !settled(draft, match)?.penalties) return undefined;
   const international = isInternational(match);
   const rng = createRng(hashSeed(diceSeed(draft), "shoot-out", match.fixtureId));
   const rating = (id: string) =>
@@ -387,15 +440,25 @@ function startShootOut(draft: Save, match: MatchState): ShootOut | undefined {
   };
 }
 
+/** The goals of ninety minutes, with everything the player has added since kick-off. */
+const matchTotal = ({ base, playerSide, addedFor, addedAgainst }: MatchState): Score => ({
+  home: base.home + (playerSide === "home" ? addedFor : addedAgainst),
+  away: base.away + (playerSide === "away" ? addedFor : addedAgainst),
+});
+
 /** The score of the match as it would stand if it ended now. */
 function settled(save: Save, match: MatchState): MatchResult | null {
-  const score = {
-    home: match.base.home + (match.playerSide === "home" ? match.addedFor : match.addedAgainst),
-    away: match.base.away + (match.playerSide === "away" ? match.addedFor : match.addedAgainst),
+  const now = matchTotal(match);
+  const { extra, atNinety } = match;
+  // What the player added since the ninetieth minute belongs to extra time.
+  const score = atNinety ?? now;
+  const more = extra && {
+    home: extra.home + now.home - score.home,
+    away: extra.away + now.away - score.away,
   };
   const result = isInternational(match)
-    ? settleNational(save, match.fixtureId, score)
-    : settleClub(save, match.fixtureId, score);
+    ? settleNational(save, match.fixtureId, score, more)
+    : settleClub(save, match.fixtureId, score, more);
   const winner = match.shootOut && winnerOf(match.shootOut);
   if (!result?.penalties || !match.shootOut || !winner) return result;
   return {
@@ -412,11 +475,14 @@ function rivalName(save: Save): string | null {
   return rival ? `${rival.name}, ${describePerson(rival, save.clubId)},` : null;
 }
 
+/** How often a wild challenge is a red card and not a yellow one. */
+const STRAIGHT_RED = 0.35;
+
 /** A reckless challenge that goes badly costs a card; a red card ends the player's match. */
 function booking(draft: Save, minute: number, risk: MomentOption["risk"]): void {
   const match = draft.match;
   if (!match) return;
-  const straightRed = risk === "risky";
+  const straightRed = risk === "risky" && drawn(draft, match, "card").chance(STRAIGHT_RED);
   const sentOff = straightRed || match.booked;
   const reason = straightRed ? "" : " for a second booking";
   match.log.push({
@@ -426,6 +492,7 @@ function booking(draft: Save, minute: number, risk: MomentOption["risk"]): void 
     tone: "bad",
   });
   match.booked = true;
+  if (sentOff) match.sentOff = straightRed ? "straight" : "second";
   match.ratingDelta -= sentOff ? 1.5 : 0.3;
   if (!sentOff) return;
   match.exitMinute = minute;
@@ -946,9 +1013,9 @@ export function isOnPitch(match: MatchState, minute: number): boolean {
  * still on the bench skips to coming on; anyone else not playing skips to the end.
  */
 export function skipTarget(match: MatchState, minute: number): number | null {
-  if (isOnPitch(match, minute) || minute >= 90) return null;
+  if (isOnPitch(match, minute) || minute >= lastMinute(match)) return null;
   if (match.involvement === "substitute" && minute < match.enterMinute) return match.enterMinute;
-  return 90;
+  return lastMinute(match);
 }
 
 /** True once there is nothing left to decide or to happen. */
@@ -956,16 +1023,19 @@ export function isFullTime(match: MatchState): boolean {
   return match.kickedOff && match.cursor >= match.timeline.length;
 }
 
-type Score = { home: number; away: number };
-
-function settleClub(save: Save, fixtureId: string, score: Score): MatchResult | null {
+function settleClub(
+  save: Save,
+  fixtureId: string,
+  score: Score,
+  extra?: Score,
+): MatchResult | null {
   const season = seasonFor(save, save.week);
   const fixture = season.fixtures.find((entry) => entry.id === fixtureId);
-  return fixture ? settle(setupOf(save), fixture, score, season.results) : null;
+  return fixture ? settle(setupOf(save), fixture, score, season.results, extra) : null;
 }
 
 /** Whether a match counts for the division's table, and so for its top scorer. */
-function isLeagueMatch(save: Save, fixtureId: string): boolean {
+export function isLeagueMatch(save: Save, fixtureId: string): boolean {
   const { country, division } = clubIn(save.clubStates, save.clubId);
   return fixtureId.startsWith(`${divisionId(country, division)}-r`);
 }
@@ -999,7 +1069,9 @@ export function finishMatch(draft: Save): MatchReport | null {
 
   if (played) {
     (forCountry ? draft.national : draft).overrides[match.fixtureId] = result;
-    minutes = (match.exitMinute ?? 90) - (match.involvement === "started" ? 0 : match.enterMinute);
+    minutes =
+      (match.exitMinute ?? lastMinute(match)) -
+      (match.involvement === "started" ? 0 : match.enterMinute);
     const energy = draft.player.energy;
     const raw =
       6 +
@@ -1038,13 +1110,12 @@ export function finishMatch(draft: Save): MatchReport | null {
     draft.player.morale = Math.max(0, Math.min(100, draft.player.morale + mood));
     draft.player.energy = Math.max(
       0,
-      energy - MATCH_ENERGY[match.involvement === "started" ? "started" : "substitute"],
+      energy -
+        MATCH_ENERGY[match.involvement === "started" ? "started" : "substitute"] -
+        (match.extra && isOnPitch(match, 90) ? EXTRA_TIME_ENERGY : 0),
     );
   }
 
-  const penalties = result.penalties
-    ? ` (${result.penalties.home}–${result.penalties.away} on penalties)`
-    : "";
   const report: MatchReport = {
     competition: match.competition,
     round: match.round,
@@ -1052,7 +1123,7 @@ export function finishMatch(draft: Save): MatchReport | null {
     away: getTeam(match.awayId).name,
     homeId: match.homeId,
     awayId: match.awayId,
-    score: `${home}–${away}${penalties}`,
+    score: `${home}–${away}${afterNinety(result)}`,
     involvement: match.involvement,
     minutes,
     rating,

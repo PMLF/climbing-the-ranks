@@ -811,7 +811,13 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
           "They fit. You sign a small, sensible deal.",
           "They like your caution and improve the offer.",
         ],
-        { success: [{ type: "reputation", amount: 2 }] },
+        {
+          success: [
+            { type: "reputation", amount: 2 },
+            { type: "money", weeks: 2 },
+          ],
+          triumph: [{ type: "money", weeks: 4 }],
+        },
       ),
       option(
         "terms",
@@ -827,8 +833,14 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
           "You spot a clause even your agent missed.",
         ],
         {
-          success: [{ type: "reputation", amount: 3 }],
-          triumph: [{ type: "reputation", amount: 6 }],
+          success: [
+            { type: "reputation", amount: 3 },
+            { type: "money", weeks: 3 },
+          ],
+          triumph: [
+            { type: "reputation", amount: 6 },
+            { type: "money", weeks: 5 },
+          ],
         },
       ),
       option(
@@ -846,7 +858,11 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
         ],
         {
           disaster: [{ type: "reputation", amount: -4 }],
-          triumph: [{ type: "reputation", amount: 10 }],
+          success: [{ type: "money", weeks: 6 }],
+          triumph: [
+            { type: "reputation", amount: 10 },
+            { type: "money", weeks: 10 },
+          ],
         },
       ),
     ],
@@ -856,7 +872,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
     "The renewal",
     ["agent", "coach"],
     7,
-    { minWeek: 24, maxWeek: 36, minAge: 18 },
+    { minWeek: 24, maxWeek: 36, contractEnding: true },
     [
       { text: "The club wants to talk about your contract. {agent} wants to talk about it first." },
       { who: "agent", text: "How hungry do you want me to be in there?" },
@@ -875,7 +891,15 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
           "Done in a morning, and the manager is pleased.",
           "The manager says you will be at the centre of what he builds.",
         ],
-        { triumph: [{ type: "tag", tag: "coach-backer" }] },
+        {
+          disaster: [{ type: "renew", factor: 0.85 }],
+          setback: [{ type: "renew", factor: 1 }],
+          success: [{ type: "renew", factor: 1 }],
+          triumph: [
+            { type: "tag", tag: "coach-backer" },
+            { type: "renew", factor: 1.1 },
+          ],
+        },
       ),
       option(
         "role",
@@ -890,7 +914,13 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
           "You get an honest plan.",
           "You get it in writing.",
         ],
-        { success: [{ type: "morale", amount: 4 }] },
+        {
+          success: [
+            { type: "morale", amount: 4 },
+            { type: "renew", factor: 1 },
+          ],
+          triumph: [{ type: "renew", factor: 1.15 }],
+        },
       ),
       option(
         "hard",
@@ -907,7 +937,11 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
         ],
         {
           disaster: [{ type: "tag", tag: "coach-doubts" }],
-          triumph: [{ type: "reputation", amount: 6 }],
+          success: [{ type: "renew", factor: 1.3 }],
+          triumph: [
+            { type: "reputation", amount: 6 },
+            { type: "renew", factor: 2 },
+          ],
         },
       ),
     ],
@@ -993,6 +1027,7 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
           "A quiet thank you.",
           "They cry, and tell you how proud they are.",
         ],
+        { success: [{ type: "money", weeks: -2 }], triumph: [{ type: "money", weeks: -2 }] },
       ),
       option(
         "plan",
@@ -1022,8 +1057,16 @@ export const LIFE_EVENTS: readonly StoryEvent[] = [
           "It gives you something to play for every single week.",
         ],
         {
-          disaster: [{ type: "morale", amount: -6 }],
-          triumph: [{ type: "xp", attribute: "composure", amount: 25 }],
+          disaster: [
+            { type: "morale", amount: -6 },
+            { type: "money", weeks: -6 },
+          ],
+          setback: [{ type: "money", weeks: -6 }],
+          success: [{ type: "money", weeks: -3 }],
+          triumph: [
+            { type: "xp", attribute: "composure", amount: 25 },
+            { type: "money", weeks: -6 },
+          ],
         },
       ),
     ],

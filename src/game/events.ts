@@ -36,6 +36,10 @@ export type Effect =
   | { type: "new-agent" }
   /** Another place among those who take penalties or free kicks. */
   | { type: "taker"; piece: SetPiece; standing: "none" | "second" | "first" }
+  /** Money gained or spent, in weeks of the player's wages. */
+  | { type: "money"; weeks: number }
+  /** A new contract at the club, for so much more than usual. */
+  | { type: "renew"; factor: number }
   | { type: "partner"; stage: "dating" | "together" | "engaged" | "married" | "over" };
 
 export interface Outcome {
@@ -57,6 +61,8 @@ export interface EventOption {
 }
 
 export interface Requirements {
+  /** The contract ends this summer or the next. */
+  contractEnding?: boolean;
   minAge?: number;
   maxAge?: number;
   /** Only when playing away from the player's own country. */
@@ -1010,7 +1016,6 @@ const COMMON: ReadonlySet<string> = new Set([
   "benched-talk",
   "best-of-the-losers",
   "christmas-morning",
-  "contract-talk",
   "derby-week",
   "final-week",
   "fitness-test",

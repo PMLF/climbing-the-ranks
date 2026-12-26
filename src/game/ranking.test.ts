@@ -225,13 +225,19 @@ describe("the Golden Boot", () => {
 describe("what it takes", () => {
   it("brings offers from the biggest clubs to an outstanding player at a small one", () => {
     const offers = Array.from({ length: 20 }, (_, seed) =>
-      transferOffers(seed, startClub, states, {
-        overall: 88,
-        averageRating: 8.3,
-        appearances: 45,
-        reputation: 100,
-        age: 24,
-      }),
+      transferOffers(
+        seed,
+        startClub,
+        states,
+        {
+          overall: 88,
+          averageRating: 8.3,
+          appearances: 45,
+          reputation: 100,
+          age: 24,
+        },
+        { free: false, stranded: false },
+      ),
     ).flat();
     expect(offers).toHaveLength(60);
     expect(Math.min(...offers.map((id) => getClub(id).rating))).toBeGreaterThan(70);

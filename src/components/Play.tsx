@@ -134,7 +134,11 @@ export function Play() {
           </div>
           <RailTabs items={LEFT} value={left} onChange={setLeft} label="About you" />
           <div className={game.railBody} role="group" aria-label="Details about you" tabIndex={0}>
-            {left === "you" ? <PlayerCard save={save} /> : <PeopleList save={save} />}
+            {left === "you" ? (
+              <PlayerCard save={save} update={update} />
+            ) : (
+              <PeopleList save={save} />
+            )}
           </div>
         </aside>
 

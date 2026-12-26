@@ -9,7 +9,7 @@ export function startChance(playerRating: number, clubRating: number, bonus: num
 }
 
 export type Selection =
-  | { involvement: "injured" | "unused"; enterMinute: 0 }
+  | { involvement: "injured" | "suspended" | "unused"; enterMinute: 0 }
   | { involvement: "started"; enterMinute: 0 }
   | { involvement: "substitute"; enterMinute: number };
 
@@ -19,13 +19,15 @@ export interface SelectionContext {
   player: Player;
   clubRating: number;
   injured: boolean;
+  suspended: boolean;
   /** Extra chance of being picked (for example a coach who backs the player). */
   selectionBonus: number;
 }
 
-/** Decides if the player is injured, left out, on the bench and used, or starting. */
+/** Decides if the player is injured, suspended, left out, on the bench and used, or starting. */
 export function selectInvolvement(context: SelectionContext): Selection {
   if (context.injured) return { involvement: "injured", enterMinute: 0 };
+  if (context.suspended) return { involvement: "suspended", enterMinute: 0 };
   const rng = createRng(hashSeed(context.seed, "selection", context.fixtureId));
   const chance = startChance(
     overallRating(context.player),

@@ -1,6 +1,9 @@
 "use client";
 
 import { missingFor, SET_PIECE_NAMES, SET_PIECES, STANDING_NAMES } from "@/game/takers";
+import { canHire, contractOf, euros, HELP, HELP_IDS, yearsLeft } from "@/game/contracts";
+import { AREAS, banNote } from "@/game/discipline";
+import { setHelp } from "@/game/game";
 import { seasonLabel } from "@/game/calendar";
 import { nationalView } from "@/game/national/view";
 import type { Zone } from "@/game/season";
@@ -71,12 +74,64 @@ function SetPieces({ save }: { save: Save }) {
   );
 }
 
+type Update = (next: Save) => void;
+
+/** What the player earns and until when, and the people he can pay with it. */
+function ContractFacts({ save, update }: { save: Save; update?: Update }) {
+  const { wage, until } = contractOf(save);
+  const left = yearsLeft(save);
+  return (
+    <>
+      <h2 className={styles.sectionTitle}>Contract</h2>
+      <dl className={styles.facts}>
+        <dt>Wage</dt>
+        <dd>{euros(wage)} a week</dd>
+        <dt>Until</dt>
+        <dd>
+          {until}
+          {left <= 0 ? " · ends this summer" : ""}
+        </dd>
+        <dt>Savings</dt>
+        <dd>{euros(save.savings)}</dd>
+      </dl>
+      {update ? (
+        <ul className={styles.list}>
+          {HELP_IDS.map((id) => {
+            const { name, cost, does } = HELP[id];
+            const hired = save.help.includes(id);
+            const possible = hired || canHire(save, id);
+            const action = hired ? "Let go" : possible ? "Hire" : `Needs ${euros(cost * 4)} saved`;
+            return (
+              <li key={id}>
+                <strong>{name}</strong>
+                <div className={`${styles.muted} ${styles.small}`}>
+                  {euros(cost)} a week. {does}.
+                </div>
+                <button
+                  type="button"
+                  className={styles.buttonSecondary}
+                  aria-label={`${action}: ${name}`}
+                  disabled={!possible}
+                  onClick={() => update(setHelp(save, id, !hired))}
+                >
+                  {action}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
 /** Who the player is, how they feel, what they can do and what they have done. */
-export function PlayerCard({ save }: { save: Save }) {
+export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
   const { player, stats } = save;
   const average = stats.rated > 0 ? (stats.ratingTotal / stats.rated).toFixed(2) : "–";
   const background = BACKGROUNDS.find((entry) => entry.id === player.backgroundId)?.label;
   const strength = STRENGTHS.find((entry) => entry.id === player.strengthId)?.label;
+  const bans = AREAS.flatMap((area) => banNote(save, area) ?? []);
   const flaw = FLAWS.find((entry) => entry.id === player.flawId)?.label;
   return (
     <section aria-label="Your player">
@@ -141,6 +196,12 @@ export function PlayerCard({ save }: { save: Save }) {
         <dt>Average rating</dt>
         <dd>{average}</dd>
       </dl>
+
+      {bans.map((line) => (
+        <p key={line}>{line}.</p>
+      ))}
+
+      <ContractFacts save={save} update={update} />
 
       {player.position === "GK" ? null : <SetPieces save={save} />}
 
