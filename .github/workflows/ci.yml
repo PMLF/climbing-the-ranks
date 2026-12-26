@@ -4,13 +4,20 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Monday, before dawn: every browser, if anything has changed in the week.
+  schedule:
+    - cron: "17 3 * * 1"
+  # Every browser, now: gh workflow run ci.yml
+  workflow_dispatch:
 
 # Least privilege by default; jobs ask for more only when they need it.
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Only a pull request stops its own older runs. Each push to main is tested for what it changed
+  # and nothing else, so none of them may be cancelled, not even one that is waiting.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -20,6 +27,7 @@ env:
 jobs:
   quality:
     name: quality
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -40,23 +48,38 @@ jobs:
       - name: Check for leftover placeholders
         run: test -f docs/START_HERE.md || npm run check:leftovers
 
-  e2e:
-    name: e2e (${{ matrix.project }}${{ matrix.part && format(', {0}', matrix.part) || '' }})
+  browsers:
+    name: browsers
     runs-on: ubuntu-latest
-    # One machine for each browser: together they take longer than the time limit. Chromium draws
-    # every 3D play, in software, and takes two.
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.choose.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - id: choose
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          LIST=$(node scripts/ci-browsers.mjs "$EVENT" "$BEFORE")
+          echo "list=$LIST" >> "$GITHUB_OUTPUT"
+
+  e2e:
+    name: e2e (${{ matrix.project }}, ${{ matrix.part }})
+    needs: browsers
+    if: needs.browsers.outputs.list != '[]'
+    runs-on: ubuntu-latest
+    # One machine for each browser: together they take longer than the time limit.
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { project: desktop-chromium, browser: chromium, part: 1/2 }
-          - { project: desktop-chromium, browser: chromium, part: 2/2 }
-          - { project: mobile-chromium, browser: chromium, part: 1/2 }
-          - { project: mobile-chromium, browser: chromium, part: 2/2 }
-          - { project: desktop-firefox, browser: firefox }
-          # The Safari engine.
-          - { project: desktop-webkit, browser: webkit }
-          - { project: mobile-webkit, browser: webkit }
+        include: ${{ fromJSON(needs.browsers.outputs.list) }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,7 +91,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run test:e2e -- --project=${{ matrix.project }} --shard=${{ matrix.part || '1/1' }}
+      - run: npm run test:e2e -- --project=${{ matrix.project }} --shard=${{ matrix.part }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -79,6 +102,8 @@ jobs:
 
   lighthouse:
     name: lighthouse
+    needs: browsers
+    if: github.event_name != 'schedule' && needs.browsers.outputs.list != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

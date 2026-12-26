@@ -412,3 +412,9 @@ Kicks are not goals: they do not change the score, the player's goals or the cou
 **Why:** Played careers gave a goalkeeper less than 4.5 in one match out of five, and a three for a bad afternoon in a match his team won. Real marks are nearly all between five and nine. The raw mark is still the sum of what the player did, but below 6.3 and above 7.5 each step counts for less.
 
 **Consequences:** Averages hardly change for outfield players, and rise for goalkeepers; what counts as a good season for a position (`GOOD_SEASON`) rose with them. Marks already saved stay as they were.
+
+## 081. CI does not test every change in every browser
+
+**Why:** Each push to `main` took about eighty minutes of machine time, more than half of it in browsers, and a private repository has a monthly allowance. `scripts/ci-browsers.mjs` now chooses. A change to the documents alone needs no browser. Any other change runs in Chromium on a big screen and in the Safari engine on a small one: two engines and both layouts. All five run early on Mondays if anything but documents changed in the week, and whenever asked (`gh workflow run ci.yml`).
+
+**Consequences:** A fault that only shows in Firefox, desktop Safari or Chromium on a phone can be on `main` for up to a week. Before a big change goes in, run them all. Pushes to `main` no longer cancel each other, because each one is only tested for what it changed.

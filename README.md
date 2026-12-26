@@ -39,6 +39,8 @@ The model receives your career (including the name you gave your player) and wha
 
 Browser tests need a browser: run `npx playwright install chromium` once, or set `PW_CHANNEL=chrome` to use an installed Chrome, or `PW_EXECUTABLE` to the path of a Chromium.
 
+CI tests each change in two browsers, and in all of them once a week. To run them all now: `gh workflow run ci.yml`.
+
 To judge a movement frame by frame: `node scripts/contact-sheet/sheet.mjs OUT_DIR "kick|from=-0.3&to=0.3&view=side"`.
 
 ## Prototypes
