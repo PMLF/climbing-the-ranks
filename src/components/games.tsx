@@ -18,6 +18,10 @@ export const AttackGame = dynamic(
   () => import("./AttackGame").then((module) => module.AttackGame),
   { ssr: false, loading: Loading },
 );
+export const CornerGame = dynamic(
+  () => import("./CornerGame").then((module) => module.CornerGame),
+  { ssr: false, loading: Loading },
+);
 export const FinishGame = dynamic(
   () => import("./MeetingGame").then((module) => module.FinishGame),
   { ssr: false, loading: Loading },
@@ -30,6 +34,10 @@ export const HeaderGame = dynamic(
   () => import("./MeetingGame").then((module) => module.HeaderGame),
   { ssr: false, loading: Loading },
 );
+export const StopGame = dynamic(() => import("./StopGame").then((module) => module.StopGame), {
+  ssr: false,
+  loading: Loading,
+});
 export const TackleGame = dynamic(
   () => import("./TackleGame").then((module) => module.TackleGame),
   { ssr: false, loading: Loading },

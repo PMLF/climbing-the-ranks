@@ -170,31 +170,44 @@ const SLIDE_BACK = curve([
 ]);
 const LEG = 0.8;
 
-const OUT_OF_STEP = CYCLE * 0.3;
+export const OUT_OF_STEP = CYCLE * 0.3;
 /** Running on, but slower and slower, down to half the speed: the time it is worth. */
-const easing = (since: number): number => since - (0.5 * since * since) / (since + 0.6);
+export const easing = (since: number): number => since - (0.5 * since * since) / (since + 0.6);
 
 /** Where the hips are from the ball as the foot gets to it. */
 const POKE: Vec = [0.44, 0, -0.5];
 
-/** Steps across to him, puts the near foot in and runs on. */
-function standing(time: number, tackle: Tackle, duel: Duel): Skeleton {
-  const { start, contact } = tackle;
-  const begin: Vec = [BESIDE, 0, start * SPEED + IN_FRONT];
-  const ball = ballWhileDribbled(contact, duel);
+/** Somebody going for the ball with a foot, on his feet. */
+export interface Poke {
+  start: number;
+  /** When the foot gets there. */
+  contact: number;
+  /** Where he is until he goes. */
+  before: (time: number) => Vec;
+  /** How fast he is going at the start, and as he gets there. */
+  speed: number;
+  leaves: number;
+  /** The ball as the foot reaches it. */
+  ball: Vec;
+}
+
+/** Steps across, puts the near foot in and runs on. */
+export function pokeBody(time: number, poke: Poke, lookAt: Vec): Body {
+  const { start, contact, before, speed, leaves, ball } = poke;
+  const takes = contact - start;
+  const begin = before(start);
   const meets: Vec = [ball[0] + POKE[0], 0, ball[2] + POKE[2]];
   const where = (step: number): Vec => {
     const when = step - OUT_OF_STEP;
-    if (when <= start) return [BESIDE, 0, when * SPEED + IN_FRONT];
-    if (when >= contact) return add(meets, [0, 0, easing(when - contact) * SPEED]);
-    const across = join(when - start, SLIDE_TIME, begin[0], 0, meets[0], 0);
-    return [across, 0, join(when - start, SLIDE_TIME, begin[2], SPEED, meets[2], SPEED)];
+    if (when <= start) return before(when);
+    if (when >= contact) return add(meets, [0, 0, easing(when - contact) * leaves]);
+    const across = join(when - start, takes, begin[0], 0, meets[0], 0);
+    return [across, 0, join(when - start, takes, begin[2], speed, meets[2], leaves)];
   };
   const own = time + OUT_OF_STEP;
-  const running = runningAlong(own, where);
-  running.lookAt = tackledBall(time, tackle, duel);
-  const since = time - start;
-  const reached = smooth(since, 0.06, SLIDE_TIME) * (1 - smooth(since, 0.5, 0.86));
+  const running = { ...runningAlong(own, where), lookAt };
+  const since = time - contact;
+  const reached = smooth(since, 0.06 - SLIDE_TIME, 0) * (1 - smooth(since, 0.08, 0.44));
   const at = where(own);
   const poking: Body = {
     ...running,
@@ -208,13 +221,21 @@ function standing(time: number, tackle: Tackle, duel: Duel): Skeleton {
     // Arms out, to stay up.
     reach: [add(running.pelvis, [0.6, 0.32, 0.1]), add(running.pelvis, [-0.42, 0.3, -0.2])],
   };
-  return buildSkeleton(blend(running, poking, { body: reached, feet: [0, reached] }));
+  return blend(running, poking, { body: reached, feet: [0, reached] });
 }
 
 export function defenderPose(time: number, tackle: Tackle | null, duel: Duel): Skeleton {
   const beside: Vec = [BESIDE, 0, IN_FRONT];
   if (duel.style === "stand" && tackle && Number.isFinite(tackle.contact)) {
-    return standing(time, tackle, duel);
+    const poke: Poke = {
+      start: tackle.start,
+      contact: tackle.contact,
+      before: (when) => [BESIDE, 0, when * SPEED + IN_FRONT],
+      speed: SPEED,
+      leaves: SPEED,
+      ball: ballWhileDribbled(tackle.contact, duel),
+    };
+    return buildSkeleton(pokeBody(time, poke, tackledBall(time, tackle, duel)));
   }
   // Out of step with the forward. Once beaten he runs slower and slower.
   const lost = tackle?.result === "beaten" ? Math.max(0, time - lastCall(duel)) : 0;
@@ -223,13 +244,38 @@ export function defenderPose(time: number, tackle: Tackle | null, duel: Duel): S
   running.lookAt = ballWhileDribbled(time, duel);
   if (!tackle || time <= tackle.start) return buildSkeleton(running);
 
-  const since = time - tackle.start;
-  const begin: Vec = [BESIDE, 0, tackle.start * SPEED + IN_FRONT];
-  const boot = ballWhileDribbled(tackle.contact, duel);
+  const slide: Slide = {
+    start: tackle.start,
+    begin: [BESIDE, 0, tackle.start * SPEED + IN_FRONT],
+    boot: ballWhileDribbled(tackle.contact, duel),
+    drag: tackle.result === "foul" ? 8 : 5,
+  };
+  return buildSkeleton(slideBody(time, slide, running, tackledBall(time, tackle, duel)));
+}
+
+/** Going down, with a boot on its way somewhere. */
+export interface Slide {
+  start: number;
+  /** Where he is as he goes down, running along +z. */
+  begin: Vec;
+  /** Where the boot is `SLIDE_TIME` later. */
+  boot: Vec;
+  /** How quickly the grass stops him. */
+  drag: number;
+}
+
+/** `running` is what he would be doing if he had stayed up. */
+export function slideBody(
+  time: number,
+  { start, begin, boot, drag }: Slide,
+  running: Body,
+  lookAt: Vec,
+): Body {
+  const since = time - start;
   const line = normalise([boot[0] - begin[0], 0, boot[2] - begin[2]]);
   const yaw = (Math.atan2(-line[0], line[2]) * 180) / Math.PI;
   const meets: Vec = [boot[0] - line[0] * LEG, 0, boot[2] - line[2] * LEG];
-  const gone = slidingTo(begin, meets, line, since, tackle.result === "foul" ? 8 : 5);
+  const gone = slidingTo(begin, meets, line, since, drag);
   const [ahead, right] = [facing(yaw), rightOf(yaw)];
   const height = SLIDE_HEIGHT(since);
   const pelvis = add(gone, scale(UP, height));
@@ -261,14 +307,12 @@ export function defenderPose(time: number, tackle: Tackle | null, duel: Duel): S
       ),
       combine([gone, 1], [right, 0.42], [ahead, -0.42], [UP, 0.07]),
     ],
-    lookAt: tackledBall(time, tackle, duel),
+    lookAt,
   };
-  return buildSkeleton(
-    blend(running, sliding, {
-      body: smooth(since, 0, 0.3),
-      feet: [smooth(since, 0.02, 0.32), smooth(since, 0.06, 0.34)],
-    }),
-  );
+  return blend(running, sliding, {
+    body: smooth(since, 0, 0.3),
+    feet: [smooth(since, 0.02, 0.32), smooth(since, 0.06, 0.34)],
+  });
 }
 
 /** Starts at running speed, meets the ball at `SLIDE_TIME` and is then slowed by the grass. */

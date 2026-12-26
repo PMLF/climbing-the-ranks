@@ -13,6 +13,8 @@ import type { TackleResult, TackleStyle } from "./pitch/tackle";
 import { clamp, type Vec } from "./pitch/vec";
 import { freeKick } from "./pitch/wall";
 import type { Rng } from "./rng";
+import { FREE, TIGHT, type CornerPlay, type CornerSkill } from "./pitch/corner";
+import { isBehind, stopOf, type Stop, type Stopped, type StopStyle } from "./pitch/stop";
 
 /**
  * Shots and tackles played in 3D during a match: how the player's attributes change them,
@@ -191,6 +193,184 @@ export function aerialAt(
   const spot = { right: side * around(at.right, 0.5, rng), out: around(at.out, 0.5, rng) };
   return highBall(at.duty, spot, side, jumpWindow(modifier, risk) * 1.2);
 }
+
+/** A forward to stop near goal: about to shoot, or further out with his back to it. */
+export function stopAt(style: StopStyle, modifier: number, rng: Rng, risk: Risk): Stop {
+  const out = isBehind(style) ? around(22, 2.5, rng) : around(12.5, 1.5, rng);
+  const spot = { right: around(0, 5, rng), out };
+  return stopOf(style, spot, anySide(rng), jumpWindow(modifier, risk) * 1.25, rng);
+}
+
+type StopTold = { result: MomentResult; rating: number; note: string };
+export const STOP_OUTCOME: Record<Stopped["result"], StopTold> = {
+  won: { result: "clear", rating: 0.9, note: "Stopped him" },
+  loose: { result: "keep", rating: 0.1, note: "Half stopped" },
+  lost: { result: "beaten", rating: -0.9, note: "You were beaten" },
+};
+
+const BEHIND_LOST = [
+  "He rolls you, and he is away. He shoots just over.",
+  "He turns past you. Your keeper has to come out and block.",
+  "He feels where you are and goes round the other side. The shot hits the side netting.",
+];
+const BEHIND_LOOSE = [
+  "You get a toe to it. It runs loose, and a team-mate puts it in the stand.",
+  "It comes off both of you and rolls out for a throw-in.",
+];
+const SHOT_LOOSE = [
+  "It takes a piece of you on the way and loops over the bar. Corner.",
+  "It comes off your shin and goes behind. Corner.",
+];
+/** What is told of each way of stopping him. The texts must fit what is seen. */
+export const STOP_TEXTS: Record<StopStyle, Record<Stopped["result"], readonly string[]>> = {
+  stand: {
+    won: [
+      "You stand up straight, hands behind your back, and it hits you full on.",
+      "You are exactly where he wants to put it. It bounces all the way out of the box.",
+    ],
+    loose: SHOT_LOOSE,
+    lost: [
+      "You are not in the way of it. Your keeper is relieved to see it go past the post.",
+      "He finds the space beside you, but not the goal.",
+    ],
+  },
+  throw: {
+    won: [
+      "You throw yourself at it, and it hits your legs. You have never been so happy to be hit.",
+      "Down you go, and the shot goes no further than your boot.",
+    ],
+    loose: SHOT_LOOSE,
+    lost: [
+      "You slide past and he shoots. It is not his day either.",
+      "You are on the grass, and the ball is not coming your way. It does not go in.",
+    ],
+  },
+  nick: {
+    won: [
+      "You take it off his foot as he pulls it back. He kicks the air.",
+      "One step quicker than he is. He swings, and the ball is already yours.",
+    ],
+    loose: [
+      "You get a toe to it, and it runs away from both of you.",
+      "You poke it off him. It rolls loose, and somebody hacks it away.",
+    ],
+    lost: [
+      "You are a step late, and he gets his shot away. It does not go in.",
+      "You go for it and it is gone. His shot misses, and you breathe again.",
+    ],
+  },
+  stay: {
+    won: [
+      "You wait and wait, and when he turns, your foot is there.",
+      "He tries to turn. That is all you were waiting for.",
+    ],
+    loose: BEHIND_LOOSE,
+    lost: BEHIND_LOST,
+  },
+  round: {
+    won: [
+      "You go round him before he knows it and take the ball off his toe.",
+      "He has the ball under his foot, and then you have it.",
+    ],
+    loose: BEHIND_LOOSE,
+    lost: BEHIND_LOST,
+  },
+  front: {
+    won: [
+      "You step in front of him and take it in your stride.",
+      "The pass is for him. You get there first and keep going.",
+    ],
+    loose: BEHIND_LOOSE,
+    lost: BEHIND_LOST,
+  },
+};
+
+export const cornerSkill = (
+  modifiers: Readonly<Record<"balanced" | "risky", number>>,
+): CornerSkill => ({
+  room: clamp(1.55 - 0.04 * modifiers.balanced, TIGHT + 0.1, FREE - 0.1),
+  finish: clamp(0.4 + 0.02 * modifiers.balanced, 0.2, 0.65),
+  // It happens a few times in a career, even to those who are very good at it.
+  direct: clamp(0.07 + 0.012 * modifiers.risky, 0.03, 0.2),
+});
+
+export const CORNER_OUTCOME: Record<
+  CornerPlay["ending"],
+  { result: MomentResult; rating: number; note: string; texts: readonly string[] }
+> = {
+  kept: {
+    result: "keep",
+    rating: 0.4,
+    note: "Kept the ball",
+    texts: [
+      "You play it short, get it back, and the ball stays at their end.",
+      "Short, and nobody has come out with him. They cannot get out for two minutes.",
+    ],
+  },
+  lost: {
+    result: "lost",
+    rating: -0.6,
+    note: "Possession lost",
+    texts: [
+      "You play it short to a man with somebody on his back. They break away with it.",
+      "He had company. The ball is gone, and you run all the way back.",
+    ],
+  },
+  assist: {
+    result: "assist",
+    rating: 1.2,
+    note: "You set up a goal",
+    texts: [
+      "He loses his man, and you find him. The header is in before the keeper moves.",
+      "You put it on his forehead, and he does the rest.",
+    ],
+  },
+  "mate saved": {
+    result: "chance",
+    rating: 0.6,
+    note: "Chance made",
+    texts: [
+      "You find the free man. His header goes straight at the keeper.",
+      "A free header, and the keeper gets to it.",
+    ],
+  },
+  cleared: {
+    result: "lost",
+    rating: -0.4,
+    note: "Headed away",
+    texts: [
+      "A defender gets up first and heads it away.",
+      "It goes to a head, but it is one of theirs.",
+    ],
+  },
+  goal: {
+    result: "goal",
+    rating: 1.6,
+    note: "Straight in",
+    texts: [
+      "It swings, it dips, and it goes in at the far post. You look round to see whether it counts. It counts.",
+      "Straight from the corner, over everybody. The keeper is still turning round.",
+    ],
+  },
+  saved: {
+    result: "lost",
+    rating: -0.1,
+    note: "Caught",
+    texts: [
+      "The keeper picks it out of the air like an apple.",
+      "The keeper sees it coming and catches it.",
+    ],
+  },
+  wide: {
+    result: "lost",
+    rating: -0.4,
+    note: "Over the bar",
+    texts: [
+      "It goes over everybody, and then over the bar.",
+      "It lands on the roof of the net. Somebody cheers by mistake.",
+    ],
+  },
+};
 
 export const AERIAL_OUTCOME: Record<
   "defender" | "keeper",

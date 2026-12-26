@@ -260,6 +260,13 @@ for (const { path, stage, missed, tally } of [
   { path: "/header", stage: "The header", missed: "It goes over you", tally: "0 scored from 1" },
   { path: "/finish", stage: "The finish", missed: "It runs past you", tally: "0 scored from 1" },
   {
+    path: "/stop",
+    stage: /The striker|The block/,
+    missed: /He turns past you|He gets his shot away/,
+    tally: "0 stopped from 1",
+  },
+  { path: "/corner", stage: "The corner", missed: "Headed away", tally: "0 came off from 1" },
+  {
     path: "/aerial",
     stage: "The high ball",
     missed: /He gets there first|You miss it/,
@@ -307,6 +314,22 @@ for (const { position, id, choice, stage, verb, told } of [
     stage: "The high ball",
     verb: "Jump",
     told: /In the air · /,
+  },
+  {
+    position: "CB",
+    id: "throw-yourself",
+    choice: /Throw yourself in front of it/,
+    stage: "The block",
+    verb: "Throw yourself",
+    told: /Defending · /,
+  },
+  {
+    position: "CB",
+    id: "in-front",
+    choice: /Step in front before it gets there/,
+    stage: "The striker",
+    verb: "Step in front",
+    told: /Defending · /,
   },
   {
     position: "GK",
@@ -358,6 +381,21 @@ test("an attack in a match is one choice made on the run, and counts", async ({ 
   await expect(
     page.getByText(/^ ?\(?(Pass completed|You set up a goal|Chance made|Pass cut out)\)?$/),
   ).toBeVisible();
+});
+
+test("a corner in a match is taken with one key, and it counts", async ({ page }) => {
+  test.slow();
+  await open(page, atMoment("CM", "whip-it"));
+  const before = await goals(page);
+  await page.getByRole("button", { name: /Play it/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("application", { name: "The corner" }).focus();
+  await page.keyboard.press("Space");
+  await expect(dialog.getByRole("button", { name: /Near post/ })).toBeVisible();
+  await page.keyboard.press("2");
+  await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 60_000 });
+  expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
+  await expect(page.getByText(/Corner · Balanced · /)).toBeVisible();
 });
 
 test("attacks can be practised by keyboard and touch, without accessibility, console or CSP problems", async ({

@@ -82,14 +82,19 @@ export function highBallAt(time: number, ball: HighBall, play: Aerial | null, ha
     catch: [0, 1, 1],
   };
   const go = play.result === "won" ? away[ball.duty] : ([-ball.side * 2.5, 1.5, 2.5] satisfies Vec);
-  const height = ball.spot[1] - BALL_RADIUS;
+  return knocked(ball.spot, go, time);
+}
+
+/** A ball sent somewhere at a speed: it comes down, bounces once and rolls on. */
+export function knocked(from: Vec, go: Vec, time: number): Vec {
+  const height = from[1] - BALL_RADIUS;
   const lands = (-go[1] - Math.sqrt(go[1] ** 2 - 2 * GRAVITY * height)) / GRAVITY;
   const flying = Math.min(time, lands);
   const past = Math.max(0, time - lands);
   const rolled = flying + (0.6 * (1 - Math.exp(-past * 1.2))) / 1.2;
-  const bounce = Math.max(0, 2.4 * past + (GRAVITY * past * past) / 2);
+  const bounce = Math.max(0, 2.4 * Math.min(1, lands) * past + (GRAVITY * past * past) / 2);
   const up = height + go[1] * flying + (GRAVITY * flying * flying) / 2;
-  const flat = add(ball.spot, scale([go[0], 0, go[2]], rolled));
+  const flat = add(from, scale([go[0], 0, go[2]], rolled));
   return [flat[0], BALL_RADIUS + (past > 0 ? bounce : Math.max(0, up)), flat[2]];
 }
 

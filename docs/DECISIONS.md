@@ -368,3 +368,11 @@ Meeting someone, moving in, proposing and marrying have a fixed chance in a week
 **Why:** Jockeying the forward was only a roll, next to a sliding tackle that could be played. It is the same duel, with the same touches and the same circle on the grass, but the defender steps across and puts a foot in. The good moment lasts longer because it is the safe choice, it is worth less, and a foul costs a free kick and no card.
 
 **Consequences:** `TackleStyle` is `slide` or `stand`, and a moment's option names the one it uses. How long the good moment is and what it is worth now follow the risk of the option, as with every other play.
+
+## 075. Blocks, a striker's back, and corners
+
+**Why:** Three moments were still only rolled. Getting in the way of a shot and dealing with a striker who has his back to you are one play with six ways of doing it: the same circle around the ball, filled when it is time to go, and a different moment for each. They reuse the slide and the standing foot of the tackle. A shot that gets past goes wide or to the keeper, as failures never give away a goal.
+
+A corner is chosen, not timed. In the run-up two team-mates run to the posts and somebody comes short. Markers really follow them or fall behind, and the circles show how much room there is. Somebody in the box always gets free, so there is always a good choice, and it can be seen before the last moment to choose. Straight at goal is possible, and rarely goes in.
+
+**Consequences:** Only single choices, most of them safe ones, are still only rolled.

@@ -21,6 +21,8 @@ import {
   kickOff,
   playOpen,
   playAerial,
+  playCorner,
+  playStop,
   playMeeting,
   playMoment,
   playSave,
@@ -35,6 +37,8 @@ import type { Aim } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
 import type { Attack, Decision } from "./pitch/open";
 import type { Aerial } from "./pitch/aerial";
+import type { CornerPlay, Delivery } from "./pitch/corner";
+import type { Stopped } from "./pitch/stop";
 import type { Header, Leap } from "./pitch/header";
 import type { Dive, KeeperPlay } from "./pitch/dive";
 import type { Tackle } from "./pitch/tackle";
@@ -467,6 +471,29 @@ export function submitAerial(
   if (save.phase !== "match" || !save.match) return null;
   const draft = copy(save);
   const play = playAerial(draft, optionId, at);
+  return play && { save: draft, play };
+}
+
+/** The same, for a forward to stop near goal. */
+export function submitStop(
+  save: Save,
+  optionId: string,
+  at: number | null,
+): { save: Save; play: Stopped } | null {
+  if (save.phase !== "match" || !save.match) return null;
+  const draft = copy(save);
+  const play = playStop(draft, optionId, at);
+  return play && { save: draft, play };
+}
+
+/** The same, for a corner. */
+export function submitCorner(
+  save: Save,
+  to: Delivery | null,
+): { save: Save; play: CornerPlay } | null {
+  if (save.phase !== "match" || !save.match) return null;
+  const draft = copy(save);
+  const play = playCorner(draft, to);
   return play && { save: draft, play };
 }
 

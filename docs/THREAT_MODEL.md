@@ -26,5 +26,5 @@ The player's career, which is kept only in their own browser; the owner's model 
 ## Accepted risks
 
 - Players can edit their own saves, or what a 3D moment comes to. It is a single-player game with no leaderboard, so it only affects them. Revisit if scores are ever shared.
-- The practice pages (`/shot`, `/free-kick`, `/attack`, `/finish`, `/header`, `/aerial`, `/tackle`, `/save`) can be opened by anyone with the address. They hold no data and change nothing. Revisit before a public release.
+- The practice pages (`/shot`, `/free-kick`, `/attack`, `/finish`, `/header`, `/aerial`, `/stop`, `/corner`, `/tackle`, `/save`) can be opened by anyone with the address. They hold no data and change nothing. Revisit before a public release.
 - For one published flaw in the local model program no confirmed fix has been found; the sandbox limits what it could reach. Settle it before the model is connected to the game. See `docs/STORY_MODEL.md`.

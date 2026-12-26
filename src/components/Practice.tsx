@@ -3,10 +3,12 @@
 import {
   AerialGame,
   AttackGame,
+  CornerGame,
   FinishGame,
   HeaderGame,
   KeeperGame,
   ShotGame,
+  StopGame,
   TackleGame,
 } from "./games";
 import { PRACTICE_KICK } from "@/game/pitch/wall";
@@ -19,6 +21,8 @@ const PAGES = {
   shot: { title: "Edge of the box", Game: ShotGame },
   "free-kick": { title: "Over the wall", Game: FreeKick },
   tackle: { title: "Last man", Game: TackleGame },
+  stop: { title: "In his way", Game: StopGame },
+  corner: { title: "From the flag", Game: CornerGame },
   aerial: { title: "The high ball", Game: AerialGame },
   finish: { title: "First time", Game: FinishGame },
   header: { title: "In the air", Game: HeaderGame },

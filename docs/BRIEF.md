@@ -213,5 +213,5 @@ Game loop and save system only.
 78. The game has to be robust: careers never get stuck, and a saved career is never lost to a mistake without the player knowing.
 79. Scenes seldom repeat within a career, unless they are ordinary in a footballer's life.
 80. The player decides whether to marry and whether to end a relationship. In doubt, the game follows real life.
-81. Moments in 3D vary: each one is made up when it comes, with offside, and is never one the player cannot succeed in.
+81. Moments in 3D vary: each one is made up when it comes, with offside, and is never one the player cannot succeed in. Blocks, a striker with his back to goal and corners are played in 3D too.
 82. In practice, players wear orange and yellow bibs. Each colour is a side.

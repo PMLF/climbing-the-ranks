@@ -5,6 +5,8 @@ import {
   submitMoment,
   submitOpen,
   submitAerial,
+  submitCorner,
+  submitStop,
   submitMeeting,
   submitSave,
   submitShot,
@@ -12,6 +14,8 @@ import {
 } from "@/game/game";
 import {
   aerialFor,
+  cornerSetup,
+  stopFor,
   meetingFor,
   facedShot,
   matchScore,
@@ -19,8 +23,9 @@ import {
   shotChance,
   tackleChance,
 } from "@/game/matchplay";
-import { getMoment } from "@/game/moments";
+import { getMoment, isWhole } from "@/game/moments";
 import type { Dive } from "@/game/pitch/dive";
+import type { Delivery } from "@/game/pitch/corner";
 import type { Decision } from "@/game/pitch/open";
 import type { Leap } from "@/game/pitch/header";
 import type { Position } from "@/game/player";
@@ -31,10 +36,12 @@ import { getTeam } from "@/game/national/nations";
 import {
   AerialGame,
   AttackGame,
+  CornerGame,
   FinishGame,
   HeaderGame,
   KeeperGame,
   ShotGame,
+  StopGame,
   TackleGame,
 } from "./games";
 import { castFor } from "./pitch/looks";
@@ -99,8 +106,12 @@ export function MatchMoment({
   const cross = meetingFor(save, optionId);
   const aerial = aerialFor(save, optionId);
   const open = openSetup(save);
-  const whole = open !== null || getMoment(match?.timeline[match.cursor]?.momentId ?? "")?.deadBall;
-  if (!match || (!chance && !duel && !faced && !cross && !aerial && !open)) return null;
+  const stop = stopFor(save, optionId);
+  const corner = cornerSetup(save);
+  const moment = getMoment(match?.timeline[match.cursor]?.momentId ?? "");
+  const whole = moment !== undefined && isWhole(moment);
+  if (!match) return null;
+  if (!chance && !duel && !faced && !cross && !aerial && !open && !stop && !corner) return null;
   const Meet = cross?.by === "foot" ? FinishGame : HeaderGame;
   const [own, other] = [match.homeId, match.awayId].map((id) => getTeam(id));
   const [ours, theirs] = match.playerSide === "home" ? [own!, other!] : [other!, own!];
@@ -147,6 +158,18 @@ export function MatchMoment({
     return made?.play ?? null;
   }
 
+  function block(at: number | null) {
+    const made = submitStop(save, optionId, at);
+    if (made) keep(made.save);
+    return made?.play ?? null;
+  }
+
+  function deliver(to: Delivery | null) {
+    const made = submitCorner(save, to);
+    if (made) keep(made.save);
+    return made?.play ?? null;
+  }
+
   function attack(decision: Decision | null) {
     const made = submitOpen(save, decision);
     if (made) keep(made.save);
@@ -159,6 +182,8 @@ export function MatchMoment({
       if (open) attack(null);
       else if (cross) head(null);
       else if (aerial) rise(null);
+      else if (stop) block(null);
+      else if (corner) deliver(null);
       else tackle(null);
     }
     onClose();
@@ -244,6 +269,29 @@ export function MatchMoment({
                 cast,
                 caption,
                 take: attack,
+                onStart: () => setState("started"),
+                onDone: onClose,
+              }}
+            />
+          ) : stop ? (
+            <StopGame
+              stop={stop}
+              match={{
+                cast,
+                caption,
+                take: block,
+                onStart: () => setState("started"),
+                onDone: onClose,
+              }}
+            />
+          ) : corner ? (
+            <CornerGame
+              on={corner.corner}
+              skill={corner.skill}
+              match={{
+                cast,
+                caption,
+                take: deliver,
                 onStart: () => setState("started"),
                 onDone: onClose,
               }}

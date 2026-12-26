@@ -16,6 +16,8 @@ import {
   openSetup,
   meetingFor,
   aerialFor,
+  cornerSetup,
+  stopFor,
   facedShot,
   prepareMatch,
   shotChance,
@@ -25,6 +27,10 @@ import { isWhole, MOMENTS } from "./moments";
 import { chances, type Aim } from "./pitch/aim";
 import { spell } from "./pitch/open";
 import type { Risk } from "./dice";
+import { DELIVERIES, FREE, TIGHT } from "./pitch/corner";
+import { bestStop } from "./pitch/stop";
+import { cornerSkill } from "./shots";
+import { submitCorner, submitStop } from "./game";
 import { BEST } from "./pitch/header";
 import { BEST_SWING } from "./pitch/finish";
 import { wayOfMeeting } from "./pitch/meeting";
@@ -37,7 +43,7 @@ import { parseSave, type Save } from "./state";
 const EDGE = { right: 0.8, out: 19 };
 const CORNER: Aim = { x: 2.7, y: 0.6 };
 
-type Kind = "shotFrom" | "tackle" | "facing" | "header" | "finish" | "aerial";
+type Kind = "stop" | "shotFrom" | "tackle" | "facing" | "header" | "finish" | "aerial";
 const POSITIONS: Record<Kind, Position> = {
   shotFrom: "ST",
   tackle: "CB",
@@ -45,6 +51,7 @@ const POSITIONS: Record<Kind, Position> = {
   header: "ST",
   finish: "CM",
   aerial: "CB",
+  stop: "CB",
 };
 
 /** A match that has just kicked off. */
@@ -410,6 +417,67 @@ describe("a cross into the player's own box", () => {
     const shot = atChance(3);
     expect(aerialFor(shot.save, shot.optionId)).toBeNull();
     expect(submitAerial(shot.save, shot.optionId, 0)).toBeNull();
+  });
+});
+
+describe("a forward to stop near goal", () => {
+  it("is won at the right moment, and never scores", () => {
+    for (let seed = 1; seed < 8; seed++) {
+      const { save, optionId } = atChance(seed, "stop");
+      const stop = stopFor(save, optionId)!;
+      expect(stopFor(save, optionId)).toEqual(stop);
+      const won = submitStop(save, optionId, bestStop(stop))!;
+      expect(won.play.result).toBe("won");
+      expect(won.save.match!.ratingDelta).toBeGreaterThan(save.match!.ratingDelta);
+      const lost = submitStop(save, optionId, null)!;
+      expect(lost.play.result).toBe("lost");
+      expect(lost.save.match!.ratingDelta).toBeLessThan(save.match!.ratingDelta);
+      expect(lost.save.match!.addedAgainst).toBe(save.match!.addedAgainst);
+      expect(parseSave(JSON.parse(JSON.stringify(lost.save)))).not.toBeNull();
+    }
+    const shot = atChance(3);
+    expect(stopFor(shot.save, shot.optionId)).toBeNull();
+    expect(submitStop(shot.save, shot.optionId, 0)).toBeNull();
+  });
+});
+
+describe("a corner in a match", () => {
+  const atCorner = (seed: number) => {
+    const save = started(seed, "CM");
+    const now = save.match!.timeline[save.match!.cursor]!;
+    if (now.kind !== "moment") throw new Error(`No moment for ${seed}`);
+    now.momentId = "corner-taker";
+    return save;
+  };
+
+  it("counts what comes of it, and is the same however often it is asked for", () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed < 40; seed++) {
+      const save = atCorner(seed);
+      expect(cornerSetup(save)).toEqual(cornerSetup(save));
+      for (const to of [...DELIVERIES, null]) {
+        const { save: after, play } = submitCorner(save, to)!;
+        expect(submitCorner(save, to)!.play.ending).toBe(play.ending);
+        seen.add(play.ending);
+        const [was, is] = [save.match!, after.match!];
+        expect(is.goals - was.goals).toBe(play.ending === "goal" ? 1 : 0);
+        expect(is.assists - was.assists).toBe(play.ending === "assist" ? 1 : 0);
+        expect(is.addedAgainst).toBe(was.addedAgainst);
+      }
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(7);
+    expect(submitCorner(atChance(3).save, "near")).toBeNull();
+  });
+
+  it("is better taken by a better player", () => {
+    const [bad, good] = [-4, 10].map((modifier) =>
+      cornerSkill({ balanced: modifier, risky: modifier }),
+    );
+    expect(good!.room).toBeLessThan(bad!.room);
+    expect(good!.finish).toBeGreaterThan(bad!.finish);
+    expect(good!.direct).toBeGreaterThan(bad!.direct);
+    expect(bad!.room).toBeLessThan(FREE);
+    expect(good!.room).toBeGreaterThan(TIGHT);
   });
 });
 

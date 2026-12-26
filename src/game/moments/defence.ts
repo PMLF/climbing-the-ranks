@@ -349,24 +349,33 @@ export const DEFENCE: readonly Moment[] = [
     ],
     positions: ["CB"],
     options: [
-      option("stay-behind", "safe", "composure", "Stay behind him and do not let him turn", [
-        "He turns anyway, and shoots. Your keeper sees it late, and it goes just past the post.",
-        "He cannot turn, so he lays it off, and the next man shoots over.",
-        "He cannot turn. He plays it back to where it came from.",
-        "He cannot turn, tries to, and loses it. You did not even have to touch him.",
-      ]),
-      option("nick-it", "balanced", "pace", "Get round him and nick it", [
-        "You go round one side, he goes round the other. Your keeper has to come out and block.",
-        "You get a toe to it and most of his ankle. Free kick, a long way out.",
-        "You get round him and poke it away to your captain.",
-        "You get round him, take it with you, and leave him looking for it.",
-      ]),
-      option("in-front", "risky", "vision", "Step in front before it gets there", [
-        "You step in front and miss it. He is alone, and hits the side netting.",
-        "It skips under your foot. He is away, and only the keeper's legs keep it out.",
-        "You step in front of him and take it in your stride.",
-        "You step in front, keep going, and find the striker at the other end. He scores.",
-      ]),
+      {
+        ...option("stay-behind", "safe", "composure", "Stay behind him and do not let him turn", [
+          "He turns anyway, and shoots. Your keeper sees it late, and it goes just past the post.",
+          "He cannot turn, so he lays it off, and the next man shoots over.",
+          "He cannot turn. He plays it back to where it came from.",
+          "He cannot turn, tries to, and loses it. You did not even have to touch him.",
+        ]),
+        stop: "stay",
+      },
+      {
+        ...option("nick-it", "balanced", "pace", "Get round him and nick it", [
+          "You go round one side, he goes round the other. Your keeper has to come out and block.",
+          "You get a toe to it and most of his ankle. Free kick, a long way out.",
+          "You get round him and poke it away to your captain.",
+          "You get round him, take it with you, and leave him looking for it.",
+        ]),
+        stop: "round",
+      },
+      {
+        ...option("in-front", "risky", "vision", "Step in front before it gets there", [
+          "You step in front and miss it. He is alone, and hits the side netting.",
+          "It skips under your foot. He is away, and only the keeper's legs keep it out.",
+          "You step in front of him and take it in your stride.",
+          "You step in front, keep going, and find the striker at the other end. He scores.",
+        ]),
+        stop: "front",
+      },
     ],
   },
   {
@@ -380,24 +389,33 @@ export const DEFENCE: readonly Moment[] = [
       "Your keeper is on the ground. The ball is not.",
     ],
     options: [
-      option("stand-tall", "safe", "composure", "Stand tall and cover the near side", [
-        "He goes for the far side. It comes back off the post.",
-        "It hits you on the hip, and they have a corner.",
-        "He sees no gap, waits, and loses it.",
-        "He shoots, it hits you full on, and bounces all the way to halfway.",
-      ]),
-      option("throw-yourself", "balanced", "strength", "Throw yourself in front of it", [
-        "You throw yourself, he waits, and your keeper gets a knee to the shot.",
-        "It hits your back and loops over. Corner.",
-        "It hits you in the stomach. You cannot breathe, and it is the best feeling there is.",
-        "You block it, get up, and block the next one as well.",
-      ]),
-      option("take-it-early", "risky", "pace", "Go for the ball before he can shoot", [
-        "You go, he moves it, and he shoots past the post with you on the floor.",
-        "You are a step late, and his shot hits the outside of the post.",
-        "You take it off his foot as he pulls it back.",
-        "You take it off his foot, run with it, and your pass puts the striker in. He scores.",
-      ]),
+      {
+        ...option("stand-tall", "safe", "composure", "Stand tall and cover the near side", [
+          "He goes for the far side. It comes back off the post.",
+          "It hits you on the hip, and they have a corner.",
+          "He sees no gap, waits, and loses it.",
+          "He shoots, it hits you full on, and bounces all the way to halfway.",
+        ]),
+        stop: "stand",
+      },
+      {
+        ...option("throw-yourself", "balanced", "strength", "Throw yourself in front of it", [
+          "You throw yourself, he waits, and your keeper gets a knee to the shot.",
+          "It hits your back and loops over. Corner.",
+          "It hits you in the stomach. You cannot breathe, and it is the best feeling there is.",
+          "You block it, get up, and block the next one as well.",
+        ]),
+        stop: "throw",
+      },
+      {
+        ...option("take-it-early", "risky", "pace", "Go for the ball before he can shoot", [
+          "You go, he moves it, and he shoots past the post with you on the floor.",
+          "You are a step late, and his shot hits the outside of the post.",
+          "You take it off his foot as he pulls it back.",
+          "You take it off his foot, run with it, and your pass puts the striker in. He scores.",
+        ]),
+        stop: "nick",
+      },
     ],
   },
   {

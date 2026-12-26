@@ -30,6 +30,16 @@ import { createRng, hashSeed } from "./rng";
 import { decideTackle, duelOf, type Duel, type Tackle } from "./pitch/tackle";
 import type { Header, Leap } from "./pitch/header";
 import { decideAerial, type Aerial, type HighBall } from "./pitch/aerial";
+import {
+  cornerOf,
+  decideCorner,
+  DELIVERY_RISK,
+  type Corner,
+  type CornerPlay,
+  type CornerSkill,
+  type Delivery,
+} from "./pitch/corner";
+import { decideStop, type Stop, type Stopped } from "./pitch/stop";
 import { wayOfMeeting, type Meeting } from "./pitch/meeting";
 import { decideDive, faceShot, type Dive, type Faced, type KeeperPlay } from "./pitch/dive";
 import {
@@ -40,6 +50,11 @@ import {
   chanceFor,
   freeKickSpot,
   AERIAL_OUTCOME,
+  CORNER_OUTCOME,
+  cornerSkill,
+  STOP_OUTCOME,
+  STOP_TEXTS,
+  stopAt,
   aerialAt,
   finishAt,
   headerAt,
@@ -566,6 +581,65 @@ export function playAerial(draft: Save, optionId: string, at: number | null): Ae
     AERIAL_OUTCOME[ball.duty === "head" ? "defender" : "keeper"][play.result];
   const outcome = { result, rating: staked(rating, option.risk) };
   record(match, entry.minute, outcome, { text: rng.pick(texts), detail: `In the air · ${note}` });
+  advanceMatch(draft);
+  return play;
+}
+
+/** The forward to stop near goal with this choice, or null for others. */
+export function stopFor(save: Save, optionId: string): Stop | null {
+  const choice = currentChoice(save, optionId);
+  if (!choice?.option.stop) return null;
+  const { match, option } = choice;
+  const modifier = momentModifier(save, option);
+  return stopAt(option.stop!, modifier, drawn(save, match, "stop"), option.risk);
+}
+
+/** The same, in place of a roll. `at` is null if the player never went. */
+export function playStop(draft: Save, optionId: string, at: number | null): Stopped | null {
+  const choice = currentChoice(draft, optionId);
+  const stop = stopFor(draft, optionId);
+  if (!choice || !stop) return null;
+  const { match, entry, option } = choice;
+  const rng = drawn(draft, match, "stopped");
+  const play = decideStop(at, stop, rng);
+  const { result, rating, note } = STOP_OUTCOME[play.result];
+  const outcome = { result, rating: staked(rating, option.risk) };
+  record(match, entry.minute, outcome, {
+    text: rng.pick(STOP_TEXTS[stop.style][play.result]),
+    detail: `Defending · ${note}`,
+  });
+  advanceMatch(draft);
+  return play;
+}
+
+/** The corner to take now and what the player can do with it, or null for other moments. */
+export function cornerSetup(save: Save): { corner: Corner; skill: CornerSkill } | null {
+  const { match } = save;
+  const entry = match?.kickedOff ? match.timeline[match.cursor] : undefined;
+  const moment = entry?.kind === "moment" && entry.momentId ? getMoment(entry.momentId) : undefined;
+  if (!match || !moment?.corner) return null;
+  const modifier = (risk: "balanced" | "risky") =>
+    momentModifier(
+      save,
+      moment.options.find((option) => option.risk === risk)!,
+    );
+  return {
+    corner: cornerOf(drawn(save, match, "corner")),
+    skill: cornerSkill({ balanced: modifier("balanced"), risky: modifier("risky") }),
+  };
+}
+
+/** The whole corner in place of a roll. `to` is null if the player never chose. */
+export function playCorner(draft: Save, to: Delivery | null): CornerPlay | null {
+  const setup = cornerSetup(draft);
+  const match = draft.match;
+  const entry = match?.timeline[match.cursor];
+  if (!setup || !match || !entry) return null;
+  const rng = drawn(draft, match, "delivery");
+  const play = decideCorner(to, setup.corner, setup.skill, rng);
+  const { result, rating, note, texts } = CORNER_OUTCOME[play.ending];
+  const detail = `Corner${to ? ` · ${RISK_LABELS[DELIVERY_RISK[to]]}` : ""} · ${note}`;
+  record(match, entry.minute, { result, rating }, { text: rng.pick(texts), detail });
   advanceMatch(draft);
   return play;
 }

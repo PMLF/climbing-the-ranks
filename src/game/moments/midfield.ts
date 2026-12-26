@@ -307,6 +307,7 @@ export const MIDFIELD: readonly Moment[] = [
     group: "MID",
     kind: "build",
     title: "The corner is yours",
+    corner: true,
     openings: [
       "You put the ball down by the flag. Somebody behind the boards has an opinion about your shorts.",
       "The wind is blowing towards the goal, and you have a corner.",

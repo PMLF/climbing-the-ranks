@@ -1,6 +1,7 @@
 import type { TackleStyle } from "../pitch/tackle";
 import type { Risk, Tier } from "../dice";
 import type { Duty } from "../pitch/aerial";
+import type { StopStyle } from "../pitch/stop";
 import type { Template } from "../pitch/generate";
 import type { Attribute, Position } from "../player";
 import { ATTACK } from "./attack";
@@ -170,11 +171,13 @@ export interface MomentOption {
   finish?: BallSpot & { drops: boolean };
   /** Set when the choice is dealing with a cross into the player's own box in 3D. */
   aerial?: BallSpot & { duty: Duty };
+  /** Set when the choice is stopping a forward near goal in 3D, and how. */
+  stop?: StopStyle;
 }
 
 /** Whether it is played in 3D from start to finish, rather than one choice of it. */
-export const isWhole = ({ open, deadBall }: Moment): boolean =>
-  open !== undefined || deadBall === true;
+export const isWhole = ({ open, deadBall, corner }: Moment): boolean =>
+  open !== undefined || deadBall === true || corner === true;
 
 export const isPlayable = (option: MomentOption): boolean =>
   option.shotFrom !== undefined ||
@@ -182,7 +185,8 @@ export const isPlayable = (option: MomentOption): boolean =>
   option.facing !== undefined ||
   option.header !== undefined ||
   option.finish !== undefined ||
-  option.aerial !== undefined;
+  option.aerial !== undefined ||
+  option.stop !== undefined;
 
 /** Metres to the right of the goal's middle, seen by the shooter, and out from the line. */
 export interface ShotSpot {
@@ -218,6 +222,8 @@ export interface Moment {
   open?: Template;
   /** Set when all of it is one shot at a ball that is lying still. */
   deadBall?: true;
+  /** Set when all of it is a corner to take: who to look for is chosen in the run-up. */
+  corner?: true;
   /** Only for some of the group: a centre-back is seldom out on the wing. */
   positions?: readonly Position[];
   /** Seldom comes up, unlike the rest. */
