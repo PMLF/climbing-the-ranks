@@ -211,3 +211,7 @@ Game loop and save system only.
 76. A path to best in the world. Every season the player is ranked against the best players in the world, who are invented. The best thirty are on the shortlist for World Player of the Year, and the winner is named in the autumn. The steps on the way are visible. It is possible, but rare, and depends on decisions, dice, club and matches played.
 77. More scenes, and a clearer link between what the player chooses and what happens later: the story names the choice behind a scene.
 78. The game has to be robust: careers never get stuck, and a saved career is never lost to a mistake without the player knowing.
+79. Scenes seldom repeat within a career, unless they are ordinary in a footballer's life.
+80. The player decides whether to marry and whether to end a relationship. In doubt, the game follows real life.
+81. Moments in 3D vary: each one is made up when it comes, with offside, and is never one the player cannot succeed in.
+82. In practice, players wear orange and yellow bibs. Each colour is a side.

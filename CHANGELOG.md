@@ -6,6 +6,12 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Moments in 3D are made up as they come, so no two are alike: breaks, killer passes, cutting inside, overlaps, playing out of defence, a goalkeeper with the ball at his feet or running out of his box. Offside counts. Each one is checked before it is shown, so there is always a way to succeed.
+- More to play in 3D: first-time finishes, crosses into your own box as a defender or a goalkeeper, a keeper who comes out, penalties, and free kicks over a wall that jumps.
+- Orange and yellow bibs in practice.
+- About a hundred more scenes, among them six storylines (a tackle that hurts somebody, a book about you, nights without sleep, a team of eight-year-olds, a house, what comes after football), more with the national team, more in pre-season, more ways to meet someone, and many for the second half of a career.
+- Practice at `/finish`, `/aerial` and `/free-kick`.
+
 - The story says where it comes from: a scene that follows from something you did names the choice and when you made it ("Because you chose…, 3 weeks ago"). At the end of a career you look back on what you will remember.
 - Eight new storylines: the boy with the notebook, the pitch you grew up on, two clients, the needle, the house where you lodged, a manager who is ill, a trial for your brother or sister, and a friend who bets.
 - About seventy-five more scenes: some that only come after a big win, a defeat, a hat-trick or a spell on the bench, some for older players, more in pre-season and with the national team, two more ways to meet someone, and small ones from daily life at a club.
@@ -23,6 +29,10 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 - Choose how a new career is told: the written scenes, or scenes a language model writes as you play. Generated careers remember what you did, bring unfinished business back, hold longer conversations and sometimes let you answer in your own words. Needs a model set up on the server (see the README).
 
 ### Changed
+
+- A scene comes up once in a career, unless it is ordinary in football. Goodbyes and reunions are told in several ways.
+- You decide about love: ask to move in, propose or end it from your partner's profile. A partner only leaves after things have gone badly, and not without warning.
+- On phones the camera in open play is higher, so everybody can be seen.
 
 - Seasons no longer play out with the same dice. The same week of each season used to repeat its luck.
 - Scenes stay away for some seasons after they come up, and at most two storylines begin in a season, so a long career keeps having something new. When little is left to tell, older scenes may come back sooner.

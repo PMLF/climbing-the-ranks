@@ -311,6 +311,8 @@ Who meets whom by place in the draw comes from two fixed tables, found once by a
 
 ## 065. Scenes rest, and big steps have their own chance
 
+**Superseded in part by 067:** most scenes now come up once in a career instead of resting.
+
 **Why:** Long careers repeated the same scenes and used up the long stories in the first years. A scene now stays away for four seasons, or one if a new choice gives it a reason, and at most two storylines begin in a season. Measured alone, that rule left players of 19 to 21 with nothing to tell for half a season, so it gives way when fewer than eight scenes are left. Never sooner than after a whole season.
 
 Meeting someone, moving in, proposing and marrying have a fixed chance in a week when they fit. As weights among all the others, each new scene in the game made them rarer.
@@ -322,3 +324,25 @@ Meeting someone, moving in, proposing and marrying have a fixed chance in a week
 **Why:** A mistake in the game could write a career that no longer opens, over one that did. Every save is now checked as if it were being opened. If that fails, the career stays as it was and the player is told. If the browser has no room, the game goes on from memory and says so.
 
 **Consequences:** Every step costs one more check of the save. The answer is kept, so the screen does not read it again. A test plays careers by pressing any button at any time and checks that they stay readable and never get stuck.
+
+## 067. A scene is told once, unless football repeats it
+
+**Why:** The owner wants few repeats in a career, except for what is ordinary in a footballer's life. A scene now comes up once. Those that are common, such as a contract talk, a derby or a knock in training, are marked with how many seasons they rest. Scenes about a partner or an agent start afresh with a new one. Goodbyes and reunions happen as often as people leave, so each is written in several ways and the one unused for longest is chosen. When a career has little left to tell, there are fewer scenes, not older ones again.
+
+**Consequences:** Four simulated careers of 21 seasons had about 280 scenes each, about 235 of them different. The first seasons have 20 to 30, the last ones 4 to 10. A test plays a whole career and fails if a scene that is not ordinary comes back.
+
+## 068. The player decides about love
+
+**Why:** A proposal, moving in and a separation came up by chance, so a career could end a marriage nobody wanted to end. Now the player asks for each of them in the partner's profile, and a scene follows in the next week. Someone who has been treated badly can still leave, as in real life, but never without warning. The same holds for careers written by a model, which may not marry or separate anybody on its own.
+
+## 069. Open play is made up each time, and proven before it is shown
+
+**Why:** The owner asked for plays that are different every time, as long as none is broken. A play comes from the match's seed: a template (a break, a killer pass, a cut inside, an overlap, a ball out of defence and others), with its own positions, runs and timing. Before it is accepted it is played through by the same rules as the real one. It must leave a real window for each of the three choices, end if nothing is done, keep players apart and stay on the pitch. If a try fails, the next one is made from the same seed.
+
+**Consequences:** 87,000 plays, made with the worst possible player, were checked with no failure. The tests repeat a smaller share of them. Offside is worked out from where everybody stands at the moment of the pass. The same moment is the same play after a reload.
+
+## 070. Whole moments, and dice that agree with them
+
+**Why:** An open play, a penalty and a free kick are one decision made on the pitch, so in 3D they have one button. By dice they keep their three choices. A penalty has its own table of results, because most of them go in.
+
+**Consequences:** Penalties and free kicks are rare in the draw of moments. A free kick is the first shot with other people in the way: the wall covers the near side and jumps, and the keeper stands on the other. The dots show when the ball would hit the wall. Late in a run, holding the ball, and a goalkeeper staying on his line are still only rolled.
