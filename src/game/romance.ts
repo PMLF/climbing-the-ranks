@@ -1,3 +1,4 @@
+import { DATES } from "./dates";
 import type { StoryEvent } from "./events";
 import { MEETINGS, OVER } from "./meetings";
 import { option } from "./preseason";
@@ -8,6 +9,7 @@ import { option } from "./preseason";
  */
 export const ROMANCE: readonly StoryEvent[] = [
   ...MEETINGS,
+  ...DATES,
   {
     id: "first-date",
     title: "First date",

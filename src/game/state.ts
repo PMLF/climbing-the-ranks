@@ -361,6 +361,8 @@ export const saveSchema = z.object({
   }),
   /** Clubs in the super cups and other competitions one is invited to. */
   invited: z.record(z.string().max(80), z.array(z.string().max(80)).max(8)),
+  /** The season was begun when clubs were not yet at home and away in turn. It ends as it began. */
+  oldOrder: z.boolean().default(true),
   /** One line for each finished season. */
   history: z
     .array(

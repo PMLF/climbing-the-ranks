@@ -61,6 +61,8 @@ export interface SeasonSetup {
   clubs: ClubStates;
   europe: Europe;
   invited: Invited;
+  /** Seasons begun before this was put right had clubs away for months, then home for months. */
+  oldOrder?: boolean;
 }
 
 /** Results the player decided by playing a match, by fixture id. They replace the simulation. */
@@ -142,7 +144,8 @@ export function settle(
 }
 
 /** A schedule in which everyone meets everyone once (the circle method). */
-export function roundRobin(clubIds: string[]): [string, string][][] {
+/** Every club against every other once, at home and away in turn. */
+export function roundRobin(clubIds: string[], oldOrder = false): [string, string][][] {
   const rounds: [string, string][][] = [];
   const rotating = clubIds.slice(1);
   for (let round = 0; round < clubIds.length - 1; round++) {
@@ -151,7 +154,9 @@ export function roundRobin(clubIds: string[]): [string, string][][] {
     for (let i = 0; i < clubIds.length / 2; i++) {
       const a = order[i] as string;
       const b = order[clubIds.length - 1 - i] as string;
-      matches.push((round + i) % 2 === 0 ? [a, b] : [b, a]);
+      // The first club stays where it is, and the others move up one place in each round.
+      const turn = oldOrder || i === 0 ? round + i : i;
+      matches.push(turn % 2 === 0 ? [a, b] : [b, a]);
     }
     rounds.push(matches);
     rotating.unshift(rotating.pop() as string);
@@ -165,9 +170,10 @@ export function leagueFixtures(
   competition: string,
   clubIds: string[],
   slots: readonly Slot[],
+  oldOrder = false,
 ): Fixture[] {
   const rng = createRng(hashSeed(seed, "league", competition));
-  const rounds = roundRobin(rng.shuffle(clubIds));
+  const rounds = roundRobin(rng.shuffle(clubIds), oldOrder);
   const both = [...rounds, ...rounds.map((r) => r.map(([h, a]) => [a, h] as [string, string]))];
   return both.flatMap((matches, round) =>
     matches.map(([home, away], i): Fixture => ({
@@ -485,7 +491,7 @@ class Playing {
     this.names[id] = name;
     this.tables[id] = { clubs, ...(carried ? { carried } : {}) };
     const fixtures = remembered(this.memory.fixtures, `${id} ${clubs.join(" ")}`, () =>
-      leagueFixtures(this.setup.seed, id, clubs, slots),
+      leagueFixtures(this.setup.seed, id, clubs, slots, this.setup.oldOrder),
     );
     this.play(this.postponed(fixtures, slots.at(-1)!));
     return slots.at(-1)!.week <= this.throughWeek;
@@ -923,7 +929,9 @@ export function getSeason(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, result]) => `${id}=${result.home}-${result.away}`)
     .join(",");
-  const world = hashSeed(JSON.stringify([setup.clubs, setup.europe, setup.invited]));
+  const world = hashSeed(
+    JSON.stringify([setup.clubs, setup.europe, setup.invited, setup.oldOrder]),
+  );
   const key = `${setup.seed}:${world}:${throughWeek}:${decided}`;
   const cached = seasonCache.get(key);
   if (cached) return cached;

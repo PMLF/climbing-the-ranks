@@ -42,6 +42,10 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- League matches are at home and away in turn. Clubs used to play for months away and then for months at home. A season already begun ends as it started.
+- A choice that affects somebody twice says so once.
+- The player meets someone new once a season at most, and a first date with somebody else is a different evening. A date that never happened is let go in the summer.
+- Quiet weeks are told in more ways, and differently while injured.
 - Firing your agent did nothing; now somebody else takes over.
 - Former partners and agents kept writing as if nothing had happened.
 - Reserve teams made offers to veterans, and staying up in a play-off counted as a trophy.

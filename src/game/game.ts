@@ -3,8 +3,15 @@ import type { Fixture } from "./competitions";
 import { dueThread } from "./ai/context";
 import { remember } from "./ai/memory";
 import type { Mood, Stage } from "./chatterLines";
+import { FIRST_DATES } from "./dates";
 import { chatter, pastLine, PLAYER_LINES, reaction } from "./dialogue";
-import { QUIET_SUMMER_LINES, QUIET_WEEK_LINES, getEvent, type StoryEvent } from "./events";
+import {
+  QUIET_INJURED_LINES,
+  QUIET_SUMMER_LINES,
+  QUIET_WEEK_LINES,
+  getEvent,
+  type StoryEvent,
+} from "./events";
 import { addJournal, pushFeed, resultLine, startScene } from "./feed";
 import { selectInvolvement } from "./match";
 import {
@@ -112,6 +119,7 @@ export function newGame(
     clubStates: initialClubStates(),
     europe: initialEurope(),
     invited: initialInvited(),
+    oldOrder: false,
     history: [],
     offers: [],
     seats: {},
@@ -574,7 +582,7 @@ export function afterScene(draft: Save, scene: SceneResult | null): Save {
 function completeWeek(draft: Save): Save {
   const pending = draft.pending;
   const quietLine = createRng(hashSeed(draft.seed, "quiet", draft.season, draft.week)).pick(
-    QUIET_WEEK_LINES,
+    draft.week <= draft.injuredUntil ? QUIET_INJURED_LINES : QUIET_WEEK_LINES,
   );
   draft.lastResult = {
     week: draft.week,
@@ -808,6 +816,7 @@ export function startNextSeason(save: Save, clubId: string): Save {
   draft.clubStates = next.clubs;
   draft.europe = next.europe;
   draft.invited = next.invited;
+  draft.oldOrder = false;
   draft.weekMatches = [];
   draft.overrides = {};
   draft.national = { ...draft.national, seasonCaps: 0, played: 0, camp: null, overrides: {} };
@@ -815,7 +824,7 @@ export function startNextSeason(save: Save, clubId: string): Save {
   draft.seenEvents = [];
   // Storylines carry on over the summer. A first date that never happened does not.
   draft.scheduled = draft.scheduled
-    .filter((entry) => entry.eventId !== "first-date")
+    .filter((entry) => !FIRST_DATES.includes(entry.eventId))
     .map((entry) => ({ ...entry, week: entry.week - SEASON_WEEKS }));
   draft.injuredUntil = 0;
   draft.recentRatings = [];

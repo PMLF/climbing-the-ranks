@@ -66,6 +66,11 @@ describe("a career played by pressing anything", () => {
       expect(still, `stuck in ${save.phase} ${save.scene?.eventId}`).toBeLessThan(150);
       for (const item of next.feed.slice(-Math.min(next.feedTotal - told, next.feed.length))) {
         if (next.feedTotal > told) expect(JSON.stringify(item)).not.toMatch(BROKEN);
+        // What a choice does to somebody is said once.
+        if (item.type === "effects") {
+          const about = item.items.map((text) => text.replace(/ (thinks|[+-]).*/, ""));
+          expect(about).toEqual([...new Set(about)]);
+        }
       }
       told = next.feedTotal;
       if (next !== save && i % 7 === 0) {

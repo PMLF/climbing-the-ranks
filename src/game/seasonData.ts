@@ -15,6 +15,7 @@ export function setupOf(save: Save): SeasonSetup {
     clubs: save.clubStates,
     europe: save.europe,
     invited: save.invited,
+    oldOrder: save.oldOrder,
   };
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newGame, startNextSeason } from "./game";
+import { FIRST_DATES } from "./dates";
 import { MEETINGS } from "./meetings";
 import { choices, playSeason, startClub } from "./playthrough";
 import { holderKey } from "./staff";
@@ -41,6 +42,29 @@ describe("partners", () => {
     single.everSeen = [MEETINGS[0]!.id];
     single.lastSeen = { [MEETINGS[0]!.id]: single.season };
     expect(met()).not.toContain(MEETINGS[0]);
+  });
+
+  it("are met once a season at most", () => {
+    const single = { ...adult(3), week: 10, preseason: null };
+    single.player.age = 24;
+    single.seenEvents = [MEETINGS[0]!.id];
+    expect(eligibleEvents(single).filter((event) => MEETINGS.includes(event))).toEqual([]);
+  });
+
+  it("have a different first date each time, and none left over from last season", () => {
+    const save = { ...adult(3), week: 10, everSeen: [] as string[] };
+    const seen = FIRST_DATES.map(() => {
+      save.scheduled = [];
+      applyEffects(save, [{ type: "schedule", eventId: "first-date", inWeeks: 2 }], {});
+      save.everSeen.push(save.scheduled[0]!.eventId);
+      return save.scheduled[0]!.eventId;
+    });
+    expect([...seen].sort()).toEqual([...FIRST_DATES].sort());
+    const done = playSeason(adult(3));
+    done.scheduled = FIRST_DATES.map((eventId) => ({ eventId, week: 60, cast: {} }));
+    expect(
+      startNextSeason(done, done.clubId).scheduled.filter((e) => FIRST_DATES.includes(e.eventId)),
+    ).toEqual([]);
   });
 
   it("goes through the steps again with somebody new, and only then", () => {

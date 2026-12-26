@@ -36,6 +36,8 @@ import {
   tooOldFor,
 } from "./world";
 import { describePerson } from "./characters";
+import { FIRST_DATES } from "./dates";
+import { MEETINGS } from "./meetings";
 import { farewellEvent, farewellWords, reunionWords, type DepartureReason } from "./farewell";
 
 /**
@@ -228,11 +230,14 @@ function storiesFull(save: Save): boolean {
 /** The events that could happen this week. */
 export function eligibleEvents(save: Save): StoryEvent[] {
   const full = storiesFull(save);
+  // Once a season is enough: nobody meets someone new every other week.
+  const met = MEETINGS.some(({ id }) => save.seenEvents.includes(id));
   return EVENTS.filter(
     (event) =>
       !event.followUp &&
       !save.seenEvents.includes(event.id) &&
       !(event.opensStory && full) &&
+      !(met && MEETINGS.includes(event)) &&
       isFresh(save, event) &&
       meetsRequirements(save, event),
   );
@@ -635,6 +640,14 @@ function partnership(
   }
 }
 
+/** A first date with somebody else is a different evening, for as long as there are any left. */
+function notToldYet(save: Save, eventId: string): string {
+  if (!FIRST_DATES.includes(eventId) || !save.everSeen.includes(eventId)) return eventId;
+  const left = FIRST_DATES.filter((id) => !save.everSeen.includes(id));
+  if (left.length === 0) return eventId;
+  return createRng(hashSeed(save.seed, "date", save.season, save.week)).pick(left);
+}
+
 /** Applies effects, returning short notes for what the player should be told. */
 export function applyEffects(
   draft: Save,
@@ -707,13 +720,14 @@ export function applyEffects(
         break;
       }
       case "schedule": {
-        const next = getEvent(effect.eventId);
+        const eventId = notToldYet(draft, effect.eventId);
+        const next = getEvent(eventId);
         const roles = next?.roles ?? [];
         const same = Object.fromEntries(
           roles.flatMap((role) => (cast[role] ? [[role, cast[role]]] : [])),
         );
         draft.scheduled.push({
-          eventId: effect.eventId,
+          eventId,
           week: draft.week + effect.inWeeks,
           cast: same,
           ...(cause ? { cause } : {}),
@@ -776,6 +790,31 @@ export interface ChoiceOutcome {
   notes: string[];
 }
 
+/** Adds up what a scene does to the same thing, so the player reads it once. */
+function addedUp(effects: readonly Effect[]): Effect[] {
+  const sums = new Map<string, Effect & { amount: number }>();
+  const all: Effect[] = [];
+  for (const effect of effects) {
+    if (
+      effect.type !== "morale" &&
+      effect.type !== "reputation" &&
+      effect.type !== "relationship"
+    ) {
+      all.push(effect);
+      continue;
+    }
+    const key = effect.type === "relationship" ? effect.role : effect.type;
+    const sum = sums.get(key);
+    if (sum) sum.amount += effect.amount;
+    else {
+      const first = { ...effect };
+      sums.set(key, first);
+      all.push(first);
+    }
+  }
+  return all.filter((effect) => effect.type !== "relationship" || effect.amount !== 0);
+}
+
 /** Rolls for a chosen option and applies everything that follows. */
 export function resolveChoice(
   draft: Save,
@@ -793,7 +832,7 @@ export function resolveChoice(
     { type: "reputation", amount: reward.reputation },
     { type: "potential", amount: reward.potential },
   ];
-  const notes = applyEffects(draft, [...standard, ...(outcome.effects ?? [])], cast, {
+  const notes = applyEffects(draft, addedUp([...standard, ...(outcome.effects ?? [])]), cast, {
     title: event.title,
     choice: option.label,
     season: draft.season,

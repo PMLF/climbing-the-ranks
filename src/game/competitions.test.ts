@@ -47,6 +47,34 @@ describe("league fixtures", () => {
   });
 });
 
+describe("home and away", () => {
+  it.each([4, 10, 18, 20, 24])("come in turn in a league of %s", (size) => {
+    const ids = Array.from({ length: size }, (_, i) => `c${i}`);
+    const slots = Array.from({ length: 2 * (size - 1) }, (_, week) => ({ week }));
+    const fixtures = leagueFixtures(3, "L", ids, slots as never);
+    for (const id of ids) {
+      const homes = fixtures
+        .filter((f) => f.home === id || f.away === id)
+        .map((f) => f.home === id);
+      const run = homes.map((_, i) => homes.slice(i, i + 4));
+      // Never four in a row at home, or away.
+      for (const four of run.filter(({ length }) => length === 4)) {
+        expect(new Set(four).size, `${id}: ${homes.join()}`).toBe(2);
+      }
+      const half = homes.slice(0, size - 1).filter(Boolean).length;
+      expect(Math.abs(half - (size - 1) / 2)).toBeLessThan(1);
+    }
+  });
+
+  it("leave a season begun before that as it was", () => {
+    const ids = ["a", "b", "c", "d"];
+    const slots = Array.from({ length: 6 }, (_, week) => ({ week })) as never;
+    expect(leagueFixtures(3, "L", ids, slots, true)).not.toEqual(
+      leagueFixtures(3, "L", ids, slots),
+    );
+  });
+});
+
 describe("a season", () => {
   const season = playSeason(setup(7), 40);
   const of = (id: string) => season.fixtures.filter((fixture) => fixture.competition === id);

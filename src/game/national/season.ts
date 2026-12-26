@@ -132,10 +132,11 @@ export function nationalSeason(setup: NationalSetup, overrides: Overrides = {}):
       results,
     ).map((row) => row.clubId);
 
-  // The autumn: a group of four, home and away.
+  // The autumn: a group of four, home and away. Groups keep the old order of matches, so that
+  // a season under way does not change; the player's nation is put in turn below.
   const region = NATIONS.filter((nation) => nation.region === own.region).sort(byRating);
   const group = [own.id, ...opponents(own, region, tournament, draw("group"))];
-  const rounds = roundRobin(draw("order").shuffle(group)).map((matches, i) =>
+  const rounds = roundRobin(draw("order").shuffle(group), true).map((matches, i) =>
     // The player's nation plays at home and away in turn.
     matches.map(([home, away]): [string, string] =>
       (i % 2 === 0 ? away : home) === own.id ? [away, home] : [home, away],
@@ -201,7 +202,7 @@ export function nationalSeason(setup: NationalSetup, overrides: Overrides = {}):
     const entrants = draw("finals").shuffle([own.id, ...field]);
     const groups = Array.from({ length: size / 4 }, (_, i) => entrants.slice(i * 4, i * 4 + 4));
     const tops = groups.map((ids) => {
-      roundRobin(ids).forEach((matches, i) => {
+      roundRobin(ids, true).forEach((matches, i) => {
         for (const [home, away] of matches) play(9 + i, FINALS, `Group game ${i + 1}`, home, away);
       });
       return table(ids, 9).slice(0, 2) as [string, string];

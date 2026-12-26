@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EVENTS, getEvent } from "./events";
+import { FIRST_DATES } from "./dates";
 import { MEETINGS } from "./meetings";
 import { newGame, submitChoice, submitTraining } from "./game";
 import { choices, startClub } from "./playthrough";
@@ -29,7 +30,7 @@ const partnerOf = (save: Save) => holderKey(save, "partner");
 describe("a relationship is up to the player", () => {
   it("is never ended by the dice of an ordinary evening", () => {
     // Only where nothing had begun yet, or where ending it is what the scene is about.
-    const about = [...MEETINGS.map(({ id }) => id), "first-date", "first-walk"];
+    const about = [...MEETINGS.map(({ id }) => id), ...FIRST_DATES];
     const ends = [...EVENTS]
       .filter((event) =>
         event.options.some((option) =>

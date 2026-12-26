@@ -1054,6 +1054,30 @@ export const QUIET_WEEK_LINES: readonly string[] = [
   "The week passes in a blur of drills and video sessions.",
   "A normal week, which is how every career is built.",
   "You spend the week on the training ground and early nights.",
+  "Two sessions a day until Thursday. On Friday you sleep for eleven hours.",
+  "The washing machine finishes. That is the news of the week.",
+  "The gym is being painted, so you do your weights in the corridor.",
+  "You lose at cards on Tuesday and win it back on Wednesday.",
+  "Set pieces, every day. By Friday you could take that corner asleep.",
+  "The bus is late, the rice is cold, and nobody minds much.",
+  "You get your hair cut. Nobody says a word about it, which is a bad sign.",
+  "The kit man is on holiday, and all week nothing is where it should be.",
+  "You watch the last match twice. It gets no better, but it gets clearer.",
+  "The fog does not lift until Thursday. You train by ear.",
+  "You buy new boots and spend the week breaking them in.",
+  "Your phone is quiet, and so are your legs. You had forgotten what that feels like.",
+  "A good week of training. Nobody will ever know, except the people who were there.",
+  "You sort out a drawer. At the bottom is a ticket from a match you do not remember.",
+];
+
+/** For quiet weeks without training. */
+export const QUIET_INJURED_LINES: readonly string[] = [
+  "Ice, bicycle, ice. You can hear the others through the wall.",
+  "The physio has a radio with one station. You know all the songs by now.",
+  "You do your exercises, and then you do them again, because there is nothing else to do.",
+  "You walk one lap of the pitch while the others run ten.",
+  "The physio bends it, looks at you, and bends it a bit further. Better than last week.",
+  "You watch training from a chair. Somebody has written your name on it.",
 ];
 
 /** For a summer with nothing new to tell. */
