@@ -561,6 +561,37 @@
   white-space: nowrap;
 }
 
+/* The kicks of a shoot-out, under each team. */
+.shootOut {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.kicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+}
+
+.scored,
+.missed {
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border: 2px solid var(--color-accent-text);
+  border-radius: 50%;
+}
+
+.scored {
+  background: var(--color-accent-text);
+}
+
+.missed {
+  border-color: var(--color-text-muted);
+}
+
 /* The score, with the clock under it. */
 .middle {
   display: grid;

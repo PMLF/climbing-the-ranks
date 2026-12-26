@@ -8,7 +8,14 @@ import { nextFixture } from "./seasonData";
 import { holderKey } from "./staff";
 import { newTakers, parseSave, type Save, type Standing } from "./state";
 import { applyEffects, moveClub } from "./story";
-import { missingFor, reviewTakers, SET_PIECES, stand, standingIn } from "./takers";
+import {
+  missingFor,
+  reviewTakers,
+  SET_PIECES,
+  shootOutStanding,
+  stand,
+  standingIn,
+} from "./takers";
 
 const career = (position: Position = "CM", seed = 5): Save => {
   const save = newGame(choices(position), startClub, seed);
@@ -235,6 +242,14 @@ describe("in a match", () => {
     expect(missed.size).toBeGreaterThan(1);
     expect([...told.first].filter((text) => told.second.has(text))).toEqual([]);
     expect(told.second.size).toBeGreaterThan(1);
+  });
+
+  it("counts being written down by the country's manager in its shoot-outs, and only there", () => {
+    const save = career();
+    expect(shootOutStanding(save, true)).toBe("none");
+    save.tags.push("nt-penalties");
+    expect(shootOutStanding(save, true)).toBe("second");
+    expect(shootOutStanding(save, false)).toBe("none");
   });
 
   it("asks more of someone who plays for a country", () => {

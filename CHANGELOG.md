@@ -6,6 +6,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Shoot-outs. When a cup tie is still level and you are on the pitch, you see it go to penalties, kick by kick, and take yours in 3D or by dice. Whoever is first or second on the penalty list takes one of the first five; anyone else only if it goes on for longer. A goalkeeper faces some of the other side's kicks. What you do decides who goes through.
 - Penalties and free kicks have to be earned. You start off the list, can become second in line, and then first choice, by starting matches, having the feet or the nerve for it and winning the manager's trust. Once you are second you get to ask for them. Miss two penalties in a row, fall out with the manager or change clubs, and you lose your place. Any outfield player can do it, and your panel shows where you stand and what is missing. Saved careers carry on, starting off the list.
 - Two more choices in 3D: a shot from far out over a keeper who is off the line and has to run back, and holding off a defender to lay the ball back.
 - The safe choice in front of goal is played in 3D too: head it down, flick it on or lay it back for a team-mate, and watch what he does with it. A midfielder can also step in front of a pass in 3D.

@@ -10,10 +10,11 @@ import {
   submitMoment,
   submitTraining,
 } from "../src/game/game";
-import { matchView } from "../src/game/matchplay";
+import { kickOff, matchView, prepareMatch } from "../src/game/matchplay";
 import { practicePlay } from "../src/game/pitch/generate";
 import { emptyPoints, type Position } from "../src/game/player";
 import { createRng } from "../src/game/rng";
+import { seasonFor } from "../src/game/seasonData";
 import type { Save } from "../src/game/state";
 
 const KEY = "climbing-the-ranks:save";
@@ -455,4 +456,46 @@ test("attacks can be practised by keyboard and touch, without accessibility, con
   await page.keyboard.press("2");
   await expect(page.getByText(/came off from 2/)).toBeVisible({ timeout: 90_000 });
   expect(problems).toEqual([]);
+});
+
+/** A cup tie that is level after ninety minutes, up to the player's own kick. */
+function atShootOut(): Save {
+  const start = atMoment("ST", "head-back");
+  const season = seasonFor(start, 40);
+  for (const tie of season.fixtures) {
+    if (tie.decider !== "single" || ![tie.home, tie.away].includes(start.clubId)) continue;
+    for (const penalties of ["first", "second"] as const) {
+      const save = structuredClone(start);
+      save.week = tie.week;
+      save.takers.penalties = penalties;
+      prepareMatch(save, tie, season, { involvement: "started", enterMinute: 0 });
+      Object.assign(save.match!, { exitMinute: null, timeline: [], base: { home: 1, away: 1 } });
+      kickOff(save);
+      // Some of them are over before the player's turn comes.
+      if (matchView(save)?.moment) return save;
+    }
+  }
+  throw new Error("No shoot-out gets to the player");
+}
+
+test("a shoot-out is taken with one key, and the card counts the kicks", async ({ page }) => {
+  await open(page, atShootOut());
+  const marks = page.getByRole("img", { name: /penalties scored/ });
+  await expect(marks).toHaveCount(2);
+  const axe = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(axe.violations).toEqual([]);
+  const kicks = () =>
+    page.evaluate((key) => {
+      const { match } = JSON.parse(window.localStorage.getItem(key)!);
+      return match.shootOut.kicks.length as number;
+    }, KEY);
+  const before = await kicks();
+  await page.getByRole("button", { name: /Play it/ }).click();
+  const pitch = page.getByRole("application");
+  await expect(pitch).toBeVisible();
+  await pitch.focus();
+  await page.keyboard.press("Space");
+  await expect.poll(kicks, { timeout: 30_000 }).toBeGreaterThan(before);
 });

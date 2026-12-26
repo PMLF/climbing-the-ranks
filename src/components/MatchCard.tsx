@@ -8,7 +8,8 @@ import { getTeam } from "@/game/national/nations";
 import { groupPlace } from "@/game/national/view";
 import { holderKey } from "@/game/staff";
 import { createRng, hashSeed } from "@/game/rng";
-import type { MatchReport, MatchState, Save } from "@/game/state";
+import { sideOf, tally } from "@/game/shootout";
+import type { MatchReport, MatchState, Save, ShootOut } from "@/game/state";
 import { countryName, getClub } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import type { Live } from "./LiveMatch";
@@ -161,6 +162,32 @@ function Events({ lines }: { lines: Line[] }) {
   );
 }
 
+/** Every kick of a shoot-out so far: a full circle for each one that went in. */
+function ShootOutMarks({ state, shootOut }: { state: MatchState; shootOut: ShootOut }) {
+  const goals = tally(shootOut);
+  return (
+    <div className={game.shootOut}>
+      {(["home", "away"] as const).map((side) => {
+        const { name } = getTeam(side === "home" ? state.homeId : state.awayId);
+        const kicks = shootOut.kicks.filter((_, kick) => sideOf(shootOut, kick) === side);
+        return (
+          <div
+            key={side}
+            role="img"
+            aria-label={`${name}: ${goals[side]} of ${kicks.length} penalties scored`}
+            className={game.kicks}
+          >
+            <strong>{goals[side]}</strong>
+            {kicks.map((scored, kick) => (
+              <span key={kick} className={scored ? game.scored : game.missed} />
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** A match of the week as one card: the preview, then the live match inside it. */
 export function LiveMatchCard({
   save,
@@ -181,6 +208,7 @@ export function LiveMatchCard({
   }
   const goals = live.lines.filter((line) => line.tone === "goal" || line.tone === "concede");
   const last = goals[goals.length - 1];
+  const penalties = live.minute >= 90 ? state.shootOut : undefined;
   return (
     <section className={game.match} aria-label="Match">
       <div className={game.matchTop}>
@@ -217,11 +245,14 @@ export function LiveMatchCard({
                   className={`${game.dot} ${live.running ? game.running : ""}`}
                   aria-hidden="true"
                 />
-                <span data-testid="clock">{live.atFullTime ? "Full time" : `${live.minute}′`}</span>
+                <span data-testid="clock">
+                  {live.atFullTime ? "Full time" : penalties ? "Penalties" : `${live.minute}′`}
+                </span>
               </span>
             </div>
           }
         />
+        {penalties ? <ShootOutMarks state={state} shootOut={penalties} /> : null}
         {/* The space is kept, so the card does not move when a goal banner comes and goes. */}
         <div className={game.goalSlot}>
           {last ? (

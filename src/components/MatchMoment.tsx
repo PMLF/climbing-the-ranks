@@ -26,6 +26,7 @@ import {
   tackleChance,
 } from "@/game/matchplay";
 import { getMoment, isWhole } from "@/game/moments";
+import { tally } from "@/game/shootout";
 import type { Dive } from "@/game/pitch/dive";
 import type { Delivery } from "@/game/pitch/corner";
 import type { Decision } from "@/game/pitch/open";
@@ -132,7 +133,10 @@ export function MatchMoment({
   );
   // A goalkeeper with the ball at his feet is still dressed as one.
   const cast = save.player.position === "GK" ? { ...kits, player: kits.goalie } : kits;
-  const caption = `${minute}′ · ${own!.short} ${score.home}–${score.away} ${other!.short}`;
+  const kicks = match.shootOut && tally(match.shootOut);
+  const caption = kicks
+    ? `Penalties · ${own!.short} ${kicks.home}–${kicks.away} ${other!.short}`
+    : `${minute}′ · ${own!.short} ${score.home}–${score.away} ${other!.short}`;
 
   function keep(next: Save) {
     setState("kept");

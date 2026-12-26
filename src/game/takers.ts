@@ -86,6 +86,13 @@ export function standingIn(save: Save, piece: SetPiece, international: boolean):
   return good && save.national.caps >= CAPS ? "first" : "second";
 }
 
+/** The same for a shoot-out, where being written down by the manager of the country counts too. */
+export function shootOutStanding(save: Save, international: boolean): Standing {
+  const standing = standingIn(save, "penalties", international);
+  const listed = international && save.tags.includes("nt-penalties");
+  return standing === "none" && listed ? "second" : standing;
+}
+
 export const chanceOf = (piece: SetPiece, standing: Standing, starts: boolean): number =>
   OFTEN[piece][standing] * (starts ? 1 : AS_SUBSTITUTE);
 

@@ -19,7 +19,7 @@ import { MIDFIELD } from "./midfield";
 
 export type MomentGroup = "GK" | "DEF" | "MID" | "ATT";
 /** What kind of moment it is decides what each result means (see MOMENT_RESULTS). */
-export type MomentKind = "attack" | "build" | "defend" | "save" | "penalty";
+export type MomentKind = "attack" | "build" | "defend" | "save" | "penalty" | "their-penalty";
 
 /** A good season's average rating. Those who defend are marked lower. */
 export const GOOD_SEASON: Record<MomentGroup, number> = { GK: 6.1, DEF: 6.4, MID: 6.7, ATT: 6.8 };
@@ -88,6 +88,27 @@ export const MOMENT_RESULTS: Record<
       setback: { result: "lost", rating: -0.9 },
       success: { result: "goal", rating: 1.2 },
       triumph: { result: "goal", rating: 1.4 },
+    },
+  },
+  // Most of them go in past a goalkeeper too, and nobody blames him for it.
+  "their-penalty": {
+    safe: {
+      disaster: { result: "concede", rating: -0.2 },
+      setback: { result: "concede", rating: -0.1 },
+      success: { result: "concede", rating: 0 },
+      triumph: { result: "clear", rating: 0.7 },
+    },
+    balanced: {
+      disaster: { result: "concede", rating: -0.3 },
+      setback: { result: "concede", rating: -0.1 },
+      success: { result: "concede", rating: 0 },
+      triumph: { result: "clear", rating: 0.9 },
+    },
+    risky: {
+      disaster: { result: "concede", rating: -0.4 },
+      setback: { result: "concede", rating: -0.2 },
+      success: { result: "clear", rating: 0.9 },
+      triumph: { result: "clear", rating: 1.1 },
     },
   },
   build: {
@@ -244,6 +265,8 @@ export interface Moment {
    * as in life, and not in turn like the rest.
    */
   takes?: SetPiece;
+  /** Only in a shoot-out, with other words for a kick that can win it or lose it. */
+  shootOut?: Record<"won" | "lost", readonly string[]>;
   /** Ways of telling how it begins for the second in line, when the first is not there. */
   asSecond?: readonly string[];
 }
@@ -252,8 +275,11 @@ export const MOMENTS: readonly Moment[] = [...ATTACK, ...MIDFIELD, ...DEFENCE, .
 
 export function momentsFor(position: Position): Moment[] {
   return MOMENTS.filter(
-    ({ group, positions, takes }) =>
-      !takes && group === POSITION_GROUP[position] && (positions?.includes(position) ?? true),
+    ({ group, positions, takes, shootOut }) =>
+      !takes &&
+      !shootOut &&
+      group === POSITION_GROUP[position] &&
+      (positions?.includes(position) ?? true),
   );
 }
 

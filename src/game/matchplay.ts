@@ -20,7 +20,8 @@ import {
   type MomentResult,
 } from "./moments";
 import { MATCH_ENERGY, attributeModifier, flawModifier } from "./player";
-import { afterMatch, chanceOf, SET_PIECES, standingIn } from "./takers";
+import { isMine, nextKick, stakes, tally, turnFor, winnerOf } from "./shootout";
+import { afterMatch, chanceOf, SET_PIECES, shootOutStanding, standingIn } from "./takers";
 import { halfTime } from "./dialogue";
 import { nowHeard, wasHeard } from "./heard";
 import { tellCard, tellGoal } from "./commentary";
@@ -77,7 +78,7 @@ import {
 } from "./shots";
 import { getTeam, isNation, nationOf } from "./national/nations";
 import { settleNational } from "./national/save";
-import type { MatchReport, MatchState, Save } from "./state";
+import type { MatchReport, MatchState, Save, ShootOut } from "./state";
 import { competitionName, seasonFor, setupOf, diceSeed } from "./seasonData";
 import { ensurePeople, formModifier, renderSegments, renderText, type Segment } from "./story";
 import type { MatchResult, Season } from "./competitions";
@@ -317,6 +318,77 @@ function advanceMatch(draft: Save): void {
     }
     match.cursor += 1;
   }
+  shootOutNext(draft);
+}
+
+/** Minutes and entries that a match may hold; the save is checked against them. */
+const MOST_ENTRIES = 40;
+
+/**
+ * After a cup tie that is still level, for a player who is on the pitch: goes on with the
+ * shoot-out up to a kick that is the player's to take, or to save, or to the end of it.
+ */
+function shootOutNext(draft: Save): void {
+  const match = draft.match;
+  if (!match) return;
+  const say = (text: string, tone: "neutral" | "good" | "bad" = "neutral") =>
+    match.log.push({ minute: 90, text, tone });
+  match.shootOut ??= startShootOut(draft, match);
+  const { shootOut } = match;
+  if (!shootOut) return;
+  if (shootOut.kicks.length === 0) say("Still level at the end. It goes to penalties.");
+  while (!winnerOf(shootOut)) {
+    if (isMine(shootOut, match.playerSide) && match.timeline.length < MOST_ENTRIES) {
+      const momentId = shootOut.turn === null ? "their-kick" : "shoot-out";
+      const telling = draft.told[momentId] ?? 0;
+      draft.told[momentId] = telling + 1;
+      match.timeline.push({ minute: 90, kind: "moment", momentId, telling });
+      return;
+    }
+    const kick = shootOut.kicks.length;
+    const rng = createRng(hashSeed(diceSeed(draft), "shoot-out", match.fixtureId, kick));
+    shootOut.kicks.push(nextKick(shootOut, shootOut.edge, rng));
+  }
+  const won = winnerOf(shootOut) === match.playerSide;
+  const [ours, theirs] = ownFirst(match, tally(shootOut));
+  say(`You ${won ? "win" : "lose"} the shoot-out ${ours}–${theirs}.`, won ? "good" : "bad");
+}
+
+const ownFirst = (match: MatchState, { home, away }: Score): [number, number] =>
+  match.playerSide === "home" ? [home, away] : [away, home];
+
+/** The shoot-out of a match that needs one and has the player in it, before the first kick. */
+function startShootOut(draft: Save, match: MatchState): ShootOut | undefined {
+  if (!isOnPitch(match, 90) || !settled(draft, match)?.penalties) return undefined;
+  const international = isInternational(match);
+  const rng = createRng(hashSeed(diceSeed(draft), "shoot-out", match.fixtureId));
+  const rating = (id: string) =>
+    international ? getTeam(id).rating : clubIn(draft.clubStates, id).rating;
+  return {
+    first: rng.pick(["home", "away"] as const),
+    kicks: [],
+    turn:
+      draft.player.position === "GK" ? null : turnFor(shootOutStanding(draft, international), rng),
+    edge: Math.max(-0.1, Math.min(0.1, (rating(match.homeId) - rating(match.awayId)) / 800)),
+  };
+}
+
+/** The score of the match as it would stand if it ended now. */
+function settled(save: Save, match: MatchState): MatchResult | null {
+  const score = {
+    home: match.base.home + (match.playerSide === "home" ? match.addedFor : match.addedAgainst),
+    away: match.base.away + (match.playerSide === "away" ? match.addedFor : match.addedAgainst),
+  };
+  const result = isInternational(match)
+    ? settleNational(save, match.fixtureId, score)
+    : settleClub(save, match.fixtureId, score);
+  const winner = match.shootOut && winnerOf(match.shootOut);
+  if (!result?.penalties || !match.shootOut || !winner) return result;
+  return {
+    ...result,
+    penalties: tally(match.shootOut),
+    winner: winner === "home" ? match.homeId : match.awayId,
+  };
 }
 
 /** The player who shares the player's position, as named in substitutions. */
@@ -388,8 +460,16 @@ export interface MatchView {
 }
 
 /** How a moment begins: each way of telling it in turn, from a different one in every career. */
-function openingOf({ id, openings, asSecond, takes }: Moment, save: Save, telling = 0): string {
+function openingOf(
+  { id, openings, asSecond, takes, shootOut }: Moment,
+  save: Save,
+  telling = 0,
+): string {
   const { seed, match } = save;
+  if (shootOut && match?.shootOut) {
+    const at = stakes(match.shootOut);
+    if (at) return shootOut[at][telling % shootOut[at].length]!;
+  }
   if (asSecond && takes && standingIn(save, takes, isInternational(match)) !== "first") {
     return asSecond[(hashSeed(seed, "opening", id) + telling) % asSecond.length]!;
   }
@@ -458,6 +538,9 @@ function currentChoice(save: Save, optionId: string) {
   return entry && moment && option ? { match, entry, moment, option } : null;
 }
 
+/** How much a kick in a shoot-out counts for the rating, next to one in the match. */
+const SHOOT_OUT_SHARE = 0.4;
+
 /** Adds what a decision led to: the score, the player's numbers and a line in the log. */
 function record(
   match: MatchState,
@@ -465,6 +548,17 @@ function record(
   { result, rating }: { result: MomentResult; rating: number },
   line: { text: string; detail: string },
 ): void {
+  const { shootOut } = match;
+  if (shootOut) {
+    // These are not goals: they only count in the shoot-out.
+    const scored = result === "goal" || result === "concede";
+    shootOut.kicks.push(scored);
+    const good = result === "goal" || result === "clear";
+    match.ratingDelta += rating * SHOOT_OUT_SHARE;
+    match.log.push({ minute, ...line, tone: good ? "good" : "bad" });
+    match.cursor += 1;
+    return;
+  }
   if (result === "goal") {
     match.addedFor += 1;
     match.goals += 1;
@@ -866,15 +960,10 @@ function isLeagueMatch(save: Save, fixtureId: string): boolean {
 export function finishMatch(draft: Save): MatchReport | null {
   const match = draft.match;
   if (!match || !isFullTime(match)) return null;
-  const home =
-    match.base.home + (match.playerSide === "home" ? match.addedFor : match.addedAgainst);
-  const away =
-    match.base.away + (match.playerSide === "away" ? match.addedFor : match.addedAgainst);
   const forCountry = isInternational(match);
-  const result = forCountry
-    ? settleNational(draft, match.fixtureId, { home, away })
-    : settleClub(draft, match.fixtureId, { home, away });
+  const result = settled(draft, match);
   if (!result) return null;
+  const { home, away } = result;
   const goalsFor = match.playerSide === "home" ? home : away;
   const goalsAgainst = match.playerSide === "home" ? away : home;
   const played = match.involvement === "started" || match.involvement === "substitute";
@@ -916,7 +1005,9 @@ export function finishMatch(draft: Save): MatchReport | null {
     const average =
       draft.recentRatings.reduce((sum, value) => sum + value, 0) / draft.recentRatings.length;
     draft.player.form = Math.max(-5, Math.min(5, Math.round((average - 6.3) * 2)));
-    const mood = goalsFor > goalsAgainst ? 3 : goalsFor < goalsAgainst ? -3 : 0;
+    const through = match.shootOut && winnerOf(match.shootOut) === match.playerSide;
+    const shootOutMood = match.shootOut ? (through ? 5 : -5) : 0;
+    const mood = goalsFor > goalsAgainst ? 3 : goalsFor < goalsAgainst ? -3 : shootOutMood;
     draft.player.morale = Math.max(0, Math.min(100, draft.player.morale + mood));
     draft.player.energy = Math.max(
       0,

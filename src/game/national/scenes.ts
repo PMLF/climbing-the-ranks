@@ -1,7 +1,7 @@
 import type { StoryEvent } from "../events";
 import { LATER_DURING, LATER_FINALS, LATER_KNOCKOUTS, LATER_RETURNS } from "./years";
 import { MORE_DURING, MORE_FINALS, MORE_KNOCKOUTS, MORE_RETURNS } from "./camps";
-import { bal, bond, chapter, morale, paths, rep, risky, safe, xp } from "../stories/build";
+import { bal, bond, chapter, morale, paths, rep, risky, safe, tag, xp } from "../stories/build";
 
 /**
  * Scenes about playing for your country. They never come up in an ordinary week: the
@@ -729,6 +729,7 @@ const KNOCKOUT = chapter(
         "He writes your name on the fourth line.",
         "“Fourth,” he says. “That is the one that decides things.”",
       ],
+      paths([], [tag("nt-penalties")]),
     ),
     bal(
       "technique",
@@ -738,10 +739,10 @@ const KNOCKOUT = chapter(
       [
         "You miss the first two and everyone finds something else to look at.",
         "Six out of ten.",
-        "Eight out of ten, and the other two hit the post.",
+        "Eight out of ten, and the other two hit the post. He writes your name down.",
         "Ten out of ten. The goalkeeper asks you to stop.",
       ],
-      { triumph: [xp("composure", 20)] },
+      { success: [tag("nt-penalties")], triumph: [xp("composure", 20), tag("nt-penalties")] },
     ),
     risky(
       "composure",
@@ -754,7 +755,7 @@ const KNOCKOUT = chapter(
         "He looks at you, and writes it down.",
         "Nobody argues. {selector} hands you the pen and lets you write it yourself.",
       ],
-      { triumph: [rep(3), morale(4)] },
+      { success: [tag("nt-penalties")], triumph: [rep(3), morale(4), tag("nt-penalties")] },
     ),
   ],
 );

@@ -238,6 +238,59 @@ export const KEEPER: readonly Moment[] = [
     ],
   },
   {
+    id: "their-kick",
+    group: "GK",
+    kind: "their-penalty",
+    title: "Their kick",
+    openings: [
+      "He puts the ball down, picks it up and puts it down again. You tap both posts and wait.",
+      "The next one walks up. He looks at one corner for a moment too long, and you cannot tell if he wanted you to see it.",
+      "You take your time going back to the line. The referee tells you to hurry, and you ask him to say it again.",
+    ],
+    shootOut: {
+      // Seen from the one who takes it: scoring wins it for them, or missing loses it.
+      won: [
+        "If this goes in, you are out. He knows it too, and he is not looking at you.",
+        "Stop this one, or it is over. Behind the goal somebody has started to pray out loud.",
+        "This is to stay in it. You stretch your arms until the goal feels a little smaller.",
+      ],
+      lost: [
+        "Save this and you have won. He wipes his hands on his shirt, twice.",
+        "One save and it is finished. The halfway line is full of people who trust you.",
+        "He has to score. You have to be in the way. You have the easier job, you tell yourself.",
+      ],
+    },
+    options: [
+      {
+        ...option("wait-late", "safe", "vision", "Stay up as long as you can", [
+          "You are still waiting when it hits the net.",
+          "You wait, you see it, and it is too well placed.",
+          "You read it and get close, and close is not enough.",
+          "You wait until he has to choose, and you are there before the ball.",
+        ]),
+        facing: { right: 0, out: 11, speed: 22, stands: 0 },
+      },
+      {
+        ...option("trust-the-notes", "balanced", "composure", "Trust what you know about him", [
+          "The notes said left. It goes right, and hard.",
+          "The right side, a foot too low.",
+          "You get fingertips to it, and it goes in off the post.",
+          "The notes said left. It goes left, and you are already lying on it.",
+        ]),
+        facing: { right: 0, out: 11, speed: 24.5, stands: 0 },
+      },
+      {
+        ...option("talk-to-him", "risky", "charisma", "Say something to him, and take a step out", [
+          "He laughs, waits for you to finish, and rolls it into the other corner.",
+          "You talk too long, and you are still on the wrong foot when he shoots.",
+          "He looks up at the wrong moment. He hits it at you, and you push it over.",
+          "He asks you what you said. Then he shoots, and you are holding the ball.",
+        ]),
+        facing: { right: 0, out: 11, speed: 27, stands: 0.6 },
+      },
+    ],
+  },
+  {
     id: "their-corner",
     group: "GK",
     kind: "save",

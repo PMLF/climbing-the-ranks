@@ -77,6 +77,8 @@ describe("what a choice leaves behind", () => {
       every.flatMap(effectsOf).flatMap((e) => (e.type === "tag" && !e.remove ? [e.tag] : [])),
     );
     const read = new Set(EVENTS.flatMap((event) => event.requires?.tagsAll ?? []));
+    // This one decides who takes a penalty for the country (see takers.ts).
+    read.add("nt-penalties");
     expect([...set].filter((tag) => !read.has(tag))).toEqual([]);
   });
 

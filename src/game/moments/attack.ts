@@ -211,6 +211,71 @@ export const ATTACK: readonly Moment[] = [
     ],
   },
   {
+    id: "shoot-out",
+    group: "ATT",
+    kind: "penalty",
+    title: "Your kick",
+    openings: [
+      "Your turn. It is a long walk from the halfway line, and you had never noticed how loud your own boots are.",
+      "{captain} pats you on the back and says nothing. You pick the ball up off the grass and carry it to the spot.",
+      "Your name is next. The keeper is jumping up and down on his line, and the goal looks smaller than it did all night.",
+    ],
+    shootOut: {
+      won: [
+        "If this goes in, it is over. You put the ball down, and somewhere behind you they are already holding on to each other.",
+        "Score, and you have won it. The whole ground knows, and it has gone quiet to tell you so.",
+        "One kick to win it. Your team-mates are in a line on the halfway line, and one of them cannot look.",
+      ],
+      lost: [
+        "You have to score. If you do not, it is over. The walk takes as long as a season.",
+        "Miss, and you are out. You try to think about something else, and there is nothing else.",
+        "It all hangs on this one. {captain} shouts something that you do not hear, and you nod.",
+      ],
+    },
+    deadBall: true,
+    options: [
+      option(
+        "same-side",
+        "safe",
+        "composure",
+        "Pick your side early and pass it in",
+        [
+          "You change your mind in the last step, and the keeper has it in his arms.",
+          "You pick your side. So does he, and it is the same one.",
+          "Low into the side you had picked on the walk. You breathe out for the first time in a minute.",
+          "You send him the wrong way and pass it in. On the walk back your legs belong to you again.",
+        ],
+        PENALTY,
+      ),
+      option(
+        "full-power",
+        "balanced",
+        "technique",
+        "Hit it as hard as you can",
+        [
+          "It goes over, and it keeps going. Nobody says a word.",
+          "It comes back off the underside of the bar, and not on the right side of the line.",
+          "He gets a hand to it, and it takes the hand with it into the net.",
+          "It is in before he has finished deciding. The net is still moving when you turn round.",
+        ],
+        PENALTY,
+      ),
+      option(
+        "chip-it",
+        "risky",
+        "composure",
+        "Chip it softly where he was standing",
+        [
+          "He has not moved. He catches it, and that picture will be everywhere tomorrow.",
+          "You get too much under it, and it lands on the roof of the net.",
+          "He goes, and it floats in so slowly that he has time to watch it from the ground.",
+          "He dives, it drops in over his feet, and half the ground laughs out loud. You do not dare to.",
+        ],
+        PENALTY,
+      ),
+    ],
+  },
+  {
     id: "rebound",
     group: "ATT",
     kind: "attack",

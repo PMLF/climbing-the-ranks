@@ -127,6 +127,18 @@ const matchResultSchema = z.object({
   winner: z.string().max(80).optional(),
 });
 
+/** A penalty shoot-out that is being played. */
+const shootOutSchema = z.object({
+  first: z.enum(["home", "away"]),
+  /** Whether each kick went in. The sides take turns. */
+  kicks: z.array(z.boolean()).max(60),
+  /** Which of the side's kicks the player takes, counting from 0, or null for a goalkeeper. */
+  turn: z.number().int().min(0).max(10).nullable(),
+  /** How much better the home side is. */
+  edge: z.number().min(-1).max(1),
+});
+export type ShootOut = z.infer<typeof shootOutSchema>;
+
 const matchStateSchema = z.object({
   fixtureId: z.string().max(120),
   competition: z.string().max(80),
@@ -164,6 +176,7 @@ const matchStateSchema = z.object({
   assists: z.number().int().min(0).max(30),
   ratingDelta: z.number().min(-20).max(20),
   booked: z.boolean().default(false),
+  shootOut: shootOutSchema.optional(),
   log: z.array(logLineSchema).max(60),
 });
 

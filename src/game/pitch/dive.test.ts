@@ -127,8 +127,15 @@ describe("the shots faced in matches", () => {
     return shares.every((share) => share !== null) ? [[id, ...shares] as const] : [];
   });
 
-  it.each(faced)("%s: safer is easier, and it is never hopeless", (_, ...shares) => {
+  it.each(faced)("%s: safer is easier, and it is never hopeless", (id, ...shares) => {
     const [safe, balanced, risky] = shares as [number, number, number];
+    // Penalties mostly go in: whoever goes early and guesses well saves some of them.
+    if (id === "their-kick") {
+      expect(safe).toBeGreaterThan(risky + 0.03);
+      expect(safe).toBeLessThan(0.4);
+      expect(risky).toBeGreaterThan(0.04);
+      return;
+    }
     expect(safe).toBeGreaterThan(balanced + 0.05);
     expect(balanced).toBeGreaterThan(risky + 0.03);
     // These are the odds without any sense of timing.

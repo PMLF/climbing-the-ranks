@@ -396,3 +396,13 @@ Two penalties missed in a row, or a manager who cannot stand the player, costs a
 How often they come follows real football: about 0.12 penalties a match for the first choice, and only now and then for the second, when the first is not on the pitch. They no longer depend on the position, except that goalkeepers do not take them. A country has its own takers, so being first at the club only makes the player second there, until they have 15 caps and the level.
 
 **Consequences:** Careers that are not on a list never see these moments. Old saves start off the list and count starts from now on. Corners are still for any midfielder.
+
+## 079. Shoot-outs are played
+
+**Why:** A level cup tie went to penalties with nothing for the player to do, while penalties were already playable and the list of takers had just been made. A shoot-out now goes kick by kick with the real rules: five each, stopping as soon as it cannot be turned round, then one each. It is only for a player who is still on the pitch. First choices take the first, fourth or fifth kick; second choices one from the second to the fourth; the rest wait until the first five are done, so many shoot-outs end without them. For the country, being written down in the scene about the five names counts as being second.
+
+A goalkeeper faces the third kick, the fifth and so on. All of them would be the same play over and over. Most penalties go in past them, and it costs little in the rating.
+
+Kicks are not goals: they do not change the score, the player's goals or the count of missed penalties. A miss can lose the shoot-out, which is not the same as giving the other side a goal.
+
+**Consequences:** When the player is not on the pitch, the shoot-out is still only a result. The goalkeeper never takes one.

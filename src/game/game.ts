@@ -872,6 +872,7 @@ const SEASON_TAGS = [
   "coach-doubts",
   "mocked",
   "dating-someone",
+  "nt-penalties",
 ];
 
 /**

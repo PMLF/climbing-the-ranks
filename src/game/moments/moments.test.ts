@@ -16,7 +16,7 @@ describe("what a mistake costs", () => {
       expect(results(kind).map(({ result }) => result)).not.toContain("concede");
     }
     for (const { kind } of MOMENTS.filter((moment) => moment.group === "GK")) {
-      expect(kind).toBe("save");
+      expect(["save", "their-penalty"]).toContain(kind);
     }
   });
 
