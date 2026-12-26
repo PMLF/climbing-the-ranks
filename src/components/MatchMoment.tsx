@@ -94,13 +94,13 @@ export function MatchMoment({
 
   const match = save.match;
   const chance = shotChance(save, optionId);
-  const window = tackleChance(save, optionId);
+  const duel = tackleChance(save, optionId);
   const faced = facedShot(save, optionId);
   const cross = meetingFor(save, optionId);
   const aerial = aerialFor(save, optionId);
   const open = openSetup(save);
   const whole = open !== null || getMoment(match?.timeline[match.cursor]?.momentId ?? "")?.deadBall;
-  if (!match || (!chance && window === null && !faced && !cross && !aerial && !open)) return null;
+  if (!match || (!chance && !duel && !faced && !cross && !aerial && !open)) return null;
   const Meet = cross?.by === "foot" ? FinishGame : HeaderGame;
   const [own, other] = [match.homeId, match.awayId].map((id) => getTeam(id));
   const [ours, theirs] = match.playerSide === "home" ? [own!, other!] : [other!, own!];
@@ -272,7 +272,7 @@ export function MatchMoment({
             />
           ) : (
             <TackleGame
-              window={window!}
+              duel={duel!}
               match={{
                 cast,
                 caption,

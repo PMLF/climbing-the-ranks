@@ -1,56 +1,82 @@
 import { describe, expect, it } from "vitest";
-import { BONES, type Skeleton } from "./body";
+import { createRng } from "../rng";
+import { BONES, mirrored, type Skeleton } from "./body";
+import { CYCLE } from "./jog";
 import {
   away,
   decideTackle,
   defenderPose,
+  duelOf,
   forwardPose,
-  LAST_CALL,
-  SLIDE_TIME,
+  lastCall,
   tackledBall,
   timing,
-  TOUCH_EVERY,
+  type Duel,
   type Tackle,
 } from "./tackle";
 import { distance } from "./vec";
 
 const WINDOW = 0.3;
 const STEP = 1 / 120;
-const starts = Array.from({ length: Math.floor(LAST_CALL / 0.02) }, (_, i) => i * 0.02);
-const first = (result: Tackle["result"]) =>
-  decideTackle(
-    starts.find((start) => start > 1 && decideTackle(start, WINDOW).result === result)!,
-    WINDOW,
-  );
+const drawn = Array.from({ length: 60 }, (_, seed) => duelOf(WINDOW, createRng(seed)));
+/** One of every rhythm there is. */
+const duels = [...new Map(drawn.map((duel) => [duel.strides.join(), duel])).values()];
+const named = duels.map((duel) => [duel.strides.join("-"), duel] as const);
+const starts = (duel: Duel) =>
+  Array.from({ length: Math.floor(lastCall(duel) / 0.02) }, (_, i) => i * 0.02);
+const each = (duel: Duel, result: Tackle["result"]) =>
+  starts(duel)
+    .map((start) => decideTackle(start, duel))
+    .filter((tackle) => tackle.result === result);
+
+describe("the forward", () => {
+  it("runs in many ways, from both sides and from different places", () => {
+    expect(duels.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(drawn.map((duel) => duel.mirrored)).size).toBe(2);
+    expect(new Set(drawn.map(({ across, out }) => `${across},${out}`)).size).toBeGreaterThan(40);
+  });
+
+  it.each(named)("always leaves a fair chance, with touches of %s strides", (_, duel) => {
+    // Even the least skilled have a good moment that lasts long enough to press in.
+    for (const window of [0.16, 0.5]) {
+      let [longest, now] = [0, 0];
+      for (let start = 0; start <= lastCall(duel); start += STEP) {
+        now = decideTackle(start, { ...duel, window }).result === "won" ? now + STEP : 0;
+        longest = Math.max(longest, now);
+      }
+      expect(longest).toBeGreaterThan(window - 2 * STEP);
+    }
+  });
+});
 
 describe("the timing of a tackle", () => {
-  it("wins the ball for as long as the window lasts, once for every touch", () => {
-    const won = starts.filter((start) => decideTackle(start, WINDOW).result === "won");
-    const touches = LAST_CALL / TOUCH_EVERY;
-    expect((won.length * 0.02) / touches).toBeCloseTo(WINDOW, 1);
-    for (const start of won) expect(away(start + SLIDE_TIME)).toBeGreaterThan(0.8);
-  });
-
-  it("is a foul with the ball at his feet, and a goal chance if it never comes", () => {
-    for (const start of starts) {
-      if (away(start + SLIDE_TIME) < 0.4) {
-        expect(decideTackle(start, WINDOW).result).toBe("foul");
-      }
+  it.each(named)("wins the ball away from his feet only (%s)", (_, duel) => {
+    for (const { contact } of each(duel, "won")) expect(away(contact, duel)).toBeGreaterThan(0.75);
+    for (const start of starts(duel)) {
+      const { result, contact } = decideTackle(start, duel);
+      if (away(contact, duel) < 0.05) expect(result).not.toBe("won");
+      // The circle is full exactly when the ball would be won.
+      expect(timing(start, duel) === 1).toBe(result === "won");
     }
-    expect(decideTackle(null, WINDOW).result).toBe("beaten");
-    expect(decideTackle(LAST_CALL + 0.1, WINDOW).result).toBe("beaten");
+    expect(each(duel, "foul").length).toBeGreaterThan(0);
   });
 
-  it("is shown honestly: the circle is full exactly when the ball would be won", () => {
-    for (const start of starts) {
-      expect(timing(start, WINDOW) === 1).toBe(decideTackle(start, WINDOW).result === "won");
+  it("gives a chance to go through on goal if it never comes", () => {
+    for (const duel of duels) {
+      expect(decideTackle(null, duel).result).toBe("beaten");
+      expect(decideTackle(lastCall(duel) + 0.1, duel).result).toBe("beaten");
     }
   });
 
-  it("is more forgiving with a wider window", () => {
-    const wins = (window: number) =>
-      starts.filter((start) => decideTackle(start, window).result === "won").length;
+  it("is more forgiving with a wider window, and after a longer touch", () => {
+    const duel = { ...duels[0]!, strides: [1, 3] };
+    const wins = (window: number) => each({ ...duel, window }, "won").length;
     expect(wins(0.5)).toBeGreaterThan(wins(0.2));
+    const change = CYCLE * 1.5;
+    const [short, long] = [true, false].map(
+      (early) => each(duel, "won").filter(({ contact }) => contact < change === early).length,
+    );
+    expect(long).toBeGreaterThan(short!);
   });
 });
 
@@ -62,15 +88,25 @@ describe("the movement", () => {
       [distance(s.shoulders[i], s.elbows[i]), BONES.upperArm],
       [distance(s.elbows[i], s.hands[i]), BONES.foreArm],
     ]);
-  const cases = (["won", "loose", "foul", "beaten"] as const).map(
-    (result) => [result, result === "beaten" ? decideTackle(null, WINDOW) : first(result)] as const,
+  /** The first, the middle and the last way there is of ending like this. */
+  const some = (duel: Duel, result: Tackle["result"]) => {
+    const all = each(duel, result);
+    return [...new Set([all[0]!, all[Math.floor(all.length / 2)]!, all.at(-1)!])];
+  };
+  const cases = duels.flatMap((duel) =>
+    (["won", "loose", "foul", "beaten"] as const).flatMap((result) =>
+      (result === "beaten" ? [decideTackle(null, duel)] : some(duel, result)).map(
+        (tackle) => [`${duel.strides.join("-")} ${result}`, tackle, duel] as const,
+      ),
+    ),
   );
+  const slides = cases.filter(([, { result }]) => result !== "beaten");
 
-  it.each(cases)("holds together when it ends %s", (_, tackle) => {
+  it.each(cases)("holds together when it ends %s", (_, tackle, duel) => {
     for (const pose of [defenderPose, forwardPose]) {
-      let before = pose(0.5, tackle);
-      for (let time = 0.5 + STEP; time < LAST_CALL + 1.5; time += STEP) {
-        const now = pose(time, tackle);
+      let before = pose(0, tackle, duel);
+      for (let time = STEP; time < lastCall(duel) + 1.5; time += STEP) {
+        const now = pose(time, tackle, duel);
         for (const [length, bone] of bones(now)) expect(length).toBeCloseTo(bone!, 5);
         for (const height of [...now.ankles, ...now.hands, now.head].map((point) => point[1])) {
           expect(height).toBeGreaterThan(0.04);
@@ -79,7 +115,8 @@ describe("the movement", () => {
         expect(speed("pelvis")).toBeLessThan(8);
         expect(speed("head")).toBeLessThan(10);
         for (const i of [0, 1] as const) {
-          expect(distance(now.ankles[i], before.ankles[i]) / STEP).toBeLessThan(15);
+          // A leg thrown out at full stretch. A shot is faster still, at about 20.
+          expect(distance(now.ankles[i], before.ankles[i]) / STEP).toBeLessThan(16);
           expect(distance(now.hands[i], before.hands[i]) / STEP).toBeLessThan(13);
         }
         before = now;
@@ -87,26 +124,27 @@ describe("the movement", () => {
     }
   });
 
-  it("puts the boot on the ball when it arrives", () => {
-    for (const result of ["won", "loose", "foul"] as const) {
-      const tackle = first(result);
-      const boot = defenderPose(tackle.contact, tackle).ankles[0];
-      expect(distance(boot, tackledBall(tackle.contact, tackle))).toBeLessThan(0.25);
+  it.each(slides)("puts the boot on the ball when it arrives (%s)", (_, tackle, duel) => {
+    const boot = defenderPose(tackle.contact, tackle, duel).ankles[0];
+    expect(distance(boot, tackledBall(tackle.contact, tackle, duel))).toBeLessThan(0.25);
+  });
+
+  it.each(slides)("never sends one player through the other (%s)", (_, tackle, duel) => {
+    for (let time = tackle.start; time < tackle.contact + 1.5; time += STEP) {
+      const defender = defenderPose(time, tackle, duel);
+      const forward = forwardPose(time, tackle, duel);
+      for (const point of [defender.chest, defender.head]) {
+        expect(distance(point, forward.pelvis), `${time - tackle.contact}`).toBeGreaterThan(0.33);
+      }
     }
   });
 
-  it("never sends one player through the body of the other", () => {
-    for (const result of ["won", "loose", "foul"] as const) {
-      const tackle = first(result);
-      for (let time = tackle.start; time < tackle.contact + 1.5; time += STEP) {
-        const [defender, forward] = [defenderPose(time, tackle), forwardPose(time, tackle)];
-        for (const point of [defender.chest, defender.head]) {
-          expect(
-            distance(point, forward.pelvis),
-            `${result} ${time - tackle.contact}`,
-          ).toBeGreaterThan(0.33);
-        }
-      }
-    }
+  it("is the same the other way round, with left for right", () => {
+    const pose = defenderPose(0.6, each(duels[0]!, "won")[0]!, duels[0]!);
+    const other = mirrored(pose);
+    expect(other.ankles[1]).toEqual([-pose.ankles[0][0], pose.ankles[0][1], pose.ankles[0][2]]);
+    // To the right of him is still to the right of him.
+    expect(other.hipRight[0]).toBeCloseTo(pose.hipRight[0], 6);
+    expect(mirrored(other)).toEqual(pose);
   });
 });

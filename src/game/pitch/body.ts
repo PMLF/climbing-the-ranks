@@ -158,6 +158,30 @@ export function buildSkeleton(body: Body): Skeleton {
   };
 }
 
+/** The same movement the other way round: left for right. */
+export function mirrored(skeleton: Skeleton): Skeleton {
+  const flip = ([x, y, z]: Vec): Vec => [-x, y, z];
+  const swap = ([left, right]: Pair<Vec>): Pair<Vec> => [flip(right), flip(left)];
+  const { hips, knees, ankles, toes, shoulders, elbows, hands } = skeleton;
+  return {
+    pelvis: flip(skeleton.pelvis),
+    chest: flip(skeleton.chest),
+    neck: flip(skeleton.neck),
+    head: flip(skeleton.head),
+    up: flip(skeleton.up),
+    hipRight: scale(flip(skeleton.hipRight), -1),
+    chestRight: scale(flip(skeleton.chestRight), -1),
+    look: flip(skeleton.look),
+    hips: swap(hips),
+    knees: swap(knees),
+    ankles: swap(ankles),
+    toes: swap(toes),
+    shoulders: swap(shoulders),
+    elbows: swap(elbows),
+    hands: swap(hands),
+  };
+}
+
 const HEEL = 0.05;
 const BALL_OF_FOOT = 0.12;
 

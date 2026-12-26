@@ -25,7 +25,7 @@ import { describePerson } from "./characters";
 import { describeAim, riskOf, takeShot, type Aim, type Chance } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
 import { createRng, hashSeed } from "./rng";
-import { decideTackle, type Tackle } from "./pitch/tackle";
+import { decideTackle, duelOf, type Duel, type Tackle } from "./pitch/tackle";
 import type { Header, Leap } from "./pitch/header";
 import { decideAerial, type Aerial, type HighBall } from "./pitch/aerial";
 import { wayOfMeeting, type Meeting } from "./pitch/meeting";
@@ -610,20 +610,26 @@ export function playOpen(draft: Save, decision: Decision | null): Attack | null 
   return attack;
 }
 
-/** How long each good moment to slide in lasts, or null if the choice is no tackle. */
-export function tackleChance(save: Save, optionId: string): number | null {
-  const option = currentChoice(save, optionId)?.option;
-  return option?.tackle ? tackleWindow(momentModifier(save, option)) : null;
+/**
+ * The forward to slide in on and how long the good moments last, or null if the choice is no
+ * tackle. It is the same one every time it is asked for.
+ */
+export function tackleChance(save: Save, optionId: string): Duel | null {
+  const choice = currentChoice(save, optionId);
+  if (!choice?.option.tackle) return null;
+  const { match, option } = choice;
+  const rng = createRng(hashSeed(diceSeed(save), "duel", match.fixtureId, match.cursor));
+  return duelOf(tackleWindow(momentModifier(save, option)), rng);
 }
 
 /** A sliding tackle in place of a roll. `start` is when it was made, or null for never. */
 export function playTackle(draft: Save, optionId: string, start: number | null): Tackle | null {
   const choice = currentChoice(draft, optionId);
-  const window = tackleChance(draft, optionId);
-  if (!choice || window === null) return null;
+  const duel = tackleChance(draft, optionId);
+  if (!choice || !duel) return null;
   const { match, entry } = choice;
   const rng = createRng(hashSeed(diceSeed(draft), "tackle", match.fixtureId, match.cursor));
-  const tackle = decideTackle(start, window);
+  const tackle = decideTackle(start, duel);
   const outcome = TACKLE_OUTCOME[tackle.result];
   record(match, entry.minute, outcome, {
     text: rng.pick(outcome.texts),

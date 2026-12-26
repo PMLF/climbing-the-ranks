@@ -63,9 +63,14 @@ const ball = buildBall();
 scene.add(figure.group, ball);
 
 /** With `tackle`, the time the slide starts, both players of a tackle are drawn. */
-const tackle = query.has("tackle")
-  ? decideTackle(number("tackle", 0), number("window", 0.35))
-  : null;
+const duel = {
+  window: number("window", 0.35),
+  strides: (query.get("strides") ?? "2,2,2").split(",").map(Number),
+  mirrored: false,
+  across: 0,
+  out: 0,
+};
+const tackle = query.has("tackle") ? decideTackle(number("tackle", 0), duel) : null;
 const other = new Figure(KEEPER_LOOK);
 other.group.visible = tackle !== null;
 scene.add(other.group);
@@ -112,7 +117,7 @@ for (let i = 0; i < frames; i++) {
     : header
       ? headerPose(time, header, headed(time))
       : tackle
-        ? defenderPose(time, tackle)
+        ? defenderPose(time, tackle, duel)
         : flight
           ? keeperPose(time, flight)
           : strikePose(time);
@@ -120,8 +125,8 @@ for (let i = 0; i < frames; i++) {
   if (kick) ball.position.set(...kicked(time));
   else if (header) ball.position.set(...headed(time));
   else if (tackle) {
-    other.pose(forwardPose(time, tackle));
-    ball.position.set(...tackledBall(time, tackle));
+    other.pose(forwardPose(time, tackle, duel));
+    ball.position.set(...tackledBall(time, tackle, duel));
   } else if (flight) ball.position.set(...flight.positionAt(time));
   else ball.position.set(0, BALL_RADIUS, Math.max(0, time) * 24);
 

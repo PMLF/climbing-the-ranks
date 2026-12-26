@@ -197,9 +197,9 @@ describe("a shot in a match", () => {
 describe("a tackle in a match", () => {
   /** A time to slide that ends as asked, for this player. */
   const when = (save: Save, optionId: string, result: string) => {
-    const window = tackleChance(save, optionId)!;
+    const duel = tackleChance(save, optionId)!;
     for (let start = 0; ; start += 0.01) {
-      if (decideTackle(start, window).result === result) return start;
+      if (decideTackle(start, duel).result === result) return start;
     }
   };
 
@@ -227,8 +227,9 @@ describe("a tackle in a match", () => {
   it("gives a stronger, fresher player more time, and is only for tackles", () => {
     const { save, optionId } = atChance(3, "tackle");
     const before = tackleChance(save, optionId)!;
+    expect(tackleChance(save, optionId)).toEqual(before);
     save.player.attributes.strength += 6;
-    expect(tackleChance(save, optionId)!).toBeGreaterThan(before);
+    expect(tackleChance(save, optionId)!.window).toBeGreaterThan(before.window);
     expect(submitTackle(save, "jockey", 1)).toBeNull();
     expect(submitShot(save, optionId, CORNER)).toBeNull();
   });

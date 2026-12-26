@@ -64,12 +64,17 @@ export abstract class PitchView {
     this.light(centre);
 
     const [behindGoal, side] = [buildStand(fans), buildStand(fans)];
-    // Along the touchline, facing the pitch.
-    side.group.position.set(-31, 0, 36);
-    side.group.rotation.y = Math.PI / 2;
     this.stands = [behindGoal, side];
+    this.standOn(-1);
     this.scene.add(buildPitch(), behindGoal.group, side.group);
     this.resizer = new ResizeObserver(() => this.resize());
+  }
+
+  /** There is one stand along the sides, wherever the camera looks: 1 is on the right. */
+  protected standOn(side: 1 | -1): void {
+    const { group } = this.stands[1]!;
+    group.position.set(31 * side, 0, 36);
+    group.rotation.y = (-Math.PI / 2) * side;
   }
 
   /** Called at the end of a constructor, once there is something to draw. */

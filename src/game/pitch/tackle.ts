@@ -2,6 +2,7 @@ import { buildSkeleton, facing, lean, rightOf, type Body, type Foot, type Skelet
 import { curve } from "./curve";
 import { blend, CYCLE, runningBody, SPEED } from "./jog";
 import { BALL_RADIUS } from "./strike";
+import type { Rng } from "../rng";
 import { add, clamp, combine, normalise, scale, smooth, UP, type Vec } from "./vec";
 
 /**
@@ -12,15 +13,66 @@ import { add, clamp, combine, normalise, scale, smooth, UP, type Vec } from "./v
  * while it is away from his feet wins it; one that arrives while it is close takes the man.
  */
 
-/** From one touch of the ball to the next. */
-export const TOUCH_EVERY = CYCLE * 2;
+/** One forward to stop. No two run in quite the same way, or in the same place. */
+export interface Duel {
+  /** How many seconds of an ordinary touch are good enough to win the ball. */
+  window: number;
+  /** How many strides he takes between one touch and the next. A long one is the best chance. */
+  strides: readonly number[];
+  /** Whether he comes the other way, with the defender on his other side. */
+  mirrored: boolean;
+  /** Where he starts from: across the pitch from the middle, and out from the goal line. */
+  across: number;
+  out: number;
+}
+
+/** In each of them there is at least one touch of an ordinary length, or longer. */
+const RHYTHMS: readonly (readonly number[])[] = [
+  [2, 2, 2],
+  [1, 2, 2],
+  [2, 1, 2],
+  [1, 1, 3],
+  [3, 2],
+  [1, 3, 1],
+  [2, 3],
+  [2, 1, 1, 2],
+];
+
+export const duelOf = (window: number, rng: Rng): Duel => ({
+  window,
+  strides: rng.pick(RHYTHMS),
+  mirrored: rng.chance(0.5),
+  across: Math.round(rng.next() * 100 - 50) / 10,
+  out: Math.round(320 + rng.next() * 90) / 10,
+});
+
 const FIRST_TOUCH = CYCLE * 0.5;
-const [CLOSE, FAR] = [0.45, 1.65];
+/** Before the first touch and after the last he runs in an ordinary way. */
+const ORDINARY = 2;
+const CLOSE = 0.45;
+/** How far ahead of him he pushes it, and how forgiving that is, by strides. */
+const REACH: Record<number, number> = { 1: 0.7, 2: 1.2, 3: 1.4 };
+const FORGIVING: Record<number, number> = { 1: 0.7, 2: 1, 3: 1.15 };
+
+/** The touch he is in the middle of: how many strides long, and how much of it has gone by. */
+function touchAt(time: number, { strides }: Duel): { strides: number; gone: number } {
+  let from = FIRST_TOUCH;
+  if (time >= from) {
+    for (const count of strides) {
+      const length = count * CYCLE;
+      if (time < from + length) return { strides: count, gone: (time - from) / length };
+      from += length;
+    }
+  }
+  const gone = (time - from) / (ORDINARY * CYCLE);
+  return { strides: ORDINARY, gone: gone - Math.floor(gone) };
+}
 
 /** From deciding to slide to the boot reaching the ball. */
 export const SLIDE_TIME = 0.42;
 /** The forward is past, and through on goal, if nobody has slid in by now. */
-export const LAST_CALL = FIRST_TOUCH + TOUCH_EVERY * 3 - SLIDE_TIME;
+export const lastCall = ({ strides }: Duel): number =>
+  FIRST_TOUCH + strides.reduce((sum, count) => sum + count, 0) * CYCLE - SLIDE_TIME;
 
 const BESIDE = 1.5;
 const IN_FRONT = 0.5;
@@ -35,45 +87,47 @@ export interface Tackle {
 }
 
 /** 0 as he touches the ball, 1 when it is furthest from him. */
-export function away(time: number): number {
-  const t = (((time - FIRST_TOUCH) / TOUCH_EVERY) % 1) + (time < FIRST_TOUCH ? 1 : 0);
-  return 4 * t * (1 - t);
+export function away(time: number, duel: Duel): number {
+  const { gone } = touchAt(time, duel);
+  return 4 * gone * (1 - gone);
 }
 
-/** How far from the best moment of a touch a time is, in seconds. */
-const offBest = (time: number) => (Math.sqrt(1 - away(time)) * TOUCH_EVERY) / 2;
+/** How many seconds outside the good part of a touch a time is. Below 0 is inside it. */
+function outside(time: number, duel: Duel): number {
+  const { strides, gone } = touchAt(time, duel);
+  return Math.abs(gone - 0.5) * strides * CYCLE - (duel.window * FORGIVING[strides]!) / 2;
+}
 
 /** Outside the window by up to this much, the ball is touched but not won. */
 const NEARLY = 0.14;
 
-/** `window` is how many seconds of each touch are good enough to win the ball. */
-export function decideTackle(start: number | null, window: number): Tackle {
-  if (start === null || start > LAST_CALL) {
+export function decideTackle(start: number | null, duel: Duel): Tackle {
+  if (start === null || start > lastCall(duel)) {
     return { result: "beaten", start: Infinity, contact: Infinity };
   }
   const contact = start + SLIDE_TIME;
-  const late = offBest(contact) - window / 2;
+  const late = outside(contact, duel);
   const result = late <= 0 ? "won" : late <= NEARLY ? "loose" : "foul";
   return { result, start, contact };
 }
 
 /** How good a slide started now would be: 1 or more wins the ball. */
-export function timing(time: number, window: number): number {
-  const off = offBest(time + SLIDE_TIME);
-  return off <= window / 2 ? 1 : clamp(1 - (off - window / 2) / (TOUCH_EVERY / 2), 0, 0.99);
+export function timing(time: number, duel: Duel): number {
+  const off = outside(time + SLIDE_TIME, duel);
+  return off <= 0 ? 1 : clamp(1 - off / CYCLE, 0, 0.99);
 }
 
 /* The ball. */
 
-const ballWhileDribbled = (time: number): Vec => [
+const ballWhileDribbled = (time: number, duel: Duel): Vec => [
   -0.08,
   BALL_RADIUS,
-  time * SPEED + CLOSE + (FAR - CLOSE) * away(time),
+  time * SPEED + CLOSE + REACH[touchAt(time, duel).strides]! * away(time, duel),
 ];
 
-export function tackledBall(time: number, tackle: Tackle | null): Vec {
-  if (!tackle || time <= tackle.contact) return ballWhileDribbled(time);
-  const from = ballWhileDribbled(tackle.contact);
+export function tackledBall(time: number, tackle: Tackle | null, duel: Duel): Vec {
+  if (!tackle || time <= tackle.contact) return ballWhileDribbled(time, duel);
+  const from = ballWhileDribbled(tackle.contact, duel);
   const since = time - tackle.contact;
   const [across, along] = { won: [-8, 4.2], loose: [-2.6, 5.4], foul: [0.2, 3.6], beaten: [0, 0] }[
     tackle.result
@@ -104,18 +158,18 @@ const SLIDE_BACK = curve([
 ]);
 const LEG = 0.8;
 
-export function defenderPose(time: number, tackle: Tackle | null): Skeleton {
+export function defenderPose(time: number, tackle: Tackle | null, duel: Duel): Skeleton {
   const beside: Vec = [BESIDE, 0, IN_FRONT];
   // Out of step with the forward. Once beaten he runs slower and slower.
-  const lost = tackle?.result === "beaten" ? Math.max(0, time - LAST_CALL) : 0;
+  const lost = tackle?.result === "beaten" ? Math.max(0, time - lastCall(duel)) : 0;
   const own = time + CYCLE * 0.3 - (0.5 * lost * lost) / (lost + 0.6);
   const running = runningBody(own, add(beside, [0, 0, -CYCLE * 0.3 * SPEED]));
-  running.lookAt = ballWhileDribbled(time);
+  running.lookAt = ballWhileDribbled(time, duel);
   if (!tackle || time <= tackle.start) return buildSkeleton(running);
 
   const since = time - tackle.start;
   const begin: Vec = [BESIDE, 0, tackle.start * SPEED + IN_FRONT];
-  const boot = ballWhileDribbled(tackle.contact);
+  const boot = ballWhileDribbled(tackle.contact, duel);
   const line = normalise([boot[0] - begin[0], 0, boot[2] - begin[2]]);
   const yaw = (Math.atan2(-line[0], line[2]) * 180) / Math.PI;
   const meets: Vec = [boot[0] - line[0] * LEG, 0, boot[2] - line[2] * LEG];
@@ -151,7 +205,7 @@ export function defenderPose(time: number, tackle: Tackle | null): Skeleton {
       ),
       combine([gone, 1], [right, 0.42], [ahead, -0.42], [UP, 0.07]),
     ],
-    lookAt: tackledBall(time, tackle),
+    lookAt: tackledBall(time, tackle, duel),
   };
   return buildSkeleton(
     blend(running, sliding, {
@@ -198,7 +252,7 @@ const FALL_LEAN = curve([
 /** How far to the side the forward goes to miss the defender's body. */
 const ASIDE = 0.62;
 
-export function forwardPose(time: number, tackle: Tackle | null): Skeleton {
+export function forwardPose(time: number, tackle: Tackle | null, duel: Duel): Skeleton {
   const running = runningBody(time, [0, 0, 0]);
   if (!tackle || tackle.result === "beaten") return buildSkeleton(running);
   const since = time - tackle.contact;
@@ -211,7 +265,7 @@ export function forwardPose(time: number, tackle: Tackle | null): Skeleton {
       ...running,
       pelvis: add(running.pelvis, jump),
       feet: [lifted(running.feet[0]), lifted(running.feet[1])],
-      lookAt: tackledBall(time, tackle),
+      lookAt: tackledBall(time, tackle, duel),
     });
   }
   if (since <= 0) return buildSkeleton(running);

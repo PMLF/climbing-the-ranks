@@ -8,6 +8,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 - Moments in 3D are made up as they come, so no two are alike: breaks, killer passes, cutting inside, overlaps, playing out of defence, a goalkeeper with the ball at his feet or running out of his box. Offside counts. Each one is checked before it is shown, so there is always a way to succeed.
 - More to play in 3D: first-time finishes, crosses into your own box as a defender or a goalkeeper, a keeper who comes out, penalties, and free kicks over a wall that jumps.
+- No two forwards run alike when you tackle: short and long touches, from either side, anywhere outside the box.
 - Orange and yellow bibs in practice.
 - About a hundred more scenes, among them six storylines (a tackle that hurts somebody, a book about you, nights without sleep, a team of eight-year-olds, a house, what comes after football), more with the national team, more in pre-season, more ways to meet someone, and many for the second half of a career.
 - Practice at `/finish`, `/aerial` and `/free-kick`.
