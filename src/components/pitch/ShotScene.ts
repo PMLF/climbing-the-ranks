@@ -201,15 +201,17 @@ export class ShotScene extends PitchView {
     const run = this.flight && !this.still ? smooth(time, STRIKE_START + 0.4, 0.1) : 0;
     // A ball that hits the wall never gets there, so the camera stays to see it come back.
     const follows = this.flight && this.flight.result !== "blocked" && !this.still;
-    const near = follows ? smooth(time, 0.05, 1.5) : 0;
+    // A lob is watched from where it was struck until it comes down.
+    const lobbed = this.chance.stands !== undefined;
+    const near = follows ? (lobbed ? smooth(time, 0.9, 2.5) : smooth(time, 0.05, 1.5)) : 0;
     const narrow = clamp((1.25 - this.aspect) / 0.7, 0, 1);
     const waiting: Vec = [-0.2 - 0.2 * narrow, 3.2 + 0.4 * narrow, 31.5 + 1.5 * narrow];
     const striking: Vec = [1 - 0.5 * narrow, 2.9 + 0.5 * narrow, 29 + narrow];
     // From close in the player would be standing in the way, so it goes past to one side.
     const aside = this.chance.spot[2] < 14 ? 3.2 : 0.5;
     const scoring: Vec = [aside, 2.1, 12.5 + 3 * narrow];
-    // A lob goes out of the top of the picture unless it is looked up to.
-    const up = this.chance.stands && follows ? Math.max(0, ball[1] - 1) * 0.55 : 0;
+    // Up to the ball as well, but never so far that the goal is lost from the picture.
+    const up = lobbed && follows ? Math.max(0, ball[1] - 1) * 0.3 : 0;
     const at = mix(this.around([0, 0.6 - 0.4 * narrow, 6]), [0, 1.25 + 0.7 * narrow, 0], near);
     return {
       from: mix(this.around(mix(waiting, striking, run)), scoring, near),

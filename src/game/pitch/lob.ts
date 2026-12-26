@@ -13,7 +13,7 @@ import { clamp, mix, smooth, type Vec } from "./vec";
 /** Slow enough to go up a long way. The further out, the less anybody can place it. */
 export const lob = (spot: Vec, unsteady: number, stands: number): Chance => ({
   spot,
-  unsteady: unsteady * 8,
+  unsteady: 5 + unsteady * 6.5,
   speed: 17.5,
   stands,
 });
@@ -38,11 +38,17 @@ export function lobbedKeeper(
     ...runningBody(-back / SPEED, [0, 0, stands]),
     lookAt: flight.positionAt(Math.max(0, time)),
   });
-  const hands: Vec = [clamp(flight.crossing[0], -2.6, 2.6), flight.crossing[1], 0];
+  const [across, height] = flight.crossing;
+  // Gets a hand to it, or falls short of it.
+  const reaches = flight.result === "saved";
+  const reach = reaches ? 2.6 : 1.7;
+  const hands: Vec = [clamp(across, -reach, reach), reaches ? height : clamp(height, 0.3, 2), 0];
+  const start = arrival - SET + 0.05;
+  // One that is going well over is left alone.
   const save: Save | null =
-    flight.result === "saved"
-      ? { crossing: flight.crossing, arrival, dive: { start: arrival - SET + 0.05, hands } }
-      : null;
+    flight.result === "off target"
+      ? null
+      : { crossing: flight.crossing, arrival, dive: { start, hands } };
   const there = keeperPose(time, save, clock);
   const off = mixed(waiting, running, smooth(time, REACTS - 0.1, REACTS + 0.15));
   return mixed(off, there, smooth(time, arrival - SET - 0.2, arrival - SET + 0.05));
