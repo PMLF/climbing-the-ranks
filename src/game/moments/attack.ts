@@ -303,12 +303,15 @@ export const ATTACK: readonly Moment[] = [
     ],
     positions: ["ST", "CAM"],
     options: [
-      option("lay-back", "safe", "strength", "Hold him off and lay it back", [
-        "He gets a foot round you and comes away with it.",
-        "You keep it, but only by falling over it. Free kick to you, a long way out.",
-        "You hold him off and lay it back, and your team moves up.",
-        "You hold off two of them, lay it back, and your team-mate scores with his first touch.",
-      ]),
+      {
+        ...option("lay-back", "safe", "strength", "Hold him off and lay it back", [
+          "He gets a foot round you and comes away with it.",
+          "You keep it, but only by falling over it. Free kick to you, a long way out.",
+          "You hold him off and lay it back, and your team moves up.",
+          "You hold off two of them, lay it back, and your team-mate scores with his first touch.",
+        ]),
+        layOff: { by: "foot", right: 1.5, out: 12.5, held: true },
+      },
       {
         ...option("roll-him", "balanced", "technique", "Roll him and shoot", [
           "He was waiting for it. You turn into his chest.",
@@ -457,12 +460,15 @@ export const ATTACK: readonly Moment[] = [
         ]),
         shotFrom: { right: 0.5, out: 20 },
       },
-      option("lift-it", "risky", "technique", "Lift it from where you are", [
-        "It goes along the ground. Nobody is sure what you were trying to do.",
-        "It has the height, and it has the length, and it lands on the roof of the net.",
-        "It goes up, and up, and he runs, and it drops in behind him.",
-        "He turns round in time to watch. First the ground goes quiet, and then it does not.",
-      ]),
+      {
+        ...option("lift-it", "risky", "technique", "Lift it from where you are", [
+          "It goes along the ground. Nobody is sure what you were trying to do.",
+          "It has the height, and it has the length, and it lands on the roof of the net.",
+          "It goes up, and up, and he runs, and it drops in behind him.",
+          "He turns round in time to watch. First the ground goes quiet, and then it does not.",
+        ]),
+        shotFrom: { right: 1.5, out: 38, stands: 9 },
+      },
     ],
   },
   {

@@ -11,6 +11,7 @@ import { shotAt, SPOT, spread, type Aim, type Chance } from "@/game/pitch/aim";
 import { fly, type Flight } from "@/game/pitch/ball";
 import { keeperPose } from "@/game/pitch/keeper";
 import { STRIKE_START, strikePose } from "@/game/pitch/strike";
+import { lobbedKeeper } from "@/game/pitch/lob";
 import { wallPose } from "@/game/pitch/wall";
 import { clamp, mix, smooth, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
@@ -171,7 +172,12 @@ export class ShotScene extends PitchView {
     const sway = flight || this.still ? 0 : ((1 - Math.cos(clock * 2.2)) / 2) * IDLE_SWAY;
     this.shooter.pose(strikePose(time + sway));
     // A ball that hits the wall never gets as far as the keeper.
-    this.keeper.pose(keeperPose(time, flight?.result === "blocked" ? null : this.faced, clock));
+    const { stands } = this.chance;
+    this.keeper.pose(
+      stands
+        ? lobbedKeeper(time, stands, flight, clock)
+        : keeperPose(time, flight?.result === "blocked" ? null : this.faced, clock),
+    );
 
     const ball = flight && time > 0 ? flight.positionAt(time) : this.chance.spot;
     rollTo(this.ball, ball);
@@ -202,9 +208,12 @@ export class ShotScene extends PitchView {
     // From close in the player would be standing in the way, so it goes past to one side.
     const aside = this.chance.spot[2] < 14 ? 3.2 : 0.5;
     const scoring: Vec = [aside, 2.1, 12.5 + 3 * narrow];
+    // A lob goes out of the top of the picture unless it is looked up to.
+    const up = this.chance.stands && follows ? Math.max(0, ball[1] - 1) * 0.55 : 0;
+    const at = mix(this.around([0, 0.6 - 0.4 * narrow, 6]), [0, 1.25 + 0.7 * narrow, 0], near);
     return {
       from: mix(this.around(mix(waiting, striking, run)), scoring, near),
-      at: mix(this.around([0, 0.6 - 0.4 * narrow, 6]), [0, 1.25 + 0.7 * narrow, 0], near),
+      at: [at[0], at[1] + up, at[2]],
     };
   }
 

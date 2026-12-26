@@ -28,6 +28,8 @@ export interface Chance {
   bend?: number;
   dip?: number;
   wall?: Wall;
+  /** Set when the keeper is off the line: how far. */
+  stands?: number;
 }
 export const PRACTICE: Chance = { spot: SPOT, unsteady: 1 };
 
@@ -71,21 +73,24 @@ export function aimFromKey(aim: Aim, key: string): Aim | null {
 export const spread = (aim: Aim, { unsteady }: Chance): number =>
   unsteady * (0.35 + 0.55 * (Math.abs(aim.x) / GOAL.halfWidth) + 0.22 * (aim.y / GOAL.height));
 
-export const shotAt = (aim: Aim, { spot, speed, bend, dip, wall }: Chance): Shot => ({
+export const shotAt = (aim: Aim, { spot, speed, bend, dip, wall, stands }: Chance): Shot => ({
   from: spot,
   target: aim,
   speed: speed ?? SPEED,
   bend: bend ?? (speed === undefined ? CURL : 0),
   dip,
   wall,
+  stands,
 });
 
 /** `turn` and `out` run from 0 to 1 and cover the ring evenly. */
 function landing(aim: Aim, chance: Chance, turn: number, out: number): Aim {
   const far = spread(aim, chance) * Math.sqrt(out);
+  const height = aim.y + Math.sin(turn * Math.PI * 2) * far;
   return {
     x: aim.x + Math.cos(turn * Math.PI * 2) * far,
-    y: Math.max(BALL_RADIUS, aim.y + Math.sin(turn * Math.PI * 2) * far),
+    // Aiming low does not keep a lob down: what would be under the grass goes over instead.
+    y: Math.max(BALL_RADIUS, chance.stands ? Math.abs(height) : height),
   };
 }
 

@@ -19,6 +19,8 @@ export interface Service {
   side: 1 | -1;
   /** Out of the air, or along the grass. */
   drops: boolean;
+  /** Where it is played from, if not from the side. */
+  from?: Vec;
   /** How the player runs onto it. */
   line: Line;
 }
@@ -78,7 +80,8 @@ export function swingTiming(time: number, window: number): number {
 
 const GRAVITY = -9.81;
 
-export function servedFrom({ chance: { spot }, side, drops }: Service): Vec {
+export function servedFrom({ chance: { spot }, side, drops, from }: Service): Vec {
+  if (from) return from;
   if (drops) return [spot[0] + side * 19, BALL_RADIUS, Math.max(3, spot[2] - 4)];
   return [spot[0] + side * 11, BALL_RADIUS, Math.max(2.5, spot[2] - 9)];
 }

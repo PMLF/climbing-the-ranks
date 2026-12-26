@@ -3,7 +3,7 @@ import { highBall, type Aerial, type Duty, type HighBall } from "./pitch/aerial"
 import { BEST_SWING, serve } from "./pitch/finish";
 import type { Meeting } from "./pitch/meeting";
 import { layOffFinish, layOffOf, type LaidOff, type LayOff } from "./pitch/layoff";
-import type { BallSpot, MomentResult, ShotSpot } from "./moments";
+import type { BallSpot, LayOffHow, MomentResult, ShotSpot } from "./moments";
 import { BALL_RADIUS } from "./pitch/strike";
 import type { Chance } from "./pitch/aim";
 import type { Act, Ending, Skill } from "./pitch/open";
@@ -13,6 +13,7 @@ import type { KeeperPlay } from "./pitch/dive";
 import type { TackleResult, TackleStyle } from "./pitch/tackle";
 import { clamp, type Vec } from "./pitch/vec";
 import { freeKick } from "./pitch/wall";
+import { lob } from "./pitch/lob";
 import type { Rng } from "./rng";
 import { FREE, TIGHT, type CornerPlay, type CornerSkill } from "./pitch/corner";
 import { isBehind, stopOf, type Stop, type Stopped, type StopStyle } from "./pitch/stop";
@@ -29,6 +30,7 @@ export function chanceFor(from: ShotSpot, modifier: number): Chance {
   const spot: Vec = [from.right, BALL_RADIUS, from.out];
   const unsteady = clamp(1.9 - PER_POINT * modifier, 0.9, 2.4);
   if (from.wall) return freeKick(spot, unsteady);
+  if (from.stands) return lob(spot, unsteady, from.stands);
   // Placed rather than blasted from the penalty spot, so the keeper has a chance.
   return { spot, unsteady, ...(from.out < 12 && { speed: 19 }) };
 }
@@ -185,7 +187,7 @@ export function finishAt(
 
 /** A cross to send on to a team-mate. */
 export function layOffAt(
-  { by, ...at }: BallSpot & { by: Meeting["by"] },
+  { by, held, ...at }: BallSpot & LayOffHow,
   modifier: number,
   rng: Rng,
   risk: Risk,
@@ -194,7 +196,8 @@ export function layOffAt(
     by === "head"
       ? headerAt(at, modifier, rng, risk)
       : finishAt({ ...at, drops: false }, modifier, rng, risk);
-  return layOffOf(meeting, layOffFinish(modifier), rng);
+  // From further out, he scores less often.
+  return layOffOf(meeting, layOffFinish(modifier) * (held ? 0.8 : 1), rng, held);
 }
 
 /** What is told of it. The texts must fit what is seen, with the head or with the foot. */
@@ -218,7 +221,7 @@ export const LAY_OFF_OUTCOME: Record<
       ],
       foot: [
         "You lay it into his path, and he puts it in without breaking his stride.",
-        "Everybody expects the shot. You give it to the man beside you, and he scores.",
+        "He is where you knew he would be, and you do not have to look. He scores.",
       ],
     },
   },

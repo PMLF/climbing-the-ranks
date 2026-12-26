@@ -5,9 +5,9 @@ import { headed, type Placed } from "./corner";
 import type { Header } from "./header";
 import { WIND_UP } from "./kick";
 import { wayOfMeeting, type Meeting, type Way } from "./meeting";
-import { kickAt, placeOf, runnerPose, shifted, type Line } from "./runners";
+import { kickAt, placeOf, runnerPose, shifted, speedOf, wayOf, type Line } from "./runners";
 import { BALL_RADIUS } from "./strike";
-import { clamp, mix, sub, type Vec } from "./vec";
+import { clamp, mix, scale, sub, type Vec } from "./vec";
 
 /**
  * A ball that comes in from the side and is sent on to a team-mate, who shoots without
@@ -25,6 +25,8 @@ export interface LayOff {
   arrives: number;
   /** He runs with the team-mate and is never quite there. */
   marker: Line;
+  /** The defender against the player's back, when the ball is played in from midfield. */
+  holder: Line | null;
   /** How often the team-mate scores. */
   finish: number;
 }
@@ -46,6 +48,23 @@ const LEAST = WIND_UP + 0.04;
 const bearing = (from: Vec, to: Vec): number =>
   Math.atan2(to[0] - from[0], from[2] - to[2]) * (180 / Math.PI);
 
+/** How far to the side of the player the team-mate is, and how far behind: least, and up to how much more. */
+const HEADED = [4.8, 1.4, 0.2, 1.3] as const;
+const ROLLED = [5, 2, 1, 2] as const;
+const HELD = [2.6, 1.6, 4.8, 1.4] as const;
+
+/** Played in to the player's feet from further out, along the grass. */
+function fromMidfield(served: Meeting): Meeting {
+  if (served.by === "head") return served;
+  const { chance, line } = served.service;
+  const [x, y, z] = chance.spot;
+  const side = x > 0 ? 1 : -1;
+  return {
+    ...served,
+    service: { chance, line, drops: false, side, from: [x + side * 8, y, z + 11] },
+  };
+}
+
 /** A run that has its foot at a place at some time, to kick from there towards somewhere. */
 function onto(line: Line, place: Vec, time: number, inside: boolean, target: Vec): Line {
   let run = line;
@@ -55,14 +74,26 @@ function onto(line: Line, place: Vec, time: number, inside: boolean, target: Vec
   return run;
 }
 
-export function layOffOf(meeting: Meeting, finish: number, rng: Rng): LayOff {
+/** Half behind the player and half beside, on one side, as somebody who wants the ball would be. */
+function atHisBack(run: Line, side: number): Line {
+  const [x, , z] = scale(wayOf(run), 1 / speedOf(run));
+  const way = Math.sign(-z * side) || 1;
+  return {
+    ...shifted(run, [-0.9 * x - 0.9 * way * z, 0, -0.9 * z + 0.9 * way * x]),
+    phase: run.phase + 0.3,
+  };
+}
+
+export function layOffOf(served: Meeting, finish: number, rng: Rng, held = false): LayOff {
+  const meeting = held ? fromMidfield(served) : served;
   const way = wayOfMeeting(meeting);
   const { spot } = way.chance;
   const { by } = meeting;
   // To the side with more of the goal in front of it.
   const across = spot[0] > 0 ? -1 : 1;
-  const far = by === "head" ? 4.8 + 1.4 * rng.next() : 5 + 2 * rng.next();
-  const back = by === "head" ? 0.2 + 1.3 * rng.next() : 1 + 2 * rng.next();
+  const [near, more, least, extra] = held ? HELD : by === "head" ? HEADED : ROLLED;
+  const far = near + more * rng.next();
+  const back = least + extra * rng.next();
   const at: Vec = [spot[0] + across * far, BALL_RADIUS, spot[2] + back];
   const arrives = Math.max(LEAST, Math.hypot(far, back) / PACE[by]);
   const steps = () => ({ rate: 1, phase: rng.next(), stretch: 1 });
@@ -75,15 +106,19 @@ export function layOffOf(meeting: Meeting, finish: number, rng: Rng): LayOff {
     goal,
   );
   // Half turned towards where it goes, which is as far as anybody can without looking.
-  const run: Line = { x: spot[0], z: spot[2], heading: bearing(spot, at) * 0.55, ...steps() };
+  // With somebody at his back he comes towards the ball instead.
+  const heading = bearing(spot, at) * (held ? 0.88 : 0.55);
+  const facing: Line = { x: spot[0], z: spot[2], heading, ...steps() };
+  const run = by === "head" ? facing : onto(facing, spot, 0, true, at);
   return {
     by,
     way,
-    run: by === "head" ? run : onto(run, spot, 0, true, at),
+    run,
     mate,
     at,
     arrives,
     marker: { ...shifted(mate, [across * 1.5, 0, 0.9]), phase: rng.next() },
+    holder: held ? atHisBack(run, -across) : null,
     finish,
   };
 }
@@ -142,18 +177,19 @@ export function layingOff(time: number, on: LayOff, play: LaidOff | null): Place
 }
 
 export function layOffMan(
-  who: "mate" | "marker",
+  who: "mate" | "marker" | "holder",
   time: number,
   on: LayOff,
   play: LaidOff | null,
 ): Placed {
   const { mate, marker, arrives } = on;
-  const line = who === "mate" ? mate : marker;
+  const line = who === "mate" ? mate : who === "marker" ? marker : (on.holder ?? marker);
   const target = play?.flight?.crossing;
   const kick =
     who === "mate" && target ? kickAt(mate, arrives, false, [target[0], 0, 0]).kick : null;
   // Everybody stops once it has gone wrong, or been struck.
-  const settled = play ? (play.flight ? arrives : 0.2) : undefined;
+  const struck = who === "holder" ? -0.3 : play?.flight ? arrives : 0.2;
+  const settled = play ? struck : undefined;
   return { ...placeOf(line), pose: runnerPose(line, time, kick, settled) };
 }
 

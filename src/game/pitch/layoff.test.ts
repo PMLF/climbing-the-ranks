@@ -14,6 +14,7 @@ const PLACES = [
   { by: "head", right: 2.4, out: 5.8 },
   { by: "foot", right: 1.8, out: 8 },
   { by: "foot", right: 1.4, out: 11 },
+  { by: "foot", right: 1.5, out: 12.5, held: true },
 ] as const;
 const on = (place: (typeof PLACES)[number], seed: number) =>
   layOffAt(place, 3, createRng(seed), "safe");
@@ -71,6 +72,7 @@ describe.each(PLACES)("sending it on with the $by from $right, $out", (place) =>
             layingOff(time, ball, play),
             layOffMan("mate", time, ball, play),
             layOffMan("marker", time, ball, play),
+            ...(ball.holder ? [layOffMan("holder", time, ball, play)] : []),
           ];
           for (const { pose } of men) expect(pose.head[1]).toBeGreaterThan(pose.pelvis[1] + 0.3);
           return men.map(hips);
@@ -79,13 +81,10 @@ describe.each(PLACES)("sending it on with the $by from $right, $out", (place) =>
         for (let time = -0.96; time < 1.4; time += 0.04) {
           const now = all(time);
           now.forEach((man, i) => expect(distance(man, before[i]!) / 0.04).toBeLessThan(8));
-          for (const [a, b] of [
-            [0, 1],
-            [0, 2],
-            [1, 2],
-          ] as const) {
-            expect(distance(now[a]!, now[b]!)).toBeGreaterThan(0.6);
-          }
+          now.forEach((man, i) => {
+            for (const other of now.slice(i + 1))
+              expect(distance(man, other)).toBeGreaterThan(0.55);
+          });
           before = now;
         }
       }

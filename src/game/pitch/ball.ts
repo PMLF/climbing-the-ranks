@@ -16,7 +16,7 @@ export const CATCH_DEPTH = 0.32;
 /** Any faster and the ball could pass through something between two steps. */
 const STEP = 1 / 240;
 const GRAVITY = -9.81;
-const LENGTH_SECONDS = 3;
+const LENGTH_SECONDS = 4;
 
 export interface Shot {
   from: Vec;
@@ -29,6 +29,8 @@ export interface Shot {
   /** Topspin: how much harder than its weight it is pulled down, in metres per second squared. */
   dip?: number;
   wall?: Wall;
+  /** How far off the line the keeper is when it is struck. */
+  stands?: number;
 }
 
 /** Opponents in the way of a free kick. */
@@ -43,6 +45,8 @@ const MAN = 0.25;
 const WALL_TOP = 2.24;
 /** The keeper sees a ball that comes over a wall this much later. */
 const UNSIGHTED = 0.07;
+/** How fast a keeper gets back to the line, in metres per second. */
+const GETS_BACK = 5;
 
 export type Result = "goal" | "saved" | "post" | "off target" | "blocked";
 
@@ -116,7 +120,7 @@ export const resultOf = (shot: Shot): Result =>
     ? "blocked"
     : outcome(
         crossingOf(shot),
-        arrivalOf(shot) - (shot.wall ? UNSIGHTED : 0),
+        arrivalOf(shot) - (shot.wall ? UNSIGHTED : 0) - (shot.stands ?? 0) / GETS_BACK,
         shot.wall?.keeper ?? 0,
       );
 

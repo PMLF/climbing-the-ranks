@@ -172,9 +172,15 @@ export interface MomentOption {
   /** Set when the choice is dealing with a cross into the player's own box in 3D. */
   aerial?: BallSpot & { duty: Duty };
   /** Set when the choice is sending a cross on to a team-mate in 3D: where it is met. */
-  layOff?: BallSpot & { by: "head" | "foot" };
+  layOff?: BallSpot & LayOffHow;
   /** Set when the choice is stopping a forward near goal in 3D, and how. */
   stop?: StopStyle;
+}
+
+export interface LayOffHow {
+  by: "head" | "foot";
+  /** Played in from midfield, with a defender against the player's back. */
+  held?: true;
 }
 
 /** Whether it is played in 3D from start to finish, rather than one choice of it. */
@@ -197,6 +203,8 @@ export interface ShotSpot {
   out: number;
   /** A free kick: a wall stands ten yards away, and the side changes from one to the next. */
   wall?: true;
+  /** Over a keeper who is this far off the line. */
+  stands?: number;
 }
 
 /** A shot the player faces. */

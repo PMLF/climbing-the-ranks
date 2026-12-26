@@ -14,6 +14,9 @@ function anyLayOff(by: LayOff["by"]): LayOff {
   const rng = freshRng();
   const right = rng.next() * 5 - 2.5;
   const out = by === "head" ? 5.5 + rng.next() * 3 : 7.5 + rng.next() * 4;
+  if (by === "foot" && rng.chance(0.35)) {
+    return layOffAt({ by, right, out: out + 3, held: true }, 4, rng, "safe");
+  }
   return layOffAt({ by, right, out }, 4, rng, "safe");
 }
 

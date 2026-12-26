@@ -22,14 +22,18 @@ const PACE = 0.72;
 /** The first look is at whoever plays it in. */
 const LEAD_IN = -2.5;
 
+const MEN = ["player", "mate", "marker", "crosser", "holder"] as const;
+type Man = (typeof MEN)[number];
+
 /** Sending a cross on to a team-mate, watched from behind the two of them. */
 export class LayOffScene extends TimedScene<number, LaidOff> {
-  private readonly people: Record<"player" | "mate" | "marker" | "crosser", Figure>;
+  private readonly people: Record<Man, Figure>;
   private readonly places = {
     player: new Group(),
     mate: new Group(),
     marker: new Group(),
     crosser: new Group(),
+    holder: new Group(),
   };
   private readonly keeper: Figure;
   private readonly ball = buildBall();
@@ -59,9 +63,10 @@ export class LayOffScene extends TimedScene<number, LaidOff> {
       mate: new Figure({ ...cast.mate, skin: cast.player.skin }, others[0]),
       crosser: new Figure(cast.mate, others[1]),
       marker: new Figure(cast.forward, 5),
+      holder: new Figure({ ...cast.forward, skin: cast.mate.skin }, 4),
     };
     this.keeper = new Figure(cast.keeper);
-    for (const who of ["player", "mate", "marker", "crosser"] as const) {
+    for (const who of MEN) {
       this.places[who].add(this.people[who].group);
       this.scene.add(this.places[who]);
     }
@@ -75,6 +80,7 @@ export class LayOffScene extends TimedScene<number, LaidOff> {
   serve(on: LayOff): void {
     this.on = on;
     this.lastCall = on.way.lastCall;
+    this.places.holder.visible = on.holder !== null;
     const { chance, servedFrom: from } = on.way;
     const { spot } = chance;
     this.places.crosser.position.set(from[0], 0, from[2]);
@@ -104,7 +110,7 @@ export class LayOffScene extends TimedScene<number, LaidOff> {
     return PACE;
   }
 
-  private put(who: "player" | "mate" | "marker", { at, turn, pose }: Placed): void {
+  private put(who: Exclude<Man, "crosser">, { at, turn, pose }: Placed): void {
     this.places[who].position.set(...at);
     this.places[who].rotation.y = turn;
     this.people[who].pose(pose);
@@ -116,6 +122,7 @@ export class LayOffScene extends TimedScene<number, LaidOff> {
     this.put("player", layingOff(time, on, play));
     this.put("mate", layOffMan("mate", time, on, play));
     this.put("marker", layOffMan("marker", time, on, play));
+    if (on.holder) this.put("holder", layOffMan("holder", time, on, play));
     this.people.crosser.pose(strikePose(time + on.way.travels));
     const ball = layOffBall(time, on, play);
     rollTo(this.ball, ball);
@@ -150,7 +157,10 @@ export class LayOffScene extends TimedScene<number, LaidOff> {
     const at = mix([middle, 0, near - 1.5], [middle * 0.6, 1, 1.5], closer);
     // First the cross being hit, then round to the two of them and the goal.
     const turned =
-      this.still || this.replaying ? 1 : smooth(time, -travels - 0.25, -travels + 0.55);
+      // Played in from midfield, everybody is in the picture from the start.
+      this.still || this.replaying || on.holder
+        ? 1
+        : smooth(time, -travels - 0.25, -travels + 0.55);
     const wide = upright ? 17 : 9;
     return {
       from,
