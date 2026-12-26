@@ -406,3 +406,9 @@ A goalkeeper faces the third kick, the fifth and so on. All of them would be the
 Kicks are not goals: they do not change the score, the player's goals or the count of missed penalties. A miss can lose the shoot-out, which is not the same as giving the other side a goal.
 
 **Consequences:** When the player is not on the pitch, the shoot-out is still only a result. The goalkeeper never takes one.
+
+## 080. Marks out of ten are drawn towards the middle
+
+**Why:** Played careers gave a goalkeeper less than 4.5 in one match out of five, and a three for a bad afternoon in a match his team won. Real marks are nearly all between five and nine. The raw mark is still the sum of what the player did, but below 6.3 and above 7.5 each step counts for less.
+
+**Consequences:** Averages hardly change for outfield players, and rise for goalkeepers; what counts as a good season for a position (`GOOD_SEASON`) rose with them. Marks already saved stay as they were.

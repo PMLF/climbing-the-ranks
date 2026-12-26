@@ -45,6 +45,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- Match ratings are closer to real ones. A poor match is a five, not a three, and a very good one an eight. What national team managers ask of goalkeepers, defenders and midfielders has moved with it.
 - A scene comes up once in a career, unless it is ordinary in football. Goodbyes and reunions are told in several ways.
 - You decide about love: ask to move in, propose or end it from your partner's profile. A partner only leaves after things have gone badly, and not without warning.
 - People react less often to what is ordinary, in many more words, and do not say the same thing again for years.
@@ -58,6 +59,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- The commentary does not say the same thing twice in a match, two goals no longer come in the same minute, and nobody has made four fouls after ten minutes.
+- Old team-mates know which of you left: somebody who went to another club no longer asks you to come and see the club you are still at.
 - Scenes keep to the time of year: Christmas training is at Christmas, and it no longer snows in Portugal.
 - An agent who is a woman is no longer called “he”.
 
