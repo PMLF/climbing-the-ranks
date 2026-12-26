@@ -31,8 +31,8 @@ export function startScene(
   if (cause) {
     pushFeed(draft, { type: "because", choice: cause.choice, when: howLongAgo(draft, cause) });
   }
-  event.lines.forEach((line, index) => {
-    const segments = renderSegments(line.text, draft, cast, [event.id, index, draft.season]);
+  event.lines.forEach((line) => {
+    const segments = renderSegments(line.text, draft, cast);
     const key = line.who ? cast[line.who] : undefined;
     if (key) {
       pushFeed(draft, {

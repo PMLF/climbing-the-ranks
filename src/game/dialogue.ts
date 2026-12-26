@@ -1,5 +1,5 @@
 import { CHATTER, STAGE_LINES, type Mood, type Stage } from "./chatterLines";
-import { bondBetween, describePerson } from "./characters";
+import { bondBetween } from "./characters";
 import type { Tier } from "./dice";
 import { voiceOf, type Person, type Role } from "./people";
 import type { Rng } from "./rng";
@@ -204,7 +204,7 @@ export function chatter(
   for (const person of rng.shuffle(people)) {
     const rivalry = people.find((other) => bondBetween(person, other) === "tension");
     if (rivalry && rng.chance(0.12)) {
-      const text = `Between you and me, ${rivalry.name}, ${describePerson(rivalry, person.clubId ?? "")}, and I are not really talking. Stay out of it if you can.`;
+      const text = `Between you and me: ${rivalry.name} and I are not talking. Stay out of it if you can.`;
       if (!heard(text)) return { person, text };
     }
     for (const mood of [...moods, "quiet" as const]) {

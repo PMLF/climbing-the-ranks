@@ -52,7 +52,7 @@ export const PRESEASON: readonly StoryEvent[] = [
       {
         text: "Your bag is packed by the door. Dinner is your favourite, which means everyone is trying not to be sad.",
       },
-      { who: "parent", text: "{parent:comfort} You will call, won't you?" },
+      { who: "parent", text: "I have put soup in your bag. You will call, won't you?" },
       { who: "parent2", text: "Ring us if you need money. Ring us if you don't." },
       { who: "sibling", text: "So can I have your room?" },
       { who: "buddy", text: "Do not forget who taught you to take a corner." },
@@ -112,7 +112,7 @@ export const PRESEASON: readonly StoryEvent[] = [
       {
         text: "The office at {club} is small, with a whiteboard full of crossed-out names. {coach} does not stand up.",
       },
-      { who: "coach", text: "So you are the kid. {coach:demand} Tell me why you are here." },
+      { who: "coach", text: "So you are the kid. Tell me why you are here." },
     ],
     options: [
       option(
@@ -173,7 +173,7 @@ export const PRESEASON: readonly StoryEvent[] = [
         text: "Every peg is taken but one. {captain} points at it without looking up, and a player about your age shuffles along the bench.",
       },
       { who: "friend", text: "Sit here. I was the new one last year." },
-      { who: "captain", text: "{captain:demand}" },
+      { who: "captain", text: "That one. It has a nail in it, so mind your shirt." },
     ],
     options: [
       option(
@@ -413,7 +413,7 @@ export const RETURNING: readonly StoryEvent[] = [
     weight: 0,
     lines: [
       { text: "The grass is new, the kit still smells of the packet, and {coach} wants a word." },
-      { who: "coach", text: "{coach:demand} What do you want from this season?" },
+      { who: "coach", text: "Sit down. What do you want from this season?" },
     ],
     options: [
       option(

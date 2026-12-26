@@ -106,7 +106,7 @@ describe("names in the text", () => {
     const save = start(3);
     const cast = ensurePeople(save, [...ROLES]);
     for (const role of ROLES) {
-      const text = renderText(`{${role}} and {${role}:warn}`, save, cast, ["names"]);
+      const text = renderText(`{${role}} and {${role}:his} boots`, save, cast);
       expect(text, role).not.toContain("{");
     }
   });

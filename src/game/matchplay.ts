@@ -372,7 +372,6 @@ export function matchView(save: Save): MatchView | null {
             openingOf(moment, save.seed, entry?.telling),
             save,
             castKeys(save),
-            [moment.id, state.fixtureId],
             {
               opponentId,
             },
@@ -459,7 +458,7 @@ export function playMoment(draft: Save, optionId: string): boolean {
   const roll = rollCheck(rng, momentModifier(draft, option), option.risk);
   const outcome = MOMENT_RESULTS[moment.kind][option.risk][roll.tier];
   const opponentId = match.playerSide === "home" ? match.awayId : match.homeId;
-  const text = renderText(option.texts[roll.tier], draft, castKeys(draft), [moment.id, option.id], {
+  const text = renderText(option.texts[roll.tier], draft, castKeys(draft), {
     opponentId,
   });
   const sign = roll.modifier >= 0 ? "+" : "−";

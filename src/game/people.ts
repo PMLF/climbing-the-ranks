@@ -74,7 +74,7 @@ export const TRAIT_FLAWS: Record<Trait, string> = {
   anxious: "Indecisive",
 };
 
-export type Intent = "praise" | "warn" | "demand" | "comfort";
+export type Intent = "praise" | "warn" | "comfort";
 
 /** A few ways each personality says each kind of thing. */
 const VOICE: Record<Trait, Record<Intent, string[]>> = {
@@ -102,12 +102,6 @@ const VOICE: Record<Trait, Record<Intent, string[]>> = {
       "I would not put that on a poster.",
       "If you want small things, that is how to get them.",
       "Do that at a bigger club and you are gone.",
-    ],
-    demand: [
-      "I want to see more from you.",
-      "Show me you want this.",
-      "Raise it a level.",
-      "Don't settle for that.",
     ],
     comfort: [
       "Park it and go again.",
@@ -141,12 +135,6 @@ const VOICE: Record<Trait, Record<Intent, string[]>> = {
       "Say sorry to somebody. You know who.",
       "We do not do that to each other.",
     ],
-    demand: [
-      "Be straight with me.",
-      "Stick with us on this.",
-      "I need to know you're in.",
-      "Do it for the group.",
-    ],
     comfort: [
       "I'm still with you.",
       "You're not on your own.",
@@ -178,12 +166,6 @@ const VOICE: Record<Trait, Record<Intent, string[]>> = {
       "Say something! No, do not say anything.",
       "I have thrown a shoe. I want you to know that.",
       "Are you doing this to me on purpose?",
-    ],
-    demand: [
-      "Come on, wake up!",
-      "Give me something!",
-      "Do it like you mean it!",
-      "No half measures!",
     ],
     comfort: [
       "Come here. It's done, forget it.",
@@ -217,12 +199,6 @@ const VOICE: Record<Trait, Record<Intent, string[]>> = {
       "Hm.",
       "I would have waited.",
     ],
-    demand: [
-      "Take a second, then tell me.",
-      "Let's do this properly.",
-      "Keep it clear in your head.",
-      "One thing at a time.",
-    ],
     comfort: [
       "It'll settle.",
       "Nothing there we can't fix.",
@@ -255,7 +231,6 @@ const VOICE: Record<Trait, Record<Intent, string[]>> = {
       "You will laugh about that one day. I am laughing now.",
       "I had hoped to be wrong for once.",
     ],
-    demand: ["Let's see it, then.", "Convince me.", "Words won't do it.", "Prove it on the grass."],
     comfort: [
       "It happens to everyone.",
       "Could have been worse.",
@@ -287,12 +262,6 @@ const VOICE: Record<Trait, Record<Intent, string[]>> = {
       "Somebody got the worst of that, and I do not think it was you.",
       "Shall I say something to them for you?",
       "Eat something. Then think about it.",
-    ],
-    demand: [
-      "Can you do something for me?",
-      "Have a proper go at it.",
-      "I'd love to see you try.",
-      "Give it your honest best.",
     ],
     comfort: [
       "Want to talk about it?",
@@ -326,12 +295,6 @@ const VOICE: Record<Trait, Record<Intent, string[]>> = {
       "I have a name to think of as well.",
       "I would not have worn that face either.",
     ],
-    demand: [
-      "Don't waste my time on this.",
-      "Make it look good.",
-      "I expect something worth watching.",
-      "Impress me.",
-    ],
     comfort: [
       "I've had worse days, believe me.",
       "Chin up.",
@@ -363,12 +326,6 @@ const VOICE: Record<Trait, Record<Intent, string[]>> = {
       "I slept badly, and now I know why.",
       "Is it as bad as it looks? Do not answer.",
       "I have written down what could happen now. It is two pages.",
-    ],
-    demand: [
-      "Promise me you'll think first.",
-      "Tell me you've got this.",
-      "Please don't leave it to chance.",
-      "Are you sure you're ready?",
     ],
     comfort: [
       "It'll be all right. I think.",
@@ -402,9 +359,6 @@ export interface Person {
 /** All that a person can say of one kind. The same person always speaks in the same voice. */
 export const voiceOf = (person: Person, intent: Intent): readonly string[] =>
   VOICE[person.traitMain][intent];
-
-export const say = (person: Person, intent: Intent, rng: Rng): string =>
-  rng.pick(voiceOf(person, intent));
 
 const TWISTS: Partial<Record<Role, { id: string; weight: number }[]>> = {
   agent: [

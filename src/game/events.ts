@@ -15,7 +15,6 @@ import type { Club } from "./world";
  * from the player's tags, relationships, week and position, and applies their effects.
  *
  * Text can use {player}, {club}, and a role name such as {coach} for that person's name
- * or {coach:warn} for a line in their voice (praise, warn, demand, comfort).
  */
 
 export type Effect =
@@ -182,7 +181,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
       {
         text: "Training is over and the pitch is empty. {coach} waves you over and rolls a ball your way.",
       },
-      { who: "coach", text: "{coach:demand} Got ten minutes?" },
+      { who: "coach", text: "Everybody else has gone home. Got ten minutes?" },
     ],
     options: [
       option(
@@ -194,7 +193,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
           "You switch off halfway and he notices. “Not today, then,” he says.",
           "A flat session. You learn little and he says less.",
           "Forty quiet minutes of drills. He nods once as you leave.",
-          "Everything clicks. “{coach:praise}” he says, almost smiling.",
+          "Everything clicks. “Same time tomorrow,” he says, almost smiling.",
         ],
         { triumph: [{ type: "xp", attribute: "technique", amount: 10 }] },
         "coach",
@@ -255,7 +254,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
       {
         text: "{captain} tosses the kit bags at the feet of the youngest players. The dressing room goes quiet.",
       },
-      { who: "captain", text: "New boys carry. {captain:demand}" },
+      { who: "captain", text: "New boys carry. Both hands, and mind the paint." },
     ],
     options: [
       option(
@@ -329,7 +328,10 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
       {
         text: "{rival} plays in your position and has no plans to give it up. After training he catches your eye.",
       },
-      { who: "rival", text: "You really think you are taking my shirt? {rival:warn}" },
+      {
+        who: "rival",
+        text: "You really think you are taking my shirt? It has been mine for a while.",
+      },
     ],
     options: [
       option(
@@ -464,7 +466,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
         text: "Your “best in the world” line is a headline next to your photo, and {coach} has read it.",
       },
       { who: "journalist", text: "People are talking. One more quote?" },
-      { who: "coach", text: "Careful. {coach:warn}" },
+      { who: "coach", text: "Careful. People remember a week like this one, and so do I." },
     ],
     options: [
       option(
@@ -517,7 +519,10 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     requires: { window: true, minWeek: 2 },
     lines: [
       { text: "Your phone buzzes during the transfer window. It is {agent}." },
-      { who: "agent", text: "There is interest. {agent:demand} How do you want me to play it?" },
+      {
+        who: "agent",
+        text: "There is interest. Real interest, with a name and a telephone number. How do you want me to play it?",
+      },
     ],
     options: [
       option(
@@ -657,7 +662,10 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     requires: { maxAge: 23, minWeek: 3, maxWeek: 38 },
     lines: [
       { text: "{parent} calls after a long day." },
-      { who: "parent", text: "{parent:comfort} Are you eating properly? Are you happy there?" },
+      {
+        who: "parent",
+        text: "I am not calling about anything. Are you eating properly? Are you happy there?",
+      },
     ],
     options: [
       option(
@@ -719,7 +727,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     requires: { match: true, minWeek: 5, maxWeek: 36 },
     lines: [
       { text: "{friend} corners you at the end of training." },
-      { who: "friend", text: "Party tonight. {friend:demand} It is only one night." },
+      { who: "friend", text: "Party tonight. Everybody is going. It is only one night." },
       { text: "You have a match coming." },
     ],
     options: [
@@ -915,7 +923,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     requires: { benched: true, minWeek: 5, maxWeek: 36 },
     lines: [
       { text: "Your name is not on the team sheet again. {coach} passes you in the corridor." },
-      { who: "coach", text: "{coach:warn}" },
+      { who: "coach", text: "You have seen the list. I am not going to explain it in a corridor." },
     ],
     options: [
       option(
@@ -1073,6 +1081,18 @@ export const QUIET_WEEK_LINES: readonly string[] = [
   "Your phone is quiet, and so are your legs. You had forgotten what that feels like.",
   "A good week of training. Nobody will ever know, except the people who were there.",
   "You sort out a drawer. At the bottom is a ticket from a match you do not remember.",
+  "The groundsman has cut the grass a finger shorter. For three days nobody can pass.",
+  "You learn to cook one thing. You eat it four times.",
+  "There is a new coffee machine at the training ground. It takes the staff until Friday to work it out.",
+  "You run the same hill as last week, four seconds faster. Nobody is timing it but you.",
+  "The team bus has a new driver. He takes a wrong turning, and you see a part of town you never knew was there.",
+  "Somebody has mixed up all the socks. The week never quite recovers.",
+  "You spend an hour on your weaker foot every day. It is still your weaker foot.",
+  "A neighbour asks what you do for a living. You say that you work outdoors.",
+  "The wind blows the goal over twice. You play the rest of the session with one goal and two jackets.",
+  "Weights, video, a long bath. You are asleep before the news.",
+  "The youngest one in the squad passes a driving test, and for a week nobody parks next to them.",
+  "You go to bed at ten every night and tell nobody.",
 ];
 
 /** For quiet weeks without training. */

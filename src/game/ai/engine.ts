@@ -101,13 +101,13 @@ function tellLines(
   cast: Partial<Record<Role, string>>,
   transcript: string[],
 ): void {
-  lines.forEach((line, index) => {
+  lines.forEach((line) => {
     const named = [...line.text.matchAll(/\{([a-z0-9]+)/g)].map((match) => match[1] as Role);
     meet(draft, cast, [...named, ...(line.who ? [line.who] : [])]);
     // Out loud, people use your first name.
     const firstName = draft.player.name.split(" ")[0] ?? draft.player.name;
     const said = line.who ? line.text.replaceAll("{player}", firstName) : line.text;
-    const segments = renderSegments(said, draft, cast, ["generated", draft.week, index]);
+    const segments = renderSegments(said, draft, cast);
     const plain = segments.map((segment) => segment.text).join("");
     const key = line.who ? cast[line.who] : undefined;
     if (key) {
@@ -267,7 +267,7 @@ export function applyOutcome(save: Save, reply: Reply, outcome: GeneratedOutcome
     .slice(0, 20);
   if (notes.length > 0) pushFeed(draft, { type: "effects", items: notes });
 
-  const summary = renderText(outcome.summary, draft, cast, ["generated", draft.week]);
+  const summary = renderText(outcome.summary, draft, cast);
   settleThread(draft, current, { ...outcome, summary: summary.slice(0, 300) });
   remember(story, outcome.consequences.fact ?? summary);
   const title = current.title;

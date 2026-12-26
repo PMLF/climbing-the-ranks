@@ -10,6 +10,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 - More to play in 3D: first-time finishes, crosses into your own box as a defender or a goalkeeper, a keeper who comes out, penalties, and free kicks over a wall that jumps.
 - Forty-eight kinds of moment in matches instead of nineteen, ten or more for each position, most of them in 3D: rebounds, cut-backs, the far post, one on one with a full-back, a winger running at you, long throws, playing out from the back, shots from the side, a pass back to the keeper. They come up in turn, each told in several ways.
 - The match report says what a goal does to the match, and there is something new to hear at half-time.
+- What people say at the start of a scene fits the scene: a dozen lines used to borrow a stock sentence that could be about anything. Quiet weeks have twelve more lines and do not repeat one until the others have been told.
 - Defenders and midfielders can stay on their feet and take the ball off a forward in 3D: the safe choice next to the sliding tackle, with a longer good moment and no card for a foul.
 - Eighteen more scenes with the national team, kept for players who have been called up for years: the armband for one match, the friendly on an island, the kit man who has never seen a second half, whether to go on.
 - Twenty scenes for the later years, among them two storylines: the wooden stand, and a man who has nothing to do on Mondays.

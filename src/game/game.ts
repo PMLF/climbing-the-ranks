@@ -285,7 +285,7 @@ export function submitChoice(save: Save, optionId: string): Save {
   const said = option.say ?? PLAYER_LINES[`${event.id}/${option.id}`] ?? option.label;
   pushFeed(draft, {
     type: "reply",
-    text: renderText(said, draft, cast, [event.id, "reply", draft.season]),
+    text: renderText(said, draft, cast),
     risk: option.risk,
   });
   const outcome = resolveChoice(draft, event, option, cast);
@@ -586,8 +586,10 @@ export function afterScene(draft: Save, scene: SceneResult | null): Save {
 /** Records the week and shows its result. */
 function completeWeek(draft: Save): Save {
   const pending = draft.pending;
+  const lines = draft.week <= draft.injuredUntil ? QUIET_INJURED_LINES : QUIET_WEEK_LINES;
+  const fresh = lines.filter((line) => !wasHeard(draft, line));
   const quietLine = createRng(hashSeed(draft.seed, "quiet", draft.season, draft.week)).pick(
-    draft.week <= draft.injuredUntil ? QUIET_INJURED_LINES : QUIET_WEEK_LINES,
+    fresh.length > 0 ? fresh : lines,
   );
   draft.lastResult = {
     week: draft.week,
@@ -602,6 +604,7 @@ function completeWeek(draft: Save): Save {
     matches: draft.weekMatches,
   };
   if (draft.weekMatches.length === 0 && !pending?.sceneTitle) {
+    if (fresh.length > 0) nowHeard(draft, quietLine);
     pushFeed(draft, { type: "narration", segments: [{ type: "text", text: quietLine }] });
   }
   draft.weekMatches = [];

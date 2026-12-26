@@ -10,7 +10,7 @@ import {
   type Requirements,
   type StoryEvent,
 } from "./events";
-import { createPerson, say, type Role, sharesLanguage } from "./people";
+import { createPerson, type Role, sharesLanguage } from "./people";
 import { holderKey, isSeatRole } from "./staff";
 import {
   ATTRIBUTE_NAMES,
@@ -447,17 +447,15 @@ export interface TextContext {
 }
 
 /**
- * Fills in {player}, {club}, {nation}, {opponent}, {coach}, {coach:warn} and {agent:he} style tokens.
+ * Fills in {player}, {club}, {nation}, {opponent}, {coach} and {agent:he} style tokens.
  * People and clubs come back as their own segments so the screen can link them to a profile.
  */
 export function renderSegments(
   template: string,
   save: Save,
   cast: Partial<Record<Role, string>>,
-  seedParts: (string | number)[],
   context: TextContext = {},
 ): Segment[] {
-  const rng = createRng(hashSeed(save.seed, "text", ...seedParts));
   const segments: Segment[] = [];
   let last = 0;
   const text = (value: string) => {
@@ -485,14 +483,7 @@ export function renderSegments(
       const person = key ? save.people[key] : undefined;
       if (!person) text(match[0]);
       else if (!intent) segments.push({ type: "person", key: person.key, text: person.name });
-      else if (
-        intent === "praise" ||
-        intent === "warn" ||
-        intent === "demand" ||
-        intent === "comfort"
-      ) {
-        text(say(person, intent, rng));
-      } else text(pronoun(intent, person.gender) ?? match[0]);
+      else text(pronoun(intent, person.gender) ?? match[0]);
     }
   }
   text(template.slice(last));
@@ -504,10 +495,9 @@ export function renderText(
   template: string,
   save: Save,
   cast: Partial<Record<Role, string>>,
-  seedParts: (string | number)[],
   context: TextContext = {},
 ): string {
-  return renderSegments(template, save, cast, seedParts, context)
+  return renderSegments(template, save, cast, context)
     .map((segment) => segment.text)
     .join("");
 }
@@ -849,6 +839,6 @@ export function resolveChoice(
     season: draft.season,
     week: draft.week,
   });
-  const text = renderText(outcome.text, draft, cast, [event.id, option.id, draft.season]);
+  const text = renderText(outcome.text, draft, cast);
   return { roll, text, notes };
 }

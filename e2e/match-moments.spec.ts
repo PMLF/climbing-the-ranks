@@ -127,11 +127,13 @@ test.describe("a shot in a match", () => {
   });
 });
 
+const SLIDE = /sliding tackle.*you play it in 3D/;
+
 test("a tackle in a match is timed with one key, and counts", async ({ page }) => {
   test.slow();
   await open(page, atMoment("CB", "slide"));
   const before = await goals(page);
-  await page.getByRole("button", { name: /you play it in 3D/ }).click();
+  await page.getByRole("button", { name: SLIDE }).click();
   const tackle = page.getByRole("dialog");
   const stage = tackle.getByRole("application", { name: "The tackle" });
   await stage.focus();
@@ -150,7 +152,7 @@ test("a tackle in a match is timed with one key, and counts", async ({ page }) =
 test("a tackle left unmade lets the forward through", async ({ page }) => {
   test.slow();
   await open(page, atMoment("CB", "slide"));
-  await page.getByRole("button", { name: /you play it in 3D/ }).click();
+  await page.getByRole("button", { name: SLIDE }).click();
   await page.getByRole("button", { name: "Start" }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);

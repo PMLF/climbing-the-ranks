@@ -91,12 +91,9 @@ describe("an agent, who may be a man or a woman", () => {
     const agent = { ...createPerson("agent", context), gender: "f" as const };
     save.people[agent.key] = agent;
     const told = () =>
-      renderText(
-        "{agent:He} says {agent:his} name. You know {agent:him}.",
-        save,
-        { agent: agent.key },
-        [],
-      );
+      renderText("{agent:He} says {agent:his} name. You know {agent:him}.", save, {
+        agent: agent.key,
+      });
     expect(told()).toBe("She says her name. You know her.");
     save.people[agent.key] = { ...agent, gender: "m" };
     expect(told()).toBe("He says his name. You know him.");
