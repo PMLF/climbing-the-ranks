@@ -73,6 +73,7 @@ import {
   newWorldStanding,
   SAVE_VERSION,
   type FeedItem,
+  type PersonRecord,
   type Save,
 } from "./state";
 import {
@@ -694,6 +695,12 @@ function stageOf(save: Save): Stage | undefined {
   return save.player.age <= 20 ? "young" : undefined;
 }
 
+/** Weeks before the same person gets in touch again: from around the player, and from the past. */
+const SPOKE_REST = { around: 4, past: 14 };
+
+const weeksSinceSpoke = (save: Save, { spokeAt }: PersonRecord): number =>
+  spokeAt === undefined ? Infinity : save.season * SEASON_WEEKS + save.week - spokeAt;
+
 /** Now and then someone gets in touch between weeks. */
 function addChatter(draft: Save): void {
   const rng = createRng(hashSeed(draft.seed, "chatter", draft.season, draft.week));
@@ -709,13 +716,18 @@ function addChatter(draft: Save): void {
       (person.role !== "partner" || draft.tags.includes("has-partner")),
   );
   const heard = (text: string) => wasHeard(draft, text);
-  const say = (who: string, text: string) => {
+  const say = (person: PersonRecord, text: string) => {
     nowHeard(draft, text);
-    pushFeed(draft, { type: "speech", who, text });
+    person.spokeAt = draft.season * SEASON_WEEKS + draft.week;
+    pushFeed(draft, { type: "speech", who: person.key, text });
   };
   // Now and then it is someone from a past dressing room who still thinks well of you.
   const old = everyone.filter(
-    (person) => person.metAt && !around.includes(person) && relationshipOf(draft, person.key) >= 15,
+    (person) =>
+      person.metAt &&
+      !around.includes(person) &&
+      relationshipOf(draft, person.key) >= 15 &&
+      weeksSinceSpoke(draft, person) >= SPOKE_REST.past,
   );
   if (old.length > 0 && rng.chance(0.2)) {
     const person = rng.pick(old);
@@ -725,13 +737,14 @@ function addChatter(draft: Save): void {
       retired: person.status === "retired",
     };
     const text = pastLine(rng, past, heard);
-    if (text) say(person.key, text);
-    return;
+    if (text) return say(person, text);
   }
   // A mix of moods keeps the same person from always saying the same kind of thing.
   const moods = rng.shuffle(moodsOf(draft)).slice(0, 2);
-  const line = chatter(around, moods, draft.tags, rng, { stage: stageOf(draft), heard });
-  if (line) say(line.person.key, line.text);
+  // Nobody writes every week.
+  const speakers = around.filter((person) => weeksSinceSpoke(draft, person) >= SPOKE_REST.around);
+  const line = chatter(around, moods, draft.tags, rng, { stage: stageOf(draft), heard, speakers });
+  if (line) say(draft.people[line.person.key]!, line.text);
 }
 
 /** Tells the player that the list of penalty or free-kick takers has changed. */

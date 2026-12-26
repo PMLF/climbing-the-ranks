@@ -214,25 +214,29 @@ export interface Chatter {
 
 /**
  * Something someone says between weeks, picked from what has just happened, what they
- * remember and how they get on with others. Returns null when nobody has anything to say.
+ * remember and how they get on with others. Only `speakers` may say it. Returns null when nobody has anything to say.
  */
 export function chatter(
   people: Person[],
   moods: Mood[],
   tags: string[],
   rng: Rng,
-  { stage, heard = never }: { stage?: Stage; heard?: Heard } = {},
+  {
+    stage,
+    heard = never,
+    speakers = people,
+  }: { stage?: Stage; heard?: Heard; speakers?: Person[] } = {},
 ): Chatter | null {
-  if (people.length === 0) return null;
+  if (speakers.length === 0) return null;
   const memories = MEMORIES.filter((memory) => tags.includes(memory.tag)).flatMap((memory) =>
-    people
+    speakers
       .filter((person) => person.role === memory.role)
       .map((person) => ({ person, text: memory.line }))
       .filter((memory) => !heard(memory.text)),
   );
   if (memories.length > 0 && rng.chance(0.25)) return rng.pick(memories);
 
-  for (const person of rng.shuffle(people)) {
+  for (const person of rng.shuffle(speakers)) {
     const rivalry = people.find((other) => bondBetween(person, other) === "tension");
     if (rivalry && rng.chance(0.12)) {
       const text = `Between you and me: ${rivalry.name} and I are not talking. Stay out of it if you can.`;

@@ -351,6 +351,8 @@ export interface Person {
   gender?: "m" | "f";
   /** The player's club when they first met, for people who belong to clubs. */
   metAt?: string;
+  /** The week they last got in touch between matches, counted from the start of the career. */
+  spokeAt?: number;
   bond?: "dating" | "together" | "engaged" | "married" | "ex";
   /** Hidden twist drawn for this save. It only comes out through events. */
   twist?: string;

@@ -70,6 +70,7 @@ describe("characters", () => {
     for (const person of people.filter((entry) => !NATIONAL_ROLES.includes(entry.role))) {
       expect(chatter([person], [], [], createRng(1))?.person).toBe(person);
     }
+    expect(chatter(people, ["won"], [], createRng(1), { speakers: [] })).toBeNull();
     expect(chatter([], ["won"], [], createRng(1))).toBeNull();
   });
 

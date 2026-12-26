@@ -59,6 +59,8 @@ const personSchema = z.object({
   bond: z.enum(["dating", "together", "engaged", "married", "ex"]).optional(),
   gender: z.enum(["m", "f"]).optional(),
   metAt: z.string().max(80).optional(),
+  /** The week they last got in touch between matches, counted from the start of the career. */
+  spokeAt: z.number().int().min(0).optional(),
   twist: z.string().max(40).optional(),
 });
 

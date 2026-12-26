@@ -59,6 +59,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- Messages between weeks come from more people: nobody writes twice within four weeks, and somebody from a past club leaves at least fourteen between one and the next.
 - The commentary does not say the same thing twice in a match, two goals no longer come in the same minute, and nobody has made four fouls after ten minutes.
 - Old team-mates know which of you left: somebody who went to another club no longer asks you to come and see the club you are still at.
 - Scenes keep to the time of year: Christmas training is at Christmas, and it no longer snows in Portugal.

@@ -14,7 +14,7 @@ import {
 } from "./game";
 import { EVENTS } from "./events";
 import { headlines, leagueTable, seasonSummary } from "./views";
-import { choices, playSeason, startClub } from "./playthrough";
+import { choices, playSeason, startClub, step } from "./playthrough";
 import { PRESEASON } from "./preseason";
 import { createPerson, personKey } from "./people";
 import { POSITIONS, emptyPoints, trainWeek } from "./player";
@@ -202,6 +202,53 @@ describe("people", () => {
       Array.from({ length: 30 }, (_, seed) => createPerson("agent", context(seed)).twist),
     );
     expect(twists.size).toBeGreaterThan(1);
+  });
+});
+
+describe("messages between weeks", () => {
+  /** Who writes to the player, by week, in a season with one good friend from the past. */
+  function writers(): { who: string; week: number }[] {
+    let save = newGame(choices("CM"), startClub, 21);
+    const elsewhere = leagueClubs(save.clubStates).find(({ id }) => id !== startClub)!;
+    const old = createPerson("buddy", {
+      worldSeed: WORLD_SEED,
+      saveSeed: 1,
+      clubId: startClub,
+      clubCountryName: "Portugal",
+      playerNationality: "Portugal",
+      playerLastName: "Teste",
+    });
+    save.people.old = {
+      ...old,
+      key: "old",
+      status: "moved",
+      clubId: elsewhere.id,
+      metAt: startClub,
+    };
+    save.relationships.old = 60;
+    const heard: { who: string; week: number }[] = [];
+    for (let guard = 0; save.phase !== "done" && guard < 900; guard++) {
+      const { week } = save;
+      save = step(save);
+      if (save.week === week) continue;
+      for (const { key, spokeAt } of Object.values(save.people)) {
+        if (spokeAt === save.season * SEASON_WEEKS + week) heard.push({ who: key, week });
+      }
+    }
+    return heard;
+  }
+
+  it("come from many people, and not again and again from the same one", () => {
+    const heard = writers();
+    expect(heard.length).toBeGreaterThan(15);
+    expect(new Set(heard.map(({ who }) => who)).size).toBeGreaterThan(7);
+    heard.forEach(({ who, week }, index) => {
+      const before = heard.slice(0, index).findLast((other) => other.who === who);
+      if (before) expect(week - before.week).toBeGreaterThanOrEqual(who === "old" ? 14 : 4);
+    });
+    const past = heard.filter(({ who }) => who === "old");
+    expect(past.length).toBeGreaterThan(0);
+    expect(past.length).toBeLessThanOrEqual(3);
   });
 });
 
