@@ -24,7 +24,7 @@ import { isMine, nextKick, stakes, tally, turnFor, winnerOf } from "./shootout";
 import { afterMatch, chanceOf, SET_PIECES, shootOutStanding, standingIn } from "./takers";
 import { halfTime } from "./dialogue";
 import { nowHeard, wasHeard } from "./heard";
-import { tellCard, tellGoal } from "./commentary";
+import { tellCard, tellGoal, type Told } from "./commentary";
 import { holderKey } from "./staff";
 import { describePerson } from "./characters";
 import { describeAim, riskOf, takeShot, type Aim, type Chance } from "./pitch/aim";
@@ -146,6 +146,13 @@ function momentMinutes(
   return [rng.int(start, middle), rng.int(Math.min(middle + 1, LAST_MINUTE), LAST_MINUTE)];
 }
 
+/** A minute for a goal, with time to restart after whatever else happens in these minutes. */
+function goalMinute(rng: ReturnType<typeof createRng>, taken: readonly number[]): number {
+  const every = Array.from({ length: 89 }, (_, index) => index + 2);
+  const free = every.filter((minute) => taken.every((other) => Math.abs(other - minute) > 1));
+  return rng.pick(free.length > 0 ? free : every);
+}
+
 /** The penalties and free kicks the player gets to take, by which of the moments they are. */
 function setPiecesFor(
   save: Save,
@@ -180,12 +187,6 @@ export function prepareMatch(
   const group = POSITION_GROUP[draft.player.position];
   const playing = selection.involvement === "started" || selection.involvement === "substitute";
   const timeline: MatchState["timeline"] = [{ minute: 45, kind: "talk" }];
-  for (let i = 0; i < base.home; i++) {
-    timeline.push({ minute: rng.int(2, 90), kind: "goal", side: "home" });
-  }
-  for (let i = 0; i < base.away; i++) {
-    timeline.push({ minute: rng.int(2, 90), kind: "goal", side: "away" });
-  }
   if (selection.involvement === "substitute") {
     timeline.push({ minute: selection.enterMinute, kind: "enter" });
   }
@@ -215,6 +216,14 @@ export function prepareMatch(
       timeline.push({ minute, kind: "moment", momentId: moment.id, telling });
       told[moment.id] = telling + 1;
     });
+  }
+  const taken = timeline.filter(({ kind }) => kind === "moment").map(({ minute }) => minute);
+  for (const side of ["home", "away"] as const) {
+    for (let i = 0; i < base[side]; i++) {
+      const minute = goalMinute(rng, taken);
+      taken.push(minute);
+      timeline.push({ minute, kind: "goal", side });
+    }
   }
   // Yellow and red cards for both sides.
   for (const side of ["home", "away"] as const) {
@@ -278,6 +287,11 @@ function advanceMatch(draft: Save): void {
     const entry = match.timeline[match.cursor];
     if (!entry || entry.kind === "moment") return;
     const rng = createRng(hashSeed(diceSeed(draft), "commentary", match.fixtureId, match.cursor));
+    const told: Told = {
+      minute: entry.minute,
+      teams: [getTeam(match.homeId).name, getTeam(match.awayId).name],
+      said: match.log.map(({ text }) => text),
+    };
     if (entry.kind === "goal") {
       const { home, away } = matchScore(match);
       const before =
@@ -285,7 +299,7 @@ function advanceMatch(draft: Save): void {
       const clubId = entry.side === "home" ? match.homeId : match.awayId;
       match.log.push({
         minute: entry.minute,
-        text: tellGoal(getTeam(clubId).name, before, rng),
+        text: tellGoal(getTeam(clubId).name, before, rng, told),
         icon: "goal",
         tone: entry.side === match.playerSide ? "goal" : "concede",
       });
@@ -294,7 +308,7 @@ function advanceMatch(draft: Save): void {
       const card = entry.card ?? "yellow";
       match.log.push({
         minute: entry.minute,
-        text: tellCard(getTeam(clubId).name, card, rng),
+        text: tellCard(getTeam(clubId).name, card, rng, told),
         icon: card,
         tone: "neutral",
       });
@@ -956,6 +970,19 @@ function isLeagueMatch(save: Save, fixtureId: string): boolean {
   return fixtureId.startsWith(`${divisionId(country, division)}-r`);
 }
 
+/**
+ * The mark out of ten. Papers mark a poor match with a five and hardly ever with a three, and a
+ * great one with an eight: what is far from ordinary counts for less and less.
+ */
+export function marked(raw: number): number {
+  const LOW = 6.3;
+  const HIGH = 7.5;
+  let mark = raw;
+  if (raw < LOW) mark = LOW - (LOW - raw) * 0.55;
+  if (raw > HIGH) mark = HIGH + (raw - HIGH) * 0.75;
+  return Math.round(Math.max(3, Math.min(10, mark)) * 10) / 10;
+}
+
 /** Final whistle: records the result and, if the player played, their numbers. */
 export function finishMatch(draft: Save): MatchReport | null {
   const match = draft.match;
@@ -980,7 +1007,7 @@ export function finishMatch(draft: Save): MatchReport | null {
       Math.max(-3, Math.min(3, goalsFor - goalsAgainst)) * 0.25 +
       (energy < 40 ? -0.3 : 0) +
       (energy >= 85 ? 0.2 : 0);
-    rating = Math.round(Math.max(3, Math.min(10, raw)) * 10) / 10;
+    rating = marked(raw);
 
     if (forCountry) {
       // Caps are counted apart from the club season.

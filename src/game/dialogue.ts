@@ -142,37 +142,68 @@ const MEMORIES: { tag: string; role: Role; line: string }[] = [
   },
 ];
 
-/** What people from past clubs say when they get in touch. */
+/** Where someone from a past dressing room is now, as seen from the player's club. */
+export interface Past {
+  /** They are still at the club where they met. */
+  stayed: boolean;
+  /** The player is. */
+  behind: boolean;
+  retired: boolean;
+}
+
+/** What people from past clubs say when they get in touch, whoever it was that left. */
 const FROM_THE_PAST = [
   "I still have your charger. I am never giving it back.",
-  "They asked me about you here. I only told them the good things. Most of them.",
-  "Somebody sat in your old place on the bus today. It looked wrong.",
   "Do you still hate the cold? It is minus four here. I thought of you.",
   "Ring me when the season is over. There is a story I cannot write down.",
   "My son has your shirt. The old one. He will not let me wash it.",
-  "I drove past the old training ground. They have painted the gate green.",
-  "Saw your result. Still cannot believe we are not in the same dressing room.",
   "Do you remember the first week? You were so quiet.",
   "Heard good things. Do not let it change you.",
-  "If we play each other this year, I am not going to be nice.",
-  "The place is not the same. Come and see us.",
-  "They still tell the story about you and the fire alarm. It gets longer every year.",
   "I found a photo of the whole squad. Half of us have no hair now.",
-  "We have your picture in the corridor. It hangs a little crooked. Nobody dares.",
   "I am in your town on Tuesday. One coffee. You pay.",
-  "Your record on the hill has gone. I thought that you would rather hear it from me.",
-  "I coach the under-eights now. One of them runs like you. I have told his parents to be brave.",
-  "Somebody at the club still gets your mail. It is mostly pizza.",
-  "I told my new team about the bus and the goat. They do not believe me. Please write to them.",
-  "The cook has retired. She asked for you to be told.",
   "I saw you warming up on television. You still tie the left one twice.",
-  "I opened the bakery. The one I always talked about. Nobody thought that I would, me included.",
   "We were not that good, were we? But I have never laughed so much.",
 ];
 
+/** The player left, and they did not. */
+const STAYED = [
+  "Somebody sat in your old place on the bus today. It looked wrong.",
+  "They have painted the gate at the training ground green. You would hate it.",
+  "The place is not the same. Come and see us.",
+  "They still tell the story about you and the fire alarm. It gets longer every year.",
+  "We have your picture in the corridor. It hangs a little crooked. Nobody dares.",
+  "Your record on the hill has gone. I thought that you would rather hear it from me.",
+  "Somebody at the club still gets your mail. It is mostly pizza.",
+  "The cook has retired. She asked for you to be told.",
+];
+
+/** They left, and the player did not. */
+const LEFT_YOU = [
+  "Is my place in the car park still empty? Do not tell me who has got it.",
+  "I drove to your training ground this morning. By mistake. I sat there for a minute.",
+  "Nobody here knows how to lose at cards. Say hello to everybody.",
+  "Does the third shower still scream? I miss it a little.",
+  "Water the plant on the windowsill. It was mine. I never told anybody.",
+];
+
+/** They play or work for somebody else now. */
+const MOVED = [
+  "They asked me about you here. I only told them the good things. Most of them.",
+  "Saw your result. Still cannot believe we are not in the same dressing room.",
+  "If we play each other this year, I am not going to be nice.",
+  "I told my new team about the bus and the goat. They do not believe me. Please write to them.",
+];
+
+const STOPPED = [
+  "I coach the under-eights now. One of them runs like you. I have told his parents to be brave.",
+  "I opened the bakery. The one I always talked about. Nobody thought that I would, me included.",
+];
+
 /** Something not heard lately, or null when it has all been said. */
-export function pastLine(rng: Rng, heard: Heard = never): string | null {
-  const fresh = FROM_THE_PAST.filter((line) => !heard(line));
+export function pastLine(rng: Rng, past: Past, heard: Heard = never): string | null {
+  const where = past.retired ? STOPPED : past.stayed ? STAYED : MOVED;
+  const lines = [...FROM_THE_PAST, ...where, ...(past.behind ? LEFT_YOU : [])];
+  const fresh = lines.filter((line) => !heard(line));
   return fresh.length > 0 ? rng.pick(fresh) : null;
 }
 

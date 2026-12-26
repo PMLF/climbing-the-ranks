@@ -258,7 +258,7 @@ const RIVAL: StoryEvent[] = [
     "An unlikely partnership",
     ["rival", "coach"],
     [
-      "{coach} has noticed you two staying behind together, and wants to try you in the same side.",
+      "{coach} has noticed that you two no longer fight over every ball, and wants to try you in the same side.",
       ["rival", "Do not mess this up. This is my contract on the line."],
     ],
     [

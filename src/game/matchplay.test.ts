@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newGame } from "./game";
-import { isOnPitch, kickOff, matchView, prepareMatch, skipTarget } from "./matchplay";
+import { isOnPitch, kickOff, marked, matchView, prepareMatch, skipTarget } from "./matchplay";
 import { momentsFor } from "./moments";
 import { choices, startClub, step } from "./playthrough";
 import { emptyPoints } from "./player";
@@ -100,6 +100,48 @@ describe("a season of moments", () => {
         const first = told[id]!.slice(0, openings.length);
         expect(new Set(first).size, id).toBe(first.length);
       }
+    }
+  });
+});
+
+describe("the mark out of ten", () => {
+  it("keeps the order of matches, and leaves the extremes for what is really extreme", () => {
+    const marks = [1, 3, 5, 6.3, 7, 7.5, 9, 11, 14].map(marked);
+    expect(marks).toEqual([...marks].sort((a, b) => a - b));
+    expect(marked(6.3)).toBe(6.3);
+    expect(marked(7)).toBe(7);
+    expect(marked(4)).toBeGreaterThanOrEqual(5);
+    expect(marked(9)).toBeLessThan(9);
+    expect(marked(14)).toBe(10);
+    expect(marked(-5)).toBe(3);
+  });
+});
+
+describe("the minutes of the goals", () => {
+  it("leaves time to restart between them, and does not score during the player's moments", () => {
+    const save = structuredClone(base);
+    const next = nextFixture(save)!;
+    for (let game = 0; game < 40; game++) {
+      const fixture = { ...next.fixture, id: `goals-${game}` };
+      const results = { [fixture.id]: { home: 5, away: 4 } };
+      prepareMatch(
+        save,
+        fixture,
+        { ...next.season, results },
+        {
+          involvement: "started",
+          enterMinute: 0,
+        },
+      );
+      const { timeline } = save.match!;
+      const minutes = (kind: string) =>
+        timeline.filter((entry) => entry.kind === kind).map(({ minute }) => minute);
+      const goals = minutes("goal");
+      expect(goals).toHaveLength(9);
+      goals.forEach((minute, index) => {
+        if (index > 0) expect(minute - goals[index - 1]!).toBeGreaterThan(1);
+        for (const moment of minutes("moment")) expect(minute).not.toBe(moment);
+      });
     }
   });
 });

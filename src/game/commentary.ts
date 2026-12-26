@@ -11,8 +11,11 @@ function turnOf(before: { own: number; other: number }): Turn {
   return lead === -1 ? "level" : "closer";
 }
 
+/** Some things are only said from a certain minute. */
+type Line = string | { text: string; from: number };
+
 /** {team} is the one that scores. The player had no part in these. */
-const GOALS: Record<Turn, readonly string[]> = {
+const GOALS: Record<Turn, readonly Line[]> = {
   first: [
     "{team} score first.",
     "Goal, {team}. A low shot through a lot of legs.",
@@ -46,7 +49,7 @@ const GOALS: Record<Turn, readonly string[]> = {
     "{team} score again.",
     "Another one for {team}.",
     "{team} go further ahead with a tap-in.",
-    "Goal, {team}. Some people are looking for their coats.",
+    { text: "Goal, {team}. Some people are looking for their coats.", from: 70 },
     "{team} make it look easy.",
     "A quick throw-in, everybody asleep, and {team} have another.",
     "{team} add one from the edge of the box.",
@@ -61,7 +64,7 @@ const GOALS: Record<Turn, readonly string[]> = {
   ],
 };
 
-const YELLOWS: readonly string[] = [
+const YELLOWS: readonly Line[] = [
   "Yellow card, {team}.",
   "Yellow card, {team}, for a late one.",
   "Yellow card, {team}. He held on to a shirt for too long.",
@@ -69,11 +72,11 @@ const YELLOWS: readonly string[] = [
   "Yellow card, {team}, for telling the referee what he thinks.",
   "Yellow card, {team}. It stopped a good break.",
   "Yellow card, {team}, for kicking the ball away.",
-  "Yellow card, {team}. It was his fourth foul, and the referee can count.",
+  { text: "Yellow card, {team}. It was his fourth foul, and the referee can count.", from: 35 },
   "Yellow card, {team}. Two of them had to be pulled apart, and one of them paid.",
 ];
 
-const REDS: readonly string[] = [
+const REDS: readonly Line[] = [
   "Red card, {team}. They are down to ten.",
   "Red card, {team}. He was the last man.",
   "Red card, {team}. He walks off without looking at anybody.",
@@ -81,11 +84,32 @@ const REDS: readonly string[] = [
   "Red card, {team}. The referee had it out before he had stopped running.",
 ];
 
-const named = (lines: readonly string[], team: string, rng: Rng) =>
-  rng.pick(lines).replace("{team}", team);
+/** The match so far, as far as the commentary cares. */
+export interface Told {
+  minute: number;
+  /** The names of both teams. */
+  teams: readonly [string, string];
+  /** What has been said in this match, by whoever said it. */
+  said: readonly string[];
+}
 
-export const tellGoal = (team: string, before: { own: number; other: number }, rng: Rng): string =>
-  named(GOALS[turnOf(before)], team, rng);
+/** One of the lines, and not one that this match has already heard about either team. */
+function named(lines: readonly Line[], team: string, rng: Rng, { minute, teams, said }: Told) {
+  const fitting = lines
+    .map((line) => (typeof line === "string" ? { text: line, from: 0 } : line))
+    .filter(({ from }) => minute >= from)
+    .map(({ text }) => text);
+  const about = (text: string, name: string) => text.replace("{team}", name);
+  const fresh = fitting.filter((text) => !teams.some((name) => said.includes(about(text, name))));
+  return about(rng.pick(fresh.length > 0 ? fresh : fitting), team);
+}
 
-export const tellCard = (team: string, card: "yellow" | "red", rng: Rng): string =>
-  named(card === "red" ? REDS : YELLOWS, team, rng);
+export const tellGoal = (
+  team: string,
+  before: { own: number; other: number },
+  rng: Rng,
+  told: Told,
+): string => named(GOALS[turnOf(before)], team, rng, told);
+
+export const tellCard = (team: string, card: "yellow" | "red", rng: Rng, told: Told): string =>
+  named(card === "red" ? REDS : YELLOWS, team, rng, told);

@@ -718,8 +718,14 @@ function addChatter(draft: Save): void {
     (person) => person.metAt && !around.includes(person) && relationshipOf(draft, person.key) >= 15,
   );
   if (old.length > 0 && rng.chance(0.2)) {
-    const text = pastLine(rng, heard);
-    if (text) say(rng.pick(old).key, text);
+    const person = rng.pick(old);
+    const past = {
+      stayed: person.status !== "retired" && person.clubId === person.metAt,
+      behind: person.metAt === draft.clubId,
+      retired: person.status === "retired",
+    };
+    const text = pastLine(rng, past, heard);
+    if (text) say(person.key, text);
     return;
   }
   // A mix of moods keeps the same person from always saying the same kind of thing.
