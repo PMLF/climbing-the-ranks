@@ -41,15 +41,18 @@ jobs:
         run: test -f docs/START_HERE.md || npm run check:leftovers
 
   e2e:
-    name: e2e (${{ matrix.project }})
+    name: e2e (${{ matrix.project }}${{ matrix.part && format(', {0}', matrix.part) || '' }})
     runs-on: ubuntu-latest
-    # One machine for each browser: together they take longer than the time limit.
+    # One machine for each browser: together they take longer than the time limit. Chromium draws
+    # every 3D play, in software, and takes two.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { project: desktop-chromium, browser: chromium }
-          - { project: mobile-chromium, browser: chromium }
+          - { project: desktop-chromium, browser: chromium, part: 1/2 }
+          - { project: desktop-chromium, browser: chromium, part: 2/2 }
+          - { project: mobile-chromium, browser: chromium, part: 1/2 }
+          - { project: mobile-chromium, browser: chromium, part: 2/2 }
           - { project: desktop-firefox, browser: firefox }
           # The Safari engine.
           - { project: desktop-webkit, browser: webkit }
@@ -65,11 +68,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run test:e2e -- --project=${{ matrix.project }}
+      - run: npm run test:e2e -- --project=${{ matrix.project }} --shard=${{ matrix.part || '1/1' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report-${{ matrix.project }}
+          name: playwright-report-${{ matrix.project }}-${{ strategy.job-index }}
           path: playwright-report/
           retention-days: 7
           if-no-files-found: ignore
