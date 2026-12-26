@@ -413,12 +413,13 @@ export const MIDFIELD: readonly Moment[] = [
     kind: "build",
     title: "They are not looking",
     openings: [
-      "A foul in the middle. Two of them are still talking to the referee, and the ball is at your feet.",
-      "Somebody is being given a bottle of water. The ball is not moving, and neither are they.",
-      "Free kick. Everybody has turned round to walk back.",
+      "A foul in the middle. Two of them are still talking to the referee, and a team-mate has tapped the ball to you.",
+      "Free kick. Somebody is being given a bottle of water, and you already have the ball, and nobody has noticed.",
+      "Free kick. Everybody has turned round to walk back, and your team-mate rolls it to you.",
     ],
+    open: "quick",
     options: [
-      option("wait", "safe", "composure", "Wait, and put everyone in place", [
+      option("wait", "safe", "composure", "Slow it down and put everyone in place", [
         "You wait. The long ball goes straight to their keeper, who starts a break with it.",
         "You wait, and so do they. Nothing comes of it.",
         "You wait, play it short, and your team has the ball in their half.",

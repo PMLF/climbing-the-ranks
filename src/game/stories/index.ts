@@ -17,6 +17,7 @@ import { SEASONED } from "./seasoned";
 import { SPOTLIGHT } from "./spotlight";
 import { SQUAD } from "./squad";
 import { TROUBLES } from "./troubles";
+import { TURNS } from "./turns";
 import { VETERAN } from "./veteran";
 import { WORKING } from "./working";
 
@@ -42,4 +43,5 @@ export const STORIES: readonly StoryEvent[] = [
   ...PRIME,
   ...LATE,
   ...EVENING,
+  ...TURNS,
 ];

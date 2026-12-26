@@ -184,6 +184,28 @@ describe("a shot in a match", () => {
     expect(submitShot({ ...after, phase: "result" }, optionId, CORNER)).toBeNull();
   });
 
+  it("is worth about as much by dice as in life when it is a penalty", () => {
+    const scored = (optionId: string) => {
+      let goals = 0;
+      for (let seed = 1; seed <= 150; seed++) {
+        const save = started(seed, "ST");
+        const now = save.match!.timeline[save.match!.cursor]!;
+        if (now.kind !== "moment") continue;
+        now.momentId = "penalty";
+        const before = save.match!.goals;
+        playMoment(save, optionId);
+        goals += save.match!.goals - before;
+      }
+      return goals / 150;
+    };
+    const [safe, middle] = [scored("side-foot"), scored("middle")];
+    expect(safe).toBeGreaterThan(0.6);
+    expect(safe).toBeLessThan(0.95);
+    // Down the middle is the brave way, and it fails more often.
+    expect(middle).toBeLessThan(safe);
+    expect(middle).toBeGreaterThan(0.2);
+  });
+
   it("is a penalty, which only comes up now and then", () => {
     const { save } = atChance(2);
     expect(matchView(save)!.moment!.moment.id).toBe("penalty");

@@ -362,6 +362,7 @@ export const ATTACK: readonly Moment[] = [
       "The switch of play finds you with all the grass in the world and one defender.",
       "Their full-back shows you the outside. He has been doing it all match.",
     ],
+    open: "wing",
     positions: ["LW", "RW"],
     options: [
       option("turn-back", "safe", "composure", "Stop, turn, and give it back", [
@@ -376,15 +377,12 @@ export const ATTACK: readonly Moment[] = [
         "You get half a yard and hang it at the far post. There is a header, and the keeper claws it out.",
         "You mean it as a cross. It drifts over the keeper and in. Nobody needs to know.",
       ]),
-      {
-        ...option("cut-inside", "risky", "technique", "Cut inside and curl it", [
-          "You cut inside, into two more of them.",
-          "You cut inside and curl it, a long way over.",
-          "Inside, one touch, and round the keeper into the far corner.",
-          "He knows that you will cut inside. Everybody knows. It goes in all the same.",
-        ]),
-        shotFrom: { right: 5.5, out: 15.5 },
-      },
+      option("cut-inside", "risky", "technique", "Cut inside and curl it", [
+        "You cut inside, into two more of them.",
+        "You cut inside and curl it, a long way over.",
+        "Inside, one touch, and round the keeper into the far corner.",
+        "He knows that you will cut inside. Everybody knows. It goes in all the same.",
+      ]),
     ],
   },
   {

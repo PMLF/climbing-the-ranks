@@ -32,6 +32,8 @@ export const TEMPLATES = [
   "overlap",
   "sweeper",
   "play-out",
+  "quick",
+  "wing",
 ] as const;
 export type Template = (typeof TEMPLATES)[number];
 
@@ -172,6 +174,30 @@ const SHAPES: Readonly<Record<Template, Shape>> = {
       risky: { kind: "carry", shoot: false },
     },
     mates: { mate: near, winger: wing },
+    spare: 1,
+  },
+  // A free kick tapped to the player while the others are still walking back.
+  quick: {
+    out: [34, 39],
+    wide: [2, 10],
+    acts: {
+      safe: pass("mate"),
+      balanced: pass("winger", { lofted: true }),
+      risky: pass("runner", { finish: true }),
+    },
+    mates: { mate: near, winger: wing, runner: beyond },
+    spare: 0,
+  },
+  // Out wide with the full-back in front: back, across, or inside and shoot.
+  wing: {
+    out: [24, 27],
+    wide: [6, 9.5],
+    acts: {
+      safe: pass("mate"),
+      balanced: pass("runner", { finish: true }),
+      risky: { kind: "carry", shoot: true },
+    },
+    mates: { mate: near, runner: { side: [4, 8], ahead: [3, 6.5], runs: true } },
     spare: 1,
   },
 };
