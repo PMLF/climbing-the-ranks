@@ -405,3 +405,23 @@ test("deleting a career asks in the game's own pop-up", async ({ page }) => {
   await expect(popup).toBeHidden();
   await expect(page.getByRole("link", { name: /Continue/ })).toBeVisible();
 });
+
+test("on a phone the place in the league is always there, and opens the table", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "A wide screen shows the table itself");
+  await createCareer(page);
+  // Nobody has a place before the first match.
+  const place = page.getByRole("banner").getByRole("button");
+  await expect(place).toHaveText(/^Table/);
+  await playPreseason(page);
+  for (let week = 0; week < 4 && !/^\d/.test(await place.innerText()); week++) await playWeek(page);
+  await expect(place).toHaveText(/^\d+(st|nd|rd|th).*of \d+/);
+  const shown = parseInt(await place.innerText());
+  await place.click();
+  const mine = page.getByRole("row", { name: /\(your team\)/ });
+  await expect(mine).toBeVisible();
+  expect(parseInt(await mine.innerText())).toBe(shown);
+  await expect(page.getByRole("button", { name: "Club" })).toHaveAttribute("aria-pressed", "true");
+});

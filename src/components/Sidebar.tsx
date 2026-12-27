@@ -37,7 +37,7 @@ import styles from "./ui.module.css";
 
 function levelClass(value: number): string {
   if (value >= 14) return styles.tier_success ?? "";
-  if (value <= 7) return styles.tier_disaster ?? "";
+  if (value <= 7) return styles.muted ?? "";
   return "";
 }
 
@@ -171,10 +171,29 @@ function honours(trophies: Save["trophies"]): { key: string; text: string }[] {
   ];
 }
 
+/** The season in four numbers. */
+export function SeasonTiles({ stats }: { stats: Save["stats"] }) {
+  const tiles = [
+    ["Matches", stats.appearances],
+    ["Goals", stats.goals],
+    ["Assists", stats.assists],
+    ["Rating", stats.rated > 0 ? (stats.ratingTotal / stats.rated).toFixed(2) : "–"],
+  ] as const;
+  return (
+    <dl className={styles.tiles}>
+      {tiles.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** Who the player is, how they feel, what they can do and what they have done. */
 export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
   const { player, stats } = save;
-  const average = stats.rated > 0 ? (stats.ratingTotal / stats.rated).toFixed(2) : "–";
   const background = BACKGROUNDS.find((entry) => entry.id === player.backgroundId)?.label;
   const strength = STRENGTHS.find((entry) => entry.id === player.strengthId)?.label;
   const bans = AREAS.flatMap((area) => banNote(save, area) ?? []);
@@ -183,21 +202,21 @@ export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
     <section aria-label="Your player">
       <div className={styles.profileHead} style={{ marginTop: 0 }}>
         <Avatar name={player.name} large />
-        <div>
+        <div className={styles.personText}>
           <strong style={{ fontSize: "var(--text-lg)" }}>{player.name}</strong>
-          <div className={`${styles.muted} ${styles.small}`}>
-            {POSITION_NAMES[player.position]} · {player.age}
-          </div>
+          <span className={`${styles.muted} ${styles.small}`}>
+            {POSITION_NAMES[player.position]} · {player.age} · {player.nationality}
+          </span>
         </div>
-      </div>
-      <div className={styles.row}>
-        <span className={styles.chipAccent}>Overall {overallRating(player)}</span>
-        <span className={styles.chip}>{player.nationality}</span>
+        <span className={styles.overall}>
+          <strong>{overallRating(player)}</strong> Overall
+        </span>
       </div>
 
-      <h2 className={styles.sectionTitle} style={{ marginTop: "var(--space-6)" }}>
-        Condition
-      </h2>
+      <h2 className={styles.visuallyHidden}>Season {seasonLabel(save.startYear)}</h2>
+      <SeasonTiles stats={stats} />
+
+      <h2 className={styles.sectionTitle}>Condition</h2>
       <Meter
         label="Energy"
         value={player.energy}
@@ -216,7 +235,7 @@ export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
       />
 
       <h2 className={styles.sectionTitle}>Attributes</h2>
-      <dl className={styles.facts}>
+      <dl className={`${styles.facts} ${styles.two}`}>
         {ATTRIBUTES.map((attribute) => (
           <div key={attribute} style={{ display: "contents" }}>
             <dt>{ATTRIBUTE_NAMES[attribute]}</dt>
@@ -227,20 +246,6 @@ export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
             </dd>
           </div>
         ))}
-      </dl>
-
-      <h2 className={styles.sectionTitle}>Season {seasonLabel(save.startYear)}</h2>
-      <dl className={styles.facts}>
-        <dt>Appearances</dt>
-        <dd>
-          {stats.appearances} ({stats.starts} {stats.starts === 1 ? "start" : "starts"})
-        </dd>
-        <dt>Goals</dt>
-        <dd>{stats.goals}</dd>
-        <dt>Assists</dt>
-        <dd>{stats.assists}</dd>
-        <dt>Average rating</dt>
-        <dd>{average}</dd>
       </dl>
 
       {bans.map((line) => (

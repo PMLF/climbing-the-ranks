@@ -251,6 +251,8 @@ export function weekPreview(save: Save): {
     round: string;
     home: string;
     away: string;
+    homeId: string;
+    awayId: string;
     /** Whether the player has to miss it. */
     suspended: boolean;
   }[];
@@ -275,6 +277,8 @@ export function weekPreview(save: Save): {
       round: fixture.roundName,
       home: getClub(fixture.home).name,
       away: getClub(fixture.away).name,
+      homeId: fixture.home,
+      awayId: fixture.away,
     })),
   };
 }

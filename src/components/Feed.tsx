@@ -53,6 +53,12 @@ function TransferCard({
   );
 }
 
+/** Whether a note on what a choice changed is good news. The words say it too. */
+function toneOf(text: string): string | undefined {
+  if (/ \+\d|thinks more of you/.test(text)) return game.effectGood;
+  return / [-−]\d|thinks less of you|^Injured/.test(text) ? game.effectBad : undefined;
+}
+
 function Item({ save, item }: { save: Save; item: FeedItem }) {
   switch (item.type) {
     case "divider":
@@ -96,7 +102,15 @@ function Item({ save, item }: { save: Save; item: FeedItem }) {
     case "roll":
       return <RollLine roll={item.roll} />;
     case "effects":
-      return <div className={game.effects}>{item.items.join(" · ")}</div>;
+      return (
+        <ul className={game.effects} aria-label="What it changed">
+          {item.items.map((text) => (
+            <li key={text} className={toneOf(text)}>
+              {text}
+            </li>
+          ))}
+        </ul>
+      );
     case "training":
       return (
         <div className={game.training}>
@@ -110,7 +124,7 @@ function Item({ save, item }: { save: Save; item: FeedItem }) {
         </div>
       );
     case "match":
-      return <MatchSummary match={item.report} />;
+      return <MatchSummary save={save} match={item.report} />;
     case "transfer":
       return <TransferCard save={save} move={item} />;
     case "ranking":

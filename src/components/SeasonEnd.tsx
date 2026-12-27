@@ -20,7 +20,7 @@ import { seasonSummary } from "@/game/views";
 import { clubIn, divisionName, getClub } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { ordinal } from "./ordinal";
-import { PlayerCard } from "./Sidebar";
+import { PlayerCard, SeasonTiles } from "./Sidebar";
 import { worldPlace } from "./World";
 import { useSave } from "./useSave";
 import styles from "./ui.module.css";
@@ -83,8 +83,6 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
   const summary = seasonSummary(save);
   const club = getClub(save.clubId);
   const home = ownClub(save);
-  const average =
-    save.stats.rated > 0 ? (save.stats.ratingTotal / save.stats.rated).toFixed(2) : "–";
   const offers = [...save.offers.filter((id) => id !== home), ...save.loanOffers];
   const released = !summary.outside && !mayStay(save);
   const choices = summary.outside || released ? offers : [home, ...offers];
@@ -137,9 +135,9 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
       </section>
       <section className={styles.card} aria-labelledby="you">
         <h2 id="you">You</h2>
+        <SeasonTiles stats={save.stats} />
         <p>
-          {save.stats.appearances} appearances ({save.stats.starts} starts), {save.stats.goals}{" "}
-          goals, {save.stats.assists} assists, average rating {average}. Overall{" "}
+          {save.stats.starts} {save.stats.starts === 1 ? "start" : "starts"}. Overall{" "}
           {overallRating(save.player)}.
         </p>
         {save.national.seasonCaps > 0 ? (
@@ -204,7 +202,7 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
           </div>
         </fieldset>
       )}
-      <p className={styles.row}>
+      <div className={styles.pageAct}>
         {finished ? null : (
           <button
             type="button"
@@ -218,15 +216,11 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
           </button>
         )}
         {canRetire(save) ? (
-          <button
-            type="button"
-            className={styles.buttonSecondary}
-            onClick={() => update(retire(save))}
-          >
+          <button type="button" className={styles.buttonQuiet} onClick={() => update(retire(save))}>
             Retire
           </button>
         ) : null}
-      </p>
+      </div>
     </main>
   );
 }

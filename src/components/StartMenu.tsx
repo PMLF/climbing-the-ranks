@@ -76,13 +76,13 @@ export function StartMenu() {
         </Link>
         <div className={styles.row}>
           {save || damaged ? (
-            <button type="button" className={styles.buttonSecondary} onClick={download}>
+            <button type="button" className={styles.buttonQuiet} onClick={download}>
               Export save
             </button>
           ) : null}
           <button
             type="button"
-            className={styles.buttonSecondary}
+            className={styles.buttonQuiet}
             onClick={() => fileRef.current?.click()}
           >
             Import save
@@ -90,7 +90,7 @@ export function StartMenu() {
           {save ? (
             <button
               type="button"
-              className={styles.buttonSecondary}
+              className={styles.buttonQuiet}
               onClick={() => setConfirming(true)}
             >
               Delete save

@@ -388,6 +388,14 @@ export function Segments({ segments }: { segments: Segment[] }) {
   );
 }
 
+/** What somebody makes of the player. Only those who have made up their mind stand out. */
+function Feeling({ value }: { value: number }) {
+  const word = feelingWord(value);
+  const known = word !== feelingWord(0);
+  const tone = known ? (value > 0 ? styles.tier_success : styles.tier_disaster) : styles.muted;
+  return <span className={`${known ? styles.feeling : styles.small} ${tone}`}>{word}</span>;
+}
+
 /** Someone you know, as a row: tap to see who they are. */
 export function PersonRow({ save, personKey }: { save: Save; personKey: string }) {
   const { openPerson } = useProfiles();
@@ -400,9 +408,7 @@ export function PersonRow({ save, personKey }: { save: Save; personKey: string }
         <span className={styles.personName}>{person.name}</span>
         <span className={`${styles.muted} ${styles.small}`}>{whoIs(save, person)}</span>
       </span>
-      <span className={`${styles.muted} ${styles.small}`}>
-        {feelingWord(save.relationships[person.key] ?? 0)}
-      </span>
+      <Feeling value={save.relationships[person.key] ?? 0} />
     </button>
   );
 }
@@ -414,7 +420,7 @@ export function ClubLink({ clubId, badge = true }: { clubId: string; badge?: boo
   return (
     <button
       type="button"
-      className={`${styles.linkButton} ${styles.clubCell}`}
+      className={`${styles.nameButton} ${styles.clubCell}`}
       onClick={() => openClub(club.id)}
     >
       {badge ? <Badge club={club} size={18} /> : null}
@@ -434,7 +440,7 @@ export function PersonName({
   const { openPerson, nameOf, describe } = useProfiles();
   return (
     <>
-      <button type="button" className={styles.linkButton} onClick={() => openPerson(personKey)}>
+      <button type="button" className={styles.nameButton} onClick={() => openPerson(personKey)}>
         {nameOf(personKey)}
       </button>
       {described ? <span className={styles.muted}>, {describe(personKey)}</span> : null}

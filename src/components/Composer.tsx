@@ -28,7 +28,9 @@ import type { Save } from "@/game/state";
 import { coachPlan, DRILL_NAMES } from "@/game/training";
 import { rollModifier } from "@/game/story";
 import type { Risk } from "@/game/dice";
+import { getClub } from "@/game/world";
 import { ApproachControls, EnergyBar } from "./ApproachControls";
+import { Badge } from "./ClubVisuals";
 import { Drill } from "./Drill";
 import { RiskTag, signed } from "./Dice";
 import { GeneratedReplies } from "./GeneratedReplies";
@@ -109,6 +111,30 @@ function SceneReplies({ save, update }: { save: Save; update: Update }) {
   );
 }
 
+/** The matches of the week, which is what the training is for. */
+function ThisWeek({ save }: { save: Save }) {
+  const { matches } = weekPreview(save);
+  if (matches.length === 0) return <p className={game.note}>No match this week</p>;
+  return (
+    <ul className={game.thisWeek} aria-label="Matches this week">
+      {matches.map((match) => (
+        <li key={match.id}>
+          <Badge club={getClub(match.homeId)} size={20} />
+          <span>
+            <strong>
+              {match.home} v {match.away}
+            </strong>{" "}
+            <span className={match.suspended ? game.suspended : styles.muted}>
+              {match.suspended ? "You are suspended" : match.competition}
+            </span>
+          </span>
+          <Badge club={getClub(match.awayId)} size={20} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
   const [intensity, setIntensity] = useState<IntensityId>("balanced");
   const [drilling, setDrilling] = useState(false);
@@ -119,25 +145,14 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
   const energyAfter = Math.max(0, Math.min(100, save.player.energy + forecast.energyChange));
   const coach = save.people[holderKey(save, "coach")];
   const train = (good?: number) => update(submitTraining(save, { intensity, drill: good }));
-  const preview = weekPreview(save);
-  const matches =
-    preview.matches.length > 0
-      ? `This week: ${preview.matches.map((match) => `${match.home} v ${match.away}`).join(", then ")}`
-      : "No match this week";
-  const missed = preview.matches.filter((match) => match.suspended).length;
-  const ban =
-    missed === 0
-      ? ""
-      : missed < preview.matches.length
-        ? " · you are suspended for one of them"
-        : " · you are suspended";
   if (save.injuredUntil >= save.week) {
     const left = save.injuredUntil - save.week + 1;
     return (
       <>
         <Ask focusKey={`training-${save.week}`}>You are injured</Ask>
+        <ThisWeek save={save} />
         <p className={game.note}>
-          {matches} · {left === 1 ? "you should be back next week" : `${left} weeks to go`}
+          {left === 1 ? "You should be back next week." : `${left} weeks to go.`}
         </p>
         <div className={game.act}>
           <p className={game.forecast}>No training. This week is for getting better.</p>
@@ -155,13 +170,13 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
   return (
     <>
       <Ask focusKey={`training-${save.week}`}>{`Training: ${entry?.label ?? ""}`}</Ask>
-      <p className={game.note}>
-        {matches}
-        {ban}
-      </p>
+      <ThisWeek save={save} />
       <p className={game.coachSays}>
-        {coach ? `${coach.name}, ` : "Your "}
-        {coach ? "your manager" : "manager"}: “{says}”
+        <span className={styles.muted}>
+          {coach ? `${coach.name}, ` : "Your "}
+          {coach ? "your manager" : "manager"}:
+        </span>{" "}
+        “{says}”
       </p>
       {focus === "rest" ? null : (
         <fieldset className={game.chips} data-three>
@@ -181,16 +196,28 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
       )}
       <div className={game.act}>
         <p className={game.forecast} aria-live="polite">
-          {focus === "rest"
-            ? `Energy ${save.player.energy} → ${energyAfter}`
-            : `${drill && in3d ? `${DRILL_NAMES[drill]}: do it well and you improve faster. ` : ""}Energy ${save.player.energy} → ${energyAfter} · injury risk ${forecast.injuryPercent}%`}
+          {drill && in3d ? (
+            <span>{DRILL_NAMES[drill]}: do it well and you improve faster.</span>
+          ) : null}
+          <span>
+            Energy{" "}
+            <strong>
+              {save.player.energy} → {energyAfter}
+            </strong>
+            {focus === "rest" ? null : (
+              <>
+                {" · Injury risk "}
+                <strong>{forecast.injuryPercent}%</strong>
+              </>
+            )}
+          </span>
         </p>
         {drill && in3d ? (
           <>
             <button type="button" className={styles.button} onClick={() => setDrilling(true)}>
               Go to training
             </button>
-            <button type="button" className={styles.buttonSecondary} onClick={() => train()}>
+            <button type="button" className={styles.buttonQuiet} onClick={() => train()}>
               Skip the drill
             </button>
           </>
@@ -243,7 +270,7 @@ function MatchControls({
         {whole ? (
           <button
             type="button"
-            className={`${styles.option} ${styles.stacked}`}
+            className={`${styles.option} ${styles.stacked} ${styles.main}`}
             onClick={() =>
               onPlay({ save, optionId: moment.moment.options[0].id, title: moment.moment.title })
             }

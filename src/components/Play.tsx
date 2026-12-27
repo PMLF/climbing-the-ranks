@@ -9,6 +9,7 @@ import { Badge } from "./ClubVisuals";
 import { Composer, type Played } from "./Composer";
 import { Feed } from "./Feed";
 import { Icon } from "./Icons";
+import { LeaguePlace } from "./LeaguePlace";
 import { useLiveMatch } from "./LiveMatch";
 import { LiveMatchCard } from "./MatchCard";
 import { MatchMoment } from "./MatchMoment";
@@ -95,6 +96,7 @@ export function Play() {
 
   const club = getClub(save.clubId);
   const preview = weekPreview(save);
+  const [day, year] = preview.date.split(/ (?=\d{4}$)/);
 
   function choose(next: Tab) {
     setTab(next);
@@ -109,14 +111,27 @@ export function Play() {
           <div className={game.topText}>
             <h1 className={game.club}>{club.name}</h1>
             <span className={game.date}>
-              {save.preseason !== null
-                ? "Pre-season"
-                : save.national.camp
-                  ? `International break · ${save.player.nationality}`
-                  : `Week ${Math.min(save.week, SEASON_WEEKS)} of ${SEASON_WEEKS} · ${preview.date}`}
+              {save.preseason !== null ? (
+                "Pre-season"
+              ) : save.national.camp ? (
+                `International break · ${save.player.nationality}`
+              ) : (
+                <>
+                  Week {Math.min(save.week, SEASON_WEEKS)}
+                  <span className={game.wide}> of {SEASON_WEEKS}</span> · {day}
+                  <span className={game.wide}> {year}</span>
+                </>
+              )}
               {save.preseason === null && preview.transferWindow ? " · Transfer window" : ""}
             </span>
           </div>
+          <LeaguePlace
+            save={save}
+            onOpen={() => {
+              choose("club");
+              setRight("table");
+            }}
+          />
           <Link className={game.menu} href="/">
             Menu
           </Link>
@@ -134,11 +149,13 @@ export function Play() {
           </div>
           <RailTabs items={LEFT} value={left} onChange={setLeft} label="About you" />
           <div className={game.railBody} role="group" aria-label="Details about you" tabIndex={0}>
-            {left === "you" ? (
-              <PlayerCard save={save} update={update} />
-            ) : (
-              <PeopleList save={save} />
-            )}
+            <div key={left} className={game.turn}>
+              {left === "you" ? (
+                <PlayerCard save={save} update={update} />
+              ) : (
+                <PeopleList save={save} />
+              )}
+            </div>
           </div>
         </aside>
 
@@ -175,14 +192,16 @@ export function Play() {
             aria-label="Details about your club"
             tabIndex={0}
           >
-            {right === "table" ? <LeagueTable save={save} /> : null}
-            {right === "cups" ? <CupRuns save={save} /> : null}
-            {right === "country" ? <NationalTeam save={save} /> : null}
-            {right === "news" ? <News save={save} /> : null}
+            <div key={right} className={game.turn}>
+              {right === "table" ? <LeagueTable save={save} /> : null}
+              {right === "cups" ? <CupRuns save={save} /> : null}
+              {right === "country" ? <NationalTeam save={save} /> : null}
+              {right === "news" ? <News save={save} /> : null}
+            </div>
           </div>
         </aside>
 
-        <nav className={game.tabs} aria-label="Sections">
+        <nav className={game.tabs} aria-label="Sections" data-at={tab}>
           {TABS.map((entry) => (
             <button
               key={entry.id}

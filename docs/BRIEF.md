@@ -219,4 +219,6 @@ Game loop and save system only.
 84. In 3D the player aims everything with a ball by pulling it back with a finger: a shot or a pass, low or high, to whom and where. The play waits for the player. Little text, one or two circles at most and only for timing. No rolling instead of playing.
 85. The player can buy an energy drink before or during a match. Its price goes up with the player's wage, so that it always costs something.
 86. A team-mate who is set up tries to place the shot: it can go in, be saved, hit the frame or miss.
-87. During a match the player chooses between attacking, balanced and defensive, and between pushing harder, balanced and saving energy, with an energy bar on the screen.
+87. On a phone the player can always see where the club is in the league.
+88. The main action and the most important facts stand out on every screen, with small animations that show what changed.
+89. During a match the player chooses between attacking, balanced and defensive, and between pushing harder, balanced and saving energy, with an energy bar on the screen.

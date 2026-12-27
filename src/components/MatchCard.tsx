@@ -4,10 +4,11 @@ import { submitKickOff, weekPreview } from "@/game/game";
 import { clubStanding, reunions } from "@/game/views";
 import { isInternational, lastMinute } from "@/game/matchplay";
 import { kitsFor, type Kit as Outfit } from "@/game/clubs/kits";
-import { getTeam } from "@/game/national/nations";
+import { getTeam, nationOf } from "@/game/national/nations";
 import { groupPlace } from "@/game/national/view";
 import { holderKey } from "@/game/staff";
 import { createRng, hashSeed } from "@/game/rng";
+import { verdictFor } from "@/game/report";
 import { sideOf, tally } from "@/game/shootout";
 import type { MatchReport, MatchState, Save, ShootOut } from "@/game/state";
 import { countryName, getClub } from "@/game/world";
@@ -136,7 +137,7 @@ function Preview({
         />
       </div>
       <div className={game.matchBody}>
-        <p>{ROLE_WORDS[state.involvement]}</p>
+        <p className={game.role}>{ROLE_WORDS[state.involvement]}</p>
         {abroad
           ? null
           : reunions(save, state.playerSide === "home" ? state.awayId : state.homeId).map(
@@ -220,6 +221,30 @@ function ShootOutMarks({ state, shootOut }: { state: MatchState; shootOut: Shoot
   );
 }
 
+/** How far the match has gone, with a mark for every goal. The clock says the same in words. */
+function Progress({ minute, end, goals }: { minute: number; end: number; goals: Line[] }) {
+  return (
+    <svg
+      className={game.progress}
+      viewBox={`0 0 ${end} 1`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <rect className={game.progressDone} width={minute} height="1" />
+      <rect className={game.progressHalf} x={45} width="0.4" height="1" />
+      {goals.map((goal, index) => (
+        <rect
+          key={index}
+          className={goal.tone === "goal" ? game.progressOurs : game.progressTheirs}
+          x={Math.max(0, goal.minute - 1)}
+          width="1.4"
+          height="1"
+        />
+      ))}
+    </svg>
+  );
+}
+
 /** A match of the week as one card: the preview, then the live match inside it. */
 export function LiveMatchCard({
   save,
@@ -267,7 +292,9 @@ export function LiveMatchCard({
           centre={
             <div className={game.middle}>
               <span
-                className={game.score}
+                // A new key makes the score jump when it changes.
+                key={goals.length}
+                className={`${game.score} ${goals.length > 0 ? game.scoreUp : ""}`}
                 aria-label={`Score ${live.score.home} to ${live.score.away}`}
               >
                 {live.score.home}–{live.score.away}
@@ -287,6 +314,7 @@ export function LiveMatchCard({
         {penalties ? <ShootOutMarks state={state} shootOut={penalties} /> : null}
         {/* The space is kept, so the card does not move when a goal banner comes and goes. */}
         <div className={game.goalSlot}>
+          <Progress minute={live.minute} end={lastMinute(state)} goals={goals} />
           {last ? (
             // A new key restarts the three-second blink for every goal.
             <div
@@ -307,7 +335,14 @@ export function LiveMatchCard({
 }
 
 /** A finished match, as it stays in the story. */
-export function MatchSummary({ match }: { match: MatchReport }) {
+export function MatchSummary({ save, match }: { save: Save; match: MatchReport }) {
+  const verdict = verdictFor(match, [
+    save.clubId,
+    ...save.clubs.map(({ clubId }) => clubId),
+    nationOf(save.player.nationality).id,
+  ]);
+  const [score = match.score] = /^\d+–\d+/.exec(match.score) ?? [];
+  const decided = match.score.slice(score.length).replace(/[()]/g, "").trim();
   const absent =
     match.involvement === "injured"
       ? "You were injured and missed the match."
@@ -326,14 +361,17 @@ export function MatchSummary({ match }: { match: MatchReport }) {
           <span>
             {match.competition} · {match.round}
           </span>
+          {verdict ? (
+            <strong className={`${game.verdict} ${game[`verdict_${verdict}`]}`}>{verdict}</strong>
+          ) : null}
         </div>
         <Board
           homeId={match.homeId}
           awayId={match.awayId}
           centre={
             <div className={game.middle}>
-              <span className={game.score}>{match.score}</span>
-              <span className={`${styles.muted} ${styles.small}`}>Full time</span>
+              <span className={game.score}>{score}</span>
+              <span className={`${styles.muted} ${styles.small}`}>{decided || "Full time"}</span>
             </div>
           }
         />
@@ -344,12 +382,18 @@ export function MatchSummary({ match }: { match: MatchReport }) {
             {match.rating !== null ? (
               <span className={styles.chipAccent}>Rating {match.rating.toFixed(1)}</span>
             ) : null}
+            {match.goals ? (
+              <strong>
+                {match.goals} {match.goals > 1 ? "goals" : "goal"}
+              </strong>
+            ) : null}
+            {match.assists ? (
+              <strong>
+                {match.assists} {match.assists > 1 ? "assists" : "assist"}
+              </strong>
+            ) : null}
             <span className={styles.muted}>
               {match.involvement === "started" ? "Started" : "Came on"}, {match.minutes} min
-              {match.goals ? `, ${match.goals} ${match.goals > 1 ? "goals" : "goal"}` : ""}
-              {match.assists
-                ? `, ${match.assists} ${match.assists > 1 ? "assists" : "assist"}`
-                : ""}
             </span>
           </p>
         )}

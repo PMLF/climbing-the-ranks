@@ -500,3 +500,15 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 **Why:** The owner wants a way to buy energy, at a price that still matters when the player is rich. A fixed price would be too much at the bottom or nothing at the top. A player puts aside about a third of the wage, so a drink costs 12% of a week's wage and the second in a match 24%: one a week can be afforded, two every week cannot.
 
 **Consequences:** The minutes are kept with the match (`drinks` in the save) and older saves have none. As with a change of approach, what has been told is not changed, and what comes after that minute is worked out again.
+
+## 095. Green is for what to do next
+
+**Why:** The names of clubs and people, the titles of scenes and the main button were all the same green, so nothing stood out, and two buttons of the same size asked for the same attention. The owner wants the player's main actions and the most important facts to be what is seen first.
+
+**Consequences:** One full button per screen. What can be done as well is a quiet button (`buttonQuiet`). Names that open a profile take the colour of the text (`nameButton`); names inside a sentence of the story keep the green, or nobody would know they can be pressed. Good and bad always come with a word. The choice of a club in the summer has no fixed button at the bottom: it would be pressed before the offers were seen.
+
+## 096. The place in the league is at the top of a phone
+
+**Why:** On a wide screen the table is always there. On a phone it was two taps away.
+
+**Consequences:** `LeaguePlace` reads the same table as everything else. Before the first match of a season there is no place to show, so it says "Table". The arrow remembers the last change only while the game is open and is not saved.

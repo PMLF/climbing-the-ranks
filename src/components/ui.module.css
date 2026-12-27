@@ -86,6 +86,16 @@
   font-weight: 650;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    transform var(--motion-fast) var(--motion-ease),
+    filter var(--motion-fast);
+}
+
+/* Everything that is pressed gives a little. */
+.button:active,
+.option:active,
+.step:active {
+  transform: scale(0.98);
 }
 
 .button:hover {
@@ -99,6 +109,34 @@
   background: var(--color-surface);
   color: var(--color-text);
   padding-inline: var(--space-4);
+}
+
+/* What can be done as well, next to the button that matters. */
+.buttonQuiet {
+  composes: button;
+  border-color: transparent;
+  background: none;
+  color: var(--color-text-muted);
+  padding-inline: var(--space-4);
+}
+
+.buttonQuiet:hover {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+/* What there is to do at the end of a page. */
+.pageAct {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 40rem) {
+  .pageAct > .button {
+    flex: 1;
+  }
 }
 
 .linkButton {
@@ -115,6 +153,12 @@
 .linkButton:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Names open a profile but are not what to do next, so they do not take the action colour. */
+.nameButton {
+  composes: linkButton;
+  color: var(--color-text);
 }
 
 /* ---------- A choice: quiet rows, with the risk named on the right ---------- */
@@ -135,8 +179,22 @@
   text-align: start;
   cursor: pointer;
   transition:
+    transform var(--motion-fast) var(--motion-ease),
     border-color var(--motion-fast),
     background-color var(--motion-fast);
+}
+
+/* The only way on, so it looks like it. */
+.main,
+.main:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  text-align: center;
+}
+
+.main > .optionHint {
+  color: inherit;
 }
 
 .option:hover {
@@ -289,6 +347,62 @@
   margin-block: var(--space-3) var(--space-4);
 }
 
+/* How good the player is, in one number. */
+.overall {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: var(--text-xs);
+  line-height: 1;
+}
+
+.overall strong {
+  font-size: var(--text-xl);
+}
+
+.feeling {
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  background: var(--tone-bg);
+  color: var(--tone);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+/* A few numbers side by side, each with its name under it. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.tiles > div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.tiles dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.tiles dd {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+}
+
 .profileHead h2,
 .profileHead h3 {
   margin: 0;
@@ -317,6 +431,17 @@
 .facts dd {
   text-align: end;
   font-weight: 600;
+}
+
+/* Short facts two by two on a phone, so that they fit on one screen. */
+@media (max-width: 63.99rem) {
+  .two {
+    grid-template-columns: 1fr auto 1fr auto;
+  }
+
+  .two > div:nth-child(odd) dd {
+    padding-inline-end: var(--space-4);
+  }
 }
 
 /* ---------- Meters: five blocks and a word ---------- */
@@ -350,6 +475,7 @@
   height: 8px;
   border-radius: 2px;
   background: var(--color-border);
+  transition: background-color var(--motion-slow);
 }
 
 .blockOn {
@@ -513,6 +639,16 @@
   background: var(--color-surface);
   color: var(--color-text);
   box-shadow: var(--shadow-pop);
+}
+
+.dialog[open] {
+  animation: rise var(--motion-slow) var(--motion-ease);
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(var(--space-6)) scale(0.98);
+  }
 }
 
 .dialog::backdrop {

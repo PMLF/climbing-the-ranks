@@ -6,6 +6,9 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- On a phone, the top of the screen always says where your club is in the league, with an arrow when it goes up or down. A tap opens the table.
+- The bar of a match shows how much has been played and when the goals came, and a finished match says whether you won, drew or lost.
+- Small movements that say what changed: the die lands, the answers follow the question, the score jumps on a goal, the energy bar fills and empties, and the line under the tabs slides. None of them for whoever asks for less motion.
 - Energy drinks. Before a match or while you are on the pitch, one puts 20 back on the energy bar, two a match at most and the second at double the price. The price follows your wage, so it is as much of a decision at the top as in the third division.
 - A team-mate you set up goes for a corner like anybody else: it can go in, be saved, hit the post or the bar, or miss the goal, and the match says which. He also scores a little more often than before.
 - How you play and how hard you work, during a match: attacking, balanced or defensive, and push harder, balanced or save energy. Attacking brings more chances for you and more goals at both ends; working hard brings more chances and closes gaps, and empties the energy bar you can see on the match card. Tired legs make everything you do harder.
@@ -75,8 +78,15 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 - An injured player rests and does not plan training.
 - A first call-up from 34 is only for someone clearly good enough.
 
+### Changed
+
+- What to do next is what stands out. Green is kept for it: names of people and clubs are no longer green, the button that matters is the only full one, and the others are quieter.
+- Your page starts with how good you are and your season in four numbers, and the attributes fit two by two on a phone. Only what you are good at has a colour, and only people who have made up their mind about you.
+- What a choice changed is shown piece by piece, good news and bad news apart.
+
 ### Fixed
 
+- The score of a tie decided on penalties no longer runs out of its card.
 - Aiming a free kick at the wall shows the circle on the wall, where the ball would end up, and says so. It used to be drawn on the goal behind it.
 - Lifting the ball over a goalkeeper off the line can be done. A soft one used to go over the goal every time; now it drops short, and the keeper has longer to get back to it.
 
