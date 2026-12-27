@@ -783,7 +783,10 @@ export const KEEPER_OUTCOME: Record<"kept" | "past" | "cut out" | "astray" | "ta
 };
 
 /** How well a keeper reads a shot, for a player's modifier: less is better. */
-export const blurFor = (modifier: number): number => clamp(0.9 - 0.055 * modifier, 0.55, 1.3);
+export const blurFor = (modifier: number, { right, out }: ShotSpot): number =>
+  clamp(0.9 - 0.055 * modifier, 0.55, 1.3) *
+  // Nobody can tell where a penalty is going until it is on its way.
+  (right === 0 && out === PENALTY ? 1.45 : 1);
 
 export function saveOutcome(
   { saved }: KeeperPlay,

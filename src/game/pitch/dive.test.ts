@@ -3,9 +3,20 @@ import { MOMENTS, type ShotSpot } from "../moments";
 import { createRng } from "../rng";
 import { GOAL } from "./ball";
 import { BONES, type Skeleton } from "./body";
-import { decideDive, faceShot, FIRST_READ, reading, type Dive } from "./dive";
+import {
+  decideDive,
+  faceShot,
+  FIRST_READ,
+  hangTime,
+  isTime,
+  reading,
+  stretchTime,
+  type Dive,
+  type Faced,
+} from "./dive";
 import { keeperPose } from "./keeper";
-import { distance } from "./vec";
+import { blurFor } from "../shots";
+import { cross, distance, dot } from "./vec";
 
 const STEP = 1 / 120;
 const rng = createRng(11);
@@ -13,12 +24,18 @@ const shots = Array.from({ length: 60 }, (_, i) =>
   faceShot(rng, i % 2 ? { right: 1.5, out: 16 } : { right: -2, out: 22 }),
 );
 /** Going for the middle of the ring at a moment. */
-const guess = (faced: (typeof shots)[number], at: number, blur: number): Dive => {
+const guess = (faced: Faced, at: number, blur: number): Dive => {
   const { x, y } = reading(faced, at, blur);
   return { at, x, y };
 };
-const saved = (at: number, blur: number) =>
-  shots.filter((faced) => decideDive(faced, guess(faced, at, blur)).saved).length / shots.length;
+/** The last moment from which somebody can still be at full stretch in time, less a little. */
+const goodTime = (faced: Faced) => faced.arrival - stretchTime(faced.meets.x) - 0.11;
+const at = (faced: Faced) => ({ x: faced.meets.x, y: faced.meets.y });
+const wide = shots.filter(({ meets }) => Math.abs(meets.x) > 1.6);
+/** How many are saved this much before or after the good moment, by somebody who knows the spot. */
+const kept = (off: number, among = wide) =>
+  among.filter((faced) => decideDive(faced, { at: goodTime(faced) + off, ...at(faced) }).saved)
+    .length / among.length;
 
 describe("reading a shot", () => {
   it("always has the spot inside the ring, which only gets smaller", () => {
@@ -47,22 +64,45 @@ describe("reading a shot", () => {
 });
 
 describe("the dive", () => {
-  it("is best a little after the strike: neither a blind guess nor too late", () => {
-    expect(saved(0.15, 0.9)).toBeGreaterThan(saved(-0.9, 0.9));
-    expect(saved(0.15, 0.9)).toBeGreaterThan(saved(0.62, 0.9));
+  it("has a right moment: too early he is down already, and too late he does not get there", () => {
+    expect(wide.length).toBeGreaterThan(20);
+    expect(kept(0)).toBe(1);
+    expect(kept(-0.4)).toBeLessThan(0.35);
+    expect(kept(0.35)).toBe(0);
+  });
+
+  it("can wait for a ball close to him, and must leave early for one far away", () => {
+    expect(stretchTime(2.6)).toBeGreaterThan(stretchTime(1));
+    expect(hangTime(0.6)).toBeGreaterThan(hangTime(2));
+  });
+
+  it("goes as far as he is sent, and no further", () => {
+    const [faced] = wide;
+    const { x, y } = faced!.meets;
+    const time = goodTime(faced!);
+    expect(decideDive(faced!, { at: time, x, y }).saved).toBe(true);
+    expect(decideDive(faced!, { at: time, x: x * 0.4, y }).saved).toBe(false);
+    expect(decideDive(faced!, { at: time, x: -x, y }).saved).toBe(false);
+  });
+
+  it("shows when it is time, and then it is", () => {
+    for (const faced of shots) {
+      let shown = 0;
+      for (let time = -0.6; time < faced.arrival; time += 0.01) {
+        if (!isTime(faced, time)) continue;
+        shown += 0.01;
+        expect(decideDive(faced, { at: time, ...at(faced) }).saved).toBe(true);
+      }
+      expect(shown).toBeGreaterThan(0.15);
+    }
   });
 
   it("rewards a better keeper, and is never certain for an average one", () => {
-    expect(saved(0.1, 0.6)).toBeGreaterThan(saved(0.1, 1.2));
-    expect(saved(0.1, 0.9)).toBeLessThan(0.9);
-  });
-
-  it("can end well or badly wherever the shot goes", () => {
-    for (const faced of shots) {
-      const { x, y } = faced.shot.target;
-      expect(decideDive(faced, { at: -0.2, x, y }).saved).toBe(true);
-      expect(decideDive(faced, { at: -0.2, x: -x - Math.sign(x), y }).saved).toBe(false);
-    }
+    const saved = (blur: number) =>
+      shots.filter((faced) => decideDive(faced, guess(faced, goodTime(faced), blur)).saved).length /
+      shots.length;
+    expect(saved(0.6)).toBeGreaterThan(saved(1.2));
+    expect(saved(0.9)).toBeLessThan(0.95);
   });
 
   it("treats a dive after the ball is in as no dive at all", () => {
@@ -79,12 +119,30 @@ describe("the dive", () => {
       [distance(s.elbows[i], s.hands[i]), BONES.foreArm],
     ]);
 
+  it.each([-0.8, -0.2, 0.1, 0.4])(
+    "faces the pitch from the first step to the grass, chosen at %s",
+    (at) => {
+      for (const faced of shots) {
+        const { save } = decideDive(faced, guess(faced, at, 0.9));
+        for (let time = at; time < faced.arrival + 1.5; time += 0.03) {
+          const { up, chestRight, look } = keeperPose(time, save);
+          const front = cross(up, chestRight);
+          // His back is never where his front was, and nor is his face.
+          expect(front[2]).toBeGreaterThan(0.35);
+          expect(dot(look, front)).toBeGreaterThan(0.3);
+          expect(look[2]).toBeGreaterThan(0.25);
+        }
+      }
+    },
+  );
+
   it.each([-0.8, 0.1, 0.4, 0.6])("moves without jumps when chosen at %s", (at) => {
     for (const faced of shots.slice(0, 16)) {
       const { save } = decideDive(faced, guess(faced, at, 0.9));
       // Until the choice, the keeper is drawn standing.
-      let last = keeperPose(0, null);
-      for (let time = STEP; time < faced.arrival + 1.5; time += STEP) {
+      const first = Math.min(0, at);
+      let last = keeperPose(first, null);
+      for (let time = first + STEP; time < faced.arrival + 1.5; time += STEP) {
         const pose = keeperPose(time, time < at ? null : save);
         for (const [length, bone] of bones(pose)) expect(length).toBeCloseTo(bone!, 5);
         expect(distance(pose.pelvis, last.pelvis) / STEP).toBeLessThan(9);
@@ -100,7 +158,9 @@ describe("the dive", () => {
         const { hands } = keeperPose(faced.arrival, save);
         const { x, y } = faced.shot.target;
         const off = Math.min(...hands.map((hand) => Math.hypot(hand[0] - x, hand[1] - y)));
-        if (kept) expect(off).toBeLessThan(0.35);
+        // Already down, the arm is along the grass and the ball runs into it.
+        const lying = kept && y < 0.5 ? 0.5 : 0.35;
+        if (kept) expect(off).toBeLessThan(lying);
         // Further than the ball and a glove are wide.
         else expect(off).toBeGreaterThan(0.2);
       }
@@ -109,17 +169,20 @@ describe("the dive", () => {
 });
 
 describe("the shots faced in matches", () => {
-  /** How often the ring is trusted at any moment in the first part of the flight and it is saved. */
+  /** Somebody whose timing and aim are a little off, going for the middle of the ring. */
   const usual = (facing: ShotSpot) => {
-    const shares = [0, 0.1, 0.2, 0.3, 0.4].map((at) => {
-      const seeds = Array.from({ length: 120 }, (_, i) => i * 31 + 1);
-      const kept = seeds.filter((seed) => {
-        const faced = faceShot(createRng(seed), facing);
-        return decideDive(faced, { at, ...reading(faced, at, 0.9) }).saved;
-      });
-      return kept.length / seeds.length;
-    });
-    return shares.reduce((sum, share) => sum + share, 0) / shares.length;
+    const seeds = Array.from({ length: 300 }, (_, i) => i * 31 + 1);
+    const blur = blurFor(0, facing);
+    return (
+      seeds.filter((seed) => {
+        const luck = createRng(seed);
+        const faced = faceShot(luck, facing);
+        const off = () => luck.next() + luck.next() + luck.next() - 1.5;
+        const at = goodTime(faced) + off() * 0.2;
+        const { x, y } = reading(faced, at, blur);
+        return decideDive(faced, { at, x: x + off() * 0.5, y: y + off() * 0.5 }).saved;
+      }).length / seeds.length
+    );
   };
 
   const faced = MOMENTS.flatMap(({ id, options }) => {
@@ -129,17 +192,16 @@ describe("the shots faced in matches", () => {
 
   it.each(faced)("%s: safer is easier, and it is never hopeless", (id, ...shares) => {
     const [safe, balanced, risky] = shares as [number, number, number];
-    // Penalties mostly go in: whoever goes early and guesses well saves some of them.
+    // Penalties mostly go in.
     if (id === "their-kick") {
-      expect(safe).toBeGreaterThan(risky + 0.03);
-      expect(safe).toBeLessThan(0.4);
-      expect(risky).toBeGreaterThan(0.04);
+      expect(safe).toBeGreaterThan(risky + 0.02);
+      expect(safe).toBeLessThan(0.45);
+      expect(risky).toBeGreaterThan(0.15);
       return;
     }
-    expect(safe).toBeGreaterThan(balanced + 0.05);
-    expect(balanced).toBeGreaterThan(risky + 0.03);
-    // These are the odds without any sense of timing.
-    expect(safe).toBeGreaterThan(0.55);
+    expect(safe).toBeGreaterThan(balanced + 0.03);
+    expect(balanced).toBeGreaterThan(risky + 0.01);
+    expect(safe).toBeGreaterThan(0.5);
     expect(risky).toBeGreaterThan(0.2);
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { NoPicture } from "./NoPicture";
+import { Arrow, SwipeHand } from "./Swipe";
 import {
   useContext,
   useEffect,
@@ -39,6 +40,9 @@ export interface Result {
   good: boolean;
 }
 
+/** Letting go nearer to where the finger went down than this, in pixels, is a tap. */
+const TAP = 14;
+
 type Phase = "waiting" | "running" | "acting" | "over" | "replaying";
 
 /** The screen around a scene where the player picks the moment: one button does it all. */
@@ -53,6 +57,7 @@ export function TimedGame<Input, Play>({
   describe,
   onAgain,
   wide = false,
+  swipe = false,
 }: {
   match?: InMatch<Input, Play>;
   name: string;
@@ -68,10 +73,15 @@ export function TimedGame<Input, Play>({
   describe: (play: Play) => Result;
   /** Whether the picture is better kept from getting tall. */
   wide?: boolean;
+  /** Whether the finger says which way and how far, and not only when. */
+  swipe?: boolean;
   /** For practice: before another go. */
   onAgain?: (scene: TimedScene<Input, Play>) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const finger = useRef<{ id: number; at: Pointed } | null>(null);
+  const [swiped, setSwiped] = useState<{ from: Pointed; to: Pointed } | null>(null);
   const scene = useRef<TimedScene<Input, Play> | null>(null);
   const drill = useContext(DrillContext);
   const [supported] = useState(canDraw);
@@ -108,14 +118,16 @@ export function TimedGame<Input, Play>({
     };
   }, []);
 
-  function act(point: Pointed | null = null) {
+  function act(point: Pointed | null = null, from: Pointed | null = null) {
     if (!scene.current) return;
     if (phase === "waiting") {
       match?.onStart();
       scene.current.begin();
       setPhase("running");
+      // The button goes away: there is only the finger, or the space bar.
+      if (swipe) stage.current?.focus({ preventScroll: true });
     } else if (phase === "running") {
-      scene.current.act(point);
+      scene.current.act(point, from);
     } else if (phase === "over" || phase === "replaying") {
       if (match) return match.onDone();
       if (drill) return drill.onDone(won > 0);
@@ -141,13 +153,44 @@ export function TimedGame<Input, Play>({
     if (phase === "running" && event.button === 0) act();
   };
 
-  function touched(event: PointerEvent<HTMLDivElement>) {
-    if (phase !== "running" || !event.isPrimary || event.button !== 0) return;
+  function pointed(event: PointerEvent<HTMLDivElement>): Pointed {
     const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
-    act({
+    return {
       x: ((event.clientX - left) / width) * 2 - 1,
       y: 1 - ((event.clientY - top) / height) * 2,
-    });
+    };
+  }
+
+  function touched(event: PointerEvent<HTMLDivElement>) {
+    if (phase !== "running" || !event.isPrimary || event.button !== 0) return;
+    if (!swipe) return act(pointed(event));
+    event.currentTarget.setPointerCapture(event.pointerId);
+    finger.current = { id: event.pointerId, at: pointed(event) };
+  }
+
+  function moved(event: PointerEvent<HTMLDivElement>) {
+    const start = finger.current;
+    const from = scene.current?.swipedFrom;
+    if (!start || !from || start.id !== event.pointerId) return;
+    const to = pointed(event);
+    setSwiped({ from, to: { x: from.x + to.x - start.at.x, y: from.y + to.y - start.at.y } });
+  }
+
+  function lifted(event: PointerEvent<HTMLDivElement>) {
+    const start = finger.current;
+    if (!start || start.id !== event.pointerId) return;
+    letGo();
+    if (phase !== "running") return;
+    const to = pointed(event);
+    const { width, height } = event.currentTarget.getBoundingClientRect();
+    const far = Math.hypot((to.x - start.at.x) * width, (to.y - start.at.y) * height) / 2;
+    // A tap goes for that spot, for anyone who would rather not swipe.
+    act(to, far > TAP ? start.at : null);
+  }
+
+  function letGo() {
+    finger.current = null;
+    setSwiped(null);
   }
 
   function keyed(event: KeyboardEvent) {
@@ -164,6 +207,7 @@ export function TimedGame<Input, Play>({
   return (
     <>
       <div
+        ref={stage}
         className={wide ? styles.wide : styles.stage}
         role="application"
         aria-label={name}
@@ -171,8 +215,13 @@ export function TimedGame<Input, Play>({
         tabIndex={0}
         onKeyDown={keyed}
         onPointerDown={touched}
+        onPointerMove={moved}
+        onPointerUp={lifted}
+        onPointerCancel={letGo}
       >
         <canvas ref={canvas} className={styles.canvas} aria-hidden="true" />
+        {swiped && phase === "running" ? <Arrow {...swiped} /> : null}
+        {swipe && phase === "waiting" ? <SwipeHand /> : null}
         <p className={styles.tally}>{caption}</p>
         <p className={`${styles.result} ${known ? styles.resultShown : ""}`} role="status">
           {known?.words}
@@ -180,7 +229,7 @@ export function TimedGame<Input, Play>({
       </div>
       <div className={styles.controls}>
         <p id="timed-help" className={styles.hint}>
-          {help}
+          {phase === "waiting" ? help : "\u00a0"}
         </p>
         <div className={styles.actions}>
           {shown ? (
@@ -196,7 +245,7 @@ export function TimedGame<Input, Play>({
           {/* One button that changes its words, so keyboard focus stays on it. */}
           <button
             type="button"
-            className={ui.button}
+            className={`${ui.button} ${swipe && !shown && phase !== "waiting" ? styles.unseen : ""}`}
             onPointerDown={pressed}
             onClick={phase === "running" ? undefined : () => act()}
             onKeyDown={keyed}

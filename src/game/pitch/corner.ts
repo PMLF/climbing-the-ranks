@@ -417,7 +417,7 @@ export function cornerKeeper(
   const hands: Vec = play.ending === "saved" ? at : [at[0] * 0.55, 1.7, 0];
   const start = clamp(arrival - 0.56, 0, arrival);
   return {
-    save: { crossing: [at[0], at[1], 0], arrival, dive: { start, hands } },
+    save: { crossing: [at[0], at[1], 0], arrival, dive: { start, full: arrival, hands } },
     from: arrivalOf(corner, "direct") - arrival,
   };
 }

@@ -11,12 +11,13 @@ import {
 import { curve } from "./curve";
 import { QUICKEST, type Save } from "./keeper";
 import { BALL_RADIUS } from "./strike";
-import { clamp, mix, type Vec } from "./vec";
+import { clamp, mix, smooth, type Vec } from "./vec";
 
 /**
  * Facing a shot as the goalkeeper. Where it is going is read little by little: a ring on
- * the goal always holds the spot, and closes in on it during the run-up and the flight.
- * Diving early reaches further, diving late is surer. The player picks the moment.
+ * the goal always holds the spot, and closes in on it during the run-up and the flight. The
+ * player picks the moment, which way and how far. A long dive takes longer, so it has to begin
+ * earlier; one that begins too early is over before the ball comes.
  *
  * As everywhere on the pitch, x is to the right as seen by the shooter.
  */
@@ -102,51 +103,95 @@ export function reading(
 
 /** How near the hands have to be to the ball. */
 const GLOVES = 0.6;
+type DiveSeen = NonNullable<Save["dive"]>;
 /** How far from the chest a ball can be stopped without a dive. */
 const BLOCK = 0.55;
-/** From leaving the ground to full stretch. Nobody hangs in the air for longer. */
-const DIVE_TIME = 0.56;
+/** Somebody who stays on his feet does not start to move any earlier than this. */
+const UNHURRIED = 0.56;
 /** A decision takes this long to reach the legs. */
 const SET_OFF = 0.04;
-const HOME: Vec = [0, 1.1, 0];
+/** Where the hands are before anything happens. */
+export const HOME: Vec = [0, 1.1, 0];
 
-/** The furthest the hands get towards a point when setting off at a given time. */
-function handsAt(dive: Dive, arrival: number): { hands: Vec; reach: number } {
-  // The same reach as the keeper of the shots the player takes, who sets off at 0.16.
-  const reach = keeperReach(Math.max(0, arrival - dive.at - SET_OFF) + 0.16);
+/** The keeper of the shots the player takes sets off this long after the strike. */
+const HEAD_START = 0.16;
+
+/** From setting off to being at full stretch, this far to the side. */
+export const stretchTime = (across: number): number =>
+  clamp((Math.abs(across) - 0.75) / 5 + 0.32 - HEAD_START, QUICKEST, 0.56);
+
+/** How long the hands stay there before the fall takes them down: longer for a short step. */
+export const hangTime = (across: number): number =>
+  0.6 - 0.4 * smooth(Math.abs(across), CATCH_WIDTH, 1.6);
+
+/** Lying on the grass, only what comes along it is stopped. */
+const ON_THE_GRASS = { high: 0.5, near: 0.5 };
+/** How far the hands slide on once he is down. */
+const SLIDES = 0.42;
+
+/** The furthest the hands get towards a point with this long to do it. */
+function handsAt(dive: Dive, time: number): Vec {
+  const reach = keeperReach(Math.max(0, time) + HEAD_START);
   const wanted: Vec = [clamp(dive.x, -3.4, 3.4), clamp(dive.y, 0.15, 2.4), 0];
   let part = 1;
   while (part > 0 && !withinReach(mix(HOME, wanted, part), reach)) part -= 0.02;
-  return { hands: mix(HOME, wanted, Math.max(0, part)), reach };
+  return mix(HOME, wanted, Math.max(0, part));
+}
+
+/** Whether a dive gets to the ball, and how it looks. */
+function goFor({ arrival, meets }: Faced, made: Dive): { saved: boolean; dive: DiveSeen } {
+  const time = Math.max(0, arrival - made.at - SET_OFF);
+  const hands = handsAt(made, time);
+  const start = made.at + SET_OFF;
+  const wide = Math.abs(hands[0]) > CATCH_WIDTH;
+  const full = stretchTime(hands[0]);
+
+  // Too early, and he is already down when it comes.
+  if (wide && time > full + hangTime(hands[0])) {
+    const side = Math.sign(hands[0]);
+    const lies = hands[0] + side * SLIDES;
+    const saved = meets.y < ON_THE_GRASS.high && Math.abs(meets.x - lies) < ON_THE_GRASS.near;
+    const x = saved ? meets.x - side * SLIDES : hands[0];
+    return { saved, dive: { start, full: start + full, hands: [x, hands[1], 0] } };
+  }
+
+  const off = Math.hypot(hands[0] - meets.x, hands[1] - meets.y);
+  // Too late for a dive, only a ball close to the body can still be stopped.
+  const late = time < QUICKEST;
+  const near = Math.hypot(meets.x, meets.y - HOME[1]) < BLOCK;
+  const saved = off <= GLOVES && (!late || near);
+  return {
+    saved,
+    dive: {
+      start: wide ? start : Math.max(start, arrival - UNHURRIED),
+      full: arrival,
+      // Close enough to save means the hands find the ball.
+      hands: saved
+        ? [meets.x, meets.y, 0]
+        : late
+          ? mix(HOME, hands, (0.6 * time) / QUICKEST)
+          : hands,
+    },
+  };
+}
+
+/** Whether a dive for this ball would come off if it began now, for somebody who knew the spot. */
+export function isTime(faced: Faced, time: number): boolean {
+  const { meets, arrival } = faced;
+  if (Math.abs(meets.x) <= CATCH_WIDTH && time < 0) return false;
+  const early = arrival - time - SET_OFF > stretchTime(meets.x) + hangTime(meets.x);
+  return !early && goFor(faced, { at: time, ...meets }).saved;
 }
 
 /** Decides it. `dive` is null if the keeper never moved. */
 export function decideDive(faced: Faced, dive: Dive | null): KeeperPlay {
   const { arrival, meets } = faced;
   const made = dive && dive.at < arrival ? dive : { at: arrival - 0.2, x: 0, y: HOME[1] };
-  const { hands } = handsAt(made, arrival);
-  const off = Math.hypot(hands[0] - meets.x, hands[1] - meets.y);
-  // Too late for a dive, only a ball close to the body can still be stopped.
-  const time = Math.max(0, arrival - made.at - SET_OFF);
-  const late = time < QUICKEST;
-  const near = Math.hypot(meets.x, meets.y - HOME[1]) < BLOCK;
-  const saved = off <= GLOVES && (!late || near);
+  const { saved, dive: seen } = goFor(faced, made);
   return {
     saved,
     flight: stopped(faced, saved),
-    save: {
-      crossing: [meets.x, meets.y, 0],
-      arrival,
-      dive: {
-        start: Math.max(made.at + SET_OFF, arrival - DIVE_TIME, 0.02),
-        // Close enough to save means the hands find the ball.
-        hands: saved
-          ? [meets.x, meets.y, 0]
-          : late
-            ? mix(HOME, hands, (0.6 * time) / QUICKEST)
-            : hands,
-      },
-    },
+    save: { crossing: [meets.x, meets.y, 0], arrival, dive: seen },
   };
 }
 

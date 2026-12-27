@@ -12,8 +12,8 @@ export interface Save {
   /** Where the ball crosses the line. */
   crossing: Vec;
   arrival: number;
-  /** Set when someone chose the dive: when it starts and where the hands end up. */
-  dive?: { start: number; hands: Vec };
+  /** Set when someone chose the dive: when it starts, when he is at full stretch and where. */
+  dive?: { start: number; full: number; hands: Vec };
 }
 
 /** The keeper reads the shot for this long before moving. */
@@ -37,8 +37,8 @@ export function keeperPose(time: number, save: Save | null, clock = time): Skele
   const hands = save.dive ? handsOf(save.dive.hands) : bestHands(save);
   const side = hands[0] < 0 ? -1 : 1;
   const start = save.dive?.start ?? Math.min(REACTION, save.arrival * 0.4);
-  const span = Math.max(QUICKEST, save.arrival - start);
-  /** 0 when the keeper starts to move, 1 when the ball arrives. */
+  const span = Math.max(QUICKEST, (save.dive?.full ?? save.arrival) - start);
+  /** 0 when the keeper starts to move, 1 at full stretch. */
   const t = (time - start) / span;
   const hop = Math.sin(Math.PI * clamp((time + 0.12) / 0.26, 0, 1)) * 0.05;
   if (t <= 0) return stance(ready, hop);
@@ -241,6 +241,7 @@ function diving(
       mix(KNEES[1 - near]!, [side * 0.2, 0.1, 1], stepped),
     ),
     reach: order(nearHand, farHand),
-    lookAt: [hands[0] + side * 0.6, hands[1], 7 - 6 * clamp(t, 0, 1)],
+    // At the ball as it comes, and then at what he has in his hands.
+    lookAt: [hands[0] + side * (0.6 + slide), mix1(hands[1], 0.35, after), 7 - 6 * clamp(t, 0, 1)],
   });
 }

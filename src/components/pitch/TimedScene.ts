@@ -30,7 +30,8 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   /** The last moment to act. */
   protected abstract lastCall: number;
 
-  protected abstract inputAt(point: Pointed | null): Input | null;
+  /** `from` is where a swipe that ended at `point` began. */
+  protected abstract inputAt(point: Pointed | null, from: Pointed | null): Input | null;
   /** When it is settled: the boot or the hands have got there, or the ball is in. */
   protected abstract settledAt(play: Play): number;
   protected abstract draw(passed: number): CameraShot;
@@ -64,12 +65,17 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   }
 
   /** The player acts, pointing at the picture or not. Returns whether it was taken. */
-  act(point: Pointed | null): boolean {
+  act(point: Pointed | null, from: Pointed | null = null): boolean {
     if (!this.open) return false;
-    const input = this.inputAt(point);
+    const input = this.inputAt(point, from);
     if (input === null) return false;
     this.play = this.events.onDecide(input);
     return this.play !== null;
+  }
+
+  /** Where on the picture a swipe is shown to begin. */
+  get swipedFrom(): Pointed | null {
+    return null;
   }
 
   /** Shows it again, slowly, from shortly before the end. */

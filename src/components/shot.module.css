@@ -180,7 +180,8 @@
 }
 
 .band,
-.handBand {
+.handBand,
+.swipeBand {
   stroke: var(--color-on-picture);
   stroke-width: 4;
   stroke-linecap: round;
@@ -205,7 +206,20 @@
   transform: translate(-28px, 84px);
 }
 
+.swipeHand {
+  transform: translate(96px, -36px);
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .swipeHand {
+    animation: swipe 1.8s var(--motion-ease) infinite;
+  }
+
+  .swipeBand {
+    stroke-dasharray: 103;
+    animation: swipe-trail 1.8s var(--motion-ease) infinite;
+  }
+
   .hand {
     animation: pull-back 2.4s var(--motion-ease) infinite;
   }
@@ -230,6 +244,42 @@
   86%,
   100% {
     transform: translate(-28px, 84px);
+    opacity: 0;
+  }
+}
+
+@keyframes swipe {
+  0%,
+  25% {
+    transform: translate(0, 0);
+  }
+
+  50%,
+  70% {
+    transform: translate(96px, -36px);
+  }
+
+  85%,
+  100% {
+    transform: translate(96px, -36px);
+    opacity: 0;
+  }
+}
+
+@keyframes swipe-trail {
+  0%,
+  25% {
+    stroke-dashoffset: 103;
+  }
+
+  50%,
+  70% {
+    stroke-dashoffset: 0;
+  }
+
+  85%,
+  100% {
+    stroke-dashoffset: 0;
     opacity: 0;
   }
 }

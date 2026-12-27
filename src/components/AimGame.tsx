@@ -15,6 +15,7 @@ import { NoPicture } from "./NoPicture";
 import type { AimEvents, AimScene, Preview } from "./pitch/AimScene";
 import type { AimedMatch, Result } from "./TimedGame";
 import { DrillContext } from "./DrillContext";
+import { FINGER } from "./Swipe";
 import styles from "./shot.module.css";
 import ui from "./ui.module.css";
 
@@ -318,10 +319,7 @@ function Hand({ x, y }: { x: number; y: number }) {
         <line className={styles.handBand} x1="0" y1="0" x2="-28" y2="84" />
         <g className={styles.hand}>
           <circle className={styles.grip} r="13" />
-          <path
-            className={styles.finger}
-            d="M-6 2v34l-9-7c-5-4-11 2-7 7l14 20c3 5 8 8 14 8h9c9 0 15-7 15-15V33c0-6-9-6-9 0 0-7-10-7-10 0 0-7-10-7-10 0V2c0-8-17-8-17 0z"
-          />
+          <path className={styles.finger} d={FINGER} />
         </g>
       </svg>
     </svg>

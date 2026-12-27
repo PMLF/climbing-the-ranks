@@ -1,5 +1,21 @@
-import { CircleGeometry, DoubleSide, type Fog, Mesh, MeshBasicMaterial, RingGeometry } from "three";
-import { FIRST_READ, reading, type Dive, type Faced, type KeeperPlay } from "@/game/pitch/dive";
+import {
+  CircleGeometry,
+  DoubleSide,
+  type Fog,
+  Mesh,
+  MeshBasicMaterial,
+  RingGeometry,
+  Vector3,
+} from "three";
+import {
+  FIRST_READ,
+  HOME,
+  isTime,
+  reading,
+  type Dive,
+  type Faced,
+  type KeeperPlay,
+} from "@/game/pitch/dive";
 import { keeperPose } from "@/game/pitch/keeper";
 import { STRIKE_START, strikePose } from "@/game/pitch/strike";
 import { clamp, mix } from "@/game/pitch/vec";
@@ -20,6 +36,7 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
   private readonly ball = buildBall();
   private readonly goal = buildGoal();
   private readonly ring: Mesh;
+  private readonly mark: MeshBasicMaterial;
   private readonly spot: Mesh;
   private clock = 0;
   protected readonly from = STRIKE_START;
@@ -46,12 +63,12 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
     this.keeper = new Figure(cast.goalie, 1);
     this.shooter = new Figure(cast.forward, 9);
     this.stand();
-    const guide = new MeshBasicMaterial({
+    const guide = (this.mark = new MeshBasicMaterial({
       color: SCENERY.aim,
       toneMapped: false,
       fog: false,
       side: DoubleSide,
-    });
+    }));
     this.ring = new Mesh(new RingGeometry(0.93, 1, 56), guide);
     this.spot = new Mesh(new CircleGeometry(0.09, 20), guide);
     this.scene.add(
@@ -82,11 +99,22 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
     this.keeper.group.position.z = this.faced.stands;
   }
 
-  /** At the point touched on the goal, or without one, at the middle of the ring. */
-  protected inputAt(point: Pointed | null): Dive {
+  /**
+   * As far from the keeper as the finger went, the same way. Or at the point touched on the goal,
+   * or without one, at the middle of the ring.
+   */
+  protected inputAt(point: Pointed | null, from: Pointed | null): Dive {
     const guess = reading(this.faced, this.time, this.blur);
-    const at = (point && this.onGoalLine(point, this.faced.stands)) ?? guess;
-    return { at: this.time, x: at.x, y: at.y };
+    const [to, start] = [point, from].map((at) => at && this.onGoalLine(at, this.faced.stands));
+    if (to && start) {
+      return { at: this.time, x: HOME[0] + to.x - start.x, y: HOME[1] + to.y - start.y };
+    }
+    return { at: this.time, x: (to ?? guess).x, y: (to ?? guess).y };
+  }
+
+  override get swipedFrom(): Pointed {
+    const { x, y } = new Vector3(HOME[0], HOME[1], this.faced.stands).project(this.camera);
+    return { x, y };
   }
 
   protected settledAt({ flight }: KeeperPlay): number {
@@ -131,7 +159,7 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
     return { from: [0, 3.6, -15 + faced.stands * 0.6], at: [0, 1.35, 1] };
   }
 
-  /** The ring always holds the spot the ball is going to. */
+  /** The ring always holds the spot the ball is going to, and changes colour when it is time. */
   private guide(): void {
     const shown = this.open && this.time > FIRST_READ;
     this.ring.visible = this.spot.visible = shown;
@@ -140,6 +168,7 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
     const z = this.faced.stands - 0.05;
     this.ring.position.set(x, y, z);
     this.ring.scale.setScalar(r);
+    this.mark.color.set(isTime(this.faced, this.time) ? SCENERY.now : SCENERY.aim);
     this.spot.position.set(x, y, z);
   }
 }

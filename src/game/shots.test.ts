@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stretchTime } from "./pitch/dive";
 import {
   newGame,
   submitAerial,
@@ -376,12 +377,13 @@ describe("a save in a match", () => {
     const { save, optionId } = atChance(4, "facing");
     const { faced } = facedShot(save, optionId)!;
     const { x, y } = faced.meets;
-    const made = submitSave(save, optionId, { at: -0.2, x, y })!;
+    const at = faced.arrival - stretchTime(x) - 0.11;
+    const made = submitSave(save, optionId, { at, x, y })!;
     expect(made.play.saved).toBe(true);
     expect(made.save.match!.addedAgainst).toBe(save.match!.addedAgainst);
     expect(made.save.match!.ratingDelta).toBeGreaterThan(save.match!.ratingDelta);
 
-    for (const dive of [null, { at: -0.2, x: -x - Math.sign(x), y }]) {
+    for (const dive of [null, { at, x: -x - Math.sign(x), y }]) {
       const beaten = submitSave(save, optionId, dive)!.save;
       expect(beaten.match!.addedAgainst).toBe(save.match!.addedAgainst + 1);
       expect(beaten.match!.ratingDelta).toBeLessThan(save.match!.ratingDelta);

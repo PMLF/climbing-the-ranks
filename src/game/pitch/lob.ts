@@ -49,7 +49,7 @@ export function lobbedKeeper(
   const save: Save | null =
     flight.result === "off target"
       ? null
-      : { crossing: flight.crossing, arrival, dive: { start, hands } };
+      : { crossing: flight.crossing, arrival, dive: { start, full: arrival, hands } };
   const there = keeperPose(time, save, clock);
   const off = mixed(waiting, running, smooth(time, REACTS - 0.1, REACTS + 0.15));
   return mixed(off, there, smooth(time, arrival - SET - 0.2, arrival - SET + 0.05));

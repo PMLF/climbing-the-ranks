@@ -1206,7 +1206,7 @@ export function facedShot(save: Save, optionId: string): { faced: Faced; blur: n
   const rng = createRng(hashSeed(diceSeed(save), "faced", match.fixtureId, match.cursor));
   return {
     faced: faceShot(rng, option.facing!),
-    blur: blurFor(momentModifier(save, option)),
+    blur: blurFor(momentModifier(save, option), option.facing!),
   };
 }
 

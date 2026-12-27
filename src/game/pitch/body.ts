@@ -103,14 +103,22 @@ const both = <T, R>(pair: Pair<T>, make: (value: T, side: -1 | 1, index: 0 | 1) 
   make(pair[1], 1, 1),
 ];
 
+/**
+ * A level direction, carried along as somebody tips over from upright. Lying on his side a man
+ * still faces the way he did: only taking the trunk out of it would leave nothing to go by.
+ */
+function tipped(level: Vec, up: Vec): Vec {
+  const turned = dot(level, up) / (1 + up[1]);
+  return normalise(sub(level, scale(add(up, UP), turned)));
+}
+
 export function buildSkeleton(body: Body): Skeleton {
   const up = normalise(body.trunk);
   const hipRight = normalise(
     add(rightOf(body.pelvisYaw), scale(UP, Math.tan(radians(body.hipTilt ?? 0)))),
   );
   // Shoulders stay square to the trunk however it leans.
-  const flat = rightOf(body.chestYaw);
-  const chestRight = normalise(sub(flat, scale(up, dot(flat, up))));
+  const chestRight = tipped(rightOf(body.chestYaw), up);
   const chestForward = cross(up, chestRight);
 
   const chest = add(body.pelvis, scale(up, BONES.trunk));
