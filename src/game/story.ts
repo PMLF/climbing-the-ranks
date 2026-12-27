@@ -197,7 +197,8 @@ function matchesPlayer(save: Save, need: Requirements): boolean {
   if (need.newClub && !isNewHere(save)) return false;
   const country = countryName(getClub(save.clubId).country);
   if (need.countries && !need.countries.includes(getClub(save.clubId).country)) return false;
-  if (need.abroad && country === player.nationality) return false;
+  if (need.abroad !== undefined && need.abroad !== (country !== player.nationality)) return false;
+  if (need.background && need.background !== player.backgroundId) return false;
   if (!need.newLanguage) return true;
   // Someone who already played in this language has had time to learn it.
   const before = need.newClub ? save.history.at(-1)?.clubId : undefined;

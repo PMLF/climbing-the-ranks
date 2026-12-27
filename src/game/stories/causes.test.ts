@@ -4,7 +4,8 @@ import { startScene } from "../feed";
 import { newGame, startNextSeason, submitChoice, submitTraining } from "../game";
 import { ALL_NATIONAL_SCENES } from "../national/scenes";
 import { choices, playSeason, startClub, step } from "../playthrough";
-import { PRESEASON, RETURNING } from "../preseason";
+import { OPENING_SCENES } from "../openings";
+import { RETURNING } from "../preseason";
 import { nextFixture } from "../seasonData";
 import { holderKey } from "../staff";
 import { saveSchema, type Save } from "../state";
@@ -72,7 +73,7 @@ function after(
 
 describe("what a choice leaves behind", () => {
   it("always leads somewhere: no tag is set and then forgotten", () => {
-    const every = [...EVENTS, ...PRESEASON, ...RETURNING, ...ALL_NATIONAL_SCENES];
+    const every = [...EVENTS, ...OPENING_SCENES, ...RETURNING, ...ALL_NATIONAL_SCENES];
     const set = new Set(
       every.flatMap(effectsOf).flatMap((e) => (e.type === "tag" && !e.remove ? [e.tag] : [])),
     );

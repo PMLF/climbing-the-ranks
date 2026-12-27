@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   currentScene,
   newGame,
@@ -11,7 +11,11 @@ import {
   submitTraining,
 } from "../src/game/game";
 import { matchView } from "../src/game/matchplay";
-import { PRESEASON, RETURNING } from "../src/game/preseason";
+import type { StoryEvent } from "../src/game/events";
+import { OPENING_SCENES } from "../src/game/openings";
+import { DRESSING_ROOM, MANAGER } from "../src/game/openings/club";
+import { HOME } from "../src/game/openings/home";
+import { RETURNING } from "../src/game/preseason";
 import { emptyPoints } from "../src/game/player";
 import { holderKey } from "../src/game/staff";
 import type { Save } from "../src/game/state";
@@ -81,6 +85,15 @@ async function createCareer(page: Page) {
 // A choice reads as what you would do, then the attribute used, then its risk.
 const replies = (page: Page) => page.getByRole("button", { name: /(Safe|Balanced|Risky)$/ });
 
+/** Waits for one of these scenes: which one it is changes from career to career. */
+async function expectOneOf(story: Locator, scenes: readonly StoryEvent[]) {
+  const told = async () => {
+    const text = (await story.textContent()) ?? "";
+    return scenes.some(({ title }) => text.includes(title));
+  };
+  await expect.poll(told).toBe(true);
+}
+
 /** Answers every pre-season chapter, ending at the first week's training. */
 async function playPreseason(page: Page) {
   const story = page.getByRole("log", { name: "Your story" });
@@ -134,11 +147,13 @@ test.describe.configure({ timeout: 90_000 });
 test("pre-season introduces people before the first match", async ({ page }) => {
   await createCareer(page);
   const story = page.getByRole("log", { name: "Your story" });
-  await expect(story).toContainText("The night before you leave");
+  // It begins at home, however it begins.
+  await expect(story).toContainText(/You are 17/);
+  await expectOneOf(story, HOME);
   await expect(page.getByRole("heading", { name: "What do you do?" })).toBeFocused();
   await playPreseason(page);
-  await expect(story).toContainText("The manager's office");
-  await expect(story).toContainText("The dressing room");
+  await expectOneOf(story, MANAGER);
+  await expectOneOf(story, DRESSING_ROOM);
 });
 
 test("weeks can be played, matches included, and the story keeps growing", async ({ page }) => {
@@ -235,7 +250,7 @@ test("a career survives reloading the page", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: /^(Start the week|Skip the drill)$/ }),
   ).toBeVisible();
-  await expect(page.getByRole("log", { name: "Your story" })).toContainText("The dressing room");
+  await expectOneOf(page.getByRole("log", { name: "Your story" }), DRESSING_ROOM);
 });
 
 test("the screen fits without sideways scrolling", async ({ page }) => {
@@ -308,7 +323,7 @@ test("a finished season leads into the next one", async ({ page }) => {
   const story = page.getByRole("log", { name: "Your story" });
   await expect(replies(page).first()).toBeVisible();
   // Someone leaving gets a goodbye before pre-season starts.
-  const titles = [...PRESEASON, ...RETURNING].map(({ title }) => title);
+  const titles = [...OPENING_SCENES, ...RETURNING].map(({ title }) => title);
   const started = async () => {
     const text = (await story.textContent()) ?? "";
     return titles.some((title) => text.includes(title));

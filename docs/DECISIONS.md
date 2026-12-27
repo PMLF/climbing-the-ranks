@@ -512,3 +512,9 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 **Why:** On a wide screen the table is always there. On a phone it was two taps away.
 
 **Consequences:** `LeaguePlace` reads the same table as everything else. Before the first match of a season there is no place to show, so it says "Table". The arrow remembers the last change only while the game is open and is not saved.
+
+## 097. A career's opening is drawn once and kept in the save
+
+**Why:** The first pre-season was the same six scenes in the same order, with the same first sentence, and the three offers followed from the name, so the same player got the same clubs. The owner found the start of every save exactly the same.
+
+**Consequences:** The first pre-season still introduces the same people, which the brief asks for, but each one has five or more scenes to be met in (`openings/`). `drawOpening` picks from the seed and leaves out whatever the career being replaced began with; after a deleted career there is nothing to leave out. What was drawn is in the save, so new scenes can be added without changing a career that has begun. A career from before has none, and goes on with the first six. The people at a club are still the same in every career (014, 015).

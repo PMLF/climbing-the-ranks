@@ -30,7 +30,8 @@ import {
   type CountryId,
 } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
-import { storeSave } from "@/game/storage";
+import { FIRST_OPENING } from "@/game/openings";
+import { loadSave, storeSave } from "@/game/storage";
 import { storyAvailable } from "./storyApi";
 import styles from "./ui.module.css";
 
@@ -61,7 +62,6 @@ export function NewCareer() {
   const router = useRouter();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const name = `${firstName} ${lastName}`.trim();
   const [nationality, setNationality] = useState("Portugal");
   const [position, setPosition] = useState<Position>("CM");
   const [backgroundId, setBackgroundId] = useState(BACKGROUNDS[0]?.id ?? "");
@@ -70,6 +70,7 @@ export function NewCareer() {
   const [points, setPoints] = useState<Attributes>(emptyPoints());
   const [country, setCountry] = useState<CountryId | "">("");
   const [clubId, setClubId] = useState("");
+  const [seed] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1);
   const [browse, setBrowse] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
   const [generated, setGenerated] = useState(false);
@@ -86,8 +87,8 @@ export function NewCareer() {
 
   const left = POINTS_TO_SPEND - spentPoints(points);
   const offers = useMemo(
-    () => (country ? clubOffers(name, country, position) : []),
-    [name, country, position],
+    () => (country ? clubOffers(seed, country, position) : []),
+    [seed, country, position],
   );
   const groups = useMemo(() => clubChoices(), []);
 
@@ -112,8 +113,10 @@ export function NewCareer() {
     else if (!clubId) found.push("Choose your first club.");
     setProblems(found);
     if (found.length > 0) return;
-    const seed = crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
-    const save = newGame(choices, clubId, seed, { generated });
+    // Starting again is a different start: nothing in it is from the career before.
+    const last = loadSave();
+    const before = last && (last.opening ?? FIRST_OPENING);
+    const save = newGame(choices, clubId, seed, { generated, before });
     if (storeSave(save) !== "stored") {
       setProblems([
         "Your browser would not let the game save. Check that site data is allowed, then try again.",

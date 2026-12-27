@@ -222,3 +222,4 @@ Game loop and save system only.
 87. On a phone the player can always see where the club is in the league.
 88. The main action and the most important facts stand out on every screen, with small animations that show what changed.
 89. During a match the player chooses between attacking, balanced and defensive, and between pushing harder, balanced and saving energy, with an energy bar on the screen.
+90. No two careers begin alike: how the club found the player, the scenes of the first pre-season, their order and the clubs that make an offer all change.

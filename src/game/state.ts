@@ -605,6 +605,11 @@ export const saveSchema = z.object({
   feed: z.array(feedSchema).max(FEED_LIMIT),
   /** The pre-season chapter being played, or null once the season has started. */
   preseason: z.number().int().min(0).max(20).nullable(),
+  /** How this career began: what brought the player to the club, and the first pre-season. */
+  opening: z
+    .object({ arrival: z.string().max(40), chapters: z.array(z.string().max(60)).max(10) })
+    .nullable()
+    .default(null),
   /** Training and scene results waiting for the week's match to finish. */
   pending: pendingSchema.nullable(),
   /** The match being played, one decision at a time. */

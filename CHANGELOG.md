@@ -6,6 +6,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Every career begins differently. There are nine ways for a club to have found you, and somebody there may already have an opinion about it. Thirty scenes, up from six, bring you together with your family, the manager, the dressing room, your rival and an agent, in a changing order. Some are only for who you are: an academy graduate, a street footballer, the coach's kid, a late bloomer, or somebody leaving for a country with another language. Starting again never repeats a scene from the career it replaces.
+- The three clubs that want you are others every time you create a player.
 - On a phone, the top of the screen always says where your club is in the league, with an arrow when it goes up or down. A tap opens the table.
 - The bar of a match shows how much has been played and when the goals came, and a finished match says whether you won, drew or lost.
 - Small movements that say what changed: the die lands, the answers follow the question, the score jumps on a goal, the energy bar fills and empties, and the line under the tabs slides. None of them for whoever asks for less motion.

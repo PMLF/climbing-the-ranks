@@ -15,9 +15,10 @@ import {
 import { EVENTS } from "./events";
 import { headlines, leagueTable, seasonSummary } from "./views";
 import { choices, playSeason, startClub, step } from "./playthrough";
-import { PRESEASON } from "./preseason";
 import { createPerson, personKey } from "./people";
 import { POSITIONS, emptyPoints, trainWeek } from "./player";
+import { OPENING_SCENES } from "./openings";
+import { ensurePeople } from "./story";
 import { FEED_LIMIT, saveSchema, parseSave, type Save } from "./state";
 import { WORLD_SEED, getClub, initialClubStates, leagueClubs } from "./world";
 
@@ -132,7 +133,7 @@ describe("playing a season", () => {
 
 describe("content", () => {
   it("has three options with different risks in every event", () => {
-    for (const event of [...EVENTS, ...PRESEASON]) {
+    for (const event of [...EVENTS, ...OPENING_SCENES]) {
       expect(event.options.map((option) => option.risk).sort()).toEqual([
         "balanced",
         "risky",
@@ -143,7 +144,7 @@ describe("content", () => {
 
   it("only schedules follow-ups that exist", () => {
     const ids = new Set(EVENTS.map((event) => event.id));
-    for (const event of [...EVENTS, ...PRESEASON]) {
+    for (const event of [...EVENTS, ...OPENING_SCENES]) {
       for (const option of event.options) {
         for (const outcome of Object.values(option.outcomes)) {
           for (const effect of outcome.effects ?? []) {
@@ -155,7 +156,7 @@ describe("content", () => {
   });
 
   it("has no event text with unresolved tokens for roles that are not in the scene", () => {
-    for (const event of [...EVENTS, ...PRESEASON]) {
+    for (const event of [...EVENTS, ...OPENING_SCENES]) {
       const texts = [
         ...event.lines.map((line) => line.text),
         ...event.options.flatMap((o) => [o.label, ...Object.values(o.outcomes).map((x) => x.text)]),
@@ -385,19 +386,29 @@ describe("pre-season", () => {
     submitChoice(save, currentScene(save)?.event.options[0]?.id ?? "");
 
   it("introduces family, friends and club people before the first match", () => {
-    let save = newGame(choices(), startClub, 2);
-    for (let i = 0; i < PRESEASON.length; i++) {
-      expect(save.preseason).toBe(i);
-      expect(save.match).toBeNull();
-      save = chapter(save);
+    for (let seed = 1; seed <= 12; seed++) {
+      let save = newGame(choices(), startClub, seed);
+      for (let i = 0; i < 6; i++) {
+        expect(save.preseason).toBe(i);
+        expect(save.match).toBeNull();
+        save = chapter(save);
+      }
+      expect(save.preseason).toBeNull();
+      expect(save.phase).toBe("training");
+      expect(save.week).toBe(1);
+      const met = new Set(Object.values(save.people).map((person) => person.role));
+      for (const role of ["parent", "buddy", "coach", "captain", "friend", "rival", "agent"]) {
+        expect(met, `seed ${seed}`).toContain(role);
+      }
     }
-    expect(save.preseason).toBeNull();
-    expect(save.phase).toBe("training");
-    expect(save.week).toBe(1);
-    const met = new Set(Object.values(save.people).map((person) => person.role));
-    for (const role of ["parent", "buddy", "coach", "captain", "friend", "rival", "agent"]) {
-      expect(met).toContain(role);
-    }
+  });
+
+  it("goes on with the first pre-season of a career from before there were others", () => {
+    const old = { ...newGame(choices(), startClub, 2), opening: null, preseason: 2 };
+    const cast = ensurePeople(old, ["captain", "friend"]);
+    old.scene = { eventId: "pre-dressing-room", cast };
+    const parsed = saveSchema.parse({ ...old, opening: undefined });
+    expect(currentScene(chapter(parsed))?.event.id).toBe("pre-rival");
   });
 
   it("tells the story as a conversation that keeps what was said", () => {
@@ -410,7 +421,7 @@ describe("pre-season", () => {
 
   it("rolls separately for each chapter", () => {
     let save = newGame(choices(), startClub, 2);
-    for (let i = 0; i < PRESEASON.length; i++) save = chapter(save);
+    for (let i = 0; i < 6; i++) save = chapter(save);
     const dice = save.feed.flatMap((item) => (item.type === "roll" ? [item.roll.die] : []));
     expect(new Set(dice).size).toBeGreaterThan(1);
   });

@@ -6,7 +6,8 @@ import { ROMANCE } from "./romance";
 import { STORIES } from "./stories";
 import { ALL_GALA_SCENES } from "./galaScenes";
 import { ALL_NATIONAL_SCENES } from "./national/scenes";
-import { PRESEASON, RETURNING } from "./preseason";
+import { OPENING_SCENES } from "./openings";
+import { RETURNING } from "./preseason";
 import type { Risk, Tier } from "./dice";
 import type { Attribute } from "./player";
 import { ROLES, type Role } from "./people";
@@ -72,7 +73,7 @@ export interface Requirements {
   loanable?: boolean;
   minAge?: number;
   maxAge?: number;
-  /** Only when playing away from the player's own country. */
+  /** Only when playing away from the player's own country, or only when playing in it. */
   abroad?: boolean;
   /** Only at clubs in these countries: it does not snow everywhere. */
   countries?: Club["country"][];
@@ -119,6 +120,8 @@ export interface Requirements {
   minCaps?: number;
   /** Only these positions. */
   positions?: string[];
+  /** Only for a player who grew up like this (see BACKGROUNDS). */
+  background?: string;
 }
 
 export interface SceneLine {
@@ -1057,7 +1060,7 @@ export const isCommon = (event: StoryEvent): boolean => restOf(event) !== null;
 const eventById = new Map(
   [
     ...EVENTS,
-    ...PRESEASON,
+    ...OPENING_SCENES,
     ...RETURNING,
     ...ALL_NATIONAL_SCENES,
     ...ALL_GALA_SCENES,

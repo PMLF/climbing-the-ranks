@@ -66,7 +66,8 @@ import { closeMonth, countForMonth } from "./monthly";
 import { MONTH_PRIZE } from "./stories/captain";
 import { afterCards, forgetYellows, isSuspended } from "./discipline";
 import { nowHeard, wasHeard } from "./heard";
-import { PRESEASON, RETURNING } from "./preseason";
+import { ARRIVALS, drawOpening, FIRST_OPENING, type Opening } from "./openings";
+import { RETURNING } from "./preseason";
 import {
   INTENSITIES,
   TRAINING_FOCUS,
@@ -100,6 +101,7 @@ import {
   type Save,
 } from "./state";
 import {
+  applyEffects,
   changeAgent,
   ensurePeople,
   goodbyeTo,
@@ -108,6 +110,7 @@ import {
   moveClub,
   pickScene,
   relationshipOf,
+  renderSegments,
   renderText,
   resolveChoice,
   captainIsNeeded,
@@ -143,7 +146,7 @@ export function newGame(
   choices: CreationChoices,
   clubId: string,
   seed: number,
-  { generated = false } = {},
+  { generated = false, before = null }: { generated?: boolean; before?: Opening | null } = {},
 ): Save {
   const club = getClub(clubId);
   const draft: Save = {
@@ -153,6 +156,7 @@ export function newGame(
     week: 1,
     phase: "scene",
     preseason: 0,
+    opening: null,
     feed: [],
     feedTotal: 0,
     clubId: club.id,
@@ -216,22 +220,10 @@ export function newGame(
     world: newWorldStanding(),
     story: generated ? { threads: [], facts: [], usedSeeds: [], titles: [], current: null } : null,
   };
-  pushFeed(
-    draft,
-    { type: "divider", text: `Pre-season · July ${START_YEAR}` },
-    {
-      type: "narration",
-      segments: [
-        { type: "text", text: "You are 17, and " },
-        { type: "club", id: club.id, text: club.name },
-        {
-          type: "text",
-          text: " have offered you a place. Before a ball is kicked, there are people to meet.",
-        },
-      ],
-    },
-  );
-  startScene(draft, PRESEASON[0] as StoryEvent);
+  draft.opening = drawOpening(draft, (event) => meetsRequirements(draft, event), before);
+  pushFeed(draft, { type: "divider", text: `Pre-season · July ${START_YEAR}` });
+  arrive(draft, draft.opening);
+  startScene(draft, chapterAt(draft, 0) as StoryEvent);
   return draft;
 }
 
@@ -415,9 +407,19 @@ function returning(save: Save): StoryEvent | undefined {
   return createRng(hashSeed(save.seed, "returning", save.season)).pick(now.length ? now : fresh);
 }
 
+/** How the club found the player. Somebody there may already have an opinion about it. */
+function arrive(draft: Save, opening: Opening): void {
+  const arrival = ARRIVALS.find(({ id }) => id === opening.arrival);
+  if (!arrival) return;
+  const cast = ensurePeople(draft, arrival.roles);
+  pushFeed(draft, { type: "narration", segments: renderSegments(arrival.text, draft, cast) });
+  const notes = applyEffects(draft, arrival.effects, cast);
+  if (notes.length > 0) pushFeed(draft, { type: "effects", items: notes });
+}
+
 /** A first pre-season introduces everyone; later ones are one scene long. */
 function chapterAt(save: Save, index: number): StoryEvent | undefined {
-  if (save.season === 0) return PRESEASON[index];
+  if (save.season === 0) return getEvent((save.opening ?? FIRST_OPENING).chapters[index] ?? "");
   return index === 0 ? returning(save) : undefined;
 }
 
