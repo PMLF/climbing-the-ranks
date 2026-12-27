@@ -84,9 +84,7 @@ scene.add(other.group);
 
 /** With `header`, the player heads it. */
 const chance = headerFrom(0, 7.5, 0.5);
-const header = query.has("header")
-  ? decideHeader({ x: -2, y: 1 }, chance, createRng(1))
-  : null;
+const header = query.has("header") ? decideHeader({ x: -2, y: 1 }, chance, createRng(1)) : null;
 /** From the pitch to the player's own directions, in which the movement is worked out. */
 const own = ([x, y, z]: Vec): Vec => [chance.spot[0] - x, y, chance.spot[2] - z];
 const headed = (time: number): Vec =>
