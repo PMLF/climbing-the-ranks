@@ -212,7 +212,7 @@ export function cornerProspect(
 }
 
 /** How far whoever is spare can get to clear it. */
-const REACHED = 8;
+const REACHED = 6;
 
 export function decideCorner(
   target: Spot,

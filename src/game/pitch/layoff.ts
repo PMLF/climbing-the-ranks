@@ -225,8 +225,10 @@ export function layOffMan(
   const { marker, arrives, way } = on;
   // He bends his run towards where the ball comes down.
   const bent = play?.flight ? smooth(time, way.holds, arrives - 0.1) : 0;
-  const mate = bent ? shifted(on.mate, scale(sub(play!.lands, on.at), bent)) : on.mate;
-  const line = who === "mate" ? mate : who === "marker" ? marker : (on.holder ?? marker);
+  const bends = (line: Line) => (bent ? shifted(line, scale(sub(play!.lands, on.at), bent)) : line);
+  const mate = bends(on.mate);
+  // Whoever marks him goes with him.
+  const line = who === "mate" ? mate : who === "marker" ? bends(marker) : (on.holder ?? marker);
   const target = play?.flight?.crossing;
   const kick =
     who === "mate" && target ? kickAt(mate, arrives, false, [target[0], 0, 0]).kick : null;
