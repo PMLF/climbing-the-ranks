@@ -14,6 +14,8 @@ import { LIFE } from "./life";
 import { MATCHDAYS } from "./matchdays";
 import { PRIME } from "./prime";
 import { RENEWALS } from "./renewals";
+import { CAPTAIN } from "./captain";
+import { LOANS } from "./loans";
 import { SEASONED } from "./seasoned";
 import { SPOTLIGHT } from "./spotlight";
 import { SQUAD } from "./squad";
@@ -34,6 +36,8 @@ export const STORIES: readonly StoryEvent[] = [
   ...TROUBLES,
   ...SEASONED,
   ...RENEWALS,
+  ...LOANS,
+  ...CAPTAIN,
   ...LEGACY,
   ...BONDS,
   ...EVERYDAY,

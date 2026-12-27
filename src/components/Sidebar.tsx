@@ -4,6 +4,8 @@ import { missingFor, SET_PIECE_NAMES, SET_PIECES, STANDING_NAMES } from "@/game/
 import { canHire, contractOf, euros, HELP, HELP_IDS, yearsLeft } from "@/game/contracts";
 import { AREAS, banNote } from "@/game/discipline";
 import { setHelp } from "@/game/game";
+import { ARMBAND_NAMES, armbandOf, missingForArmband } from "@/game/captaincy";
+import { MONTH_AWARD } from "@/game/monthly";
 import { seasonLabel } from "@/game/calendar";
 import { nationalView } from "@/game/national/view";
 import type { Zone } from "@/game/season";
@@ -91,6 +93,12 @@ function ContractFacts({ save, update }: { save: Save; update?: Update }) {
           {until}
           {left <= 0 ? " · ends this summer" : ""}
         </dd>
+        {save.loan ? (
+          <>
+            <dt>On loan from</dt>
+            <dd>{getClub(save.loan).name}</dd>
+          </>
+        ) : null}
         <dt>Savings</dt>
         <dd>{euros(save.savings)}</dd>
       </dl>
@@ -123,6 +131,44 @@ function ContractFacts({ save, update }: { save: Save; update?: Update }) {
       ) : null}
     </>
   );
+}
+
+/** Whether the player leads the team, and what is still missing. */
+function ArmbandFacts({ save }: { save: Save }) {
+  const armband = armbandOf(save);
+  const missing = missingForArmband(save);
+  return (
+    <>
+      <h2 className={styles.sectionTitle}>Armband</h2>
+      <p>{ARMBAND_NAMES[armband]}</p>
+      {missing.length > 0 ? (
+        <p className={`${styles.muted} ${styles.small}`}>
+          What {armband === "vice" ? "a captain" : "a vice-captain"} still needs:{" "}
+          {missing.join(", ")}.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** The honours, with a prize won month after month told once. */
+function honours(trophies: Save["trophies"]): { key: string; text: string }[] {
+  const monthly = trophies.filter(({ name }) => name.startsWith(MONTH_AWARD));
+  const rest = trophies.filter((trophy) => !monthly.includes(trophy));
+  return [
+    ...rest.map(({ season, name, kind }) => ({
+      key: `${season}-${name}`,
+      text: `${kind === "team" ? "🏆" : "⭐"} ${name}`,
+    })),
+    ...(monthly.length > 0
+      ? [
+          {
+            key: MONTH_AWARD,
+            text: `⭐ ${MONTH_AWARD}${monthly.length > 1 ? `, ${monthly.length} times` : ""}`,
+          },
+        ]
+      : []),
+  ];
 }
 
 /** Who the player is, how they feel, what they can do and what they have done. */
@@ -203,6 +249,8 @@ export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
 
       <ContractFacts save={save} update={update} />
 
+      <ArmbandFacts save={save} />
+
       {player.position === "GK" ? null : <SetPieces save={save} />}
 
       <WayToTheTop save={save} />
@@ -215,6 +263,7 @@ export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
               <li key={year.season}>
                 <span className={styles.clubCell}>
                   <Badge club={getClub(year.clubId)} size={18} /> {year.season}
+                  {year.loan ? " (loan)" : ""}
                 </span>
                 <div className={`${styles.muted} ${styles.small}`}>
                   {year.position}
@@ -233,13 +282,12 @@ export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
           <li key={`${spell.clubId}-${spell.fromWeek}`}>
             <span className={styles.clubCell}>
               <Badge club={getClub(spell.clubId)} size={20} /> {getClub(spell.clubId).name}
+              {spell.loan ? " (loan)" : ""}
             </span>
           </li>
         ))}
-        {save.trophies.map((trophy) => (
-          <li key={`${trophy.season}-${trophy.name}`}>
-            {trophy.kind === "team" ? "🏆" : "⭐"} {trophy.name}
-          </li>
+        {honours(save.trophies).map(({ key, text }) => (
+          <li key={key}>{text}</li>
         ))}
       </ul>
       <p className={`${styles.muted} ${styles.small}`}>

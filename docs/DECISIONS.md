@@ -438,3 +438,35 @@ Kicks are not goals: they do not change the score, the player's goals or the cou
 Money has few uses on purpose. Most of a wage is taken to be spent; the rest is saved. It buys two things that matter on the pitch, a physio and a cook, whose prices do not change, so they are a real choice in a small club and nothing to think about in a big one. In scenes, sums are written in weeks of wages, so they mean the same to a boy and to a star. There is no debt.
 
 **Consequences:** A club can let a player go, but there is always another that wants him. Careers from before get a contract from what they would earn today. The renewal used to be one scene that came back; there are five now, each told once, and after that the offer comes in the summer.
+
+## 085. Loans
+
+**Why:** For a player of seventeen to twenty-two a season at a smaller club is the ordinary way up, and there was none. `save.loan` holds the club he belongs to; `clubId` is still the club he plays for, so matches, people and tables work as they are. Everything about the contract asks `ownClub`. Two clubs may offer in the summer, where he would be in the team most weeks, and there is a scene in January. It is always the player who decides.
+
+**Consequences:** On loan, scenes that change a contract or sell the player do not come up. He may not play against the club that lent him, so loans are to another division and such cup ties are spent on the bench. Leaving a club empties the lists for penalties, free kicks and the armband there, also for a loan.
+
+## 086. The armband is earned
+
+**Why:** Scenes could make the player vice-captain, and then nothing followed. It now works like the set pieces of 078: age, starts, the manager's trust, and charisma against the level of the club. Vice-captain comes first. Played careers that work on it get there at about twenty-three to twenty-six; careers that do not, never do.
+
+Of the 99 scenes with the captain in them, 35 are about somebody else being captain, which makes no sense once the player is. `hasAnotherCaptain` finds them by their words, in the scene itself or in any chapter it can lead to, and they stop coming up. In the same way nobody gets the armband while a story like that is going on. The old captain stays as the player's second.
+
+**Consequences:** It is kept as a tag, next to the one for vice-captain that saves already had, so no save needs changing. A new scene that mentions a captain is left out for captains without anybody having to remember it.
+
+## 087. Player of the Month
+
+**Why:** It was in the brief. What the player did in the league that month (marks, goals, assists, wins) is compared with a figure drawn for the best of the others. An ordinary player wins it once or twice in a career. Being close is told as well, with the name of the winner, because losing it to somebody is a better story than silence.
+
+**Consequences:** Three league matches are needed, so short months have no prize for the player. The panel counts them in one line.
+
+## 088. The whole game in one file, to try it on a phone
+
+**Why:** Trying the game on a real phone needed a published site, or a computer on the same network. `node scripts/phone/build.mjs <file>` puts everything in one HTML file that can go on a private page. It uses the Vite that the tests already bring, and small stand-ins for the three parts of Next the game uses, so there is no new dependency and nothing of it reaches the real site.
+
+**Consequences:** It is for trying, not for publishing: scripts are inside the page, so the strict policy of the real site does not apply there, and stories written by a model are not available. The career stays in that browser. A new use of Next in a component needs a stand-in here.
+
+## 088. One page to try the game on a phone
+
+**Why:** The game had never been played on a real phone, and putting it on a host is a step that has not been decided. `node scripts/phone/build.mjs <file>` puts the whole game in one HTML file, which can be shown as a private page. It uses Vite, which the tests already bring, and stand-ins for the three things the screens take from Next.
+
+**Consequences:** It is for trying only. There is no server behind it, so stories written by a model are not available, and the strict content policy of the real site does not apply there. A career stays in the browser that made it; the save can be exported and imported.

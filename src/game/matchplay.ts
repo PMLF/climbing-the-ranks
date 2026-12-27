@@ -26,7 +26,7 @@ import { halfTime } from "./dialogue";
 import { nowHeard, wasHeard } from "./heard";
 import { tellCard, tellGoal, type Told } from "./commentary";
 import { holderKey } from "./staff";
-import { describePerson } from "./characters";
+import { isCaptain, whoIs } from "./captaincy";
 import { describeAim, riskOf, takeShot, type Aim, type Chance } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
 import { createRng, hashSeed } from "./rng";
@@ -290,7 +290,9 @@ export function kickOff(draft: Save): void {
     injured: "You watch from the stand, injured.",
     suspended: "You watch from the stand, suspended.",
   }[match.involvement];
-  match.log.push({ minute: 0, text: `Kick-off. ${status}`, tone: "neutral" });
+  const leads = match.involvement === "started" && !isInternational(match) && isCaptain(draft);
+  const text = leads ? "Kick-off. You lead them out." : `Kick-off. ${status}`;
+  match.log.push({ minute: 0, text, tone: "neutral" });
   advanceMatch(draft);
 }
 
@@ -472,7 +474,7 @@ function settled(save: Save, match: MatchState): MatchResult | null {
 function rivalName(save: Save): string | null {
   if (isInternational(save.match)) return null;
   const rival = save.people[holderKey(save, "rival")];
-  return rival ? `${rival.name}, ${describePerson(rival, save.clubId)},` : null;
+  return rival ? `${rival.name}, ${whoIs(save, rival)},` : null;
 }
 
 /** How often a wild challenge is a red card and not a yellow one. */

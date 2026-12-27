@@ -1,0 +1,291 @@
+import type { StoryEvent } from "../events";
+import { bal, bond, moment, morale, rep, risky, safe, tag, xp } from "./build";
+
+/** Playing somewhere else for a while, for a club that has to give you back. */
+export const LOANS: readonly StoryEvent[] = [
+  moment(
+    "loan-winter",
+    "Somewhere to play",
+    ["coach", "agent"],
+    { window: true, minWeek: 21, maxAge: 21, loanable: true },
+    [
+      "{coach} has two chairs in his office and has pushed one of them out for you, which he does not do for good news.",
+      ["coach", "You need matches, and I cannot give you enough of them. A smaller club can."],
+    ],
+    [
+      safe(
+        "composure",
+        "coach",
+        "Stay and fight for your place",
+        "I will get my matches here.",
+        [
+          "“As you like,” he says, and crosses something out. It was not a small thing.",
+          "He nods, and nothing changes at all.",
+          "He likes the answer. You are on the bench on Saturday, and warm by half-time.",
+          "“That is what I hoped you would say.” He means it, and he shows it.",
+        ],
+        { disaster: [tag("coach-doubts")], triumph: [tag("coach-backer")] },
+      ),
+      bal(
+        "vision",
+        "coach",
+        "Go, if he promises to watch you",
+        "Send me. But come and see me play.",
+        [
+          "The papers do not get there in time. The window shuts with you in the car park.",
+          "The club that wanted you finds somebody else on the last day.",
+          "He writes down the date of your third match there, and you pack.",
+          "He walks you to the car. “I am lending you,” he says. “I want you back better.”",
+        ],
+        {
+          disaster: [morale(-8)],
+          setback: [morale(-3)],
+          success: [{ type: "loan", to: "away" }],
+          triumph: [{ type: "loan", to: "away" }, morale(8)],
+        },
+      ),
+      risky(
+        "charisma",
+        "agent",
+        "Have your agent find you a club tonight",
+        "Ring everybody. I want to play on Saturday.",
+        [
+          "Your agent rings everybody. Everybody rings {coach} to ask what is wrong with you.",
+          "There are two answers by midnight, and both of them are no.",
+          "You sign at eleven at night on the bonnet of a car.",
+          "By the morning you have a shirt, a number and a flat above a bakery.",
+        ],
+        {
+          disaster: [tag("coach-doubts"), rep(-3)],
+          success: [{ type: "loan", to: "away" }],
+          triumph: [{ type: "loan", to: "away" }, morale(10)],
+        },
+      ),
+    ],
+    14,
+  ),
+  moment(
+    "loan-first-day",
+    "On loan until the summer",
+    ["friend", "coach"],
+    { onLoan: true, maxWeek: 34 },
+    [
+      "There is a strip of tape on your peg with your name on it, over the tape with the name of the last one.",
+      ["friend", "He was on loan as well. Nice lad. I think. Do not take the good towel."],
+    ],
+    [
+      safe(
+        "composure",
+        "friend",
+        "Ask which is the good towel",
+        "Show me, so that I do not.",
+        [
+          "It was his. He thinks you were being funny.",
+          "He shows you. It is the last thing anyone says to you that day.",
+          "He shows you the towel, the good shower and the seat to stay out of.",
+          "By Friday there are two good towels.",
+        ],
+        { success: [morale(4)], triumph: [morale(7), bond("friend", 6)] },
+      ),
+      bal(
+        "charisma",
+        "friend",
+        "Write your name on the wall instead",
+        "Tape comes off. I am staying in here somewhere.",
+        [
+          "The kit man has just painted that wall.",
+          "They leave it there, with a question mark after it.",
+          "Three others sign underneath.",
+          "It is still there years later, behind a frame.",
+        ],
+        { disaster: [morale(-4)], success: [morale(5)], triumph: [morale(8), rep(2)] },
+      ),
+      risky(
+        "charisma",
+        "coach",
+        "Tell the manager you did not come to sit down",
+        "I have half a cupboard at home full of tracksuits. I came to play.",
+        [
+          "“So did he,” says {coach}, and looks at the tape.",
+          "He tells you that everyone here came to play.",
+          "He puts you in against the first team that same morning.",
+          "“Good,” he says. “I was going to tell you the same.” You start on Saturday.",
+        ],
+        { disaster: [tag("coach-doubts")], triumph: [tag("coach-backer")] },
+      ),
+    ],
+    20,
+  ),
+  moment(
+    "loan-watcher",
+    "The man in the third row",
+    ["buddy", "coach"],
+    { onLoan: true, minWeek: 8, match: true, fit: true },
+    [
+      "{owner} have sent somebody to watch you. He is in the third row in a coat that is too good for the stand, and he is writing already. You are only warming up.",
+      ["buddy", "I am sitting right behind him. I can see the page. Do you want to know?"],
+    ],
+    [
+      safe(
+        "composure",
+        "buddy",
+        "Tell them to leave him alone",
+        "Watch the match. And buy him a tea.",
+        [
+          "{buddy} buys him a tea, and spills it over the page.",
+          "He leaves at half-time to beat the traffic.",
+          "He writes for ninety minutes. You do not look at him once.",
+          "He finds you afterwards and says only: “They will like this.”",
+        ],
+        { success: [morale(5)], triumph: [morale(8), rep(3)] },
+      ),
+      bal(
+        "vision",
+        "coach",
+        "Ask the manager what they want to see",
+        "What did they send him to look at?",
+        [
+          "He tells you. You think about nothing else, and it shows.",
+          "“Ask them,” says {coach}. He does not like the coat either.",
+          "Your work without the ball. You run until the grass moves.",
+          "He tells you, and then changes the team so that you can show it.",
+        ],
+        {
+          disaster: [morale(-5)],
+          success: [xp("vision", 25)],
+          triumph: [xp("vision", 45), rep(3)],
+        },
+      ),
+      risky(
+        "charisma",
+        "buddy",
+        "Find out what is on the page",
+        "Tell me. All of it.",
+        [
+          "It says “looks at the stand a lot”.",
+          "It is a shopping list.",
+          "It says “stronger”, and it is underlined.",
+          "It says “why is he not playing for us?”",
+        ],
+        {
+          disaster: [morale(-6)],
+          success: [morale(8)],
+          triumph: [morale(12), rep(4)],
+        },
+      ),
+    ],
+    12,
+  ),
+  moment(
+    "loan-call-home",
+    "They want you back",
+    ["agent", "coach"],
+    { onLoan: true, window: true, minWeek: 21, maxWeek: 24 },
+    [
+      "{owner} have two players injured and an agreement that says they can have you back in January. The phone has been going since breakfast.",
+      ["agent", "You have a say in it, for about an hour. What do I tell them?"],
+    ],
+    [
+      safe(
+        "composure",
+        "agent",
+        "Stay until the summer, as agreed",
+        "I play every week here. Tell them June.",
+        [
+          "They remember it. They always do.",
+          "They say they understand, in the voice for it.",
+          "They find somebody else, and you play on Saturday.",
+          "They say it is the answer they would want from a man they are keeping.",
+        ],
+        { disaster: [rep(-2)], success: [morale(6)], triumph: [morale(8), rep(3)] },
+      ),
+      bal(
+        "vision",
+        "coach",
+        "Ask the manager what he would do",
+        "If I were yours, what would you tell me?",
+        [
+          "He takes it badly that you had to ask.",
+          "“I would tell you to stay, so do not ask me.”",
+          "“Stay. You are not finished here.” He is right, and you do.",
+          "He draws you what your next three years could look like. You stay, and keep the paper.",
+        ],
+        { disaster: [bond("coach", -8)], success: [xp("vision", 20)], triumph: [xp("vision", 40)] },
+      ),
+      risky(
+        "charisma",
+        "agent",
+        "Go back, if they mean to play you",
+        "I will come back to play. Not to carry the bibs.",
+        [
+          "They stop ringing. {coach} has heard about it, and has picked his team.",
+          "They cannot promise that, so you stay where you are.",
+          "They mean it. You are on a train by the evening.",
+          "They send a car, and your old peg still has your name on it.",
+        ],
+        {
+          disaster: [tag("coach-doubts"), morale(-6)],
+          success: [{ type: "loan", to: "home" }],
+          triumph: [{ type: "loan", to: "home" }, morale(10)],
+        },
+      ),
+    ],
+    22,
+  ),
+  moment(
+    "loan-last-weeks",
+    "Not yours to keep",
+    ["friend", "journalist"],
+    { onLoan: true, minWeek: 34 },
+    [
+      "A supporter outside the ground wants you to sign a shirt. On the back it says STAY, where the name should be.",
+      ["friend", "They know it is not up to you, right? Do you know that?"],
+    ],
+    [
+      safe(
+        "composure",
+        "friend",
+        "Sign it under the word",
+        "I will sign it. I cannot promise it.",
+        [
+          "The photo goes round as “He signs to stay”.",
+          "They thank you, a little disappointed.",
+          "It hangs in the club shop in the window, not for sale.",
+          "They sing your name on the last day until the lights go out.",
+        ],
+        { success: [morale(5)], triumph: [morale(10), rep(3)] },
+      ),
+      bal(
+        "charisma",
+        "journalist",
+        "Say thank you to the town in the paper",
+        "Write this down. They made a player of me.",
+        [
+          "The headline makes it sound like goodbye, with six matches to go.",
+          "It is on page fourteen, next to the crossword.",
+          "Somebody reads it out before the match.",
+          "People cut it out and keep it. So does the cook.",
+        ],
+        { success: [morale(6), rep(2)], triumph: [morale(8), rep(5)] },
+      ),
+      risky(
+        "charisma",
+        "journalist",
+        "Say that you would like to stay",
+        "If it were up to me, I would be here next year.",
+        [
+          "{owner} read papers too.",
+          "Nobody at {owner} says anything, for quite a long time.",
+          "The town loves you for it, and {owner} understand.",
+          "{owner} ring to ask what this place has that they have not. It is a good question, and they listen.",
+        ],
+        {
+          disaster: [rep(-4), morale(-5)],
+          success: [morale(8), rep(3)],
+          triumph: [morale(10), rep(6)],
+        },
+      ),
+    ],
+    14,
+  ),
+];

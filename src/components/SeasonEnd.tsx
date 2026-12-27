@@ -3,7 +3,15 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
-import { contractOf, contractText, euros, isEnding, mayStay, termsFrom } from "@/game/contracts";
+import {
+  contractOf,
+  contractText,
+  euros,
+  isEnding,
+  mayStay,
+  ownClub,
+  termsFrom,
+} from "@/game/contracts";
 import { canRetire, mustRetire, retire, startNextSeason } from "@/game/game";
 import { overallRating } from "@/game/player";
 import { RANKED } from "@/game/ranking";
@@ -74,12 +82,20 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
   const [choice, setChoice] = useState<string | null>(null);
   const summary = seasonSummary(save);
   const club = getClub(save.clubId);
+  const home = ownClub(save);
   const average =
     save.stats.rated > 0 ? (save.stats.ratingTotal / save.stats.rated).toFixed(2) : "–";
-  const offers = save.offers.filter((id) => id !== save.clubId);
+  const offers = [...save.offers.filter((id) => id !== home), ...save.loanOffers];
   const released = !summary.outside && !mayStay(save);
-  const choices = summary.outside || released ? offers : [save.clubId, ...offers];
-  const picked = choice ?? choices[0] ?? save.clubId;
+  const choices = summary.outside || released ? offers : [home, ...offers];
+  const picked = choice ?? choices[0] ?? home;
+  const ending = isEnding(save);
+  const words = (id: string, division: string) => {
+    if (save.loanOffers.includes(id)) return `On loan for the season · ${division}`;
+    if (id !== home) return `Offer · ${division}`;
+    const back = save.loan ? "Go back" : "Stay";
+    return ending ? `${back}, with a new contract` : `${back}, on the contract you have`;
+  };
   const finished = mustRetire(save);
 
   return (
@@ -89,6 +105,7 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
         <span className={styles.clubCell}>
           <Badge club={club} size={40} /> <Kit club={club} size={40} /> {club.name}
         </span>
+        {save.loan ? ` · on loan from ${getClub(home).name}` : null}
       </p>
       <section className={styles.card} aria-labelledby="team">
         <h2 id="team">Your club</h2>
@@ -112,10 +129,10 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
           ) : null}
         </p>
         {summary.outside ? (
-          <p>{club.name} have dropped out of the leagues, so you need another club.</p>
+          <p>{getClub(home).name} have dropped out of the leagues, so you need another club.</p>
         ) : null}
         {released ? (
-          <p>Your contract is over, and {club.name} have not offered you another.</p>
+          <p>Your contract is over, and {getClub(home).name} have not offered you another.</p>
         ) : null}
       </section>
       <section className={styles.card} aria-labelledby="you">
@@ -172,14 +189,10 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
                     <strong>{option.name}</strong>
                     <br />
                     <span className={styles.muted}>
-                      {id === save.clubId
-                        ? isEnding(save)
-                          ? "Stay, with a new contract"
-                          : "Stay, on the contract you have"
-                        : `Offer · ${divisionName(option.country, option.division)}`}
+                      {words(id, divisionName(option.country, option.division))}
                       <br />
                       {contractText(
-                        id === save.clubId && !isEnding(save)
+                        save.loanOffers.includes(id) || (id === home && !ending)
                           ? contractOf(save)
                           : termsFrom(save, id),
                       )}

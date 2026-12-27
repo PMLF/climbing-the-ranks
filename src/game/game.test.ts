@@ -164,7 +164,7 @@ describe("content", () => {
       for (const text of texts) {
         for (const match of text.matchAll(/\{[a-z:]+\}/g)) {
           const name = match[0].slice(1, -1).split(":")[0] ?? "";
-          expect(["player", "club", ...event.roles]).toContain(name);
+          expect(["player", "club", "owner", ...event.roles]).toContain(name);
         }
       }
     }

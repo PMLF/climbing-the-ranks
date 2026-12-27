@@ -1,3 +1,4 @@
+import { MONTH_PRIZE } from "./stories/captain";
 import type { SetPiece } from "./moments";
 import { REASONS, REUNION_TONES, farewellEvent, reunionEvent } from "./farewell";
 import { LIFE_EVENTS } from "./scenes";
@@ -38,6 +39,8 @@ export type Effect =
   | { type: "taker"; piece: SetPiece; standing: "none" | "second" | "first" }
   /** Money gained or spent, in weeks of the player's wages. */
   | { type: "money"; weeks: number }
+  /** To a smaller club until the summer, or back from one. */
+  | { type: "loan"; to: "away" | "home" }
   /** A new contract at the club, for so much more than usual. */
   | { type: "renew"; factor: number }
   | { type: "partner"; stage: "dating" | "together" | "engaged" | "married" | "over" };
@@ -63,6 +66,10 @@ export interface EventOption {
 export interface Requirements {
   /** The contract ends this summer or the next. */
   contractEnding?: boolean;
+  /** Only on loan at another club. */
+  onLoan?: boolean;
+  /** Only when the club would let the player go on loan. */
+  loanable?: boolean;
   minAge?: number;
   maxAge?: number;
   /** Only when playing away from the player's own country. */
@@ -1048,9 +1055,14 @@ export const restOf = (event: StoryEvent): number | null =>
 export const isCommon = (event: StoryEvent): boolean => restOf(event) !== null;
 
 const eventById = new Map(
-  [...EVENTS, ...PRESEASON, ...RETURNING, ...ALL_NATIONAL_SCENES, ...ALL_GALA_SCENES].map(
-    (event) => [event.id, event],
-  ),
+  [
+    ...EVENTS,
+    ...PRESEASON,
+    ...RETURNING,
+    ...ALL_NATIONAL_SCENES,
+    ...ALL_GALA_SCENES,
+    MONTH_PRIZE,
+  ].map((event) => [event.id, event]),
 );
 
 export function getEvent(id: string): StoryEvent | undefined {

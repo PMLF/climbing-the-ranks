@@ -45,7 +45,20 @@ import type { Header, Leap } from "./pitch/header";
 import type { LaidOff } from "./pitch/layoff";
 import type { Dive, KeeperPlay } from "./pitch/dive";
 import type { Tackle } from "./pitch/tackle";
-import { canHire, isEnding, isWanted, mayStay, payWeek, termsFrom, type HelpId } from "./contracts";
+import {
+  canHire,
+  isEnding,
+  isWanted,
+  mayStay,
+  ownClub,
+  payWeek,
+  termsFrom,
+  type HelpId,
+} from "./contracts";
+import { armbandNote, isCaptain, reviewArmband } from "./captaincy";
+import { loanClubs, mayGoOnLoan } from "./loans";
+import { closeMonth, countForMonth } from "./monthly";
+import { MONTH_PRIZE } from "./stories/captain";
 import { afterCards, forgetYellows, isSuspended } from "./discipline";
 import { nowHeard, wasHeard } from "./heard";
 import { PRESEASON, RETURNING } from "./preseason";
@@ -72,6 +85,7 @@ import {
 } from "./seasonData";
 import {
   newDiscipline,
+  newMonth,
   newNational,
   newTakers,
   newWorldStanding,
@@ -91,7 +105,9 @@ import {
   relationshipOf,
   renderText,
   resolveChoice,
+  captainIsNeeded,
   eligibleEvents,
+  isNewHere,
 } from "./story";
 import {
   holderKey,
@@ -146,6 +162,9 @@ export function newGame(
     discipline: newDiscipline(),
     contract: null,
     savings: 0,
+    loan: null,
+    loanOffers: [],
+    month: newMonth(),
     help: [],
     history: [],
     offers: [],
@@ -575,6 +594,11 @@ export function submitFullTime(save: Save): Save {
     finishInternational(draft, report, save.national.caps, cards);
     return draft;
   }
+  if (isLeagueMatch(save, save.match.fixtureId)) {
+    const [home, away] = report.score.split("–").map((goals) => parseInt(goals));
+    const ours = report.homeId === draft.clubId ? home! - away! : away! - home!;
+    countForMonth(draft, report, ours > 0);
+  }
   draft.weekMatches.push(report);
   draft.match = null;
   pushFeed(draft, { type: "match", report });
@@ -608,7 +632,10 @@ function nextMatch(draft: Save): boolean {
   if (!found) return false;
   const { fixture, season } = found;
   const bonus =
-    (draft.tags.includes("coach-backer") ? 0.15 : 0) -
+    (draft.tags.includes("coach-backer") ? 0.15 : 0) +
+    // Clubs borrow players to use them, and nobody likes to leave out his captain.
+    (draft.loan ? 0.1 : 0) +
+    (isCaptain(draft) ? 0.1 : 0) -
     (draft.tags.includes("coach-doubts") ? 0.15 : 0);
   const selection = selectInvolvement({
     seed: diceSeed(draft),
@@ -619,6 +646,10 @@ function nextMatch(draft: Save): boolean {
     suspended: isSuspended(draft, fixture),
     selectionBonus: bonus,
   });
+  // Nobody plays against the club that has lent him.
+  if (draft.loan && [fixture.home, fixture.away].includes(draft.loan)) {
+    Object.assign(selection, { involvement: "unused", enterMinute: 0 });
+  }
   prepareMatch(draft, fixture, season, selection);
   return true;
 }
@@ -734,7 +765,7 @@ function moodsOf(save: Save): Mood[] {
 /** Someone new is asked other things than someone who has seen it all. */
 function stageOf(save: Save): Stage | undefined {
   if (save.player.age >= 31) return "veteran";
-  if (save.history.at(-1)?.clubId !== save.clubId && save.week <= 15) return "new";
+  if (isNewHere(save) && save.week <= 15) return "new";
   return save.player.age <= 20 ? "young" : undefined;
 }
 
@@ -748,7 +779,7 @@ const weeksSinceSpoke = (save: Save, { spokeAt }: PersonRecord): number =>
 const CONTRACT_WEEK = 24;
 
 function talkAboutContract(draft: Save): void {
-  if (draft.week !== CONTRACT_WEEK || !isEnding(draft)) return;
+  if (draft.week !== CONTRACT_WEEK || draft.loan || !isEnding(draft)) return;
   const { agent } = ensurePeople(draft, ["agent"]);
   if (isWanted(draft)) {
     // Nobody hears the same talk twice in a career: without one, the offer comes in the summer.
@@ -827,6 +858,37 @@ function tellTakers(draft: Save): boolean {
   return true;
 }
 
+/** The same for the armband. */
+function tellArmband(draft: Save): boolean {
+  if (draft.injuredUntil >= draft.week || draft.week >= SEASON_WEEKS) return false;
+  const news = reviewArmband(draft, !captainIsNeeded(draft));
+  if (!news) return false;
+  const { coach } = ensurePeople(draft, ["coach"]);
+  if (coach) pushFeed(draft, { type: "speech", who: coach, text: news.text });
+  pushFeed(draft, { type: "effects", items: [armbandNote(news.armband)] });
+  const step = { none: -4, vice: 2, captain: 5 }[news.armband];
+  draft.player.reputation = clampTo100(draft.player.reputation + step);
+  draft.player.morale = clampTo100(draft.player.morale + step * 2);
+  return true;
+}
+
+const clampTo100 = (value: number): number => Math.max(0, Math.min(100, value));
+
+/** The player of the month, and the first prize of his own. */
+function tellMonth(draft: Save): void {
+  const news = closeMonth(draft);
+  if (!news) return;
+  pushFeed(draft, { type: "narration", segments: [{ type: "text", text: news.text }] });
+  const { player, scheduled } = draft;
+  player.reputation = clampTo100(player.reputation + (news.won ? 3 : 1));
+  player.morale = clampTo100(player.morale + (news.won ? 8 : 2));
+  const eventId = MONTH_PRIZE.id;
+  if (!news.won || draft.everSeen.includes(eventId) || scheduled.length >= 50) return;
+  if (!scheduled.some((entry) => entry.eventId === eventId)) {
+    scheduled.push({ eventId, week: draft.week + 1, cast: {} });
+  }
+}
+
 /**
  * Step 5: carry on. After some weeks club football stops for the national teams, and the
  * next week only comes once the player is back. After week 40 the season ends.
@@ -842,7 +904,8 @@ export function nextWeek(save: Save): Save {
     if (window && nameSquad(draft, window)) return draft;
   }
   takeSteps(draft);
-  if (!tellTakers(draft)) addChatter(draft);
+  tellMonth(draft);
+  if (!tellTakers(draft) && !tellArmband(draft)) addChatter(draft);
   const broke = payWeek(draft);
   if (broke) pushFeed(draft, { type: "effects", items: [broke] });
   talkAboutContract(draft);
@@ -880,8 +943,11 @@ function endSeason(draft: Save): void {
   const summary = seasonSummary(draft);
   const average = draft.stats.rated > 0 ? draft.stats.ratingTotal / draft.stats.rated : 0;
   const played = draft.stats.appearances > 0;
-  const add = (name: string, kind: "team" | "individual") =>
+  let lifted = false;
+  const add = (name: string, kind: "team" | "individual") => {
     draft.trophies.push({ season: summary.season, name, kind });
+    lifted ||= kind === "team";
+  };
 
   if (played && summary.position === 1) add(`${summary.divisionName} champions`, "team");
   for (const competition of summary.competitions) {
@@ -904,6 +970,7 @@ function endSeason(draft: Save): void {
     goals: draft.stats.goals,
     assists: draft.stats.assists,
     average: Math.round(average * 100) / 100,
+    ...(draft.loan ? { loan: true } : {}),
   });
   if (draft.history.length > 40) draft.history.shift();
 
@@ -922,7 +989,7 @@ function endSeason(draft: Save): void {
   const next = nextWorld(season, draft.clubStates, setupOf(draft).seed);
   draft.offers = transferOffers(
     setupOf(draft).seed,
-    draft.clubId,
+    ownClub(draft),
     next.clubs,
     {
       overall: overallRating(draft.player),
@@ -934,6 +1001,16 @@ function endSeason(draft: Save): void {
     },
     { free: isEnding(draft), stranded: !mayStay(draft) },
   );
+  const age = draft.player.age + 1;
+  const home = ownClub(draft);
+  draft.loanOffers =
+    mayGoOnLoan(draft, { age }) && !isOutside(next.clubs, home)
+      ? loanClubs(draft, next.clubs, age, draft.offers)
+      : [];
+  if (isCaptain(draft) && lifted) {
+    const text = "You were the first to lift it. Your arms can still feel how heavy it was.";
+    pushFeed(draft, { type: "narration", segments: [{ type: "text", text }] });
+  }
   draft.phase = "done";
   pushFeed(draft, { type: "divider", text: "End of the season" });
 }
@@ -979,8 +1056,10 @@ const SEASON_TAGS = [
  */
 export function startNextSeason(save: Save, clubId: string): Save {
   if (save.phase !== "done" || save.player.age + 1 >= RETIRE_AT) return save;
-  if (clubId !== save.clubId && !save.offers.includes(clubId)) return save;
-  if (clubId === save.clubId && !mayStay(save)) return save;
+  const home = ownClub(save);
+  const loan = save.loanOffers.includes(clubId);
+  if (clubId !== home && !loan && !save.offers.includes(clubId)) return save;
+  if (clubId === home && !mayStay(save)) return save;
   const finished = seasonFor(save, SEASON_WEEKS);
   const next = nextWorld(finished, save.clubStates, setupOf(save).seed);
   // A club that has left the leagues has no season to play.
@@ -996,11 +1075,15 @@ export function startNextSeason(save: Save, clubId: string): Save {
   draft.extraTime = true;
   forgetYellows(draft);
   // Whoever stays without a new contract keeps the one he has.
-  if (clubId !== save.clubId || isEnding(save)) draft.contract = termsFrom(save, clubId);
+  if (!loan && (clubId !== home || isEnding(save))) draft.contract = termsFrom(save, clubId);
+  // Whoever stays at the club that had him on loan is now either its own player, or not.
+  draft.loan = loan ? home : null;
   draft.weekMatches = [];
   draft.overrides = {};
   draft.national = { ...draft.national, seasonCaps: 0, played: 0, camp: null, overrides: {} };
   draft.offers = [];
+  draft.loanOffers = [];
+  draft.month = newMonth();
   draft.seenEvents = [];
   // Storylines carry on over the summer. A first date that never happened does not.
   draft.scheduled = draft.scheduled
@@ -1043,13 +1126,14 @@ export function startNextSeason(save: Save, clubId: string): Save {
     });
   }
   if (clubId !== draft.clubId) {
-    moveClub(draft, clubId);
+    moveClub(draft, clubId, loan);
+    const back = clubId === home;
     pushFeed(draft, {
       type: "narration",
       segments: [
-        { type: "text", text: "You sign for " },
+        { type: "text", text: loan ? "You join " : back ? "You go back to " : "You sign for " },
         { type: "club", id: clubId, text: getClub(clubId).name },
-        { type: "text", text: "." },
+        { type: "text", text: loan ? " on loan for the season." : "." },
       ],
     });
   }

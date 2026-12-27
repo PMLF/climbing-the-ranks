@@ -1,5 +1,5 @@
 import { SEASON_WEEKS, seasonLabel, weekDate } from "../calendar";
-import { describePerson } from "../characters";
+import { ARMBAND_NAMES, armbandOf, whoIs } from "../captaincy";
 import { ROLE_LABELS, TRAIT_FLAWS, TRAIT_STRENGTHS, type Role } from "../people";
 import { POSITION_NAMES } from "../player";
 import { getTeam } from "../national/nations";
@@ -64,7 +64,7 @@ function people(save: Save): StoryContext["people"] {
       `${TRAIT_STRENGTHS[person.traitMain].toLowerCase()} but ${TRAIT_FLAWS[person.traitSecond].toLowerCase()}`,
       `pronoun ${PRONOUNS[role] ?? "they"}`,
       known ? standing(relationshipOf(save, person.key)) : "you have not met",
-      person.bond ? `${person.bond} (${describePerson(person, save.clubId)})` : "",
+      person.bond ? `${person.bond} (${whoIs(save, person)})` : "",
     ];
     return [{ role, about: about.filter(Boolean).join("; ").slice(0, 300) }];
   });
@@ -84,6 +84,9 @@ function condition(save: Save): string[] {
   if (save.national.caps > 0) {
     list.push(`plays for ${player.nationality}, ${save.national.caps} caps`);
   }
+  if (save.loan) list.push(`on loan from ${getTeam(save.loan).name} until the summer`);
+  const armband = armbandOf(save);
+  if (armband !== "none") list.push(`${ARMBAND_NAMES[armband].toLowerCase()} of the team`);
   const { last } = save.world;
   if (last?.open) list.push(`on the shortlist for ${WORLD_PLAYER}, the winner not yet known`);
   else if (last?.place === 1) list.push(`the reigning ${WORLD_PLAYER}`);

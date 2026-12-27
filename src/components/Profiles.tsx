@@ -6,7 +6,8 @@ import { TRAIT_FLAWS, TRAIT_STRENGTHS } from "@/game/people";
 import { hashSeed } from "@/game/rng";
 import type { PersonRecord, Save } from "@/game/state";
 import { planTalk, plannedTalk, talksWith, type Segment, type Talk } from "@/game/story";
-import { backstoryOf, bondBetween, bondSentence, describePerson } from "@/game/characters";
+import { backstoryOf, bondBetween, bondSentence } from "@/game/characters";
+import { whoIs } from "@/game/captaincy";
 import { getNation, getTeam, isNation, nationOf, NATIONS } from "@/game/national/nations";
 import {
   ABROAD_CLUBS,
@@ -262,7 +263,7 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
               >
                 {person.name}
               </button>{" "}
-              <span className={styles.muted}>({describePerson(person, save.clubId)})</span>
+              <span className={styles.muted}>({whoIs(save, person)})</span>
             </li>
           ))}
         </ul>
@@ -289,7 +290,7 @@ export function ProfileProvider({
   const club = target?.kind === "club" ? getTeam(target.id) : undefined;
   const title = person?.name ?? club?.name ?? "";
   const subtitle = person
-    ? describePerson(person, save.clubId)
+    ? whoIs(save, person)
     : club
       ? isNation(club.id)
         ? "National team"
@@ -304,7 +305,7 @@ export function ProfileProvider({
         nameOf: (key) => save.people[key]?.name ?? "Someone",
         describe: (key) => {
           const found = save.people[key];
-          return found ? describePerson(found, save.clubId) : "";
+          return found ? whoIs(save, found) : "";
         },
       }}
     >
@@ -387,9 +388,7 @@ export function PersonRow({ save, personKey }: { save: Save; personKey: string }
       <Avatar name={person.name} />
       <span className={styles.personText}>
         <span className={styles.personName}>{person.name}</span>
-        <span className={`${styles.muted} ${styles.small}`}>
-          {describePerson(person, save.clubId)}
-        </span>
+        <span className={`${styles.muted} ${styles.small}`}>{whoIs(save, person)}</span>
       </span>
       <span className={`${styles.muted} ${styles.small}`}>
         {feelingWord(save.relationships[person.key] ?? 0)}

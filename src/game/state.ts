@@ -391,6 +391,22 @@ export const newDiscipline = (): z.infer<typeof disciplineSchema> => ({
   country: { yellows: 0, ban: 0 },
 });
 
+const monthSchema = z.object({
+  matches: z.number().int().min(0).max(20),
+  ratings: z.number().min(0).max(200),
+  goals: z.number().int().min(0).max(200),
+  assists: z.number().int().min(0).max(200),
+  wins: z.number().int().min(0).max(20),
+});
+
+export const newMonth = (): z.infer<typeof monthSchema> => ({
+  matches: 0,
+  ratings: 0,
+  goals: 0,
+  assists: 0,
+  wins: 0,
+});
+
 const statsSchema = z.object({
   appearances: z.number().int().min(0),
   starts: z.number().int().min(0),
@@ -415,7 +431,15 @@ export const saveSchema = z.object({
   phase: z.enum(["training", "scene", "match", "result", "done", "retired"]),
   clubId: z.string().max(80),
   /** Clubs the player has been at, oldest first. */
-  clubs: z.array(z.object({ clubId: z.string().max(80), fromWeek: z.number().int() })).max(50),
+  clubs: z
+    .array(
+      z.object({
+        clubId: z.string().max(80),
+        fromWeek: z.number().int(),
+        loan: z.boolean().optional(),
+      }),
+    )
+    .max(50),
   player: playerSchema,
   /** Seasons finished so far: 0 in the first. */
   season: z.number().int().min(0).max(60),
@@ -447,6 +471,12 @@ export const saveSchema = z.object({
     })
     .nullable()
     .default(null),
+  /** The club the player belongs to while he is on loan, or null. */
+  loan: z.string().max(80).nullable().default(null),
+  /** Clubs that would have him on loan next season. */
+  loanOffers: z.array(z.string().max(80)).max(4).default([]),
+  /** League matches of the month, for the player of the month. */
+  month: monthSchema.default(newMonth),
   /** Euros put aside. */
   savings: z.number().int().min(0).max(1_000_000_000_000).default(0),
   /** Who the player pays out of his own pocket. */
@@ -466,6 +496,7 @@ export const saveSchema = z.object({
         goals: z.number().int().min(0),
         assists: z.number().int().min(0),
         average: z.number().min(0).max(10),
+        loan: z.boolean().optional(),
       }),
     )
     .max(40),

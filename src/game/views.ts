@@ -1,4 +1,5 @@
 import { SEASON_WEEKS, seasonLabel } from "./calendar";
+import { ownClub } from "./contracts";
 import {
   EUROPEAN_CUPS,
   PHASE_DIRECT,
@@ -12,7 +13,7 @@ import {
   type Season,
   type TableRow,
 } from "./competitions";
-import { describePerson } from "./characters";
+import { isCaptain, whoIs } from "./captaincy";
 import { getTeam } from "./national/nations";
 import { isOutside, nextWorld, standings, tableIdOf, zonesOf, type Zone } from "./season";
 import { personAt } from "./staff";
@@ -260,7 +261,7 @@ export function seasonSummary(save: Save): SeasonSummary {
       : next.relegated.includes(club.id)
         ? "Relegated"
         : null,
-    outside: isOutside(next.clubs, club.id),
+    outside: isOutside(next.clubs, ownClub(save)),
     nextEurope: cup ? EUROPEAN_CUPS[cup] : null,
   };
 }
@@ -269,7 +270,10 @@ export function seasonSummary(save: Save): SeasonSummary {
 export function clubStaff(save: Save, clubId: string): { manager: string; captain: string } {
   return {
     manager: personAt(save, "coach", clubId).name,
-    captain: personAt(save, "captain", clubId).name,
+    captain:
+      clubId === save.clubId && isCaptain(save)
+        ? save.player.name
+        : personAt(save, "captain", clubId).name,
   };
 }
 
@@ -278,7 +282,7 @@ export function reunions(save: Save, opponentId: string): string[] {
   const people = peopleAtClub(save, opponentId)
     .filter((person) => person.metAt && person.status !== "retired")
     .slice(0, 2)
-    .map((person) => `You face ${person.name}, ${describePerson(person, save.clubId)}.`);
+    .map((person) => `You face ${person.name}, ${whoIs(save, person)}.`);
   const oldClub =
     opponentId !== save.clubId && save.clubs.some((spell) => spell.clubId === opponentId);
   return [...(oldClub ? ["This is your old club."] : []), ...people];

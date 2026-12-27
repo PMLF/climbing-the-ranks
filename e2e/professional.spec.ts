@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { newGame, weekPreview } from "../src/game/game";
+import { loanClubs } from "../src/game/loans";
 import { isFullTime, kickOff, prepareMatch } from "../src/game/matchplay";
 import { choices, playSeason, startClub, step } from "../src/game/playthrough";
 import { seasonFor } from "../src/game/seasonData";
@@ -119,5 +120,44 @@ test("a club can let the player go, and the others say what they pay", async ({ 
   await expect(page.getByText(/have not offered you another/)).toBeVisible();
   await expect(page.getByText(/a week until 20/).first()).toBeVisible();
   await expect(page.getByText(/^Stay/)).toHaveCount(0);
+  await noViolations(page);
+});
+
+test("a young player goes on loan, and his panel says whose he is", async ({ page, isMobile }) => {
+  const save = playSeason(newGame(choices("CM"), startClub, 5));
+  save.contract = { wage: 500, until: save.startYear + 3 };
+  save.stats.starts = 5;
+  save.loanOffers = loanClubs(save, save.clubStates, 18, save.offers);
+  await open(page, save, "/season");
+  // The whole card is the control.
+  await page
+    .getByText(/On loan for the season/)
+    .first()
+    .click();
+  await expect(page.getByRole("radio", { name: /On loan for the season/ }).first()).toBeChecked();
+  await noViolations(page);
+  await page.getByRole("button", { name: "Start next season" }).click();
+  await expect(page).toHaveURL(/\/play$/);
+  await expect(page.getByText(/on loan for the season\./)).toBeVisible();
+  await showPlayer(page, isMobile);
+  await expect(page.getByText("On loan from", { exact: true })).toBeVisible();
+  await expect(page.getByText(/\(loan\)/)).toBeVisible();
+});
+
+test("the panel shows the armband and the prizes of the month", async ({ page, isMobile }) => {
+  const save = midSeason();
+  save.tags.push("club-captain");
+  for (const month of ["August", "October"])
+    save.trophies.push({
+      season: "2026/27",
+      name: `Player of the Month (${month}, Portuguese Second Division)`,
+      kind: "individual",
+    });
+  await open(page, save);
+  await showPlayer(page, isMobile);
+  const player = page.getByRole("region", { name: "Your player" });
+  await expect(player.getByRole("heading", { name: "Armband" })).toBeVisible();
+  await expect(player.getByText("Captain", { exact: true })).toBeVisible();
+  await expect(player.getByText("Player of the Month, 2 times")).toBeVisible();
   await noViolations(page);
 });

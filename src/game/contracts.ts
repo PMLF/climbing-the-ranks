@@ -15,6 +15,9 @@ export interface Contract {
   until: number;
 }
 
+/** The club the player has a contract with, also while he plays for another one on loan. */
+export const ownClub = (save: Pick<Save, "loan" | "clubId">): string => save.loan ?? save.clubId;
+
 /** What clubs of the same level pay, next to those in England. */
 const PAY: Record<CountryId, number> = { ENG: 1, ESP: 0.6, ITA: 0.6, POR: 0.4 };
 /** The young are paid for what they may become, which is little. */
@@ -53,7 +56,7 @@ const thisSummer = (save: Save): number => save.startYear + 1;
 
 /** What the player has signed. Careers from before there were contracts get one here. */
 export const contractOf = (save: Save): Contract =>
-  save.contract ?? { wage: wageAt(save, save.clubId), until: thisSummer(save) + 2 };
+  save.contract ?? { wage: wageAt(save, ownClub(save)), until: thisSummer(save) + 2 };
 
 /** Seasons left after this one. */
 export const yearsLeft = (save: Save): number => contractOf(save).until - thisSummer(save);
@@ -62,7 +65,7 @@ export const isEnding = (save: Save): boolean => yearsLeft(save) <= 0;
 
 /** What a club puts on the table for the summer. */
 export function termsFrom(save: Save, clubId: string): Contract {
-  const free = isEnding(save) && clubId !== save.clubId;
+  const free = isEnding(save) && clubId !== ownClub(save);
   return {
     wage: twoDigits(wageAt(save, clubId) * (free ? FREE_BONUS : 1)),
     until: thisSummer(save) + yearsFor(save, clubId),
@@ -75,7 +78,7 @@ export function isWanted(save: Save): boolean {
   // Judged as if the season had gone on as it has so far.
   const pace = (appearances / Math.max(1, Math.min(save.week, 40))) * 40;
   if (save.player.age >= 36 && pace < 10) return false;
-  return pace >= 14 || overallRating(save.player) >= ratingIn(save.clubStates, save.clubId) - 12;
+  return pace >= 14 || overallRating(save.player) >= ratingIn(save.clubStates, ownClub(save)) - 12;
 }
 
 /** Whether the player may be at the same club next season. */
@@ -91,7 +94,7 @@ export function signFor(draft: Save, clubId: string): void {
 
 /** A new contract at the same club, for so much more than the usual, or less. */
 export function renew(draft: Save, factor: number): string {
-  const offer = termsFrom(draft, draft.clubId);
+  const offer = termsFrom(draft, ownClub(draft));
   const now = contractOf(draft);
   draft.contract = {
     // Nobody signs for less than he has, unless that is what the club says it is worth.

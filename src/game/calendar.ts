@@ -53,10 +53,18 @@ const MONTHS = [
   "December",
 ];
 
-/** The week's first day (the season starts on 8 August) as a readable date. */
-export function weekDate(startYear: number, week: number): string {
+/** The week's first day. The season starts on 8 August. */
+function firstDay(startYear: number, week: number): Date {
   const breaks = Object.values(BREAKS).filter((after) => after < week).length;
-  const date = new Date(Date.UTC(startYear, 7, 8 + (week - 1 + breaks) * 7));
+  return new Date(Date.UTC(startYear, 7, 8 + (week - 1 + breaks) * 7));
+}
+
+export const monthOf = (startYear: number, week: number): string =>
+  MONTHS[firstDay(startYear, week).getUTCMonth()] ?? "";
+
+/** The week's first day as a readable date. */
+export function weekDate(startYear: number, week: number): string {
+  const date = firstDay(startYear, week);
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()] ?? ""} ${date.getUTCFullYear()}`;
 }
 

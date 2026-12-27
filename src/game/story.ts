@@ -22,7 +22,7 @@ import {
 } from "./player";
 import { createRng, hashSeed } from "./rng";
 import type { Cause, Save } from "./state";
-import { gainWeeks, renew, signFor, yearsLeft } from "./contracts";
+import { gainWeeks, ownClub, renew, signFor, yearsLeft } from "./contracts";
 import { isTransferWindow, SEASON_WEEKS, WINTER_WINDOW } from "./calendar";
 import { getTeam, nationOf } from "./national/nations";
 import { clubFixtures, seasonFor } from "./seasonData";
@@ -37,7 +37,8 @@ import {
   WORLD_SEED,
   tooOldFor,
 } from "./world";
-import { describePerson } from "./characters";
+import { CAPTAIN_TAG, hasAnotherCaptain, isCaptain, whoIs } from "./captaincy";
+import { loanClubs, mayGoOnLoan } from "./loans";
 import { FIRST_DATES } from "./dates";
 import { MEETINGS } from "./meetings";
 import { farewellEvent, farewellWords, reunionWords, type DepartureReason } from "./farewell";
@@ -57,6 +58,7 @@ const CLUB_TAGS = [
   "rival-respect",
   "humiliated",
   "vice-captain",
+  CAPTAIN_TAG,
   "rival-injured",
 ];
 
@@ -154,6 +156,30 @@ function matchesSeason(save: Save, need: Requirements): boolean {
   return need.table === "top" ? place < NEAR_TOP : place >= table.length - NEAR_BOTTOM;
 }
 
+/** Whether this is the player's first time at the club. Coming back from a loan is not. */
+export const isNewHere = (save: Save): boolean =>
+  save.history.at(-1)?.clubId !== save.clubId &&
+  !save.clubs.slice(0, -1).some((spell) => spell.clubId === save.clubId);
+
+/** Scenes that change a contract or a club have to wait while the player belongs to another one. */
+const movesOn = (event: StoryEvent): boolean =>
+  event.options.some(({ outcomes }) =>
+    Object.values(outcomes).some(({ effects }) =>
+      effects?.some(({ type }) => type === "transfer" || type === "renew"),
+    ),
+  );
+
+/** Whether the scene is written for somebody in another place: with a captain, or for sale. */
+const isElsewhere = (save: Save, event: StoryEvent): boolean =>
+  (isCaptain(save) && hasAnotherCaptain(event, getEvent)) || (save.loan !== null && movesOn(event));
+
+/** Whether a story still to come has the captain in it. */
+export const captainIsNeeded = (save: Save): boolean =>
+  save.scheduled.some(({ eventId }) => {
+    const event = getEvent(eventId);
+    return event && hasAnotherCaptain(event, getEvent);
+  });
+
 /** Whether the player is who, and where, a scene needs. */
 function matchesPlayer(save: Save, need: Requirements): boolean {
   const { player } = save;
@@ -162,9 +188,13 @@ function matchesPlayer(save: Save, need: Requirements): boolean {
   if (need.minForm !== undefined && player.form < need.minForm) return false;
   if (need.maxForm !== undefined && player.form > need.maxForm) return false;
   if (need.positions && !need.positions.includes(player.position)) return false;
-  if (need.contractEnding && yearsLeft(save) > 1) return false;
+  if (need.contractEnding && (save.loan || yearsLeft(save) > 1)) return false;
+  if (need.onLoan && !save.loan) return false;
+  if (need.loanable && (save.loan || !mayGoOnLoan(save, { share: save.week / SEASON_WEEKS }))) {
+    return false;
+  }
   if (need.fit && save.injuredUntil >= save.week) return false;
-  if (need.newClub && save.history.at(-1)?.clubId === save.clubId) return false;
+  if (need.newClub && !isNewHere(save)) return false;
   const country = countryName(getClub(save.clubId).country);
   if (need.countries && !need.countries.includes(getClub(save.clubId).country)) return false;
   if (need.abroad && country === player.nationality) return false;
@@ -248,6 +278,7 @@ export function eligibleEvents(save: Save): StoryEvent[] {
       !(event.opensStory && full) &&
       !(met && MEETINGS.includes(event)) &&
       isFresh(save, event) &&
+      !isElsewhere(save, event) &&
       meetsRequirements(save, event),
   );
 }
@@ -477,6 +508,9 @@ export function renderSegments(
       text(save.player.name);
     } else if (name === "club") {
       segments.push({ type: "club", id: save.clubId, text: getClub(save.clubId).name });
+    } else if (name === "owner") {
+      const id = ownClub(save);
+      segments.push({ type: "club", id, text: getClub(id).name });
     } else if (name === "nation") {
       const nation = nationOf(save.player.nationality);
       segments.push({ type: "club", id: nation.id, text: nation.name });
@@ -526,6 +560,8 @@ export function rollModifier(
   modifier += formModifier(save);
   if (option.attribute === "charisma") {
     if (save.tags.includes("known-face")) modifier += 1;
+    // People listen to a captain.
+    if (isCaptain(save)) modifier += 1;
     if (save.tags.includes("mocked")) modifier -= 1;
   }
   if (option.role === "coach") {
@@ -560,8 +596,12 @@ export function chooseTransferTarget(save: Save, direction: "up" | "down"): stri
   return rng.pick(options).id;
 }
 
-/** Takes the player to another club. People met at the old one are not forgotten. */
-export function moveClub(draft: Save, clubId: string): void {
+/**
+ * Takes the player to another club, for good or on loan. People met at the old one are not
+ * forgotten.
+ */
+export function moveClub(draft: Save, clubId: string, loan = false): void {
+  const own = ownClub(draft);
   const [from, to] = [draft.clubId, clubId].map((id) => clubIn(draft.clubStates, id));
   // Goals in another league do not count for this one's top scorer.
   if (from!.country !== to!.country || from!.division !== to!.division) {
@@ -570,8 +610,9 @@ export function moveClub(draft: Save, clubId: string): void {
   draft.clubId = clubId;
   startAgain(draft);
   // In the summer the terms are agreed before the move.
-  if (draft.week > 1) signFor(draft, clubId);
-  draft.clubs.push({ clubId, fromWeek: draft.week });
+  if (draft.week > 1 && !loan && clubId !== own) signFor(draft, clubId);
+  draft.loan = loan ? own : null;
+  draft.clubs.push({ clubId, fromWeek: draft.week, ...(loan ? { loan } : {}) });
   if (draft.clubs.length > 50) draft.clubs.shift();
   draft.tags = draft.tags.filter((tag) => !CLUB_TAGS.includes(tag));
 }
@@ -712,7 +753,7 @@ export function applyEffects(
             -100,
             100,
           );
-          const who = `${person.name}, ${describePerson(person, draft.clubId)},`;
+          const who = `${person.name}, ${whoIs(draft, person)},`;
           notes.push(`${who} thinks ${effect.amount > 0 ? "more" : "less"} of you`);
         }
         break;
@@ -793,6 +834,18 @@ export function applyEffects(
       case "injury": {
         draft.injuredUntil = Math.max(draft.injuredUntil, draft.week + effect.weeks - 1);
         notes.push(`Injured for ${effect.weeks} ${effect.weeks === 1 ? "week" : "weeks"}`);
+        break;
+      }
+      case "loan": {
+        const back = effect.to === "home";
+        const [target] = back
+          ? [draft.loan]
+          : loanClubs(draft, draft.clubStates, draft.player.age, []);
+        if (!target || back === !draft.loan) break;
+        moveClub(draft, target, !back);
+        draft.departures = [];
+        const { name } = getClub(target);
+        notes.push(back ? `You go back to ${name}` : `You join ${name} on loan until the summer`);
         break;
       }
       case "transfer": {

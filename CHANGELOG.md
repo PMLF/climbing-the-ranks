@@ -6,6 +6,11 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- A script that puts the whole game in one page, to try it on a phone: `node scripts/phone/build.mjs`.
+- `scripts/phone/build.mjs`: the whole game in one file, to try it on a phone from a private page.
+- Loans. A player of up to 22 who does not play enough can spend a season at a smaller club, or half of one from January. His own club keeps the contract, goes on paying it and has him back in the summer, unless the other club buys him. Five new scenes, among them the man in the third row who has come to watch you.
+- The armband. You become vice-captain and then captain of your club by starting matches, being listened to and having the manager's trust, and your panel says what is missing. A captain plays a little more, is listened to, and has eight scenes of his own. The man who was captain before you is now your second, and stories about another captain no longer come up. You can lose it, and it stays behind when you change clubs.
+- Player of the Month, one for each league, decided when the month is over. If you were close, you read who won it.
 - Suspensions. A straight red card costs two matches and a second yellow one. Yellow cards add up: five in the league, four in Europe, two for the country. You miss the matches of the kind where you earned it, you are told before you train, and your panel says how long is left. A manager has something to say about a red card.
 - Extra time. A level cup tie goes on to the 120th minute before penalties, often with one more chance for you to decide it. Competitions that go straight to penalties in real life do so here: the English league cup before the semi-finals, the Italian cup before the semi-finals, the Portuguese league cup, and the English and European super cups.
 - Contracts and money. You have a wage and a year in which your contract ends, and clubs say what they pay before you choose one in the summer. Near the end the club talks to you about a new contract, in one of five scenes, or lets you go if you hardly play and are not good enough. What you save pays for a physio or a cook of your own, and choices about money now cost money or bring it in.
@@ -48,6 +53,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- Santarém Scalabitana play in red and white.
 - A wild challenge is a red card about one time in three, and a yellow one otherwise.
 - Match ratings are closer to real ones. A poor match is a five, not a three, and a very good one an eight. What national team managers ask of goalkeepers, defenders and midfielders has moved with it.
 - A scene comes up once in a career, unless it is ordinary in football. Goodbyes and reunions are told in several ways.
