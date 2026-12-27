@@ -479,6 +479,45 @@
   font-size: var(--text-sm);
 }
 
+/* What is left in the legs during a match. */
+.legs {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  font-size: var(--text-sm);
+}
+
+.legsBar {
+  flex: 1;
+  height: 0.75rem;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-good);
+}
+
+.legsBar svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentcolor;
+}
+
+.legsWarn {
+  color: var(--color-gold);
+}
+
+.legsLow {
+  color: var(--color-bad);
+}
+
+.legsValue {
+  min-width: 3em;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
 .liveRow {
   min-height: 2.75rem;
 }

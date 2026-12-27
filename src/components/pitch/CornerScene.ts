@@ -177,7 +177,7 @@ export class CornerScene extends AimScene<Spot, CornerPlay> {
       : { from: [-side * 6, 16, 39], at: [side * 6, 0, 10] };
     // High up behind whoever takes it, to see who is coming and where the space is.
     const flag: CameraShot = upright
-      ? { from: [side * 48, 13, 1], at: [side * 21, 0, 5] }
+      ? { from: [side * 46.5, 14, 1], at: [side * 20.5, 0, 5] }
       : { from: [side * 46, 9, 0], at: [side * 14, 0, 6] };
     if (this.replaying || (play && time > 0)) {
       const near: CameraShot = { from: [-side * 7, 4, 18], at: [ball[0] * 0.4, 1.2, 3] };

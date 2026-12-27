@@ -137,7 +137,9 @@ describe("the minutes of the goals", () => {
       const minutes = (kind: string) =>
         timeline.filter((entry) => entry.kind === kind).map(({ minute }) => minute);
       const goals = minutes("goal");
-      expect(goals).toHaveLength(9);
+      // The others only come with the way the player plays.
+      const sure = timeline.filter(({ kind, extra }) => kind === "goal" && !extra);
+      expect(sure).toHaveLength(9);
       goals.forEach((minute, index) => {
         if (index > 0) expect(minute - goals[index - 1]!).toBeGreaterThan(1);
         for (const moment of minutes("moment")) expect(minute).not.toBe(moment);

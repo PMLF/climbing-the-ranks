@@ -14,7 +14,9 @@ import {
 } from "./events";
 import { addJournal, pushFeed, resultLine, startScene } from "./feed";
 import { selectInvolvement } from "./match";
+import type { Approach } from "./approach";
 import {
+  changeApproach,
   finishMatch,
   isLeagueMatch,
   isFullTime,
@@ -476,6 +478,13 @@ export function submitMoment(save: Save, optionId: string): Save {
   if (save.phase !== "match" || !save.match) return save;
   const draft = copy(save);
   return playMoment(draft, optionId) ? draft : save;
+}
+
+/** From this minute on, further forward or back, and harder or easier. */
+export function submitApproach(save: Save, minute: number, to: Approach): Save {
+  if (save.phase !== "match") return save;
+  const draft = copy(save);
+  return changeApproach(draft, minute, to) ? draft : save;
 }
 
 /** The same, for a shot the player took in 3D. The flight is what there is to watch. */

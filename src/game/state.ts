@@ -170,12 +170,29 @@ const matchStateSchema = z.object({
         /** How many times this kind of moment had come up before. */
         telling: z.number().int().min(0).optional(),
         momentId: z.string().max(60).optional(),
+        /** From 0 to 1: how the way the player is playing decides whether it happens. */
+        luck: z.number().min(0).max(1).optional(),
+        /** It only comes to something if the way of playing brings it about. */
+        extra: z.boolean().optional(),
+        /** It was passed over, because of how the player was playing. */
+        off: z.boolean().optional(),
         /** Whether the player scored from it, once it has been played. */
         scored: z.boolean().optional(),
       }),
     )
     .max(40),
   cursor: z.number().int().min(0).max(40),
+  /** How the player has been playing, from which minute on. */
+  ways: z
+    .array(
+      z.object({
+        from: z.number().int().min(0).max(120),
+        stance: z.enum(["attack", "balanced", "defend"]),
+        effort: z.enum(["push", "balanced", "rest"]),
+      }),
+    )
+    .max(120)
+    .default([]),
   addedFor: z.number().int().min(0).max(30),
   addedAgainst: z.number().int().min(0).max(30),
   goals: z.number().int().min(0).max(30),

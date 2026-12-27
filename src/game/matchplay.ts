@@ -76,6 +76,7 @@ import {
   tellSave,
   tellShot,
 } from "./shots";
+import { approachAt, effortSpent, happens, legsAt, legsModifier, type Approach } from "./approach";
 import { getTeam, isNation, nationOf } from "./national/nations";
 import { settleNational } from "./national/save";
 import type { MatchReport, MatchState, Save, ShootOut } from "./state";
@@ -107,7 +108,7 @@ export function matchScore(match: MatchState): { home: number; away: number } {
   let home = 0;
   let away = 0;
   for (const entry of match.timeline.slice(0, match.cursor)) {
-    if (entry.kind === "goal") {
+    if (entry.kind === "goal" && !entry.off) {
       if (entry.side === "home") home += 1;
       else away += 1;
     }
@@ -159,6 +160,24 @@ function goalMinute(
   const every = Array.from({ length: to - from + 1 }, (_, index) => index + from);
   const free = every.filter((minute) => taken.every((other) => Math.abs(other - minute) > 1));
   return rng.pick(free.length > 0 ? free : every);
+}
+
+const HALVES = [
+  [3, 44],
+  [47, 89],
+] as const;
+
+/** A minute with nothing else around it, or null if there is none. */
+function freeMinute(
+  rng: ReturnType<typeof createRng>,
+  timeline: MatchState["timeline"],
+  [from, to]: readonly [number, number],
+): number | null {
+  const busy = timeline.filter(({ kind }) => kind === "moment" || kind === "goal");
+  const free = Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i).filter(
+    (minute) => busy.every((other) => Math.abs(other.minute - minute) > 2),
+  );
+  return free.length > 0 ? rng.pick(free) : null;
 }
 
 /** The penalties and free kicks the player gets to take, by which of the moments they are. */
@@ -226,16 +245,40 @@ export function prepareMatch(
       const moment = taken.get(index) ?? others.next().value;
       if (!moment) return;
       const telling = told[moment.id] ?? 0;
-      timeline.push({ minute, kind: "moment", momentId: moment.id, telling });
+      timeline.push({ minute, kind: "moment", momentId: moment.id, telling, luck: rng.next() });
       told[moment.id] = telling + 1;
     });
+    // What can come on top, for a player who goes looking for it.
+    const start = selection.involvement === "started" ? 8 : selection.enterMinute + ENTER_AFTER;
+    const end = Math.min(exitMinute ?? LAST_MINUTE, LAST_MINUTE) - 1;
+    const half = Math.floor((start + end) / 2);
+    for (const span of [
+      [start, half],
+      [half + 1, end],
+    ] as const) {
+      const moment = others.next().value;
+      const minute = freeMinute(rng, timeline, span);
+      if (!moment || minute === null) continue;
+      const telling = told[moment.id] ?? 0;
+      const luck = rng.next();
+      timeline.push({ minute, kind: "moment", momentId: moment.id, telling, luck, extra: true });
+    }
   }
   const taken = timeline.filter(({ kind }) => kind === "moment").map(({ minute }) => minute);
   for (const side of ["home", "away"] as const) {
     for (let i = 0; i < base[side]; i++) {
       const minute = goalMinute(rng, taken);
       taken.push(minute);
-      timeline.push({ minute, kind: "goal", side });
+      timeline.push({ minute, kind: "goal", side, luck: rng.next() });
+    }
+  }
+  if (playing) {
+    for (const side of ["home", "away"] as const) {
+      for (const span of HALVES) {
+        const minute = freeMinute(rng, timeline, span);
+        if (minute === null) continue;
+        timeline.push({ minute, kind: "goal", side, luck: rng.next(), extra: true });
+      }
     }
   }
   // Yellow and red cards for both sides.
@@ -266,6 +309,7 @@ export function prepareMatch(
     base: { home: base.home, away: base.away },
     timeline,
     cursor: 0,
+    ways: [],
     addedFor: 0,
     addedAgainst: 0,
     goals: 0,
@@ -302,7 +346,17 @@ function advanceMatch(draft: Save): void {
   if (!match) return;
   while (match.cursor < match.timeline.length) {
     const entry = match.timeline[match.cursor];
-    if (!entry || entry.kind === "moment") return;
+    if (!entry) return;
+    if (!comesUp(draft, match, entry)) {
+      entry.off = true;
+      match.cursor += 1;
+      continue;
+    }
+    if (entry.kind === "moment") {
+      // Only now is it known that it will be told.
+      if (entry.extra) draft.told[entry.momentId!] = (entry.telling ?? 0) + 1;
+      return;
+    }
     const rng = createRng(hashSeed(diceSeed(draft), "commentary", match.fixtureId, match.cursor));
     const told: Told = {
       minute: entry.minute,
@@ -351,6 +405,69 @@ function advanceMatch(draft: Save): void {
   }
   if (startExtraTime(draft, match)) return advanceMatch(draft);
   shootOutNext(draft);
+}
+
+/** Whether it happens, the way the player is playing. It takes being on the pitch to change it. */
+function comesUp(save: Save, match: MatchState, entry: MatchState["timeline"][number]): boolean {
+  if (!isOnPitch(match, entry.minute)) return !entry.extra;
+  const legs = legsAt(match, save.player.energy, entry.minute);
+  const group = POSITION_GROUP[save.player.position];
+  const zone = group === "GK" ? "goal" : group === "DEF" ? "back" : "front";
+  return happens(entry, approachAt(match, entry.minute), legs, zone, match.playerSide);
+}
+
+/**
+ * Changes how the player goes about it from this minute on. What had already been worked out
+ * for the minutes to come is taken back first, and worked out again.
+ */
+export function changeApproach(draft: Save, minute: number, to: Approach): boolean {
+  const match = draft.match;
+  if (!match?.kickedOff || !Number.isInteger(minute)) return false;
+  const { timeline, log } = match;
+  // Never back past the last decision or the last change.
+  const settledBy = log.reduce((at, line) => (line.detail ? Math.max(at, line.minute) : at), 0);
+  const from = Math.max(minute, settledBy, match.ways.at(-1)?.from ?? 0);
+  const next = timeline[match.cursor];
+  const over = next ? next.minute : lastMinute(match);
+  if (from >= over || !isOnPitch(match, from)) return false;
+
+  rewind(draft, match, from);
+  match.ways = [...match.ways.filter((way) => way.from < from), { from, ...to }];
+  advanceMatch(draft);
+  return true;
+}
+
+/** It has not come up after all. */
+function untell({ told }: Save, momentId: string, telling = 0): void {
+  if (telling === 0) delete told[momentId];
+  else told[momentId] = telling;
+}
+
+/** Takes back everything after this minute that has been worked out but not yet seen. */
+function rewind(draft: Save, match: MatchState, minute: number): void {
+  delete match.shootOut;
+  // Extra time, and kicks from the spot, depend on what is still to happen.
+  const later = ({ kind, momentId, minute: at }: MatchState["timeline"][number]) =>
+    (at > 90 && minute < 90) ||
+    (kind === "moment" && getMoment(momentId!)?.shootOut !== undefined) ||
+    momentId === "their-kick";
+  for (const { kind, momentId, telling } of match.timeline.filter(later)) {
+    if (kind === "moment") untell(draft, momentId!, telling);
+  }
+  match.timeline = match.timeline.filter((entry) => !later(entry));
+  if (minute < 90) {
+    delete match.extra;
+    delete match.atNinety;
+  }
+  const from = match.timeline.findIndex((entry) => entry.minute > minute);
+  match.cursor = Math.min(match.cursor, from === -1 ? match.timeline.length : from);
+  for (const entry of match.timeline.slice(match.cursor)) {
+    if (!entry.off && entry.extra && entry.kind === "moment") {
+      untell(draft, entry.momentId!, entry.telling);
+    }
+    delete entry.off;
+  }
+  match.log = match.log.filter((line) => line.minute <= minute);
 }
 
 /** Thirty more minutes for a level tie, in the competitions that play them. */
@@ -443,10 +560,21 @@ function startShootOut(draft: Save, match: MatchState): ShootOut | undefined {
 }
 
 /** The goals of ninety minutes, with everything the player has added since kick-off. */
-const matchTotal = ({ base, playerSide, addedFor, addedAgainst }: MatchState): Score => ({
-  home: base.home + (playerSide === "home" ? addedFor : addedAgainst),
-  away: base.away + (playerSide === "away" ? addedFor : addedAgainst),
-});
+const matchTotal = (match: MatchState): Score => {
+  const { base, playerSide, addedFor, addedAgainst } = match;
+  return {
+    home: base.home + swayed(match, "home") + (playerSide === "home" ? addedFor : addedAgainst),
+    away: base.away + swayed(match, "away") + (playerSide === "away" ? addedFor : addedAgainst),
+  };
+};
+
+/** The goals one side has more, or fewer, because of how the player has been playing. */
+const swayed = ({ timeline, cursor }: MatchState, side: "home" | "away"): number =>
+  timeline.reduce((sum, { kind, side: whose, extra, off }, index) => {
+    if (kind !== "goal" || whose !== side) return sum;
+    if (extra) return index < cursor && !off ? sum + 1 : sum;
+    return off ? sum - 1 : sum;
+  }, 0);
 
 /** The score of the match as it would stand if it ended now. */
 function settled(save: Save, match: MatchState): MatchResult | null {
@@ -604,7 +732,11 @@ const RESULT_TONE: Record<MomentResult, "goal" | "good" | "bad" | "neutral" | "c
 
 /** The modifier added to a roll in a match: attribute, flaw, energy, form and morale. */
 export function momentModifier(save: Save, option: Pick<MomentOption, "attribute">): number {
+  const { match } = save;
+  const minute = match?.timeline[match.cursor]?.minute;
+  const legs = match && minute ? legsAt(match, save.player.energy, minute) : 100;
   return (
+    legsModifier(legs) +
     attributeModifier(save.player.attributes[option.attribute]) +
     flawModifier(save.player, option.attribute) +
     formModifier(save)
@@ -1114,12 +1246,11 @@ export function finishMatch(draft: Save): MatchReport | null {
     const shootOutMood = match.shootOut ? (through ? 5 : -5) : 0;
     const mood = goalsFor > goalsAgainst ? 3 : goalsFor < goalsAgainst ? -3 : shootOutMood;
     draft.player.morale = Math.max(0, Math.min(100, draft.player.morale + mood));
-    draft.player.energy = Math.max(
-      0,
-      energy -
-        MATCH_ENERGY[match.involvement === "started" ? "started" : "substitute"] -
-        (match.extra && isOnPitch(match, 90) ? EXTRA_TIME_ENERGY : 0),
-    );
+    const cost =
+      MATCH_ENERGY[match.involvement === "started" ? "started" : "substitute"] +
+      (match.extra && isOnPitch(match, 90) ? EXTRA_TIME_ENERGY : 0);
+    const spent = Math.round(cost * effortSpent(match, lastMinute(match)));
+    draft.player.energy = Math.max(0, energy - spent);
   }
 
   const report: MatchReport = {

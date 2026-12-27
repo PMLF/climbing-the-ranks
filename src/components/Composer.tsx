@@ -13,7 +13,7 @@ import {
   submitTraining,
   weekPreview,
 } from "@/game/game";
-import { momentModifier } from "@/game/matchplay";
+import { isOnPitch, lastMinute, momentModifier } from "@/game/matchplay";
 import { isPlayable, isWhole, type MomentOption } from "@/game/moments";
 import {
   ATTRIBUTE_NAMES,
@@ -27,6 +27,7 @@ import {
 import type { Save } from "@/game/state";
 import { rollModifier } from "@/game/story";
 import type { Risk } from "@/game/dice";
+import { ApproachControls } from "./ApproachControls";
 import { RiskTag, signed } from "./Dice";
 import { GeneratedReplies } from "./GeneratedReplies";
 import type { Live } from "./LiveMatch";
@@ -283,6 +284,10 @@ function MatchControls({
     );
   }
   const entering = state.involvement === "substitute" && live.minute < state.enterMinute;
+  const { minute } = live;
+  if (isOnPitch(state, minute) && minute < lastMinute(state)) {
+    return <ApproachControls save={save} state={state} minute={minute} update={update} />;
+  }
   // The row stays while the match runs, so nothing shifts when skipping becomes possible.
   return (
     <div className={`${styles.row} ${game.liveRow}`}>
@@ -290,9 +295,7 @@ function MatchControls({
         <button type="button" className={styles.buttonSecondary} onClick={live.skip.run}>
           {entering ? "Skip to when you come on" : "Skip to full time"}
         </button>
-      ) : (
-        <span className={game.note}>You are on the pitch.</span>
-      )}
+      ) : null}
     </div>
   );
 }

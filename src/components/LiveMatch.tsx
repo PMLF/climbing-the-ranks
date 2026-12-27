@@ -22,11 +22,11 @@ export interface Live {
   skip: { to: number; run: () => void } | null;
 }
 
-/** The minute the screen starts from: the last decision made, or kick-off. */
+/** The minute the screen starts from: the last thing decided, or kick-off. */
 function resumeMinute(match: MatchState): number {
   return match.log.reduce(
     (latest, line) => (line.detail ? Math.max(latest, line.minute) : latest),
-    0,
+    match.ways.at(-1)?.from ?? 0,
   );
 }
 
