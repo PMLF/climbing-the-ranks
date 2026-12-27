@@ -91,6 +91,8 @@ export interface Requirements {
   fit?: boolean;
   /** Only after a match spent on the bench, fit to play. */
   benched?: boolean;
+  /** Only after a match he did not play in, on the bench or not even there, fit to play. */
+  leftOut?: boolean;
   /** Only in weeks with a match. */
   match?: boolean;
   /** Only in the first season at a club. */
@@ -939,7 +941,7 @@ const FOOTBALL_EVENTS: readonly StoryEvent[] = [
     title: "Left out again",
     roles: ["coach"],
     weight: 10,
-    requires: { benched: true, minWeek: 5, maxWeek: 36 },
+    requires: { leftOut: true, minWeek: 5, maxWeek: 36 },
     lines: [
       { text: "Your name is not on the team sheet again. {coach} passes you in the corridor." },
       { who: "coach", text: "You have seen the list. I am not going to explain it in a corridor." },

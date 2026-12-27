@@ -11,10 +11,13 @@ import ui from "./ui.module.css";
 /** The week's drill, in practice bibs. `onDone` gets 1 if it came off and 0 if not. */
 export function Drill({
   what,
+  number,
   onDone,
   onClose,
 }: {
   what: DrillId;
+  /** On the player's back. */
+  number: number;
   onDone: (good?: number) => void;
   onClose: () => void;
 }) {
@@ -38,6 +41,7 @@ export function Drill({
     >
       <DrillContext
         value={{
+          number,
           onDone: (good) => onDone(good ? 1 : 0),
           onRetry: CAN_RETRY ? () => setGo(go + 1) : undefined,
         }}

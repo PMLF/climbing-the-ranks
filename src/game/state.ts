@@ -89,7 +89,7 @@ const matchReportSchema = z.object({
   home: z.string().max(80),
   away: z.string().max(80),
   score: z.string().max(40),
-  involvement: z.enum(["started", "substitute", "unused", "injured", "suspended"]),
+  involvement: z.enum(["started", "substitute", "unused", "left-out", "injured", "suspended"]),
   minutes: z.number().int().min(0).max(130),
   rating: z.number().min(0).max(10).nullable(),
   goals: z.number().int().min(0).max(20),
@@ -153,7 +153,7 @@ const matchStateSchema = z.object({
   homeId: z.string().max(80),
   awayId: z.string().max(80),
   playerSide: z.enum(["home", "away"]),
-  involvement: z.enum(["started", "substitute", "unused", "injured", "suspended"]),
+  involvement: z.enum(["started", "substitute", "unused", "left-out", "injured", "suspended"]),
   /** False while the match card is waiting for the player to kick off. */
   kickedOff: z.boolean(),
   enterMinute: z.number().int().min(0).max(90),
@@ -495,6 +495,16 @@ export const saveSchema = z.object({
   loan: z.string().max(80).nullable().default(null),
   /** Clubs that would have him on loan next season. */
   loanOffers: z.array(z.string().max(80)).max(4).default([]),
+  /** The club asking for him on loan this week, or null. */
+  loanBid: z.string().max(80).nullable().default(null),
+  /** Clubs that have asked this season, and are not asking again. */
+  loanAsked: z.array(z.string().max(80)).max(12).default([]),
+  /** The number on his back, or null in a career from before he could choose it. */
+  shirt: z.number().int().min(1).max(99).nullable().default(null),
+  /** How good a number he could ask for when he last chose, from 0 to 3. */
+  shirtRank: z.number().int().min(0).max(3).default(0),
+  /** He may choose a number now. */
+  shirtOpen: z.boolean().default(false),
   /** League matches of the month, for the player of the month. */
   month: monthSchema.default(newMonth),
   /** Euros put aside. */

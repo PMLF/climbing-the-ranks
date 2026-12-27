@@ -109,7 +109,9 @@ function recentMatches(save: Save): string[] {
             ? "you were suspended"
             : match.involvement === "unused"
               ? "you stayed on the bench"
-              : `you played ${match.minutes} minutes, ${match.goals} goals`;
+              : match.involvement === "left-out"
+                ? "you were not in the squad"
+                : `you played ${match.minutes} minutes, ${match.goals} goals`;
       return `${match.competition}: ${home} ${match.score} ${away}; ${part}`.slice(0, 300);
     });
 }

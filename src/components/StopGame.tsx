@@ -10,7 +10,7 @@ import {
   type StopStyle,
 } from "@/game/pitch/stop";
 import { createRng } from "@/game/rng";
-import { PRACTICE_CAST } from "./pitch/looks";
+import { usePracticeCast } from "./DrillContext";
 import { StopScene } from "./pitch/StopScene";
 import { TimedGame, type InMatch } from "./TimedGame";
 
@@ -41,6 +41,7 @@ export function StopGame({ match, stop }: { match?: InMatch<number, Stopped>; st
     ? { won: "Ball won!", loose: "Loose ball", lost: "He turns past you" }
     : { won: "Blocked!", loose: "Out for a corner", lost: "He gets his shot away" };
   if (first.style === "nick") Object.assign(words, { won: "Ball won!", loose: "Loose ball" });
+  const practice = usePracticeCast();
   return (
     <TimedGame
       match={match}
@@ -48,7 +49,7 @@ export function StopGame({ match, stop }: { match?: InMatch<number, Stopped>; st
       verb={VERBS[first.style]}
       tally="stopped"
       help="Tap when the circle is full."
-      make={(canvas, events) => new StopScene(canvas, events, first, match?.cast ?? PRACTICE_CAST)}
+      make={(canvas, events) => new StopScene(canvas, events, first, match?.cast ?? practice)}
       decide={(at) => decideStop(at, served.current, freshRng())}
       describe={({ result }) => ({ words: words[result], good: result === "won" })}
       onAgain={(scene) => {

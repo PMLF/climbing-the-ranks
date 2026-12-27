@@ -163,3 +163,43 @@ test("the panel shows the armband and the prizes of the month", async ({ page, i
   await expect(player.getByText("Player of the Month, 2 times")).toBeVisible();
   await noViolations(page);
 });
+
+test("a boy at a big club is asked for on loan, and picks a number where he goes", async ({
+  page,
+  isMobile,
+}) => {
+  let save = newGame(choices("CM"), "sport-lisbonera", 5);
+  while (save.phase !== "training") save = step(save);
+  await open(page, save);
+  const bid = page.getByRole("region", { name: /, on loan until the summer$/ });
+  await expect(bid).toBeVisible();
+  await expect(bid.getByText("Regular")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: /, if you stay$/ }).getByText("None", { exact: true }),
+  ).toBeVisible();
+  await noViolations(page);
+  await page.getByRole("button", { name: "Go on loan" }).click();
+  await expect(page.getByText(/on loan until the summer\./)).toBeVisible();
+  const numbers = page.getByRole("radio", { name: /^Number / });
+  await expect(numbers).toHaveCount(3);
+  await numbers.last().check();
+  await noViolations(page);
+  const take = page.getByRole("button", { name: /^Take number / });
+  const number = (await take.textContent())!.replace("Take number ", "");
+  await take.click();
+  await expect(take).toHaveCount(0);
+  await showPlayer(page, isMobile);
+  await expect(page.getByRole("img", { name: `, number ${number}` })).toBeVisible();
+  await expect(page.getByText("On loan from", { exact: true })).toBeVisible();
+});
+
+test("whoever turns a loan down trains with his club, outside the squad", async ({ page }) => {
+  let save = newGame(choices("CM"), "sport-lisbonera", 5);
+  while (save.phase !== "training") save = step(save);
+  await open(page, save);
+  await page.getByRole("button", { name: "Stay", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Go on loan" })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /^(Go to training|Start the week)$/ }),
+  ).toBeVisible();
+});

@@ -8,7 +8,7 @@ import { createRng } from "@/game/rng";
 import { withOthers } from "@/game/shots";
 import { AimGame } from "./AimGame";
 import { describeAll } from "./described";
-import { PRACTICE_CAST } from "./pitch/looks";
+import { usePracticeCast } from "./DrillContext";
 import { ShotScene } from "./pitch/ShotScene";
 import type { AimedMatch } from "./TimedGame";
 import { useSeed } from "./useSeed";
@@ -27,12 +27,13 @@ export function ShotGame({
     match && given ? given : withOthers(given ?? PRACTICE, freshRng()),
   );
   const { rng, next } = useSeed();
+  const practice = usePracticeCast();
   return (
     <AimGame
       match={match}
       name="The shot"
       tally="scored"
-      make={(canvas, events) => new ShotScene(canvas, events, chance, match?.cast ?? PRACTICE_CAST)}
+      make={(canvas, events) => new ShotScene(canvas, events, chance, match?.cast ?? practice)}
       decide={(tried) => takeChance(tried, chance, rng())}
       describe={({ play, loose }) =>
         describeAll({ words: describeResult(play), good: play.result === "goal" }, loose)

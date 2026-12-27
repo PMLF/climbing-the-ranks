@@ -77,10 +77,13 @@ export function Kit({
   club,
   worn = club.home,
   size = 56,
+  number,
 }: {
   club: Team;
   worn?: Outfit;
   size?: number;
+  /** Shows the back, with this on it. */
+  number?: number;
 }) {
   const id = useId();
   const { primary, secondary, shorts } = worn;
@@ -89,7 +92,7 @@ export function Kit({
   return (
     <svg
       role="img"
-      aria-label={`${club.name} ${worn === club.home ? "home" : "away"} kit`}
+      aria-label={`${club.name} ${worn === club.home ? "home" : "away"} kit${number ? `, number ${number}` : ""}`}
       width={size}
       height={size * 1.28}
       viewBox="0 0 100 128"
@@ -107,8 +110,24 @@ export function Kit({
         <Pattern pattern={worn.pattern} color={secondary} />
       </g>
       <path d={SHIRT} {...edge} strokeLinejoin="round" />
+      {number ? (
+        <text
+          x="50"
+          y="72"
+          textAnchor="middle"
+          fontFamily="system-ui, sans-serif"
+          fontWeight="800"
+          fontSize="40"
+          fill={readableOn(primary)}
+          stroke={primary}
+          strokeWidth="6"
+          paintOrder="stroke"
+        >
+          {number}
+        </text>
+      ) : null}
       <path
-        d="M36 14 C42 24 58 24 64 14"
+        d={number ? "M34 14 C42 18 58 18 66 14" : "M36 14 C42 24 58 24 64 14"}
         fill="none"
         stroke={secondary}
         strokeWidth="5"

@@ -22,7 +22,9 @@ import {
   type Position,
 } from "@/game/player";
 import { COUNTRIES, divisionName, getClub, type Club, type CountryId } from "@/game/world";
+import { numbersFor } from "@/game/shirts";
 import { Badge, Kit } from "./ClubVisuals";
+import { ShirtPicker } from "./ShirtPicker";
 import { FIRST_OPENING } from "@/game/openings";
 import { loadSave, storeSave } from "@/game/storage";
 import { storyAvailable } from "./storyApi";
@@ -64,6 +66,7 @@ export function NewCareer() {
   const [country, setCountry] = useState<CountryId | "">("");
   const [clubId, setClubId] = useState("");
   const [seed] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1);
+  const [shirt, setShirt] = useState<number | null>(null);
   const [browse, setBrowse] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
   const [generated, setGenerated] = useState(false);
@@ -83,6 +86,7 @@ export function NewCareer() {
     () => (country ? clubOffers(seed, country, position) : []),
     [seed, country, position],
   );
+  const numbers = clubId ? numbersFor(seed, clubId, position, 0) : [];
   const groups = useMemo(() => clubChoices(), []);
 
   function change(attribute: Attribute, delta: number) {
@@ -104,12 +108,13 @@ export function NewCareer() {
     const found = validateCreation(choices);
     if (!country) found.push("Choose the country you want to start in.");
     else if (!clubId) found.push("Choose your first club.");
+    else if (!shirt || !numbers.includes(shirt)) found.push("Choose your shirt number.");
     setProblems(found);
     if (found.length > 0) return;
     // Starting again is a different start: nothing in it is from the career before.
     const last = loadSave();
     const before = last && (last.opening ?? FIRST_OPENING);
-    const save = newGame(choices, clubId, seed, { generated, before });
+    const save = newGame(choices, clubId, seed, { generated, before, shirt: shirt ?? undefined });
     if (storeSave(save) !== "stored") {
       setProblems([
         "Your browser would not let the game save. Check that site data is allowed, then try again.",
@@ -336,6 +341,13 @@ export function NewCareer() {
               </>
             )}
           </fieldset>
+        ) : null}
+
+        {clubId ? (
+          <div className={styles.fieldset}>
+            <h2 className={styles.sectionTitle}>Your number</h2>
+            <ShirtPicker club={getClub(clubId)} numbers={numbers} value={shirt} onPick={setShirt} />
+          </div>
         ) : null}
 
         <fieldset className={styles.fieldset}>

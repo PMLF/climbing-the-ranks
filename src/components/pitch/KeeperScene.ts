@@ -60,7 +60,7 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
     this.stands.push(opposite);
     this.scene.add(opposite.group);
     this.lastCall = 0;
-    this.keeper = new Figure(cast.goalie, 1);
+    this.keeper = new Figure(cast.goalie, cast.number);
     this.shooter = new Figure(cast.forward, 9);
     this.stand();
     const guide = (this.mark = new MeshBasicMaterial({

@@ -347,6 +347,7 @@ export function kickOff(draft: Save): void {
     started: "You start.",
     substitute: "You are on the bench.",
     unused: "You watch from the bench.",
+    "left-out": "You watch from the stand.",
     injured: "You watch from the stand, injured.",
     suspended: "You watch from the stand, suspended.",
   }[match.involvement];

@@ -750,7 +750,7 @@
 }
 
 .legsValue {
-  min-width: 2em;
+  min-width: 2.6em;
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
@@ -1244,4 +1244,75 @@
 
 .rankingRow[data-you="true"] {
   font-weight: 700;
+}
+
+/* Numbers to choose from: shirts for a few, a grid for a squad's worth. */
+.shirts,
+.numbers {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.shirts {
+  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+}
+
+.numbers {
+  grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+}
+
+.shirt {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.numbers .shirt {
+  padding: 0;
+}
+
+.shirt:has(input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.shirt:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.shirt input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* A club on one side of a choice, with how much football it offers. */
+.bid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-3) 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.bid > :last-child {
+  grid-column: 1 / -1;
+  border-bottom: 0;
 }

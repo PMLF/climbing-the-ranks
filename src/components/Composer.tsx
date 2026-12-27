@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SEASON_WEEKS } from "@/game/calendar";
 import {
+  answerLoan,
   currentScene,
   GENERATED_SCENE,
   nextWeek,
@@ -18,6 +19,7 @@ import { isPlayable, isWhole, type MomentOption } from "@/game/moments";
 import {
   ATTRIBUTE_NAMES,
   INTENSITIES,
+  overallRating,
   TRAINING_FOCUS,
   trainingForecast,
   type Attribute,
@@ -28,7 +30,10 @@ import type { Save } from "@/game/state";
 import { coachPlan, DRILL_NAMES } from "@/game/training";
 import { rollModifier } from "@/game/story";
 import type { Risk } from "@/game/dice";
-import { getClub } from "@/game/world";
+import { clubIn, divisionName, getClub, ratingIn } from "@/game/world";
+import { chooseShirt, shirtChoices, shirtOf } from "@/game/shirts";
+import { LOAN_BONUS, playingTime } from "@/game/match";
+import { ShirtPicker } from "./ShirtPicker";
 import { ApproachControls, EnergyBar } from "./ApproachControls";
 import { Badge } from "./ClubVisuals";
 import { Drill } from "./Drill";
@@ -36,8 +41,8 @@ import { RiskTag, signed } from "./Dice";
 import { GeneratedReplies } from "./GeneratedReplies";
 import type { Live } from "./LiveMatch";
 import { Icon, Level } from "./Icons";
-import { Bar } from "./Meter";
-import { Avatar, Segments } from "./Profiles";
+import { Bar, Meter, toneFor } from "./Meter";
+import { Avatar, ClubLink, Segments } from "./Profiles";
 import { useCanDraw } from "./useCanDraw";
 import game from "./game.module.css";
 import styles from "./ui.module.css";
@@ -250,7 +255,12 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
         )}
       </div>
       {drill && drilling ? (
-        <Drill what={drill} onDone={train} onClose={() => setDrilling(false)} />
+        <Drill
+          what={drill}
+          number={shirtOf(save)}
+          onDone={train}
+          onClose={() => setDrilling(false)}
+        />
       ) : null}
     </>
   );
@@ -347,6 +357,95 @@ function MatchControls({
   );
 }
 
+/** The number for the back, at a new club or when the player has earned a better one. */
+function ShirtChoice({ save, update }: { save: Save; update: Update }) {
+  const now = shirtOf(save);
+  const [picked, setPicked] = useState(now);
+  const numbers = [...new Set([...shirtChoices(save), now])].sort((a, b) => a - b);
+  return (
+    <>
+      <Ask focusKey={`shirt-${save.clubId}-${save.season}`}>Your number</Ask>
+      <ShirtPicker
+        club={getClub(save.clubId)}
+        numbers={numbers}
+        value={picked}
+        onPick={setPicked}
+      />
+      <div className={game.act}>
+        <button
+          type="button"
+          className={styles.button}
+          onClick={() => update(chooseShirt(save, picked))}
+        >
+          Take number {picked}
+        </button>
+      </div>
+    </>
+  );
+}
+
+const PLAYS = ["None", "Little", "Some", "Regular"] as const;
+
+/** How much football there would be at a club, as a bar. */
+function PlayingTime({ save, clubId, bonus = 0 }: { save: Save; clubId: string; bonus?: number }) {
+  const share = playingTime(overallRating(save.player), ratingIn(save.clubStates, clubId), bonus);
+  return (
+    <Meter
+      icon="clock"
+      label="Playing time"
+      value={share * 100}
+      max={100}
+      tone={toneFor(share * 100)}
+      text={PLAYS[Math.min(3, Math.ceil(share * 4 - 0.2))] ?? "None"}
+    />
+  );
+}
+
+/** Another club wants to borrow the player, and it is up to him. */
+function LoanBid({ save, clubId, update }: { save: Save; clubId: string; update: Update }) {
+  const club = clubIn(save.clubStates, clubId);
+  const own = getClub(save.clubId);
+  return (
+    <>
+      <Ask focusKey={`loan-${clubId}-${save.week}`}>Loan offer</Ask>
+      <section className={game.bid} aria-label={`${club.name}, on loan until the summer`}>
+        <Badge club={club} size={40} />
+        <div>
+          <ClubLink clubId={clubId} badge={false} />
+          <div className={`${styles.muted} ${styles.small}`}>
+            {divisionName(club.country, club.division)}
+          </div>
+        </div>
+        <PlayingTime save={save} clubId={clubId} bonus={LOAN_BONUS} />
+      </section>
+      <section className={game.bid} aria-label={`${own.name}, if you stay`}>
+        <Badge club={own} size={40} />
+        <div>
+          <strong>{own.name}</strong>
+          <div className={`${styles.muted} ${styles.small}`}>Your club</div>
+        </div>
+        <PlayingTime save={save} clubId={save.clubId} />
+      </section>
+      <div className={game.act}>
+        <button
+          type="button"
+          className={styles.button}
+          onClick={() => update(answerLoan(save, true))}
+        >
+          Go on loan
+        </button>
+        <button
+          type="button"
+          className={styles.buttonQuiet}
+          onClick={() => update(answerLoan(save, false))}
+        >
+          Stay
+        </button>
+      </div>
+    </>
+  );
+}
+
 /** The bottom of the chat: whatever the game is asking the player right now. */
 export function Composer({
   save,
@@ -376,8 +475,12 @@ export function Composer({
     }
   });
 
+  const waiting = save.phase === "match" && !live?.view.state.kickedOff;
+  // A scene is answered first. The number can be chosen any time before the next match.
+  const asksShirt =
+    save.shirtOpen && (waiting || save.phase === "training" || save.phase === "result");
   // Before kick-off the match card holds the button.
-  if (save.phase === "match" && !live?.view.state.kickedOff) return null;
+  if (waiting && !asksShirt) return null;
   return (
     // Hidden (but keeping its space) until the story above has finished arriving.
     <div ref={box} className={`${game.composer} ${ready ? game.arrive : game.waiting}`}>
@@ -398,11 +501,18 @@ export function Composer({
               choice={({ key, ...props }) => <Choice key={key} {...props} />}
             />
           ) : null}
-          {save.phase === "training" ? <TrainingPlanner save={save} update={update} /> : null}
-          {save.phase === "match" && live ? (
+          {asksShirt ? <ShirtChoice save={save} update={update} /> : null}
+          {save.phase === "training" && !asksShirt ? (
+            save.loanBid ? (
+              <LoanBid save={save} clubId={save.loanBid} update={update} />
+            ) : (
+              <TrainingPlanner save={save} update={update} />
+            )
+          ) : null}
+          {save.phase === "match" && live && !waiting ? (
             <MatchControls save={save} update={update} live={live} onPlay={onPlay} />
           ) : null}
-          {save.phase === "result" ? (
+          {save.phase === "result" && !asksShirt ? (
             <div className={game.act}>
               <button
                 type="button"

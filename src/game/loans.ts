@@ -1,3 +1,4 @@
+import { isTransferWindow, SEASON_WEEKS } from "./calendar";
 import { ownClub, yearsLeft } from "./contracts";
 import { overallRating } from "./player";
 import { createRng, hashSeed } from "./rng";
@@ -44,4 +45,29 @@ export function loanClubs(save: Save, states: ClubStates, age: number, but: stri
     .sort((a, b) => near(a) - near(b))
     .slice(0, 2)
     .map((club) => club.id);
+}
+
+/** This far below the team, a club would rather see him play somewhere else. */
+const OUT_OF_DEPTH = 8;
+/** How often a club rings in a week of the window, after the first. */
+const RINGS = 0.75;
+
+/**
+ * One more club asks for a player his own has no place for, if the window is open. Each asks once
+ * a season, and it is the player who answers. Returns whether anybody did.
+ */
+export function askForLoan(draft: Save): boolean {
+  draft.loanBid = null;
+  const { week, season, player, loanAsked } = draft;
+  if (draft.loan || !isTransferWindow(week) || draft.injuredUntil >= week) return false;
+  if (!mayGoOnLoan(draft, { share: week / SEASON_WEEKS })) return false;
+  const gap = ratingIn(draft.clubStates, draft.clubId) - overallRating(player);
+  if (gap < OUT_OF_DEPTH || loanAsked.length >= 12) return false;
+  const rng = createRng(hashSeed(draft.seed, "loan-bid", season, week));
+  if (loanAsked.length > 0 && !rng.chance(RINGS)) return false;
+  const [club] = loanClubs(draft, draft.clubStates, player.age, loanAsked);
+  if (!club) return false;
+  draft.loanBid = club;
+  loanAsked.push(club);
+  return true;
 }

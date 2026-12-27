@@ -6,6 +6,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- You choose your shirt number: one of three when a career starts, at every new club, and again in a summer when you are worth more than before. A beginner gets the high ones that are left over. A place in the team brings the numbers everybody knows, and a star, or the captain, can have any in the squad. You wear it in every 3D moment and at training.
+- A big club has no place for a beginner. If you are far below the team you are not in the squad at all, and the club looks for somewhere you can play. Smaller clubs ask for you on loan, one at a time, while the transfer window is open, in the summer and in January. You see how much you would play there and here, and say yes or no.
 - A goalkeeper dives with a swipe: he goes where the finger goes, and as far. The moment counts. Too early and he is already on the grass when the ball comes, too late and it is past him. The ring turns white when it is time.
 - Corners have rebounds. A ball that is headed out or saved goes to whoever gets there first. You run in after taking it, and can get a shot from a difficult angle.
 - Less to read. Icons, bars and colours say what words used to: how hard a week or a match will be, what training takes out of you, how a roll compares with what was needed, what a choice changed, what people think of you, and your part and mark in a match. Manager talks before kick-off, notes on how a moment was played and explanations next to buttons are gone. Screen readers still get the words.
@@ -68,6 +70,9 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- The number on a player's back is in the middle of it, bigger, and in a colour that can be read on any shirt.
+- The energy drink has a lightning bolt and says +20%, and the energy in a match is a percentage too.
+- The further you are from the level of your club, the less you come on from the bench.
 - Tackles, blocks and jumps ask for better timing. The right moment lasted more than a second for an average player; it lasts about half a second now, and still depends on the player and on the risk.
 - A keeper no longer pushes every save out the same way: some go behind, some to the side and some back out in front of goal.
 - Moments in 3D are aimed by pulling the ball back with a finger and letting go, for shots and passes alike. Where you point is where it goes, low or high, to a team-mate or at goal; how close it gets depends on the player, the distance and the risk. The play stops for you to aim, for as long as you like. The buttons with ready-made choices are gone, and so is most of the text.

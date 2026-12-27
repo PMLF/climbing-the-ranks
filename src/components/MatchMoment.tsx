@@ -24,6 +24,7 @@ import {
   openSetup,
   shotChance,
   tackleChance,
+  isInternational,
 } from "@/game/matchplay";
 import { tally } from "@/game/shootout";
 import type { Dive } from "@/game/pitch/dive";
@@ -31,7 +32,6 @@ import type { Decision } from "@/game/pitch/open";
 import type { Tried } from "@/game/pitch/rebound";
 import type { Aim } from "@/game/pitch/aim";
 import type { Spot } from "@/game/pitch/spot";
-import type { Position } from "@/game/player";
 import { hashSeed } from "@/game/rng";
 import type { Save } from "@/game/state";
 import { kitsFor } from "@/game/clubs/kits";
@@ -48,23 +48,11 @@ import {
   StopGame,
   TackleGame,
 } from "./games";
+import { nationalShirt, shirtOf } from "@/game/shirts";
 import { Overlay } from "./Overlay";
 import { CAN_RETRY } from "./canRetry";
 import { castFor } from "./pitch/looks";
 import ui from "./ui.module.css";
-
-const SHIRT_NUMBER: Record<Position, number> = {
-  GK: 1,
-  RB: 2,
-  LB: 3,
-  CB: 4,
-  CDM: 6,
-  RW: 7,
-  CM: 8,
-  ST: 9,
-  CAM: 10,
-  LW: 11,
-};
 
 /**
  * A shot, a header, a tackle or a save in the middle of a match, over the whole screen.
@@ -110,7 +98,7 @@ export function MatchMoment({
   const kits = castFor(
     ours === own ? worn.home : worn.away,
     ours === own ? worn.away : worn.home,
-    SHIRT_NUMBER[save.player.position],
+    isInternational(match) ? nationalShirt(save.player.position) : shirtOf(save),
     hashSeed(save.seed, "opponent", theirs.id),
   );
   // A goalkeeper with the ball at his feet is still dressed as one.

@@ -9,7 +9,7 @@ import {
   type TackleResult,
 } from "@/game/pitch/tackle";
 import { createRng } from "@/game/rng";
-import { PRACTICE_CAST } from "./pitch/looks";
+import { usePracticeCast } from "./DrillContext";
 import { TackleScene } from "./pitch/TackleScene";
 import { TimedGame, type InMatch } from "./TimedGame";
 
@@ -29,6 +29,7 @@ const anyDuel = () => {
 export function TackleGame({ match, duel }: { match?: InMatch<number, Tackle>; duel?: Duel }) {
   const [first] = useState(() => duel ?? anyDuel());
   const faced = useRef(first);
+  const practice = usePracticeCast();
   return (
     <TimedGame
       match={match}
@@ -36,9 +37,7 @@ export function TackleGame({ match, duel }: { match?: InMatch<number, Tackle>; d
       verb="Tackle"
       tally="won"
       help="Tap when the circle is full."
-      make={(canvas, events) =>
-        new TackleScene(canvas, events, first, match?.cast ?? PRACTICE_CAST)
-      }
+      make={(canvas, events) => new TackleScene(canvas, events, first, match?.cast ?? practice)}
       decide={(start) => decideTackle(start, faced.current)}
       describe={({ result }) => ({ words: WORDS[result], good: result === "won" })}
       onAgain={(scene) => {

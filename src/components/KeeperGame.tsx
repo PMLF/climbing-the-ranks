@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { decideDive, faceShot, type Dive, type Faced, type KeeperPlay } from "@/game/pitch/dive";
 import { createRng } from "@/game/rng";
 import { KeeperScene } from "./pitch/KeeperScene";
-import { PRACTICE_CAST } from "./pitch/looks";
+import { usePracticeCast } from "./DrillContext";
 import { TimedGame, type InMatch } from "./TimedGame";
 
 /** A shot from anywhere around the edge of the box. */
@@ -24,6 +24,7 @@ export function KeeperGame({
   const [first] = useState(() => shot?.faced ?? anyShot());
   const faced = useRef(first);
   const blur = shot?.blur ?? 0.85;
+  const practice = usePracticeCast(1);
   return (
     <TimedGame
       match={match}
@@ -34,7 +35,7 @@ export function KeeperGame({
       swipe
       help="Swipe the way you want to dive, as far as you want to go."
       make={(canvas, events) =>
-        new KeeperScene(canvas, events, first, blur, match?.cast ?? PRACTICE_CAST)
+        new KeeperScene(canvas, events, first, blur, match?.cast ?? practice)
       }
       decide={(dive) => decideDive(faced.current, dive)}
       describe={({ saved }) => ({ words: saved ? "Saved!" : "Goal", good: saved })}

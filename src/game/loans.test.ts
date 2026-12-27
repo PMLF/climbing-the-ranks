@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { contractOf, ownClub, payWeek } from "./contracts";
 import { getEvent, type StoryEvent } from "./events";
-import { newGame, startNextSeason, submitTraining } from "./game";
+import { answerLoan, newGame, startNextSeason, submitTraining } from "./game";
+import { playingTime } from "./match";
 import { loanClubs, mayGoOnLoan } from "./loans";
 import { overallRating } from "./player";
 import { choices, playSeason, startClub, step } from "./playthrough";
@@ -135,15 +136,71 @@ describe("half a season away", () => {
 
   it("does not let him play against the club that lent him", () => {
     const save = winter();
-    const fixture = seasonFor(save, 40).fixtures.find(
-      ({ week, home, away }) => week === 23 && [home, away].includes(startClub),
+    // Two of the league, in a week with nothing else on.
+    const mine = seasonFor(save, 40).fixtures.filter(({ home, away }) =>
+      [home, away].includes(startClub),
+    );
+    const only = mine.find(
+      (one) =>
+        one.week > 22 &&
+        one.id.startsWith("POR-") &&
+        mine.filter(({ week }) => week === one.week).length === 1,
     )!;
-    const other = fixture.home === startClub ? fixture.away : fixture.home;
-    save.week = 23;
+    const other = only.home === startClub ? only.away : only.home;
+    save.week = only.week;
     save.loan = other;
     let next = submitTraining(save, { intensity: "light" });
     for (let guard = 0; !next.match && guard < 4; guard++) next = step(next);
-    expect(next.match!.involvement).toBe("unused");
+    expect([next.match!.homeId, next.match!.awayId]).toContain(other);
+    expect(next.match!.involvement).toBe("left-out");
+  });
+});
+
+describe("a boy at a club too big for him", () => {
+  const big = "sport-lisbonera";
+  const until = (save: Save, week: number, goes: boolean): Save => {
+    let now = save;
+    for (let guard = 0; guard < 300 && !(now.week >= week && now.phase === "training"); guard++) {
+      now = now.loanBid ? answerLoan(now, goes) : step(now);
+    }
+    return now;
+  };
+
+  it("is not in the squad, and different clubs ask for him while the window is open", () => {
+    const start = until(newGame(choices("CM"), big, 5), 1, false);
+    expect(start.loanBid).not.toBeNull();
+    // The manager says why.
+    expect(start.feed.at(-1)).toMatchObject({ type: "speech" });
+    const autumn = until(start, 10, false);
+    expect(autumn.clubId).toBe(big);
+    expect(autumn.stats.appearances).toBe(0);
+    expect(autumn.loanBid).toBeNull();
+    expect(autumn.loanAsked.length).toBeGreaterThan(1);
+    expect(new Set(autumn.loanAsked).size).toBe(autumn.loanAsked.length);
+    // They try again in January.
+    expect(until(autumn, 21, false).loanBid).not.toBeNull();
+  });
+
+  it("plays most weeks if he says yes, and still belongs to the club", () => {
+    const start = until(newGame(choices("CM"), big, 5), 1, false);
+    const away = answerLoan(start, true);
+    expect(away).toMatchObject({ clubId: start.loanBid, loan: big, loanBid: null });
+    expect(parseSave(structuredClone(away))).not.toBeNull();
+    const later = until(away, 16, false);
+    expect(later.stats.appearances).toBeGreaterThan(6);
+    // Nobody borrows a player from the club that has borrowed him.
+    expect(later.loanAsked).toEqual(away.loanAsked);
+  });
+
+  it("does not happen to somebody at a club of his size", () => {
+    expect(until(newGame(choices("CM"), startClub, 5), 5, false).loanAsked).toEqual([]);
+  });
+
+  it("gets less football the further he is from the team", () => {
+    const shares = [90, 70, 62, 55, 50].map((club) => playingTime(55, club));
+    expect(shares).toEqual([...shares].sort((a, b) => a - b));
+    expect(shares[0]).toBe(0);
+    expect(shares.at(-1)).toBeGreaterThan(0.8);
   });
 });
 

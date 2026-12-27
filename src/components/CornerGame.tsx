@@ -15,7 +15,7 @@ import { createRng } from "@/game/rng";
 import { AimGame } from "./AimGame";
 import { describeAll } from "./described";
 import { CornerScene } from "./pitch/CornerScene";
-import { PRACTICE_CAST } from "./pitch/looks";
+import { usePracticeCast } from "./DrillContext";
 import type { AimedMatch } from "./TimedGame";
 import { useSeed } from "./useSeed";
 
@@ -52,13 +52,14 @@ export function CornerGame({
   const [first] = useState(() => on ?? cornerOf(freshRng()));
   const served = useRef(first);
   const { rng, next } = useSeed();
+  const practice = usePracticeCast();
   return (
     <AimGame
       match={match}
       name="The corner"
       tally="came off"
       make={(canvas, events) =>
-        new CornerScene(canvas, events, skill, first, match?.cast ?? PRACTICE_CAST)
+        new CornerScene(canvas, events, skill, first, match?.cast ?? practice)
       }
       decide={(tried) => takeCorner(tried, served.current, skill, rng())}
       describe={({ play: { ending, flight }, loose }) =>

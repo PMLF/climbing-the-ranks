@@ -556,3 +556,15 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 **Why:** The owner wants only meaningful text, and icons, bars and colours for the rest when they are obvious.
 
 **Consequences:** A word goes when the picture beside it says the same, and stays when somebody would have to guess: Safe, Balanced and Risky, the names of attributes, and labels under the icons that are choices. An icon used alone (energy, morale, reputation) is next to its name on the player's panel. The words are still there for screen readers and as tooltips, and that is what the browser tests look for. The sum of a roll and the notes on how a moment was aimed are kept in the save but not shown.
+
+## 104. A shirt number is earned
+
+**Why:** The owner wants a choice of three numbers at the start, and better ones with a higher standing.
+
+**Consequences:** `shirts.ts` has four ranks, from level against the club, reputation, the armband and a season as a regular. The first three offer three numbers each, and the last the whole squad's from 2 to 30. Only a goalkeeper gets the 1. The choice comes at a new club and in a summer when the rank has gone up, never in the middle of a season at the same club. Rank does not go down at a club, because nobody takes a number off a player's back. A career from before keeps the number of its position. The national team uses its own numbers.
+
+## 105. Too far below the team is out of the squad
+
+**Why:** The owner is right that a boy of 17 would not be on the bench of a Benfica. Selection gave anybody who did not start better than an even chance of coming on.
+
+**Consequences:** More than 14 points below the club, a player is left out, and closer than that the chance of coming on falls with the distance. A manager who believes in him bends it, one who doubts him the other way. Eight points or more below, from the first week of a window, `askForLoan` finds a club at his level a week at a time, and none asks twice in a season. Turning them all down is allowed, and costs a season of watching. The scenes and the summer offers from 085 stay.

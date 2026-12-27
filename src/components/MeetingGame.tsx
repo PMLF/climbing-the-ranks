@@ -10,7 +10,7 @@ import { finishAt, headerAt, inACrowd } from "@/game/shots";
 import { AimGame } from "./AimGame";
 import { describeAll } from "./described";
 import { MeetingScene } from "./pitch/MeetingScene";
-import { PRACTICE_CAST } from "./pitch/looks";
+import { usePracticeCast } from "./DrillContext";
 import type { AimedMatch } from "./TimedGame";
 import { useSeed } from "./useSeed";
 
@@ -40,14 +40,13 @@ function MeetingGame({
   const [first] = useState(() => wayOfMeeting(meeting ?? anyMeeting(by)));
   const served = useRef(first);
   const { rng, next } = useSeed();
+  const practice = usePracticeCast();
   return (
     <AimGame
       match={match}
       name={by === "head" ? "The header" : "The finish"}
       tally="scored"
-      make={(canvas, events) =>
-        new MeetingScene(canvas, events, first, match?.cast ?? PRACTICE_CAST)
-      }
+      make={(canvas, events) => new MeetingScene(canvas, events, first, match?.cast ?? practice)}
       decide={(tried) => meet(served.current, tried, rng())}
       describe={({ play: { flight }, loose }) =>
         describeAll({ words: describeResult(flight!), good: flight!.result === "goal" }, loose)

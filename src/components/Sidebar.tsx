@@ -28,10 +28,11 @@ import {
 } from "@/game/player";
 import type { Save } from "@/game/state";
 import { getClub, tierWords } from "@/game/world";
-import { Badge } from "./ClubVisuals";
+import { Badge, Kit } from "./ClubVisuals";
+import { shirtOf } from "@/game/shirts";
 import { Bar, Meter, toneFor } from "./Meter";
 import { ordinal } from "./ordinal";
-import { Avatar, ClubLink, PersonName, PersonRow } from "./Profiles";
+import { ClubLink, PersonName, PersonRow } from "./Profiles";
 import { WayToTheTop } from "./World";
 import styles from "./ui.module.css";
 
@@ -189,7 +190,7 @@ export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
   return (
     <section aria-label="Your player">
       <div className={styles.profileHead} style={{ marginTop: 0 }}>
-        <Avatar name={player.name} large />
+        <Kit club={getClub(save.clubId)} number={shirtOf(save)} size={52} />
         <div className={styles.personText}>
           <strong style={{ fontSize: "var(--text-lg)" }}>{player.name}</strong>
           <span className={`${styles.muted} ${styles.small}`}>

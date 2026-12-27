@@ -38,6 +38,7 @@ import {
 } from "./world";
 import { CAPTAIN_TAG, hasAnotherCaptain, isCaptain, whoIs } from "./captaincy";
 import { loanClubs, mayGoOnLoan } from "./loans";
+import { newShirt } from "./shirts";
 import { FIRST_DATES } from "./dates";
 import { MEETINGS } from "./meetings";
 import { farewellEvent, farewellWords, reunionWords, type DepartureReason } from "./farewell";
@@ -97,13 +98,19 @@ function goalsIn(report: Report, clubId: string): [ours: number, theirs: number]
 /** Whether last week's match went the way a scene is about. */
 function matchesLast(save: Save, need: Requirements): boolean {
   const asks =
-    need.benched || need.last || need.minGoals || need.minRating || need.maxRating !== undefined;
+    need.benched ||
+    need.leftOut ||
+    need.last ||
+    need.minGoals ||
+    need.minRating ||
+    need.maxRating !== undefined;
   if (!asks) return true;
   const report = save.lastResult?.matches.at(-1);
   // The player may have changed clubs since.
   if (!report || ![report.homeId, report.awayId].includes(save.clubId)) return false;
   const [ours, theirs] = goalsIn(report, save.clubId);
   if (need.benched && report.involvement !== "unused") return false;
+  if (need.leftOut && !["unused", "left-out"].includes(report.involvement)) return false;
   if (need.last === "won" && ours <= theirs) return false;
   if (need.last === "lost" && ours >= theirs) return false;
   if (need.minGoals && report.goals < need.minGoals) return false;
@@ -615,6 +622,8 @@ export function moveClub(draft: Save, clubId: string, loan = false): void {
   draft.clubs.push({ clubId, fromWeek: draft.week, ...(loan ? { loan } : {}) });
   if (draft.clubs.length > 50) draft.clubs.shift();
   draft.tags = draft.tags.filter((tag) => !CLUB_TAGS.includes(tag));
+  draft.loanBid = null;
+  newShirt(draft);
 }
 
 /** What the player can decide to talk about with their partner. */

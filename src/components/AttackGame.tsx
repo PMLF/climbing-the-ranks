@@ -16,7 +16,7 @@ import { createRng } from "@/game/rng";
 import { AimGame } from "./AimGame";
 import { describeAll } from "./described";
 import { AttackScene } from "./pitch/AttackScene";
-import { PRACTICE_CAST } from "./pitch/looks";
+import { usePracticeCast } from "./DrillContext";
 import type { AimedMatch } from "./TimedGame";
 import { useSeed } from "./useSeed";
 
@@ -66,13 +66,14 @@ export function AttackGame({
   const [first] = useState(() => on ?? freshPlay());
   const served = useRef(first);
   const { rng, next } = useSeed();
+  const practice = usePracticeCast();
   return (
     <AimGame
       match={match}
       name="The attack"
       tally="came off"
       make={(canvas, events) =>
-        new AttackScene(canvas, events, skill, first, match?.cast ?? PRACTICE_CAST)
+        new AttackScene(canvas, events, skill, first, match?.cast ?? practice)
       }
       decide={(tried) => playOpenOut(served.current, tried, skill, rng())}
       describe={({ play, loose }) => describeAll(describe(play), loose)}

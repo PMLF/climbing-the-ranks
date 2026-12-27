@@ -56,7 +56,7 @@ export function EnergyBar({
       >
         <Bar value={legs} />
       </span>
-      <span className={game.legsValue}>{legs}</span>
+      <span className={game.legsValue}>{legs}%</span>
       <Drink save={save} state={state} minute={minute} update={update} />
     </div>
   );
@@ -83,7 +83,7 @@ function Drink({
       : without === "fresh"
         ? ", but your legs are fresh"
         : "";
-  const says = `Energy drink, +${DRINK_GIVES} ${price}${why}`;
+  const says = `Energy drink, +${DRINK_GIVES}% ${price}${why}`;
   return (
     <button
       type="button"
@@ -93,7 +93,7 @@ function Drink({
       disabled={without !== null}
       onClick={() => update(submitDrink(save, minute))}
     >
-      <Icon name="drink" size={16} /> +{DRINK_GIVES} <span className={game.cost}>{price}</span>
+      <Icon name="energy" size={16} /> +{DRINK_GIVES}% <span className={game.cost}>{price}</span>
     </button>
   );
 }

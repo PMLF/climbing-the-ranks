@@ -59,6 +59,7 @@ const ROLE_WORDS = {
   started: "Starting eleven",
   substitute: "On the bench",
   unused: "Not expected to play",
+  "left-out": "Not in the squad",
   injured: "Injured",
   suspended: "Suspended",
 } as const;
@@ -124,8 +125,10 @@ function Preview({
         {state.involvement === "started" || state.involvement === "substitute" ? (
           <EnergyBar save={save} state={state} minute={0} update={update} />
         ) : null}
+        {/* A new club wants to know the number first. */}
         <button
           type="button"
+          disabled={save.shirtOpen}
           className={`${styles.button} ${game.kickOff}`}
           onClick={() => update(submitKickOff(save))}
         >

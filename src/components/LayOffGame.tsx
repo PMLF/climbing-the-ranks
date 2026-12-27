@@ -10,7 +10,7 @@ import { layOffAt } from "@/game/shots";
 import { AimGame } from "./AimGame";
 import { describeAll } from "./described";
 import { LayOffScene } from "./pitch/LayOffScene";
-import { PRACTICE_CAST } from "./pitch/looks";
+import { usePracticeCast } from "./DrillContext";
 import type { AimedMatch } from "./TimedGame";
 import { useSeed } from "./useSeed";
 
@@ -42,14 +42,13 @@ export function LayOffGame({
   const [first] = useState(() => ball ?? anyLayOff(freshRng().pick(["head", "foot"] as const)));
   const served = useRef(first);
   const { rng, next } = useSeed();
+  const practice = usePracticeCast();
   return (
     <AimGame
       match={match}
       name="The lay-off"
       tally="scored"
-      make={(canvas, events) =>
-        new LayOffScene(canvas, events, first, match?.cast ?? PRACTICE_CAST)
-      }
+      make={(canvas, events) => new LayOffScene(canvas, events, first, match?.cast ?? practice)}
       decide={(tried) => layItOff(tried, served.current, rng())}
       describe={({ play: { result, flight }, loose }) =>
         describeAll(

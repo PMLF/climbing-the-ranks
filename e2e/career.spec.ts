@@ -78,6 +78,10 @@ async function createCareer(page: Page) {
     await page.getByRole("button", { name: "Increase Technique" }).click();
   await page.getByRole("radio", { name: /Portugal/ }).check();
   await page.locator("input[name=club]").first().check({ force: true });
+  await page
+    .getByRole("radio", { name: /^Number / })
+    .nth(1)
+    .check();
   await page.getByRole("button", { name: "Start my career" }).click();
   await expect(page).toHaveURL(/\/play$/);
 }

@@ -228,3 +228,5 @@ Game loop and save system only.
 93. A goalkeeper dives where the player swipes, nearer or further, and the timing matters.
 94. Corners that are cleared or saved are contested like any other loose ball.
 95. Only text that means something stays on the screen. What can be said with an icon, a bar or a colour is, as long as it is obvious.
+96. The player chooses a shirt number from three when a career starts. The higher their standing at the club and in football, the better the numbers they can have, up to any in the team.
+97. A beginner without the quality for a big club has no place in its squad. The club tries to arrange loans, and the player accepts or turns down the offers as they come.

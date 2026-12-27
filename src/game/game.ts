@@ -13,7 +13,7 @@ import {
   type StoryEvent,
 } from "./events";
 import { addJournal, pushFeed, resultLine, startScene } from "./feed";
-import { selectInvolvement } from "./match";
+import { LOAN_BONUS, selectInvolvement } from "./match";
 import { coachPlan, drillBoost } from "./training";
 import type { Approach } from "./approach";
 import {
@@ -62,7 +62,8 @@ import {
   type HelpId,
 } from "./contracts";
 import { armbandNote, isCaptain, reviewArmband } from "./captaincy";
-import { loanClubs, mayGoOnLoan } from "./loans";
+import { askForLoan, loanClubs, mayGoOnLoan } from "./loans";
+import { numbersFor, reviewShirt } from "./shirts";
 import { closeMonth, countForMonth } from "./monthly";
 import { MONTH_PRIZE } from "./stories/captain";
 import { afterCards, forgetYellows, isSuspended } from "./discipline";
@@ -147,9 +148,15 @@ export function newGame(
   choices: CreationChoices,
   clubId: string,
   seed: number,
-  { generated = false, before = null }: { generated?: boolean; before?: Opening | null } = {},
+  {
+    generated = false,
+    before = null,
+    shirt,
+  }: { generated?: boolean; before?: Opening | null; shirt?: number } = {},
 ): Save {
   const club = getClub(clubId);
+  const numbers = numbersFor(seed, club.id, choices.position, 0);
+  const number = shirt && numbers.includes(shirt) ? shirt : numbers[0]!;
   const draft: Save = {
     version: SAVE_VERSION,
     seed,
@@ -175,6 +182,11 @@ export function newGame(
     savings: 0,
     loan: null,
     loanOffers: [],
+    loanBid: null,
+    loanAsked: [],
+    shirt: number,
+    shirtRank: 0,
+    shirtOpen: false,
     month: newMonth(),
     help: [],
     history: [],
@@ -315,6 +327,8 @@ export function skipRemovedScene(save: Save): Save {
 export function submitTraining(save: Save, how: Omit<TrainingPlan, "focus">): Save {
   if (save.phase !== "training") return save;
   const draft = copy(save);
+  // Whoever trains without answering has answered.
+  draft.loanBid = null;
   // What is worked on is up to the coach; how hard, and how well, is up to the player.
   draft.training = { ...how, focus: coachPlan(save).focus };
   const scene = pickScene(draft, { invent: !draft.story });
@@ -446,6 +460,7 @@ function beginSeason(draft: Save): Save {
   draft.scene = null;
   draft.phase = "training";
   pushFeed(draft, weekDivider(draft));
+  hearLoans(draft);
   return draft;
 }
 
@@ -661,8 +676,8 @@ function nextMatch(draft: Save): boolean {
   const { fixture, season } = found;
   const bonus =
     (draft.tags.includes("coach-backer") ? 0.15 : 0) +
-    // Clubs borrow players to use them, and nobody likes to leave out his captain.
-    (draft.loan ? 0.1 : 0) +
+    (draft.loan ? LOAN_BONUS : 0) +
+    // Nobody likes to leave out his captain.
     (isCaptain(draft) ? 0.1 : 0) -
     (draft.tags.includes("coach-doubts") ? 0.15 : 0);
   const selection = selectInvolvement({
@@ -676,7 +691,7 @@ function nextMatch(draft: Save): boolean {
   });
   // Nobody plays against the club that has lent him.
   if (draft.loan && [fixture.home, fixture.away].includes(draft.loan)) {
-    Object.assign(selection, { involvement: "unused", enterMinute: 0 });
+    Object.assign(selection, { involvement: "left-out", enterMinute: 0 });
   }
   prepareMatch(draft, fixture, season, selection);
   return true;
@@ -735,6 +750,54 @@ export function afterScene(draft: Save, scene: SceneResult | null): Save {
   draft.scene = null;
   if (scene) addJournal(draft, `${scene.sceneTitle}: ${scene.choiceLabel}.`);
   return nextMatch(draft) ? draft : completeWeek(draft);
+}
+
+/** What the manager says to somebody he has no place for: in the summer, and in January. */
+const NO_PLACE = {
+  summer: [
+    "You are not ready for this team, and you will not get ready by watching it. I am finding you a club.",
+    "I have twenty-five players in front of you. Go and play somewhere, and come back as one of them.",
+    "I like what I see in training. It is not enough here yet. Somebody will ring, and I would listen.",
+  ],
+  winter: [
+    "Half a season without a match is half a season lost. I have told people that you can be borrowed.",
+    "I cannot give you matches. Somebody else can, and only until the summer.",
+  ],
+} as const;
+
+/** A club that has no use for the player yet finds him another, for as long as the window is open. */
+function hearLoans(draft: Save): void {
+  if (!askForLoan(draft)) return;
+  const winter = draft.week >= WINTER_WINDOW.from;
+  const fresh = NO_PLACE[winter ? "winter" : "summer"].filter((line) => !wasHeard(draft, line));
+  // He says it once a window. After that the clubs speak for themselves.
+  if (fresh.length === 0 || draft.week !== (winter ? WINTER_WINDOW.from : 1)) return;
+  const { coach } = ensurePeople(draft, ["coach"]);
+  if (!coach) return;
+  const text = createRng(hashSeed(draft.seed, "no-place", draft.season, draft.week)).pick(fresh);
+  nowHeard(draft, text);
+  pushFeed(draft, { type: "speech", who: coach, text });
+}
+
+/** Answers the club that has asked for the player on loan. */
+export function answerLoan(save: Save, goes: boolean): Save {
+  const to = save.loanBid;
+  if (!to || save.phase !== "training") return save;
+  const draft = copy(save);
+  draft.loanBid = null;
+  if (!goes) return draft;
+  moveClub(draft, to, true);
+  // Whoever was leaving the old club is no longer the player's goodbye to say.
+  draft.departures = [];
+  pushFeed(draft, {
+    type: "narration",
+    segments: [
+      { type: "text", text: "You join " },
+      { type: "club", id: to, text: getClub(to).name },
+      { type: "text", text: " on loan until the summer." },
+    ],
+  });
+  return draft;
 }
 
 /** Records the week and shows its result. */
@@ -953,6 +1016,7 @@ export function nextWeek(save: Save): Save {
     if (draft.week === MID_SEASON) {
       tell(draft, midSeasonSackings(draft, seasonFor(draft, MID_SEASON - 1)));
     }
+    hearLoans(draft);
   }
   return draft;
 }
@@ -1116,6 +1180,8 @@ export function startNextSeason(save: Save, clubId: string): Save {
   draft.national = { ...draft.national, seasonCaps: 0, played: 0, camp: null, overrides: {} };
   draft.offers = [];
   draft.loanOffers = [];
+  draft.loanBid = null;
+  draft.loanAsked = [];
   draft.month = newMonth();
   draft.seenEvents = [];
   // Storylines carry on over the summer. A first date that never happened does not.
@@ -1171,6 +1237,7 @@ export function startNextSeason(save: Save, clubId: string): Save {
     });
   }
   const stayed = clubId === save.clubId;
+  if (stayed) reviewShirt(draft);
   const farewellTo = stayed ? null : closestAt(save, save.clubId);
   // Departures agreed during the season only get a goodbye if the player is still there.
   tell(draft, summerTurnover(draft, finished, save.clubStates, stayed));

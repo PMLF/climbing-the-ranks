@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { decideAerial, highBall, type Aerial, type Duty, type HighBall } from "@/game/pitch/aerial";
 import { createRng } from "@/game/rng";
 import { AerialScene } from "./pitch/AerialScene";
-import { PRACTICE_CAST } from "./pitch/looks";
+import { usePracticeCast } from "./DrillContext";
 import { TimedGame, type InMatch } from "./TimedGame";
 
 const freshRng = () => createRng(crypto.getRandomValues(new Uint32Array(1))[0]!);
@@ -28,6 +28,7 @@ export function AerialGame({ match, ball }: { match?: InMatch<number, Aerial>; b
   );
   const served = useRef(first);
   const { duty } = first;
+  const practice = usePracticeCast();
   return (
     <TimedGame
       match={match}
@@ -36,9 +37,7 @@ export function AerialGame({ match, ball }: { match?: InMatch<number, Aerial>; b
       tally="won"
       wide
       help="Tap when the circle is full."
-      make={(canvas, events) =>
-        new AerialScene(canvas, events, first, match?.cast ?? PRACTICE_CAST)
-      }
+      make={(canvas, events) => new AerialScene(canvas, events, first, match?.cast ?? practice)}
       decide={(at) => decideAerial(at, served.current, freshRng())}
       describe={({ result }) => ({ words: WORDS[duty][result], good: result === "won" })}
       onAgain={(scene) => {

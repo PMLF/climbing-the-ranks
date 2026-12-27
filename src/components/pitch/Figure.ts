@@ -1,3 +1,4 @@
+import { readableOn } from "../colors";
 import {
   BoxGeometry,
   CanvasTexture,
@@ -101,15 +102,22 @@ const sockPicture = (socks: string, hoops: string) =>
 /** A shirt number, on a plain patch where the shirt has a pattern. */
 const numberPicture = (number: number, color: string, behind: string | null) =>
   picture((pen) => {
+    // Centred by what is drawn, not by the line of text it would stand on, and as big as fits.
+    const text = String(number);
+    pen.font = "800 100px system-ui, sans-serif";
+    const drawn = pen.measureText(text);
+    const [left, right] = [drawn.actualBoundingBoxLeft, drawn.actualBoundingBoxRight];
+    const [above, below] = [drawn.actualBoundingBoxAscent, drawn.actualBoundingBoxDescent];
+    const size = Math.min(116 / (left + right), 86 / (above + below));
     if (behind) {
+      const [width, height] = [(left + right) * size + 12, (above + below) * size + 16];
       pen.fillStyle = behind;
-      pen.fillRect(0, 0, 128, 128);
+      pen.fillRect(64 - width / 2, 64 - height / 2, width, height);
     }
-    pen.font = "800 120px system-ui, sans-serif";
-    pen.textAlign = "center";
-    pen.textBaseline = "middle";
+    pen.translate(64, 64);
+    pen.scale(size, size);
     pen.fillStyle = color;
-    pen.fillText(String(number), 64, 70);
+    pen.fillText(text, (left - right) / 2, (above - below) / 2);
   });
 
 /** A footballer built from rounded blocks and posed joint by joint. */
@@ -151,7 +159,7 @@ export class Figure {
     // A vest hangs loose, so it is a little bigger than the shirt and hides its stripe.
     if (look.bib)
       this.part("bib", taper(box(0.485, 0.5, 0.305, 0.09), 0.1, 0.5), material(look.bib));
-    else if (!pattern) this.part("band", taper(box(0.485, 0.085, 0.29, 0.04), 0.02, 0.085), trim);
+    else if (!pattern) this.part("band", taper(box(0.485, 0.085, 0.2, 0.04), 0.02, 0.085), trim);
     this.part("hips", box(0.39, 0.25, 0.26, 0.08), shorts);
     this.part("neck", box(0.13, 0.2, 0.13, 0.05), skin);
     this.part("head", box(0.27, 0.32, 0.29, 0.085), skin);
@@ -160,10 +168,10 @@ export class Figure {
       const print = material("#ffffff");
       const map = look.bib
         ? numberPicture(number, EYES, null)
-        : numberPicture(number, look.trim, patterned ? look.shirt : null);
+        : numberPicture(number, readableOn(look.shirt), patterned ? look.shirt : null);
       this.pictures.push(map);
       Object.assign(print, { map, transparent: true });
-      this.part("number", new PlaneGeometry(0.24, 0.24), print);
+      this.part("number", new PlaneGeometry(0.32, 0.32), print);
       this.parts.number!.castShadow = false;
     }
     const eye = new BoxGeometry(0.026, 0.04, 0.014);
@@ -227,9 +235,13 @@ export class Figure {
 
     this.set("torso", between(pelvis, chest, 0.6), up, chestFront);
     if (this.parts.bib) this.set("bib", between(pelvis, chest, 0.6), up, chestFront);
-    if (this.parts.band) this.set("band", between(pelvis, chest, 0.78), up, chestFront);
+    // Across the front only: the back is for the number.
+    if (this.parts.band) {
+      const front = between(pelvis, chest, 0.78).addScaledVector(chestFront, 0.045);
+      this.set("band", front, up, chestFront);
+    }
     if (this.parts.number) {
-      const back = between(pelvis, chest, 0.42).addScaledVector(
+      const back = between(pelvis, chest, 0.62).addScaledVector(
         chestFront,
         this.parts.bib ? -0.158 : -0.136,
       );
