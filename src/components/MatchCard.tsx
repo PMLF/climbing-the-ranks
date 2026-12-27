@@ -1,13 +1,11 @@
 "use client";
 
-import { submitKickOff, weekPreview } from "@/game/game";
+import { submitKickOff } from "@/game/game";
 import { clubStanding, reunions } from "@/game/views";
 import { isInternational, lastMinute } from "@/game/matchplay";
 import { kitsFor, type Kit as Outfit } from "@/game/clubs/kits";
 import { getTeam, nationOf } from "@/game/national/nations";
 import { groupPlace } from "@/game/national/view";
-import { holderKey } from "@/game/staff";
-import { createRng, hashSeed } from "@/game/rng";
 import { verdictFor } from "@/game/report";
 import { sideOf, tally } from "@/game/shootout";
 import type { MatchReport, MatchState, Save, ShootOut } from "@/game/state";
@@ -16,9 +14,8 @@ import { Badge, Kit } from "./ClubVisuals";
 import type { Live } from "./LiveMatch";
 import { ClubLink, PersonName } from "./Profiles";
 import { Icon, MatchIcon } from "./Icons";
-import { DRINK_GIVES, MOST_DRINKS } from "@/game/approach";
-import { euros } from "@/game/contracts";
 import { EnergyBar } from "./ApproachControls";
+import { ordinal } from "./ordinal";
 import game from "./game.module.css";
 import styles from "./ui.module.css";
 
@@ -59,44 +56,28 @@ function Board({
 }
 
 const ROLE_WORDS = {
-  started: "You are in the starting eleven.",
-  substitute: "You start on the bench.",
-  unused: "You are on the bench and not expected to play.",
-  injured: "You are injured and will watch.",
-  suspended: "You are suspended and will watch.",
+  started: "Starting eleven",
+  substitute: "On the bench",
+  unused: "Not expected to play",
+  injured: "Injured",
+  suspended: "Suspended",
 } as const;
 
-/** What the manager says before a match, depending on your part in it. */
-const TEAM_TALKS = {
-  started: [
-    "Win your first duel and the rest follows.",
-    "Keep it simple early on.",
-    "I picked you. Don't think about it, just play.",
-    "Talk to the others. I want to hear you from here.",
-    "Their left side is slow. Remember that.",
-  ],
-  substitute: [
-    "Stay warm. I may need you.",
-    "Watch their midfield from there. You'll be playing against it.",
-    "When you go on, change something.",
-    "Be ready from the first whistle, not from when I call.",
-  ],
-  unused: [
-    "Not today. Watch and learn.",
-    "Your week will come. Train like it's next week.",
-    "I've gone with experience for this one.",
-  ],
-  injured: [
-    "Get yourself right. We need you back.",
-    "Sit with the lads. It helps.",
-    "Don't rush it for anyone, me included.",
-  ],
-  suspended: [
-    "Best seat in the house. Think about how you got it.",
-    "Watch the one who has your shirt today. Then come and take it back.",
-    "I would rather have you out there. So would you.",
-  ],
-};
+/** The player's part in a match, as a coloured label. */
+function Role({
+  involvement,
+  over = false,
+}: {
+  involvement: MatchState["involvement"];
+  over?: boolean;
+}) {
+  return (
+    <p className={game.role} data-part={involvement}>
+      {involvement === "injured" ? <Icon name="injury" size={16} /> : null}
+      {over && involvement === "unused" ? "Not used" : ROLE_WORDS[involvement]}
+    </p>
+  );
+}
 
 /** Before kick-off: who is playing, where they stand, your part in it, and a way to start. */
 function Preview({
@@ -113,12 +94,10 @@ function Preview({
     if (abroad) return groupPlace(save, clubId);
     const standing = clubStanding(save, clubId);
     if (!standing) return countryName(getClub(clubId).country);
-    return standing.played > 0 ? `${standing.position} of ${standing.clubs}` : "First match";
+    return standing.played > 0
+      ? `${standing.position}${ordinal(standing.position)}`
+      : "First match";
   };
-  const coach = save.people[holderKey(save, abroad ? "selector" : "coach")];
-  const line = createRng(hashSeed(save.seed, "team-talk", save.season, state.fixtureId)).pick(
-    TEAM_TALKS[state.involvement],
-  );
   return (
     <>
       <div className={game.matchTop}>
@@ -126,7 +105,6 @@ function Preview({
           <span>
             {state.competition} · {state.round}
           </span>
-          <span>{abroad ? "International break" : weekPreview(save).date}</span>
         </div>
         <Board
           homeId={state.homeId}
@@ -137,27 +115,14 @@ function Preview({
         />
       </div>
       <div className={game.matchBody}>
-        <p className={game.role}>{ROLE_WORDS[state.involvement]}</p>
+        <Role involvement={state.involvement} />
         {abroad
           ? null
           : reunions(save, state.playerSide === "home" ? state.awayId : state.homeId).map(
               (line) => <p key={line}>{line}</p>,
             )}
-        {coach ? (
-          <p className={styles.muted}>
-            <PersonName personKey={coach.key} />: “{line}”
-          </p>
-        ) : null}
         {state.involvement === "started" || state.involvement === "substitute" ? (
-          <>
-            <EnergyBar save={save} state={state} minute={0} update={update} />
-            {state.drinks.length < MOST_DRINKS ? (
-              <p className={`${styles.muted} ${styles.small}`}>
-                An energy drink gives {DRINK_GIVES} more, now or during the match. You have{" "}
-                {euros(save.savings)}.
-              </p>
-            ) : null}
-          </>
+          <EnergyBar save={save} state={state} minute={0} update={update} />
         ) : null}
         <button
           type="button"
@@ -185,9 +150,6 @@ function Events({ lines }: { lines: Line[] }) {
               </>
             ) : null}
             {line.text}
-            {line.detail ? (
-              <span className={`${styles.muted} ${styles.small}`}> ({line.detail})</span>
-            ) : null}
           </span>
         </li>
       ))}
@@ -334,6 +296,8 @@ export function LiveMatchCard({
   );
 }
 
+const ratingLevel = (rating: number) => (rating >= 7 ? "good" : rating < 6 ? "bad" : "even");
+
 /** A finished match, as it stays in the story. */
 export function MatchSummary({ save, match }: { save: Save; match: MatchReport }) {
   const verdict = verdictFor(match, [
@@ -344,13 +308,9 @@ export function MatchSummary({ save, match }: { save: Save; match: MatchReport }
   const [score = match.score] = /^\d+–\d+/.exec(match.score) ?? [];
   const decided = match.score.slice(score.length).replace(/[()]/g, "").trim();
   const absent =
-    match.involvement === "injured"
-      ? "You were injured and missed the match."
-      : match.involvement === "suspended"
-        ? "You were suspended and missed the match."
-        : match.involvement === "unused"
-          ? "You were an unused substitute."
-          : null;
+    match.involvement === "started" || match.involvement === "substitute"
+      ? null
+      : match.involvement;
   return (
     <section
       className={game.match}
@@ -371,20 +331,28 @@ export function MatchSummary({ save, match }: { save: Save; match: MatchReport }
           centre={
             <div className={game.middle}>
               <span className={game.score}>{score}</span>
-              <span className={`${styles.muted} ${styles.small}`}>{decided || "Full time"}</span>
+              {decided ? (
+                <span className={`${styles.muted} ${styles.small}`}>{decided}</span>
+              ) : null}
             </div>
           }
         />
         {absent ? (
-          <p className={styles.muted}>{absent}</p>
+          <Role involvement={absent} over />
         ) : (
           <p className={styles.row}>
             {match.rating !== null ? (
-              <span className={styles.chipAccent}>Rating {match.rating.toFixed(1)}</span>
+              <span className={game.rating} data-level={ratingLevel(match.rating)}>
+                <span className={styles.visuallyHidden}>Rating </span>
+                {match.rating.toFixed(1)}
+              </span>
             ) : null}
             {match.goals ? (
               <strong>
-                {match.goals} {match.goals > 1 ? "goals" : "goal"}
+                <Icon name="ball" /> {match.goals}
+                <span className={styles.visuallyHidden}>
+                  {match.goals > 1 ? " goals" : " goal"}
+                </span>
               </strong>
             ) : null}
             {match.assists ? (
@@ -392,8 +360,9 @@ export function MatchSummary({ save, match }: { save: Save; match: MatchReport }
                 {match.assists} {match.assists > 1 ? "assists" : "assist"}
               </strong>
             ) : null}
-            <span className={styles.muted}>
-              {match.involvement === "started" ? "Started" : "Came on"}, {match.minutes} min
+            <span className={`${styles.clubCell} ${styles.muted}`}>
+              {match.involvement === "started" ? null : <MatchIcon kind="sub-on" />}
+              <Icon name="clock" size={16} /> {match.minutes}′
             </span>
           </p>
         )}

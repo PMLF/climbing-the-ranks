@@ -6,6 +6,9 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- A goalkeeper dives with a swipe: he goes where the finger goes, and as far. The moment counts. Too early and he is already on the grass when the ball comes, too late and it is past him. The ring turns white when it is time.
+- Corners have rebounds. A ball that is headed out or saved goes to whoever gets there first. You run in after taking it, and can get a shot from a difficult angle.
+- Less to read. Icons, bars and colours say what words used to: how hard a week or a match will be, what training takes out of you, how a roll compares with what was needed, what a choice changed, what people think of you, and your part and mark in a match. Manager talks before kick-off, notes on how a moment was played and explanations next to buttons are gone. Screen readers still get the words.
 - Every career has its own people. The manager, the captain, your rival, your friend and the local journalist of a club are others in each save, with their own personality and past, and get on with each other in their own way. A career already begun keeps the people it has.
 - Starting again no longer brings back a first scene from two or three careers ago: every one is played before any returns.
 - The ball is alive after a shot. When the keeper pushes it out, or it comes back off the frame or the wall, everybody near goes for it and whoever can be there first gets it. If that is you, the play stops again and you aim a second shot while the keeper is getting up. A team-mate can put it in too, and a defender clears it. It happens after shots, free kicks, penalties, headers, first-time finishes, attacks and lay-offs, and never leads to a goal at the other end.
@@ -93,6 +96,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- A goalkeeper no longer ends a dive with his back to the pitch, or a catch in the air with his head turned round. Nobody's neck turns further than a neck can.
+- Caldense's away kit is their home kit the other way round: white where it is black and black where it is white.
 - A corner can be pulled back far enough to reach the near and the far post. The ball was too close to the bottom of the picture, and on a wide screen it was not in it.
 - Caldense SC play in black with white sleeves, white shorts and black and white hooped socks. Socks can have hoops now.
 - The score of a tie decided on penalties no longer runs out of its card.

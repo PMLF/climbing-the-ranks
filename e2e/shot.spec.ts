@@ -141,7 +141,7 @@ test.describe("the 3D shot", () => {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(wide).toBeLessThanOrEqual(320);
     await waits(all(page));
-    await expect(page.getByText("Pull the ball back, aim, and let go.")).toBeInViewport();
+    await expect(page.getByRole("application")).toBeInViewport({ ratio: 1 });
   });
 });
 

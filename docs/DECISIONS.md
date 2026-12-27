@@ -531,10 +531,28 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 
 **Why:** The owner wants players to go for rebounds. Drawing from a table who gets one would have shown players giving up a ball they were next to.
 
-**Consequences:** `rebound.ts` works out from the flight of the ball and from where everybody is who can reach it, and when. Whoever has just shot sets off a little later. The first shot is decided and shown before the second is aimed, and is the same when both are worked out together. In a match it is already kept as a chance that went, so leaving in the middle does not give another go. A team-mate's goal from a rebound counts for the team and not as an assist, as in real statistics. A goalkeeper off the line and a shoot-out have no rebounds. Corners do not have them yet.
+**Consequences:** `rebound.ts` works out from the flight of the ball and from where everybody is who can reach it, and when. Whoever has just shot sets off a little later. The first shot is decided and shown before the second is aimed, and is the same when both are worked out together. In a match it is already kept as a chance that went, so leaving in the middle does not give another go. A team-mate's goal from a rebound counts for the team and not as an assist, as in real statistics. A goalkeeper off the line and a shoot-out have no rebounds. Corners got theirs later (102).
 
 ## 100. The people at the clubs belong to the career
 
 **Why:** The owner wants every save to be unique. The clubs are real ones and stay, but the same club had the same manager, captain, rival and friend in every career, with the same personalities and the same feuds.
 
 **Consequences:** `peopleSeed` in the save is what club people, and how they get on, are made from. In a new career it is the career's seed. A career from before has the old fixed one, so nobody changes name or past halfway through. There are eight pasts for each job at a club instead of three.
+
+## 101. A dive is a swipe, in metres
+
+**Why:** The owner wants to throw the keeper at a spot with a finger, nearer or further, with the moment mattering. Pointing at the ring and pressing a button was a reaction test with the answer drawn on the goal.
+
+**Consequences:** The swipe is measured on the goal line from the keeper's chest, one to one, and `dive.ts` works out when the hands get there and for how long they stay up. The ring turns white with the same function that decides, so it never lies. A tap goes for that spot, and the space bar for the middle of the ring, for whoever cannot swipe. Penalties are read less well than other shots, or they would be too easy.
+
+## 102. The taker follows a corner in
+
+**Why:** A cleared corner falls some 12 to 18 metres out, and the only one with nobody near is the player who took it, 30 metres away.
+
+**Consequences:** He sets off half a second after the kick and a little faster than the rest, as somebody already running. About a third of the clearances come to him, from a hard angle, and the others to team-mates and defenders. Runners in `rebound.ts` have their own start and speed. The first part of the corner is decided before, and does not change with the second shot. Short corners and shots straight from the flag have no second ball.
+
+## 103. Pictures before words, and words underneath
+
+**Why:** The owner wants only meaningful text, and icons, bars and colours for the rest when they are obvious.
+
+**Consequences:** A word goes when the picture beside it says the same, and stays when somebody would have to guess: Safe, Balanced and Risky, the names of attributes, and labels under the icons that are choices. An icon used alone (energy, morale, reputation) is next to its name on the player's panel. The words are still there for screen readers and as tooltips, and that is what the browser tests look for. The sum of a roll and the notes on how a moment was aimed are kept in the save but not shown.

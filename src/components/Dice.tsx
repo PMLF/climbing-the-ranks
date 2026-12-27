@@ -25,7 +25,9 @@ export function RiskTag({ risk }: { risk: Risk }) {
   );
 }
 
-/** A roll on one line: the die, the result, and the sum behind it. */
+const onScale = (value: number) => Math.max(0.5, Math.min(19.7, value));
+
+/** A roll on one line: the die, the result, and how it compares with what was needed. */
 export function RollLine({ roll }: { roll: NonNullable<WeekResult["roll"]> }) {
   return (
     <div className={`${game.roll} ${styles[`tier_${roll.tier}`]}`}>
@@ -33,9 +35,18 @@ export function RollLine({ roll }: { roll: NonNullable<WeekResult["roll"]> }) {
         {roll.die}
       </span>
       <strong className={game.tier}>{TIER_LABELS[roll.tier]}</strong>
-      <span className={`${styles.muted} ${styles.small}`}>
-        d20 {roll.die} {signed(roll.modifier)} = {roll.total}, needed {roll.difficulty}
-      </span>
+      {/* How far it got, and the line it had to reach. */}
+      <svg
+        className={game.reach}
+        viewBox="0 0 20 4"
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={`d20 ${roll.die} ${signed(roll.modifier)} = ${roll.total}, needed ${roll.difficulty}`}
+      >
+        <rect className={game.reachAll} y="1" width="20" height="2" />
+        <rect className={game.reached} y="1" width={onScale(roll.total)} height="2" />
+        <rect className={game.needed} x={onScale(roll.difficulty) - 0.15} width="0.3" height="4" />
+      </svg>
     </div>
   );
 }

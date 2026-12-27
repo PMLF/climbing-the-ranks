@@ -249,8 +249,9 @@ export function AimGame<Input, Play>({
               {preview.risk ? <RiskTag risk={preview.risk} /> : null}
             </>
           ) : (
-            <p className={styles.hint}>
-              {phase === "aiming" ? "Pull the ball back, aim, and let go." : "\u00a0"}
+            // The finger over the ball shows how.
+            <p className={ui.visuallyHidden}>
+              {phase === "aiming" ? "Pull the ball back, aim, and let go." : null}
             </p>
           )}
         </div>

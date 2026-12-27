@@ -64,7 +64,9 @@ test("a suspended player reads it before training and watches from the stand", a
   await noViolations(page);
   if (isMobile) await page.getByRole("button", { name: "Story", exact: true }).last().click();
   await page.getByRole("button", { name: /^(Start the week|Skip the drill)$/ }).click();
-  await expect(page.getByText("You are suspended and will watch.")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Match day" }).getByText("Suspended", { exact: true }),
+  ).toBeVisible();
 });
 
 test("help is hired with what has been saved, and let go again", async ({ page, isMobile }) => {

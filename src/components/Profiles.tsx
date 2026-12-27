@@ -22,6 +22,7 @@ import {
 } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { ordinal } from "./ordinal";
+import { Icon } from "./Icons";
 import { Meter } from "./Meter";
 import { Popup } from "./Popup";
 import styles from "./ui.module.css";
@@ -110,9 +111,7 @@ function Relationship({
         ))}
       </div>
       <p className={styles.muted} role="status">
-        {planned
-          ? "You will talk the next time you plan a week. Press it again to think better of it."
-          : "It is up to you. Nothing here happens by itself."}
+        {planned ? "You will talk the next time you plan a week." : null}
       </p>
     </section>
   );
@@ -259,24 +258,24 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
             : ""
         }
       />
-      <h3 className={styles.sectionTitle}>People you know here</h3>
-      {known.length === 0 ? (
-        <p className={styles.muted}>You have not met anyone here yet.</p>
-      ) : (
-        <ul className={styles.list}>
-          {known.map((person) => (
-            <li key={person.key}>
-              <button
-                type="button"
-                className={styles.linkButton}
-                onClick={() => openPerson(person.key)}
-              >
-                {person.name}
-              </button>{" "}
-              <span className={styles.muted}>({whoIs(save, person)})</span>
-            </li>
-          ))}
-        </ul>
+      {known.length === 0 ? null : (
+        <>
+          <h3 className={styles.sectionTitle}>People you know here</h3>
+          <ul className={styles.list}>
+            {known.map((person) => (
+              <li key={person.key}>
+                <button
+                  type="button"
+                  className={styles.linkButton}
+                  onClick={() => openPerson(person.key)}
+                >
+                  {person.name}
+                </button>{" "}
+                <span className={styles.muted}>({whoIs(save, person)})</span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </>
   );
@@ -393,7 +392,13 @@ function Feeling({ value }: { value: number }) {
   const word = feelingWord(value);
   const known = word !== feelingWord(0);
   const tone = known ? (value > 0 ? styles.tier_success : styles.tier_disaster) : styles.muted;
-  return <span className={`${known ? styles.feeling : styles.small} ${tone}`}>{word}</span>;
+  const face = known ? (value > 0 ? "happy" : "unhappy") : "neutral";
+  return (
+    <span className={`${styles.feeling} ${tone}`} title={word}>
+      <Icon name={face} size={26} />
+      <span className={styles.visuallyHidden}>{word}</span>
+    </span>
+  );
 }
 
 /** Someone you know, as a row: tap to see who they are. */

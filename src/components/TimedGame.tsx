@@ -228,7 +228,7 @@ export function TimedGame<Input, Play>({
         </p>
       </div>
       <div className={styles.controls}>
-        <p id="timed-help" className={styles.hint}>
+        <p id="timed-help" className={swipe ? ui.visuallyHidden : styles.hint}>
           {phase === "waiting" ? help : "\u00a0"}
         </p>
         <div className={styles.actions}>

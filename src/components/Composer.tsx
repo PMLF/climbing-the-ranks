@@ -35,7 +35,9 @@ import { Drill } from "./Drill";
 import { RiskTag, signed } from "./Dice";
 import { GeneratedReplies } from "./GeneratedReplies";
 import type { Live } from "./LiveMatch";
-import { Segments } from "./Profiles";
+import { Icon, Level } from "./Icons";
+import { Bar } from "./Meter";
+import { Avatar, Segments } from "./Profiles";
 import { useCanDraw } from "./useCanDraw";
 import game from "./game.module.css";
 import styles from "./ui.module.css";
@@ -53,14 +55,23 @@ export interface Played {
 const Ready = createContext(true);
 
 /** The heading of whatever is being asked now. It takes focus when the question changes. */
-function Ask({ children, focusKey }: { children: string; focusKey: string }) {
+function Ask({
+  children,
+  focusKey,
+  unseen = false,
+}: {
+  children: string;
+  focusKey: string;
+  /** For a question that the answers below it already ask. */
+  unseen?: boolean;
+}) {
   const ref = useRef<HTMLHeadingElement>(null);
   const ready = useContext(Ready);
   useEffect(() => {
     if (ready) ref.current?.focus({ preventScroll: true });
   }, [focusKey, ready]);
   return (
-    <h2 ref={ref} tabIndex={-1} className={game.ask}>
+    <h2 ref={ref} tabIndex={-1} className={unseen ? styles.visuallyHidden : game.ask}>
       {children}
     </h2>
   );
@@ -96,7 +107,9 @@ function SceneReplies({ save, update }: { save: Save; update: Update }) {
   const cast = save.scene.cast;
   return (
     <>
-      <Ask focusKey={scene.event.id}>What do you do?</Ask>
+      <Ask focusKey={scene.event.id} unseen>
+        What do you do?
+      </Ask>
       {scene.event.options.map((option) => (
         <Choice
           key={option.id}
@@ -123,10 +136,8 @@ function ThisWeek({ save }: { save: Save }) {
           <span>
             <strong>
               {match.home} v {match.away}
-            </strong>{" "}
-            <span className={match.suspended ? game.suspended : styles.muted}>
-              {match.suspended ? "You are suspended" : match.competition}
-            </span>
+            </strong>
+            {match.suspended ? <span className={game.suspended}> You are suspended</span> : null}
           </span>
           <Badge club={getClub(match.awayId)} size={20} />
         </li>
@@ -134,6 +145,8 @@ function ThisWeek({ save }: { save: Save }) {
     </ul>
   );
 }
+
+const LEVELS = { light: 1, balanced: 2, heavy: 3 } as const satisfies Record<IntensityId, number>;
 
 function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
   const [intensity, setIntensity] = useState<IntensityId>("balanced");
@@ -155,7 +168,6 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
           {left === 1 ? "You should be back next week." : `${left} weeks to go.`}
         </p>
         <div className={game.act}>
-          <p className={game.forecast}>No training. This week is for getting better.</p>
           <button
             type="button"
             className={styles.button}
@@ -172,15 +184,17 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
       <Ask focusKey={`training-${save.week}`}>{`Training: ${entry?.label ?? ""}`}</Ask>
       <ThisWeek save={save} />
       <p className={game.coachSays}>
-        <span className={styles.muted}>
-          {coach ? `${coach.name}, ` : "Your "}
-          {coach ? "your manager" : "manager"}:
-        </span>{" "}
-        “{says}”
+        {coach ? <Avatar name={coach.name} /> : null}
+        <span>
+          <span className={styles.visuallyHidden}>
+            {coach ? `${coach.name}, your manager: ` : "Your manager: "}
+          </span>
+          “{says}”
+        </span>
       </p>
       {focus === "rest" ? null : (
         <fieldset className={game.chips} data-three>
-          <legend>How hard</legend>
+          <legend className={styles.visuallyHidden}>How hard</legend>
           {INTENSITIES.map((item) => (
             <label key={item.id} className={game.pick} title={item.description}>
               <input
@@ -189,6 +203,7 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
                 checked={intensity === item.id}
                 onChange={() => setIntensity(item.id)}
               />
+              <Level of={LEVELS[item.id]} />
               <span>{item.label}</span>
             </label>
           ))}
@@ -196,25 +211,32 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
       )}
       <div className={game.act}>
         <p className={game.forecast} aria-live="polite">
-          {drill && in3d ? (
-            <span>{DRILL_NAMES[drill]}: do it well and you improve faster.</span>
-          ) : null}
+          <Icon name="energy" />
+          <span className={`${game.legsBar} ${energyAfter < 35 ? game.legsWarn : ""}`}>
+            <Bar value={save.player.energy} next={energyAfter} />
+          </span>
           <span>
-            Energy{" "}
+            <span className={styles.visuallyHidden}>Energy </span>
             <strong>
               {save.player.energy} → {energyAfter}
             </strong>
-            {focus === "rest" ? null : (
-              <>
-                {" · Injury risk "}
-                <strong>{forecast.injuryPercent}%</strong>
-              </>
-            )}
           </span>
+          {focus === "rest" ? null : (
+            <span className={forecast.injuryPercent >= 5 ? game.risky : undefined}>
+              <Icon name="injury" size={16} />
+              <span className={styles.visuallyHidden}>Injury risk </span>
+              <strong>{forecast.injuryPercent}%</strong>
+            </span>
+          )}
         </p>
         {drill && in3d ? (
           <>
-            <button type="button" className={styles.button} onClick={() => setDrilling(true)}>
+            <button
+              type="button"
+              className={styles.button}
+              title={DRILL_NAMES[drill]}
+              onClick={() => setDrilling(true)}
+            >
               Go to training
             </button>
             <button type="button" className={styles.buttonQuiet} onClick={() => train()}>
@@ -270,15 +292,12 @@ function MatchControls({
         {whole ? (
           <button
             type="button"
-            className={`${styles.option} ${styles.stacked} ${styles.main}`}
+            className={styles.button}
             onClick={() =>
               onPlay({ save, optionId: moment.moment.options[0].id, title: moment.moment.title })
             }
           >
-            <span className={styles.optionLabel}>Play it</span>
-            <span className={styles.optionHint}>
-              {moment.moment.open ? "The ball is yours" : "You take it"}
-            </span>
+            <Icon name="play" /> Play it
           </button>
         ) : null}
         {(whole ? [] : offered(moment.moment.options, in3d)).map((option) => (
@@ -301,7 +320,6 @@ function MatchControls({
   if (live.atFullTime) {
     return (
       <div className={game.act}>
-        <p className={game.note}>The final whistle.</p>
         <button
           type="button"
           className={styles.button}
@@ -372,7 +390,11 @@ export function Composer({
             <GeneratedReplies
               save={save}
               update={update}
-              heading={(focusKey) => <Ask focusKey={focusKey}>What do you do?</Ask>}
+              heading={(focusKey) => (
+                <Ask focusKey={focusKey} unseen>
+                  What do you do?
+                </Ask>
+              )}
               choice={({ key, ...props }) => <Choice key={key} {...props} />}
             />
           ) : null}

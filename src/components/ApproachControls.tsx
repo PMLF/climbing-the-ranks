@@ -13,21 +13,16 @@ import {
 } from "@/game/approach";
 import { submitApproach, submitDrink } from "@/game/game";
 import type { MatchState, Save } from "@/game/state";
+import { Icon, Level } from "./Icons";
+import { Bar } from "./Meter";
 import game from "./game.module.css";
+import styles from "./ui.module.css";
 
 const STANCE_NAMES = { attack: "Attacking", balanced: "Balanced", defend: "Defensive" } as const;
 const EFFORT_NAMES = { push: "Push harder", balanced: "Balanced", rest: "Save energy" } as const;
 
-/** What the way of playing brings and costs, in one line. */
-function tradeOff({ stance, effort }: Approach, legs: number, inGoal: boolean): string {
-  if (legs < WORN) return "Your legs are heavy. Pushing harder will not help now.";
-  if (effort === "push") return "More of the ball, and it tires you quickly.";
-  if (effort === "rest") return "Getting your breath back, and the others feel it.";
-  if (inGoal || stance === "balanced") return "Playing the match as it comes.";
-  return stance === "attack"
-    ? "More chances for you, and more room behind you."
-    : "Fewer chances at both ends.";
-}
+const STANCE_ICONS = { attack: "ball", balanced: "even", defend: "club" } as const;
+const EFFORT_LEVELS = { push: 3, balanced: 2, rest: 1 } as const;
 
 /** What is left in the legs, for as long as the player is on the pitch. */
 export function EnergyBar({
@@ -45,7 +40,12 @@ export function EnergyBar({
   const tone = legs < 15 ? game.legsLow : legs < WORN ? game.legsWarn : "";
   return (
     <div className={game.legs}>
-      <span id="legs">Energy</span>
+      <span className={game.sign}>
+        <Icon name="energy" />
+        <span id="legs" className={styles.visuallyHidden}>
+          Energy
+        </span>
+      </span>
       <span
         className={`${game.legsBar} ${tone}`}
         role="meter"
@@ -54,12 +54,9 @@ export function EnergyBar({
         aria-valuemax={100}
         aria-valuenow={legs}
       >
-        {/* Drawn, because the page allows no styles written into it. */}
-        <svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
-          <rect width={legs} height="1" />
-        </svg>
+        <Bar value={legs} />
       </span>
-      <span className={game.legsValue}>{legs}%</span>
+      <span className={game.legsValue}>{legs}</span>
       <Drink save={save} state={state} minute={minute} update={update} />
     </div>
   );
@@ -86,8 +83,7 @@ function Drink({
       : without === "fresh"
         ? ", but your legs are fresh"
         : "";
-  // It begins with what is written on it, for those who press it by saying so.
-  const says = `Drink ${price}: ${DRINK_GIVES} more energy${why}`;
+  const says = `Energy drink, +${DRINK_GIVES} ${price}${why}`;
   return (
     <button
       type="button"
@@ -97,7 +93,7 @@ function Drink({
       disabled={without !== null}
       onClick={() => update(submitDrink(save, minute))}
     >
-      Drink {price}
+      <Icon name="drink" size={16} /> +{DRINK_GIVES} <span className={game.cost}>{price}</span>
     </button>
   );
 }
@@ -116,7 +112,6 @@ export function ApproachControls({
 }) {
   // What was chosen in this minute counts from the next one.
   const approach = approachAt(state, minute + 1);
-  const legs = legsAt(state, save.player.energy, minute);
   const inGoal = save.player.position === "GK";
   const change = (to: Partial<Approach>) =>
     update(
@@ -127,7 +122,7 @@ export function ApproachControls({
       <EnergyBar save={save} state={state} minute={minute} update={update} />
       {inGoal ? null : (
         <fieldset className={game.chips} data-three>
-          <legend>How you play</legend>
+          <legend className={styles.visuallyHidden}>How you play</legend>
           {STANCES.map((stance) => (
             <label key={stance} className={game.pick}>
               <input
@@ -136,13 +131,14 @@ export function ApproachControls({
                 checked={approach.stance === stance}
                 onChange={() => change({ stance })}
               />
+              <Icon name={STANCE_ICONS[stance]} size={16} />
               <span>{STANCE_NAMES[stance]}</span>
             </label>
           ))}
         </fieldset>
       )}
       <fieldset className={game.chips} data-three>
-        <legend>How hard you work</legend>
+        <legend className={styles.visuallyHidden}>How hard you work</legend>
         {EFFORTS.map((effort) => (
           <label key={effort} className={game.pick}>
             <input
@@ -151,11 +147,11 @@ export function ApproachControls({
               checked={approach.effort === effort}
               onChange={() => change({ effort })}
             />
+            <Level of={EFFORT_LEVELS[effort]} />
             <span>{EFFORT_NAMES[effort]}</span>
           </label>
         ))}
       </fieldset>
-      <p className={game.note}>{tradeOff(approach, legs, inGoal)}</p>
     </>
   );
 }

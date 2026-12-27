@@ -185,18 +185,6 @@
 }
 
 /* The only way on, so it looks like it. */
-.main,
-.main:hover {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-accent-contrast);
-  text-align: center;
-}
-
-.main > .optionHint {
-  color: inherit;
-}
-
 .option:hover {
   border-color: var(--color-accent);
   background: var(--color-accent-soft);
@@ -216,14 +204,6 @@
 .option > :last-child {
   grid-column: 2;
   grid-row: 1 / span 2;
-}
-
-.stacked {
-  grid-template-columns: 1fr;
-}
-
-.stacked > .optionHint {
-  grid-area: auto;
 }
 
 .risk {
@@ -365,12 +345,8 @@
 }
 
 .feeling {
-  padding: 2px var(--space-3);
-  border-radius: 999px;
-  background: var(--tone-bg);
-  color: var(--tone);
-  font-size: var(--text-sm);
-  font-weight: 650;
+  display: flex;
+  color: var(--tone, var(--color-text-muted));
 }
 
 /* A few numbers side by side, each with its name under it. */
@@ -444,6 +420,40 @@
   }
 }
 
+.bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentcolor;
+}
+
+/* It fills and empties where it can be seen. */
+.bar rect {
+  transition: width var(--motion-slow) var(--motion-ease);
+}
+
+.barChange {
+  opacity: 0.35;
+}
+
+.level + .bar {
+  height: 4px;
+  margin-top: var(--space-1);
+  border-radius: 2px;
+  background: var(--color-border);
+  color: var(--color-accent);
+}
+
+.levelOff {
+  opacity: 0.25;
+}
+
+.needs {
+  display: block;
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
 /* ---------- Meters: five blocks and a word ---------- */
 .meter {
   display: flex;
@@ -455,6 +465,9 @@
 }
 
 .meterLabel {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
   color: var(--color-text-muted);
 }
 

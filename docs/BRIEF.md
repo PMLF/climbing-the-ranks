@@ -225,3 +225,6 @@ Game loop and save system only.
 90. No two careers begin alike: how the club found the player, the scenes of the first pre-season, their order and the clubs that make an offer all change.
 91. A shot that is saved, blocked or hits the frame and stays in play is contested by the players near it. The player can get a second shot out of it, a team-mate can score and a defender can clear, and it never leads to a goal at the other end.
 92. Every career is its own: the same club has other people in it, with other names, personalities, pasts and ways of getting on with each other.
+93. A goalkeeper dives where the player swipes, nearer or further, and the timing matters.
+94. Corners that are cleared or saved are contested like any other loose ball.
+95. Only text that means something stays on the screen. What can be said with an icon, a bar or a colour is, as long as it is obvious.

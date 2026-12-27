@@ -418,6 +418,24 @@
   color: var(--tone);
 }
 
+/* How far a roll got, against the line it had to reach. */
+.reach {
+  flex: 0 1 8rem;
+  height: 1rem;
+}
+
+.reachAll {
+  fill: var(--color-border-strong);
+}
+
+.reached {
+  fill: var(--tone);
+}
+
+.needed {
+  fill: var(--color-text);
+}
+
 /* What changed, each thing on its own so that it can be read at a glance. */
 .effects {
   display: flex;
@@ -431,6 +449,9 @@
 }
 
 .effects li {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
   padding: 2px var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -640,7 +661,10 @@
 }
 
 .chips[data-three] .pick {
+  gap: var(--space-1);
+  flex-direction: column;
   justify-content: center;
+  min-height: 3.5rem;
   text-align: center;
 }
 
@@ -667,12 +691,12 @@
   opacity: 0.45;
 }
 
-/* The forecast keeps room for two lines, so the button below it stays put. */
+/* What the week will take: what is lost is the pale end of the bar. */
 .forecast {
-  display: grid;
-  align-content: start;
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
   flex: 1 1 100%;
-  min-height: 3.1em;
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
@@ -680,6 +704,23 @@
 
 .forecast strong {
   color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast > span {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.forecast .risky,
+.forecast .risky strong {
+  color: var(--color-bad);
+}
+
+.sign {
+  display: flex;
+  color: var(--color-gold);
 }
 
 /* What is left in the legs during a match. */
@@ -700,18 +741,6 @@
   color: var(--color-good);
 }
 
-.legsBar svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  fill: currentcolor;
-}
-
-/* It fills and empties where it can be seen. */
-.legsBar rect {
-  transition: width var(--motion-slow) var(--motion-ease);
-}
-
 .legsWarn {
   color: var(--color-gold);
 }
@@ -721,12 +750,15 @@
 }
 
 .legsValue {
-  min-width: 3em;
+  min-width: 2em;
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
 
 .drink {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
   min-height: 2.25rem;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border-strong);
@@ -737,6 +769,11 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.cost {
+  color: var(--color-text-muted);
+  font-weight: 400;
 }
 
 .drink:disabled {
@@ -750,6 +787,9 @@
 
 /* What the coach wants from the week. */
 .coachSays {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
   margin: 0;
 }
 
@@ -860,7 +900,45 @@
 }
 
 .role {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  width: fit-content;
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
   font-weight: 650;
+}
+
+.role[data-part="started"] {
+  background: var(--color-good-bg);
+  color: var(--color-good);
+}
+
+.role[data-part="injured"],
+.role[data-part="suspended"] {
+  background: var(--color-bad-bg);
+  color: var(--color-bad);
+}
+
+.rating {
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rating[data-level="good"] {
+  background: var(--color-good-bg);
+  color: var(--color-good);
+}
+
+.rating[data-level="bad"] {
+  background: var(--color-bad-bg);
+  color: var(--color-bad);
 }
 
 /* The kicks of a shoot-out, under each team. */

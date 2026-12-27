@@ -21,14 +21,7 @@ import {
   type Attributes,
   type Position,
 } from "@/game/player";
-import {
-  COUNTRIES,
-  divisionName,
-  getClub,
-  getCountry,
-  type Club,
-  type CountryId,
-} from "@/game/world";
+import { COUNTRIES, divisionName, getClub, type Club, type CountryId } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { FIRST_OPENING } from "@/game/openings";
 import { loadSave, storeSave } from "@/game/storage";
@@ -129,7 +122,7 @@ export function NewCareer() {
   return (
     <main id="main" className={styles.page}>
       <h1 className={styles.title}>New career</h1>
-      <p className={styles.lead}>You are 17. Everything is ahead of you.</p>
+      <p className={styles.lead}>You are 17.</p>
       <form onSubmit={submit} className={styles.stack} noValidate>
         <div className={styles.field}>
           <label htmlFor="first-name">First name</label>
@@ -149,11 +142,7 @@ export function NewCareer() {
             onChange={(e) => setLastName(e.target.value)}
             autoComplete="off"
             maxLength={30}
-            aria-describedby="last-name-hint"
           />
-          <span id="last-name-hint" className={`${styles.muted} ${styles.small}`}>
-            Your family shares it.
-          </span>
         </div>
         <div className={styles.field}>
           <label htmlFor="nationality">Nationality</label>
@@ -261,17 +250,10 @@ export function NewCareer() {
               </button>
             </div>
           ))}
-          <p className={styles.muted}>
-            Everyone starts at 6. Your position, background and strength add a little more.
-          </p>
         </fieldset>
 
         <fieldset className={styles.fieldset}>
           <legend>Where do you want to start?</legend>
-          <p className={styles.muted}>
-            Pick a country. Three of its clubs will offer you a place, and the leagues are not
-            equally strong.
-          </p>
           {COUNTRIES.map((entry) => (
             <label key={entry.id} className={styles.choice}>
               <input
@@ -296,9 +278,6 @@ export function NewCareer() {
             <legend>Your first club</legend>
             {!browse ? (
               <>
-                <p className={styles.muted}>
-                  Three {getCountry(country).name} clubs would take a chance on you.
-                </p>
                 <div className={styles.offerGrid}>
                   {offers.map((club) => (
                     <ClubOffer

@@ -69,6 +69,17 @@ const goals = (page: Page) =>
     return { goals: match.goals as number, cursor: match.cursor as number };
   }, KEY);
 
+/** What the career keeps about how a moment was played. It is not shown: it was seen. */
+const noted = (page: Page, what: RegExp) =>
+  expect
+    .poll(() =>
+      page.evaluate((key) => {
+        const { log } = JSON.parse(window.localStorage.getItem(key)!).match;
+        return log.map(({ detail }: { detail?: string }) => detail ?? "").join("\n") as string;
+      }, KEY),
+    )
+    .toMatch(what);
+
 /** Opens the match and waits for the clock to reach the moment. */
 async function open(page: Page, save: Save, in3d = true) {
   await page.addInitScript(
@@ -120,7 +131,7 @@ test.describe("a shot in a match", () => {
     expect(kept.goals - before.goals).toBe(scored ? 1 : 0);
     await over.click();
     await expect(shot).toHaveCount(0);
-    await expect(page.getByText(/Aimed .* · (Safe|Balanced|Risky)/)).toBeVisible();
+    await noted(page, /Aimed .* · (Safe|Balanced|Risky)/);
     expect(await goals(page)).toEqual(kept);
   });
 
@@ -131,7 +142,7 @@ test.describe("a shot in a match", () => {
     await open(page, atMoment("ST", "side-foot"), false);
     await expect(page.getByRole("button", { name: /Play it/ })).toHaveCount(0);
     await page.getByRole("button", { name: /Side-foot it low/ }).click();
-    await expect(page.getByText(/d20 \d+ .* against \d+/).last()).toBeVisible();
+    await noted(page, /d20 \d+ .* against \d+/);
   });
 });
 
@@ -153,7 +164,7 @@ test("a tackle in a match is timed with one key, and counts", async ({ page }) =
     timeout: 90_000,
   });
   await tackle.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
-  await expect(page.getByText(/Sliding tackle · (Ball won|Loose ball|Foul)/)).toBeVisible();
+  await noted(page, /Sliding tackle · (Ball won|Loose ball|Foul)/);
 });
 
 test("a tackle left unmade lets the forward through", async ({ page }) => {
@@ -162,7 +173,7 @@ test("a tackle left unmade lets the forward through", async ({ page }) => {
   await page.getByRole("button", { name: "Start" }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText(/Sliding tackle · You were beaten/)).toBeVisible();
+  await noted(page, /Sliding tackle · You were beaten/);
 });
 
 test("the tackle can be practised, and has no accessibility, console or CSP problems", async ({
@@ -195,15 +206,16 @@ test("a save in a match counts, and leaving does not give a second look", async 
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("application", { name: "The save" }).focus();
   await page.keyboard.press("Space");
-  await expect(dialog.getByRole("button", { name: "Dive", exact: true })).toBeVisible();
+  // There is nothing to press: only the finger, or the space bar.
+  await expect(dialog.getByRole("button", { name: "Start" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Dive", exact: true })).toBeHidden();
   // Kept as a goal from the start, until there is a dive.
   expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
   await page.keyboard.press("Space");
   await expect(dialog.getByRole("status")).toHaveText(/^(Saved!|Goal)$/, { timeout: 90_000 });
   const words = await dialog.getByRole("status").textContent();
   await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
-  const note = words === "Saved!" ? "Saved" : "They scored";
-  await expect(page.getByText(`Facing a shot · ${note}`)).toBeVisible();
+  await noted(page, words === "Saved!" ? /Facing a shot · Saved/ : /Facing a shot · They scored/);
 });
 
 test("saves can be practised, and have no accessibility, console or CSP problems", async ({
@@ -219,7 +231,12 @@ test("saves can be practised, and have no accessibility, console or CSP problems
   await expect(stage.or(missing)).toBeVisible();
   test.skip(await missing.isVisible(), "No WebGL in this browser");
   await page.getByRole("button", { name: "Start" }).click();
-  await stage.click({ position: { x: 80, y: 120 } });
+  // A swipe, from anywhere: as far as it goes is as far as he goes.
+  const box = (await stage.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.8);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.7, { steps: 4 });
+  await page.mouse.up();
   await expect(page.getByRole("status")).toHaveText(/^(Saved!|Goal)$/, { timeout: 90_000 });
   await page.getByRole("button", { name: "Again", exact: true }).click({ timeout: 90_000 });
   await expect(page.getByText(/^[01] saved from 1$/)).toBeVisible();
@@ -247,7 +264,7 @@ test("a header in a match is aimed with the keyboard, and counts", async ({ page
   await page.keyboard.press("Space");
   await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
   expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
-  await expect(page.getByText(/Header · Aimed low, left corner/)).toBeVisible();
+  await noted(page, /Header · Aimed low, left corner/);
 });
 
 for (const { path, stage, tally } of [
@@ -421,7 +438,7 @@ for (const { position, id, choice, stage, verb, told } of [
     await page.keyboard.press("Space");
     await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
     expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
-    await expect(page.getByText(told)).toBeVisible();
+    await noted(page, told);
   });
 }
 
@@ -447,7 +464,7 @@ for (const { position, id, choice, told } of [
     await playOut(page, dialog, over);
     await over.click();
     expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
-    await expect(page.getByText(told)).toBeVisible();
+    await noted(page, told);
   });
 }
 
@@ -566,7 +583,7 @@ test("an energy drink costs money and fills the energy bar", async ({ page }) =>
   await page.getByRole("button", { name: "Pause match" }).click();
   const energy = page.getByRole("meter", { name: "Energy" });
   const before = Number(await energy.getAttribute("aria-valuenow"));
-  await page.getByRole("button", { name: /^Drink / }).click();
+  await page.getByRole("button", { name: /^Energy drink/ }).click();
   await expect
     .poll(async () => Number(await energy.getAttribute("aria-valuenow")))
     .toBeGreaterThan(before + 10);

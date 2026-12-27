@@ -20,7 +20,7 @@ test("a player is called up and gets to an international", async ({ page }) => {
   await page.getByRole("button", { name: /ask what he expects/ }).click();
   const card = page.getByRole("region", { name: "Match day" });
   await expect(card).toContainText("Nations Cup");
-  await expect(card).toContainText("International break");
+  await expect(page.locator("header")).toContainText("International break");
 
   // The country's own page.
   await card.getByRole("button", { name: "Portugal", exact: true }).click();

@@ -53,10 +53,33 @@ function TransferCard({
   );
 }
 
-/** Whether a note on what a choice changed is good news. The words say it too. */
-function toneOf(text: string): string | undefined {
-  if (/ \+\d|thinks more of you/.test(text)) return game.effectGood;
-  return / [-−]\d|thinks less of you|^Injured/.test(text) ? game.effectBad : undefined;
+const CHANGE_ICONS = { Morale: "happy", Reputation: "star" } as const;
+
+/** One thing a choice changed: a picture and a number where that says it, else the words. */
+function Change({ text }: { text: string }) {
+  const good = / \+\d|thinks more of you/.test(text);
+  const bad = / [-−]\d|thinks less of you|^Injured/.test(text);
+  const [, what, amount] = /^(Morale|Reputation) (\S+)$/.exec(text) ?? [];
+  const [, name] = /^([^,]+),.* thinks (?:more|less) of you$/.exec(text) ?? [];
+  return (
+    <li className={good ? game.effectGood : bad ? game.effectBad : undefined} title={text}>
+      {what ? (
+        <>
+          <Icon name={CHANGE_ICONS[what as keyof typeof CHANGE_ICONS]} size={16} />
+          <span className={styles.visuallyHidden}>{what} </span>
+          {amount}
+        </>
+      ) : name ? (
+        <>
+          <Icon name={good ? "happy" : "unhappy"} size={16} />
+          {name}
+          <span className={styles.visuallyHidden}> thinks {good ? "more" : "less"} of you</span>
+        </>
+      ) : (
+        text
+      )}
+    </li>
+  );
 }
 
 function Item({ save, item }: { save: Save; item: FeedItem }) {
@@ -105,16 +128,15 @@ function Item({ save, item }: { save: Save; item: FeedItem }) {
       return (
         <ul className={game.effects} aria-label="What it changed">
           {item.items.map((text) => (
-            <li key={text} className={toneOf(text)}>
-              {text}
-            </li>
+            <Change key={text} text={text} />
           ))}
         </ul>
       );
     case "training":
       return (
         <div className={game.training}>
-          <span className={styles.muted}>Training</span>
+          <Icon name="training" />
+          <span className={styles.visuallyHidden}>Training: </span>
           <strong>{item.note}</strong>
           {item.gains.map((gain) => (
             <span key={gain} className={game.gain}>

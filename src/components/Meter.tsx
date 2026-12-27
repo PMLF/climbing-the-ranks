@@ -1,3 +1,4 @@
+import { Icon } from "./Icons";
 import styles from "./ui.module.css";
 
 type Tone = "good" | "bad" | "warn" | "info" | "gold";
@@ -11,17 +12,22 @@ export function Meter({
   max,
   tone,
   text,
+  icon,
 }: {
   label: string;
   value: number;
   max: number;
   tone: Tone;
   text?: string;
+  icon?: Parameters<typeof Icon>[0]["name"];
 }) {
   const filled = Math.max(0, Math.min(BLOCKS, Math.round((value / max) * BLOCKS)));
   return (
     <div className={`${styles.meter} ${styles[`tone_${tone}`]}`}>
-      <span className={styles.meterLabel}>{label}</span>
+      <span className={styles.meterLabel}>
+        {icon ? <Icon name={icon} /> : null}
+        {label}
+      </span>
       <span className={styles.meterValue}>
         <span className={styles.blocks} aria-hidden="true">
           {Array.from({ length: BLOCKS }, (_, index) => (
@@ -40,4 +46,15 @@ export function toneFor(value: number): Tone {
   if (value >= 35) return "info";
   if (value >= 20) return "warn";
   return "bad";
+}
+
+/** A plain bar. `next` shows where it is going: what will be lost or gained is paler. */
+export function Bar({ value, next = value }: { value: number; next?: number }) {
+  return (
+    // Drawn, because the page allows no styles written into it.
+    <svg className={styles.bar} viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
+      <rect className={styles.barChange} width={Math.max(value, next)} height="1" />
+      <rect width={Math.min(value, next)} height="1" />
+    </svg>
+  );
 }

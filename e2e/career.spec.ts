@@ -99,7 +99,7 @@ async function playPreseason(page: Page) {
   const story = page.getByRole("log", { name: "Your story" });
   for (let chapter = 1; chapter <= 6; chapter++) {
     await replies(page).first().click();
-    await expect(story.getByText(/^d20/)).toHaveCount(chapter);
+    await expect(story.getByRole("img", { name: /^d20/ })).toHaveCount(chapter);
   }
   await expect(
     page.getByRole("button", { name: /^(Start the week|Skip the drill)$/ }),
@@ -160,7 +160,7 @@ test("weeks can be played, matches included, and the story keeps growing", async
   await createCareer(page);
   await playPreseason(page);
   for (let week = 0; week < 3; week++) await playWeek(page);
-  await expect(page.getByRole("log", { name: "Your story" })).toContainText("Full time");
+  await expect(page.getByRole("region", { name: /^Full time/ }).first()).toBeVisible();
 });
 
 test("a match waits for kick-off on its card, then runs and can be paused", async ({ page }) => {
@@ -169,7 +169,7 @@ test("a match waits for kick-off on its card, then runs and can be paused", asyn
   const kickOff = await toMatchDay(page);
   const card = page.getByRole("region", { name: "Match day" });
   await expect(card).toContainText("v");
-  const onPitch = (await card.textContent())?.includes("starting eleven");
+  const onPitch = (await card.textContent())?.includes("Starting eleven");
   await kickOff.click();
   const clock = page.getByTestId("clock");
   await expect(clock).toHaveText("0′");
@@ -405,7 +405,7 @@ test("the manager gives the free kicks to a player who has earned them", async (
   await expect(me).toContainText("Set pieces");
   await expect(me.getByRole("definition").filter({ hasText: "First choice" })).toHaveCount(1);
   // What is missing for the other one is there to read.
-  await expect(me).toContainText("Penalties, first choice: better composure.");
+  await expect(me).toContainText("Needs better composure");
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(results.violations).toEqual([]);
 });

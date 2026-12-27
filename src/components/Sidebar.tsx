@@ -29,7 +29,7 @@ import {
 import type { Save } from "@/game/state";
 import { getClub, tierWords } from "@/game/world";
 import { Badge } from "./ClubVisuals";
-import { Meter, toneFor } from "./Meter";
+import { Bar, Meter, toneFor } from "./Meter";
 import { ordinal } from "./ordinal";
 import { Avatar, ClubLink, PersonName, PersonRow } from "./Profiles";
 import { WayToTheTop } from "./World";
@@ -41,16 +41,14 @@ function levelClass(value: number): string {
   return "";
 }
 
+/** What the next step up still asks for. */
+function Needs({ what }: { what: string[] }) {
+  if (what.length === 0) return null;
+  return <span className={`${styles.needs} ${styles.small}`}>Needs {what.join(", ")}</span>;
+}
+
 /** The player's place among those who take penalties and free kicks, and what is missing. */
 function SetPieces({ save }: { save: Save }) {
-  const wanted = SET_PIECES.flatMap((piece) => {
-    if (save.takers[piece] === "first") return [];
-    const missing = missingFor(save, piece);
-    const next = save.takers[piece] === "none" ? "a place on the list" : "first choice";
-    return [
-      `${SET_PIECE_NAMES[piece]}, ${next}: ${missing.join(", ") || "nothing more, it is up to him now"}.`,
-    ];
-  });
   return (
     <>
       <h2 className={styles.sectionTitle}>Set pieces</h2>
@@ -58,20 +56,13 @@ function SetPieces({ save }: { save: Save }) {
         {SET_PIECES.map((piece) => (
           <div key={piece} style={{ display: "contents" }}>
             <dt>{SET_PIECE_NAMES[piece]}</dt>
-            <dd>{STANDING_NAMES[save.takers[piece]]}</dd>
+            <dd>
+              {STANDING_NAMES[save.takers[piece]]}
+              <Needs what={missingFor(save, piece)} />
+            </dd>
           </div>
         ))}
       </dl>
-      {wanted.length > 0 ? (
-        <>
-          <p className={`${styles.muted} ${styles.small}`}>What the manager still wants to see:</p>
-          <ul className={`${styles.list} ${styles.small}`}>
-            {wanted.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </>
-      ) : null}
     </>
   );
 }
@@ -140,13 +131,10 @@ function ArmbandFacts({ save }: { save: Save }) {
   return (
     <>
       <h2 className={styles.sectionTitle}>Armband</h2>
-      <p>{ARMBAND_NAMES[armband]}</p>
-      {missing.length > 0 ? (
-        <p className={`${styles.muted} ${styles.small}`}>
-          What {armband === "vice" ? "a captain" : "a vice-captain"} still needs:{" "}
-          {missing.join(", ")}.
-        </p>
-      ) : null}
+      <p>
+        {ARMBAND_NAMES[armband]}
+        <Needs what={missing} />
+      </p>
     </>
   );
 }
@@ -218,15 +206,23 @@ export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
 
       <h2 className={styles.sectionTitle}>Condition</h2>
       <Meter
+        icon="energy"
         label="Energy"
         value={player.energy}
         max={100}
         tone={toneFor(player.energy)}
         text={energyLabel(player.energy)}
       />
-      <Meter label="Morale" value={player.morale} max={100} tone={toneFor(player.morale)} />
-      <Meter label="Reputation" value={player.reputation} max={100} tone="gold" />
       <Meter
+        icon="happy"
+        label="Morale"
+        value={player.morale}
+        max={100}
+        tone={toneFor(player.morale)}
+      />
+      <Meter icon="star" label="Reputation" value={player.reputation} max={100} tone="gold" />
+      <Meter
+        icon="up"
         label="Form"
         value={player.form + 5}
         max={10}
@@ -243,6 +239,7 @@ export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
               <span className={`${styles.level} ${levelClass(player.attributes[attribute])}`}>
                 {player.attributes[attribute]}
               </span>
+              <Bar value={player.attributes[attribute] * 5} />
             </dd>
           </div>
         ))}
