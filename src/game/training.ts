@@ -38,9 +38,6 @@ export const DRILL_NAMES: Record<DrillId, string> = {
   save: "Shot stopping",
 };
 
-/** Each drill is done this many times. */
-export const GOES = 3;
-
 export interface CoachPlan {
   focus: TrainingFocusId;
   /** Why the coach has chosen it. */
@@ -159,6 +156,5 @@ function weighted(player: Save["player"], rng: Rng): Attribute {
   return "technique";
 }
 
-/** How much more, or less, comes of a week in which this many of the drills came off. */
-export const drillBoost = (good: number | undefined): number =>
-  good === undefined ? 1 : 0.85 + 0.15 * Math.max(0, Math.min(GOES, good));
+/** How much more comes of a week in which the drill came off. Trying is never worse than skipping it. */
+export const drillBoost = (good: number | undefined): number => (good ? 1.25 : 1);

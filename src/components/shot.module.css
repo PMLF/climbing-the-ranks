@@ -149,6 +149,15 @@
   cursor: default;
 }
 
+/* Only there while trying things out, so it keeps out of the way. */
+.retry {
+  justify-self: end;
+  padding: var(--space-1) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
 /* One short line, in the place where the aim is told. */
 .hint {
   grid-area: aim;

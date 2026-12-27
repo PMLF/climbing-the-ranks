@@ -532,14 +532,13 @@ test("the coach's drill is played in 3D, and then the week goes on", async ({ pa
   test.skip(!(await draws(page)), "No WebGL in this browser");
   await page.getByRole("button", { name: "Go to training" }).click();
   const drill = page.getByRole("dialog", { name: DRILL_NAMES.shot });
-  for (let go = 1; go <= 3; go++) {
-    await expect(drill.getByText(`Go ${go} of 3`)).toBeVisible();
-    await waits(drill);
-    await pull(page, drill, 0.12, 0.12);
-    await drill
-      .getByRole("button", { name: go === 3 ? "Finish training" : "Again", exact: true })
-      .click({ timeout: 90_000 });
-  }
+  await waits(drill);
+  await pull(page, drill, 0.12, 0.12);
+  const onwards = drill.getByRole("button", { name: "Continue" });
+  await expect(onwards).toBeVisible({ timeout: 90_000 });
+  // Nothing suggests going round again: that is only for trying things out.
+  await expect(drill.getByRole("button")).toHaveText(["Back", "Watch again", "Continue"]);
+  await onwards.click();
   await expect(drill).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Go to training" })).toHaveCount(0);
 });

@@ -14,7 +14,7 @@ import {
 } from "./events";
 import { addJournal, pushFeed, resultLine, startScene } from "./feed";
 import { selectInvolvement } from "./match";
-import { coachPlan, drillBoost, GOES } from "./training";
+import { coachPlan, drillBoost } from "./training";
 import type { Approach } from "./approach";
 import {
   changeApproach,
@@ -695,7 +695,7 @@ export function afterScene(draft: Save, scene: SceneResult | null): Save {
     ? "Recovery"
     : plan.focus === "rest"
       ? focusLabel
-      : `${focusLabel}, ${intensityLabel.toLowerCase()}${plan.drill === undefined ? "" : ` · ${plan.drill} of ${GOES} came off in the drill`}`;
+      : `${focusLabel}, ${intensityLabel.toLowerCase()}${plan.drill === undefined ? "" : ` · the drill ${plan.drill ? "came off" : "did not come off"}`}`;
   pushFeed(draft, { type: "training", note: trainingNote, gains: training.gains });
   if (training.injuredWeeks > 0) {
     draft.injuredUntil = Math.max(draft.injuredUntil, draft.week + training.injuredWeeks - 1);

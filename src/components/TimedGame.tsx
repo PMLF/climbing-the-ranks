@@ -118,7 +118,7 @@ export function TimedGame<Input, Play>({
       scene.current.act(point);
     } else if (phase === "over" || phase === "replaying") {
       if (match) return match.onDone();
-      if (over) return drill.onDone(won);
+      if (drill) return drill.onDone(won > 0);
       onAgain?.(scene.current);
       scene.current.reset();
       setKnown(null);
@@ -127,8 +127,8 @@ export function TimedGame<Input, Play>({
   }
 
   const won = results.filter(({ good }) => good).length;
-  const over = drill !== null && results.length >= drill.goes;
-  const onwards = match ? "Play on" : over ? "Finish training" : "Again";
+  const onRetry = match?.onRetry ?? drill?.onRetry;
+  const onwards = match ? "Play on" : drill ? "Continue" : "Again";
 
   function replay() {
     if (phase !== "over") return;
@@ -160,11 +160,7 @@ export function TimedGame<Input, Play>({
 
   const shown = phase === "over" || phase === "replaying";
   const label = shown ? onwards : phase === "waiting" ? "Start" : verb;
-  const caption =
-    match?.caption ??
-    (drill && !shown
-      ? `Go ${results.length + 1} of ${drill.goes}`
-      : `${won} ${tally} from ${results.length}`);
+  const caption = match?.caption ?? (drill ? "Training" : `${won} ${tally} from ${results.length}`);
   return (
     <>
       <div
@@ -187,6 +183,16 @@ export function TimedGame<Input, Play>({
           {help}
         </p>
         <div className={styles.actions}>
+          {shown ? (
+            <button
+              type="button"
+              className={ui.buttonSecondary}
+              onClick={replay}
+              aria-disabled={phase === "replaying"}
+            >
+              Watch again
+            </button>
+          ) : null}
           {/* One button that changes its words, so keyboard focus stays on it. */}
           <button
             type="button"
@@ -198,22 +204,12 @@ export function TimedGame<Input, Play>({
           >
             {label}
           </button>
-          {shown ? (
-            <button
-              type="button"
-              className={ui.buttonSecondary}
-              onClick={replay}
-              aria-disabled={phase === "replaying"}
-            >
-              Watch again
-            </button>
-          ) : null}
-          {shown && match?.onRetry ? (
-            <button type="button" className={ui.buttonSecondary} onClick={match.onRetry}>
-              Try again
-            </button>
-          ) : null}
         </div>
+        {shown && onRetry ? (
+          <button type="button" className={`${ui.linkButton} ${styles.retry}`} onClick={onRetry}>
+            Try again
+          </button>
+        ) : null}
       </div>
     </>
   );

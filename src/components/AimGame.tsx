@@ -136,7 +136,7 @@ export function AimGame<Input, Play>({
 
   function carryOn() {
     if (match) return match.onDone();
-    if (over) return drill.onDone(won);
+    if (drill) return drill.onDone(won > 0);
     setKnown(null);
     setPhase("running");
     if (scene.current) onAgain?.(scene.current);
@@ -144,8 +144,8 @@ export function AimGame<Input, Play>({
   }
 
   const won = results.filter(({ good }) => good).length;
-  const over = drill !== null && results.length >= drill.goes;
-  const onwards = match ? "Play on" : over ? "Finish training" : "Again";
+  const onRetry = match?.onRetry ?? drill?.onRetry;
+  const onwards = match ? "Play on" : drill ? "Continue" : "Again";
 
   function replay() {
     if (phase !== "over") return;
@@ -213,11 +213,7 @@ export function AimGame<Input, Play>({
   if (!supported) return <NoPicture />;
 
   const shown = phase === "over" || phase === "replaying";
-  const caption =
-    match?.caption ??
-    (drill && !shown
-      ? `Go ${results.length + 1} of ${drill.goes}`
-      : `${won} ${tally} from ${results.length}`);
+  const caption = match?.caption ?? (drill ? "Training" : `${won} ${tally} from ${results.length}`);
   return (
     <>
       <div
@@ -260,9 +256,6 @@ export function AimGame<Input, Play>({
         <div className={styles.actions}>
           {shown ? (
             <>
-              <button type="button" className={ui.button} onClick={carryOn}>
-                {onwards}
-              </button>
               <button
                 type="button"
                 className={ui.buttonSecondary}
@@ -271,11 +264,9 @@ export function AimGame<Input, Play>({
               >
                 Watch again
               </button>
-              {match?.onRetry ? (
-                <button type="button" className={ui.buttonSecondary} onClick={match.onRetry}>
-                  Try again
-                </button>
-              ) : null}
+              <button type="button" className={ui.button} onClick={carryOn}>
+                {onwards}
+              </button>
             </>
           ) : (
             // Only for an aim that was not pulled: letting go plays the others.
@@ -288,6 +279,11 @@ export function AimGame<Input, Play>({
             </button>
           )}
         </div>
+        {shown && onRetry ? (
+          <button type="button" className={`${ui.linkButton} ${styles.retry}`} onClick={onRetry}>
+            Try again
+          </button>
+        ) : null}
         <p id="aim-help" className={ui.visuallyHidden}>
           Pull back from the ball and let go to play it. Pull to the left to aim right, and further
           to send it further or higher. Or tap where it should go. With a keyboard, the arrow keys

@@ -7,7 +7,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 ### Added
 
 - How you play and how hard you work, during a match: attacking, balanced or defensive, and push harder, balanced or save energy. Attacking brings more chances for you and more goals at both ends; working hard brings more chances and closes gaps, and empties the energy bar you can see on the match card. Tired legs make everything you do harder.
-- The coach decides what you train, by position and by what you lack, and says why. Most weeks there is a drill to play in 3D, three goes in orange and yellow bibs with nobody in the stands. The better it goes, the faster you improve. You choose how hard to work, and when you are worn out the week is for rest.
+- The coach decides what you train, by position and by what you lack, and says why. Most weeks there is a drill to play in 3D, one play in orange and yellow bibs with nobody in the stands. If it comes off you improve faster; trying it is never worse than skipping it. You choose how hard to work, and when you are worn out the week is for rest.
 - While testing, a moment in 3D can be tried again (`NEXT_PUBLIC_RETRY_MOMENTS=1`, always on in the phone page).
 - A script that puts the whole game in one page, to try it on a phone: `node scripts/phone/build.mjs`.
 - Loans. A player of up to 22 who does not play enough can spend a season at a smaller club, or half of one from January. His own club keeps the contract, goes on paying it and has him back in the summer, unless the other club buys him. Five new scenes, among them the man in the third row who has come to watch you.

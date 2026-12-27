@@ -3,7 +3,7 @@ import { newGame, submitTraining } from "./game";
 import { startClub, choices } from "./playthrough";
 import { ATTRIBUTES, POSITIONS } from "./player";
 import { parseSave, type Save } from "./state";
-import { coachPlan, drillBoost, GOES } from "./training";
+import { coachPlan, drillBoost } from "./training";
 
 const base = newGame(choices("CM"), startClub, 1);
 const at = (week: number, over: Partial<Save["player"]> = {}): Save => ({
@@ -62,12 +62,11 @@ describe("the coach's plan for the week", () => {
 });
 
 describe("the drill of the week", () => {
-  it("is worth more the more of it comes off", () => {
-    const worth = Array.from({ length: GOES + 1 }, (_, good) => drillBoost(good));
-    expect(worth).toEqual([...worth].sort((a, b) => a - b));
-    expect(worth[0]).toBeLessThan(drillBoost(undefined));
-    expect(worth.at(-1)).toBeGreaterThan(drillBoost(undefined));
-    expect(drillBoost(50)).toBe(worth.at(-1));
+  it("is worth more when it comes off, and trying it is never worse than skipping it", () => {
+    expect(drillBoost(1)).toBeGreaterThan(drillBoost(0));
+    expect(drillBoost(0)).toBe(drillBoost(undefined));
+    // Careers saved when there were three goes a week.
+    expect(drillBoost(3)).toBe(drillBoost(1));
   });
 
   it("makes the player better, sooner", () => {
@@ -82,20 +81,20 @@ describe("the drill of the week", () => {
       }
       return points;
     };
-    expect(grown(3)).toBeGreaterThan(grown(0) * 1.2);
+    expect(grown(1)).toBeGreaterThan(grown(0) * 1.2);
   });
 
   it("is told in the story, and kept in the career", () => {
     const weeks = WEEKS.slice(3, 20).map((week) =>
-      submitTraining(at(week), { intensity: "balanced", drill: 2 }),
+      submitTraining(at(week), { intensity: "balanced", drill: 1 }),
     );
     const trained = weeks.filter(({ scene }) => !scene);
     expect(trained.length).toBeGreaterThan(0);
     for (const save of trained) {
-      expect(JSON.stringify(save.feed)).toContain("2 of 3 came off in the drill");
+      expect(JSON.stringify(save.feed)).toContain("the drill came off");
     }
     for (const save of weeks) {
-      if (save.scene) expect(save.training!.drill).toBe(2);
+      if (save.scene) expect(save.training!.drill).toBe(1);
       expect(parseSave(JSON.parse(JSON.stringify(save)))).not.toBeNull();
     }
   });

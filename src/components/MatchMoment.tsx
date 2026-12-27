@@ -48,11 +48,9 @@ import {
   TackleGame,
 } from "./games";
 import { Overlay } from "./Overlay";
+import { CAN_RETRY } from "./canRetry";
 import { castFor } from "./pitch/looks";
 import ui from "./ui.module.css";
-
-/** While the 3D parts are being tried out, each of them can be played again. */
-const CAN_RETRY = process.env.NEXT_PUBLIC_RETRY_MOMENTS === "1";
 
 const SHIRT_NUMBER: Record<Position, number> = {
   GK: 1,

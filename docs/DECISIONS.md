@@ -481,7 +481,7 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 
 **Why:** Choosing one of six areas every week was the same screen every week. In real life the coach decides. `training.ts` picks from the position and from what the player lacks, and a rest when energy is low. The drill is the same 3D as in matches, in bibs and with an empty ground.
 
-**Consequences:** Three goes, from a little less progress than an ordinary week to a good deal more. Skipping the drill is an ordinary week, so nobody has to play it. The coach sometimes works on charisma, or the armband would be out of reach.
+**Consequences:** One play, and then the week goes on. It was three goes at first, but the way out only came after the third, which felt like being stuck. If it comes off the week is worth a quarter more; if not, or if it is skipped, it is an ordinary week. The coach sometimes works on charisma, or the armband would be out of reach.
 
 ## 092. Trying a moment again, only while testing
 
