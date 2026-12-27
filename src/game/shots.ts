@@ -1,6 +1,6 @@
 import type { Risk } from "./dice";
 import { highBall, type Aerial, type Duty, type HighBall } from "./pitch/aerial";
-import { BEST_SWING, serve } from "./pitch/finish";
+import { serve } from "./pitch/finish";
 import type { Meeting } from "./pitch/meeting";
 import { layOffFinish, layOffOf, type LaidOff, type LayOff } from "./pitch/layoff";
 import type { BallSpot, LayOffHow, MomentResult, ShotSpot } from "./moments";
@@ -8,7 +8,7 @@ import { BALL_RADIUS } from "./pitch/strike";
 import type { Chance } from "./pitch/aim";
 import type { Act, Ending, Skill } from "./pitch/open";
 import { GOAL, type Flight, type Result } from "./pitch/ball";
-import { BEST, headerFrom, type Header } from "./pitch/header";
+import { headerFrom } from "./pitch/header";
 import type { KeeperPlay } from "./pitch/dive";
 import type { TackleResult, TackleStyle } from "./pitch/tackle";
 import { clamp, type Vec } from "./pitch/vec";
@@ -144,12 +144,7 @@ const anySide = (rng: Rng): 1 | -1 => (rng.chance(0.5) ? 1 : -1);
 const around = (value: number, by: number, rng: Rng) => value + (rng.next() * 2 - 1) * by;
 
 /** A cross to head at goal, from either side. */
-export function headerAt(
-  at: BallSpot,
-  modifier: number,
-  rng: Rng,
-  risk: Risk = "balanced",
-): Meeting {
+export function headerAt(at: BallSpot, modifier: number, rng: Rng): Meeting {
   const side = anySide(rng);
   const [right, out] = [side * around(at.right, 0.5, rng), around(at.out, 0.6, rng)];
   // Close to goal there is less of it to see.
@@ -157,22 +152,16 @@ export function headerAt(
   return {
     by: "head",
     side,
-    chance: headerFrom(right, out, clamp(2.7 - 0.17 * modifier, 1.3, 3.3) * tight),
-    window: jumpWindow(modifier, risk),
+    chance: headerFrom(right, out, clamp(3 - 0.12 * modifier, 1.9, 3.5) * tight),
   };
 }
 
 /** A ball to hit first time, from either side. */
-export function finishAt(
-  at: BallSpot & { drops: boolean },
-  modifier: number,
-  rng: Rng,
-  risk: Risk = "balanced",
-): Meeting {
+export function finishAt(at: BallSpot & { drops: boolean }, modifier: number, rng: Rng): Meeting {
   const side = anySide(rng);
   const spot = { right: side * around(at.right, 0.6, rng), out: around(at.out, 0.8, rng) };
   const unsteady =
-    clamp((at.drops ? 3.4 : 2.4) - PER_POINT * modifier, 1.6, 3.8) * clamp(spot.out / 13, 0.9, 1.1);
+    clamp((at.drops ? 3.4 : 2.7) - PER_POINT * modifier, 1.9, 3.8) * clamp(spot.out / 13, 0.9, 1.1);
   return {
     by: "foot",
     service: serve(spot, unsteady, {
@@ -181,7 +170,6 @@ export function finishAt(
       heading: around(0, 12, rng),
       phase: rng.next(),
     }),
-    window: clamp(0.24 + 0.016 * modifier, 0.16, 0.38) * MOMENT_LONG[risk],
   };
 }
 
@@ -190,14 +178,12 @@ export function layOffAt(
   { by, held, ...at }: BallSpot & LayOffHow,
   modifier: number,
   rng: Rng,
-  risk: Risk,
 ): LayOff {
   const meeting =
-    by === "head"
-      ? headerAt(at, modifier, rng, risk)
-      : finishAt({ ...at, drops: false }, modifier, rng, risk);
+    by === "head" ? headerAt(at, modifier, rng) : finishAt({ ...at, drops: false }, modifier, rng);
   // From further out, he scores less often.
-  return layOffOf(meeting, layOffFinish(modifier) * (held ? 0.8 : 1), rng, held);
+  const finish = layOffFinish(modifier) * (held ? 0.8 : 1);
+  return layOffOf(meeting, { finish, stray: clamp(1.15 - 0.06 * modifier, 0.5, 1.6) }, rng, held);
 }
 
 /** What is told of it. The texts must fit what is seen, with the head or with the foot. */
@@ -252,21 +238,6 @@ export const LAY_OFF_OUTCOME: Record<
       foot: [
         "It comes off your shin and rolls short of him. You start again, further out.",
         "You do not catch it properly. A team-mate has to run back for it.",
-      ],
-    },
-  },
-  missed: {
-    result: "lost",
-    rating: -0.5,
-    note: "Missed",
-    texts: {
-      head: [
-        "It goes over you, and he has run all that way for nothing.",
-        "You are up, and the ball is not where you are. Goal kick.",
-      ],
-      foot: [
-        "It runs past you, and past him as well.",
-        "You reach for it, and there is only grass there. A defender takes it away.",
       ],
     },
   },
@@ -379,6 +350,7 @@ export const cornerSkill = (
   modifiers: Readonly<Record<"balanced" | "risky", number>>,
 ): CornerSkill => ({
   room: clamp(1.55 - 0.04 * modifiers.balanced, TIGHT + 0.1, FREE - 0.1),
+  stray: clamp(1.7 - 0.09 * modifiers.balanced, 0.7, 2.4),
   finish: clamp(0.4 + 0.02 * modifiers.balanced, 0.2, 0.65),
   // It happens a few times in a career, even to those who are very good at it.
   direct: clamp(0.07 + 0.012 * modifiers.risky, 0.03, 0.2),
@@ -531,25 +503,8 @@ export const AERIAL_OUTCOME: Record<
   },
 };
 
-export const headerOutcome = (
-  { flight }: Header,
-  risk: Risk,
-): { result: MomentResult; rating: number } =>
-  flight ? shotOutcome(flight, risk) : { result: "lost", rating: MISSED_RATING };
-
-const MISSED_RATING = -0.4;
-
 /** One line for the match report, about a ball hit first time. */
-export function tellFinish({ at, met, flight }: Header, rng: Rng): string {
-  if (at === null) return "You never get your foot to it, and the ball runs through.";
-  if (!flight) {
-    return at < BEST_SWING
-      ? "You swing too early, and the ball arrives after your foot has gone."
-      : "You swing too late, and it is already past you.";
-  }
-  if (met === "badly" && flight.result !== "goal") {
-    return "You do not catch it properly, and nothing comes of it.";
-  }
+export function tellFinish(flight: Flight, rng: Rng): string {
   const [x] = flight.crossing;
   const where =
     Math.abs(x) < 0.8 ? "down the middle" : `to the keeper's ${x < 0 ? "right" : "left"}`;
@@ -562,13 +517,7 @@ export function tellFinish({ at, met, flight }: Header, rng: Rng): string {
 }
 
 /** One line for the match report, about a header. */
-export function tellHeader({ at, met, flight }: Header, rng: Rng): string {
-  if (at === null) return "You stay on the ground and the cross goes over your head.";
-  if (!flight) {
-    return at < BEST
-      ? "You jump too early and are on your way down when the ball comes over."
-      : "You jump too late and it is past you.";
-  }
+export function tellHeader(flight: Flight, rng: Rng): string {
   const [x, y] = flight.crossing;
   const side = x < 0 ? "left" : "right";
   const where = Math.abs(x) < 0.8 ? "down the middle" : `towards the ${side} post`;
@@ -579,9 +528,7 @@ export function tellHeader({ at, met, flight }: Header, rng: Rng): string {
     ]);
   }
   if (flight.result === "saved") {
-    return met === "badly"
-      ? "You do not catch it properly, and the keeper picks it up."
-      : `A good header, ${where}, but the keeper gets to it.`;
+    return `A good header, ${where}, but the keeper gets to it.`;
   }
   if (flight.result === "post") return "It beats the keeper and comes back off the frame.";
   return y > GOAL.height
@@ -589,32 +536,17 @@ export function tellHeader({ at, met, flight }: Header, rng: Rng): string {
     : `Your header goes wide on the ${side}.`;
 }
 
-/** What a player can do in open play, from the modifiers of the three choices. */
-export function skillFor(
-  modifiers: Readonly<Record<Risk, number>>,
-  acts: Readonly<Record<Risk, Act>>,
-): Skill {
-  // Each kind of act uses what the player brings to the choice it belongs to.
-  const best = (kind: Act["kind"]) =>
-    Math.max(
-      -6,
-      ...RISKS.filter((risk) => acts[risk].kind === kind).map((risk) => modifiers[risk]),
-    );
-  const dribbles = RISKS.some((risk) => acts[risk].kind === "carry" && acts[risk].shoot);
-  const scores = (from: number, risk: Risk) => clamp(from + 0.02 * modifiers[risk], 0.1, 0.75);
+/** What a player can do in open play, from the modifiers of what each thing asks for. */
+export const skillFor = (modifiers: Readonly<Record<Act["kind"], number>>): Skill => {
+  const scores = (from: number) => clamp(from + 0.02 * modifiers.pass, 0.1, 0.75);
   return {
-    unsteady: clamp(1.5 - PER_POINT * best(dribbles ? "carry" : "shoot"), 0.8, 2),
-    reach: clamp(0.92 - 0.025 * best("pass"), 0.65, 1.05),
-    window: clamp(0.46 + 0.02 * best("carry"), 0.36, 0.62),
-    finish: {
-      safe: scores(0.2, "safe"),
-      balanced: scores(0.38, "balanced"),
-      risky: scores(0.55, "risky"),
-    },
+    unsteady: clamp(1.5 - PER_POINT * modifiers.shoot, 0.8, 2),
+    stray: clamp(0.95 - 0.06 * modifiers.pass, 0.35, 1.3),
+    reach: clamp(0.92 - 0.025 * modifiers.pass, 0.65, 1.05),
+    past: clamp(0.5 + 0.035 * modifiers.carry, 0.35, 0.85),
+    finish: { safe: scores(0.2), balanced: scores(0.34), risky: scores(0.47) },
   };
-}
-
-const RISKS: readonly Risk[] = ["safe", "balanced", "risky"];
+};
 
 type Told = { result: MomentResult; note: string; texts: readonly string[] };
 
@@ -628,6 +560,7 @@ const OPEN_RATING: Record<Exclude<Ending, "goal" | "missed">, number> = {
   "mate saved": 0.6,
   "cut out": -0.5,
   offside: -0.3,
+  astray: -0.4,
   tackled: -0.6,
 };
 
@@ -694,6 +627,15 @@ export const OPEN_OUTCOME: Record<Exclude<Ending, "goal" | "missed">, Told> = {
       "Your team-mate is already behind the defence when you play it. Offside.",
     ],
   },
+  astray: {
+    result: "lost",
+    note: "Pass astray",
+    texts: [
+      "You play it into space, and the space is all it finds.",
+      "Nobody is running where you put it. The ball rolls on without anybody.",
+      "It is a good idea that only you had. Their ball.",
+    ],
+  },
   tackled: {
     result: "lost",
     note: "Tackled",
@@ -706,7 +648,7 @@ export const OPEN_OUTCOME: Record<Exclude<Ending, "goal" | "missed">, Told> = {
 };
 
 /** What it means when it is the goalkeeper who has the ball and nobody behind him. */
-export const KEEPER_OUTCOME: Record<"kept" | "past" | "cut out" | "tackled", Told> = {
+export const KEEPER_OUTCOME: Record<"kept" | "past" | "cut out" | "astray" | "tackled", Told> = {
   kept: {
     result: "clear",
     note: "Played out",
@@ -729,6 +671,14 @@ export const KEEPER_OUTCOME: Record<"kept" | "past" | "cut out" | "tackled", Tol
     texts: [
       "It goes straight to one of theirs. He shoots from distance, and it drifts wide.",
       "It is cut out, and you run back as fast as you ever have. He hits the outside of the post.",
+    ],
+  },
+  astray: {
+    result: "lost",
+    note: "Pass astray",
+    texts: [
+      "It goes to nobody and runs out of play. You hurry back before they take the throw.",
+      "You hit it into an empty part of the pitch. You are back in goal before they are there.",
     ],
   },
   tackled: {

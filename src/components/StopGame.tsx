@@ -47,7 +47,7 @@ export function StopGame({ match, stop }: { match?: InMatch<number, Stopped>; st
       name={behind ? "The striker" : "The block"}
       verb={VERBS[first.style]}
       tally="stopped"
-      help="Go when the circle around the ball is full. Too early or too late and he gets away from you. Tap the picture, the button or Space."
+      help="Tap when the circle is full."
       make={(canvas, events) => new StopScene(canvas, events, first, match?.cast ?? PRACTICE_CAST)}
       decide={(at) => decideStop(at, served.current, freshRng())}
       describe={({ result }) => ({ words: words[result], good: result === "won" })}

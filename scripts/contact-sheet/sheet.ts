@@ -16,7 +16,7 @@ import { HOME_LOOK, KEEPER_LOOK } from "@/components/pitch/looks";
 import { buildBall } from "@/components/pitch/scenery";
 import { fly } from "@/game/pitch/ball";
 import { buildSkeleton } from "@/game/pitch/body";
-import { BEST, crossAt, decideHeader, headerFrom, headerPose } from "@/game/pitch/header";
+import { crossAt, decideHeader, headerFrom, headerPose } from "@/game/pitch/header";
 import { ballAtFeet, kickerBody, struckAt } from "@/game/pitch/kick";
 import { keeperPose } from "@/game/pitch/keeper";
 import { BALL_RADIUS, strikePose } from "@/game/pitch/strike";
@@ -82,15 +82,10 @@ const other = new Figure(KEEPER_LOOK);
 other.group.visible = tackle !== null;
 scene.add(other.group);
 
-/** With `header`, how many seconds early (below 0) or late the jump is. */
+/** With `header`, the player heads it. */
 const chance = headerFrom(0, 7.5, 0.5);
 const header = query.has("header")
-  ? decideHeader(
-      { at: BEST + number("header", 0), aim: { x: -2, y: 1 } },
-      0.2,
-      chance,
-      createRng(1),
-    )
+  ? decideHeader({ x: -2, y: 1 }, chance, createRng(1))
   : null;
 /** From the pitch to the player's own directions, in which the movement is worked out. */
 const own = ([x, y, z]: Vec): Vec => [chance.spot[0] - x, y, chance.spot[2] - z];

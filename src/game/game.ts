@@ -39,9 +39,10 @@ import type { Aim } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
 import type { Attack, Decision } from "./pitch/open";
 import type { Aerial } from "./pitch/aerial";
-import type { CornerPlay, Delivery } from "./pitch/corner";
+import type { CornerPlay } from "./pitch/corner";
+import type { Spot } from "./pitch/spot";
 import type { Stopped } from "./pitch/stop";
-import type { Header, Leap } from "./pitch/header";
+import type { Header } from "./pitch/header";
 import type { LaidOff } from "./pitch/layoff";
 import type { Dive, KeeperPlay } from "./pitch/dive";
 import type { Tackle } from "./pitch/tackle";
@@ -505,11 +506,11 @@ export function submitTackle(
 export function submitMeeting(
   save: Save,
   optionId: string,
-  leap: Leap | null,
+  aim: Aim,
 ): { save: Save; header: Header } | null {
   if (save.phase !== "match" || !save.match) return null;
   const draft = copy(save);
-  const header = playMeeting(draft, optionId, leap);
+  const header = playMeeting(draft, optionId, aim);
   return header && { save: draft, header };
 }
 
@@ -541,26 +542,23 @@ export function submitStop(
 export function submitLayOff(
   save: Save,
   optionId: string,
-  at: number | null,
+  to: Spot,
 ): { save: Save; play: LaidOff } | null {
   if (save.phase !== "match" || !save.match) return null;
   const draft = copy(save);
-  const play = playLayOff(draft, optionId, at);
+  const play = playLayOff(draft, optionId, to);
   return play && { save: draft, play };
 }
 
 /** The same, for a corner. */
-export function submitCorner(
-  save: Save,
-  to: Delivery | null,
-): { save: Save; play: CornerPlay } | null {
+export function submitCorner(save: Save, to: Spot): { save: Save; play: CornerPlay } | null {
   if (save.phase !== "match" || !save.match) return null;
   const draft = copy(save);
   const play = playCorner(draft, to);
   return play && { save: draft, play };
 }
 
-/** The same, for an attack played in 3D, where the choice is made on the run. */
+/** The same, for an attack played in 3D, which stops for the player to choose. */
 export function submitOpen(
   save: Save,
   decision: Decision | null,

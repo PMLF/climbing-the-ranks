@@ -6,26 +6,19 @@ import type { Skeleton } from "./body";
 import { headerPose, MEET_HEIGHT, type Header } from "./header";
 import { SPEED } from "./jog";
 import type { Save } from "./keeper";
-import { carried, placeOf, runnerPose, spotOf, wayOf, type Line } from "./runners";
+import { carried, placeOf, runnerPose, shifted, spotOf, wayOf, type Line } from "./runners";
+import { GOLDEN, strayed, type Spot } from "./spot";
 import { BALL_RADIUS } from "./strike";
 import { add, clamp, distance, mix, smooth, type Vec } from "./vec";
 
 /**
  * Taking a corner. The ball is struck at time 0. During the run-up two team-mates run in,
  * one to each post, each with a marker; somebody comes short, and may be followed. The
- * player sees who is losing his marker and picks where it goes. As in open play nothing is
+ * player sees who is losing his marker and points at where it should come down. As in open play nothing is
  * looked up: a cross is headed away because a defender really is there.
  */
 
 export type Delivery = "short" | "near" | "far" | "direct";
-export const DELIVERIES: readonly Delivery[] = ["short", "near", "far", "direct"];
-export const DELIVERY_RISK: Record<Delivery, Risk> = {
-  short: "safe",
-  near: "balanced",
-  far: "balanced",
-  direct: "risky",
-};
-
 /** Somebody running to head it, and the one who is supposed to stop him. */
 export interface Runner {
   /** Where he meets the ball, on the grass, and when. */
@@ -50,13 +43,18 @@ export interface Corner {
 export interface CornerSkill {
   /** How much room a team-mate needs to head it: less for a better cross. */
   room: number;
+  /** How far from where it was meant a cross can come down, in metres. */
+  stray: number;
   /** How likely a free header is to go in, and a corner straight at goal. */
   finish: number;
   direct: number;
 }
 
 export interface CornerPlay {
+  /** Null when nobody of ours is anywhere near it. */
   to: Delivery | null;
+  /** Where it comes down. */
+  lands: Spot;
   ending: "kept" | "assist" | "mate saved" | "cleared" | "lost" | "goal" | "saved" | "wide";
   /** The header, or the corner itself, on its way to goal. */
   flight: Flight | null;
@@ -64,7 +62,7 @@ export interface CornerPlay {
   settled: number;
 }
 
-/** The last moment to change where it goes. */
+/** When it stops for the player to choose where it goes. */
 export const LAST_WORD = -0.32;
 
 export const flagOf = ({ side }: Pick<Corner, "side">): Vec => [side * 33.7, BALL_RADIUS, 0.35];
@@ -161,59 +159,122 @@ export function roomOf(corner: Corner, to: "short" | "near" | "far", time: numbe
 const arrivalOf = (corner: Corner, to: Delivery): number =>
   to === "direct" ? 1.55 : corner[to].arrives;
 
+/** Where each of them meets the ball if he just keeps running. */
+export function meetsCorner({ near, far, short }: Corner, to: "short" | "near" | "far"): Spot {
+  const [x, , z] =
+    to === "short" ? carried(short.mate, short.arrives) : (to === "near" ? near : far).meets;
+  return { x, z };
+}
+
+/** How far a team-mate goes out of his way for it. */
+const BENDS = { short: 3, near: 2.4, far: 2.4 };
+
+/** Who a corner that comes down here is for. */
+export function readCorner(corner: Corner, spot: Spot): Delivery | null {
+  if (spot.z < 1.8 && Math.abs(spot.x) < 4.2) return "direct";
+  let best = { to: null as Delivery | null, part: 1 };
+  for (const to of ["short", "near", "far"] as const) {
+    const at = meetsCorner(corner, to);
+    const part = Math.hypot(at.x - spot.x, at.z - spot.z) / BENDS[to];
+    if (part <= best.part) best = { to, part };
+  }
+  return best.to;
+}
+
+/** One along the grass to somebody near does not go far wrong. */
+const strayOf = (to: Delivery | null, { stray }: CornerSkill) => (to === "short" ? 0.5 : stray);
+const isFree = (corner: Corner, to: "short" | "near" | "far", { room }: CornerSkill) =>
+  roomOf(corner, to, arrivalOf(corner, to)) >= room;
+
+const SAMPLES = 40;
+/** Who it is for, how far off it can come down, and how risky that is. */
+export function cornerProspect(
+  corner: Corner,
+  spot: Spot,
+  skill: CornerSkill,
+): { to: Delivery | null; stray: number; risk: Risk } {
+  const to = readCorner(corner, spot);
+  const stray = strayOf(to, skill);
+  if (to === null || to === "direct" || !isFree(corner, to, skill)) {
+    return { to, stray, risk: "risky" };
+  }
+  let good = 0;
+  for (let i = 0; i < SAMPLES; i++) {
+    if (readCorner(corner, strayed(spot, stray, (i * GOLDEN) % 1, (i + 0.5) / SAMPLES)) === to)
+      good++;
+  }
+  const works = good / SAMPLES;
+  return {
+    to,
+    stray,
+    risk: works < 0.55 ? "risky" : to === "short" && works > 0.85 ? "safe" : "balanced",
+  };
+}
+
+/** How far whoever is spare can get to clear it. */
+const REACHED = 8;
+
 export function decideCorner(
-  to: Delivery | null,
+  target: Spot,
   corner: Corner,
   skill: CornerSkill,
   rng: Rng,
 ): CornerPlay {
-  // Nobody was chosen, so it goes to where the first defender is.
-  if (to === null) return { to, ending: "cleared", flight: null, settled: 1.2 };
+  const meant = readCorner(corner, target);
+  const direct = meant === "direct";
+  const stray = strayOf(meant, skill);
+  const lands = direct ? target : strayed(target, stray, rng.next(), rng.next());
+  const read = direct ? meant : readCorner(corner, lands);
+  // It drifts under the bar now and then, but only a goal when it was meant as one.
+  const to = read === "direct" && !direct ? null : read;
+  if (to === null) {
+    // It drops shorter when it is aimed further away than anybody could run to.
+    const [px, , pz] = POST_AT(corner.side);
+    const far = Math.min(1, REACHED / Math.hypot(lands.x - px, lands.z - pz));
+    const there = { x: px + (lands.x - px) * far, z: pz + (lands.z - pz) * far };
+    return { to, lands: there, ending: "cleared", flight: null, settled: 1.4 };
+  }
   const arrives = arrivalOf(corner, to);
   const settled = arrives + 0.3;
   if (to === "direct") {
     const saved = rng.chance(0.6);
     const goal = rng.chance(skill.direct);
     const ending = goal ? "goal" : saved ? "saved" : "wide";
-    return { to, ending, flight: null, settled };
+    return { to, lands, ending, flight: null, settled };
   }
-  const free = roomOf(corner, to, arrives) >= skill.room;
-  if (to === "short") return { to, ending: free ? "kept" : "lost", flight: null, settled };
-  if (!free) return { to, ending: "cleared", flight: null, settled };
-  const scores = rng.chance(skill.finish);
+  const free = isFree(corner, to, skill);
+  if (to === "short") return { to, lands, ending: free ? "kept" : "lost", flight: null, settled };
+  if (!free) return { to, lands, ending: "cleared", flight: null, settled };
+  // A ball he has to go out of his way for is harder to head.
+  const { x, z } = meetsCorner(corner, to);
+  const off = Math.hypot(x - lands.x, z - lands.z) / BENDS[to];
+  const scores = rng.chance(skill.finish * (1 - 0.35 * off));
   const corners = { x: rng.chance(0.5) ? 1 : -1, y: 0.4 + rng.next() };
-  const target = scores
+  const aimed = scores
     ? { x: corners.x * (2.4 + 0.8 * rng.next()), y: corners.y }
     : { x: corners.x * (0.4 + 1.2 * rng.next()), y: corners.y };
-  const [x, , z] = corner[to].meets;
-  const flight = fly({ from: [x, MEET_HEIGHT, z], target, speed: 13, bend: 0 }, !scores);
-  return {
-    to,
-    ending: scores ? "assist" : "mate saved",
-    flight,
-    settled: arrives + flight.arrival,
-  };
+  const from: Vec = [lands.x, MEET_HEIGHT, lands.z];
+  const flight = fly({ from, target: aimed, speed: 13, bend: 0 }, !scores);
+  const ending = scores ? "assist" : "mate saved";
+  return { to, lands, ending, flight, settled: arrives + flight.arrival };
 }
 
 /* The ball. */
 
 /** Where it comes down, and how much it bends on the way: out from goal and in again. */
-function deliveredTo(corner: Corner, { to, ending }: CornerPlay): { at: Vec; bend: number } {
+function deliveredTo(corner: Corner, { to, ending, lands }: CornerPlay): { at: Vec; bend: number } {
   const { side } = corner;
   if (to === "direct") {
     const height = ending === "wide" ? 3.1 : ending === "goal" ? 1.9 : 2;
     const deep = ending === "saved" ? CATCH_DEPTH : 0;
     return { at: [-side * (ending === "saved" ? 0.9 : 2.7), height, deep], bend: 4.6 };
   }
-  if (to === "short") {
-    const { mate, arrives } = corner.short;
-    return { at: carried(mate, arrives), bend: 0 };
-  }
-  // Not beyond the first man.
-  if (to === null) return { at: [side * 5.2, MEET_HEIGHT, 3.6], bend: 1.2 };
-  const { meets, marker } = corner[to];
-  const own = ending === "cleared" && marker.tight ? add(meets, marker.beside) : meets;
-  return { at: [own[0], MEET_HEIGHT, own[2]], bend: 1.6 };
+  if (to === "short") return { at: [lands.x, BALL_RADIUS, lands.z], bend: 0 };
+  // Nobody of ours is there, but one of theirs is.
+  if (to === null) return { at: [lands.x, MEET_HEIGHT, lands.z], bend: 1.2 };
+  const { marker } = corner[to];
+  const [bx, , bz] = ending === "cleared" && marker.tight ? marker.beside : [0, 0, 0];
+  return { at: [lands.x + bx, MEET_HEIGHT, lands.z + bz], bend: 1.6 };
 }
 
 export function cornerBall(time: number, corner: Corner, play: CornerPlay | null): Vec {
@@ -237,7 +298,7 @@ export function cornerBall(time: number, corner: Corner, play: CornerPlay | null
     case "mate saved":
       return play.flight!.positionAt(since);
     case "kept":
-      return carried(corner.short.mate, time, arrives);
+      return carried(bentTo(corner, play, 1), time, arrives);
     case "lost":
       return knocked(at, [-side * 5, 0, 5], since);
     case "cleared":
@@ -254,9 +315,18 @@ export function cornerBall(time: number, corner: Corner, play: CornerPlay | null
     }
   }
 }
-const CLEARED_AT = 1.05;
+const CLEARED_AT = 1.15;
+const POST_AT = (side: 1 | -1): Vec => [side * 5.2, 0, 3.6];
 
 /* The people. */
+
+/** The run of whoever comes short, bent towards where the ball comes down. */
+function bentTo(corner: Corner, { to, lands }: CornerPlay, part: number): Line {
+  const { mate } = corner.short;
+  if (to !== "short") return mate;
+  const { x, z } = meetsCorner(corner, "short");
+  return shifted(mate, [(lands.x - x) * part, 0, (lands.z - z) * part]);
+}
 
 export interface Placed {
   at: Vec;
@@ -308,16 +378,23 @@ export function cornerMan(
     ...placeOf(line),
     pose: runnerPose(line, time, null, settled),
   });
-  if (who === "mate") return runs(short.mate, short.arrives);
+  const bent = (arrives: number) => smooth(time, LAST_WORD, arrives - 0.1);
+  if (who === "mate") {
+    return runs(play ? bentTo(corner, play, bent(short.arrives)) : short.mate, short.arrives);
+  }
   if (who === "closer") return runs(short.closer, short.arrives - 0.1);
   if (who === "post") {
-    const how = !play ? null : play.to === null ? CLEAN : NOBODY;
-    return headed([side * 5.2, 0, 3.6], side * 90, time - CLEARED_AT, how, ball);
+    // Whoever is spare: he gets to the ball that is for nobody.
+    const goes = play?.to === null ? bent(CLEARED_AT) : 0;
+    const at = mix(POST_AT(side), [play?.lands.x ?? 0, 0, play?.lands.z ?? 0], goes);
+    return headed(at, side * 90, time - CLEARED_AT, !play ? null : goes ? CLEAN : NOBODY, ball);
   }
   const to = who === "near" || who === "nearMarker" ? "near" : "far";
-  const { meets, arrives, heading, marker } = corner[to];
+  const { arrives, heading, marker } = corner[to];
   const own = time - arrives;
   const his = play?.to === to;
+  const was = corner[to].meets;
+  const meets = his ? mix(was, [play.lands.x, 0, play.lands.z], bent(arrives)) : was;
   const cleared = play?.ending === "cleared";
   if (who === to)
     return headed(meets, heading, own, !play ? null : !his ? NOBODY : cleared ? LATE : CLEAN, ball);

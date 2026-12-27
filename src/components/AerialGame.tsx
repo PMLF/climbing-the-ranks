@@ -35,7 +35,7 @@ export function AerialGame({ match, ball }: { match?: InMatch<number, Aerial>; b
       verb={duty === "catch" ? "Catch it" : duty === "punch" ? "Punch it" : "Jump"}
       tally="won"
       wide
-      help="Jump when the circle in the air is full. Too early or too late and it is only half cleared, or the forward gets there. Tap the picture, the button or Space."
+      help="Tap when the circle is full."
       make={(canvas, events) =>
         new AerialScene(canvas, events, first, match?.cast ?? PRACTICE_CAST)
       }

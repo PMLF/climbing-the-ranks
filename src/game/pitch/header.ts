@@ -17,7 +17,7 @@ import { add, clamp, join, mix, normalise, smooth, type Vec } from "./vec";
 
 /**
  * Heading a cross at goal. Time 0 is when the ball gets to the place where it can be met;
- * the player runs onto it, chooses where to head it and when to jump. The movement is worked
+ * the player runs onto it, and chooses where to head it as they are about to jump. The movement is worked
  * out running towards +z, with the ball met above the origin.
  */
 
@@ -28,20 +28,11 @@ const GATHER = 0.24;
 const RISE = 0.34;
 /** Jumping now gets the head to the ball at the top of the jump. */
 export const BEST = -(GATHER + RISE);
-/** After this it is too late to get off the ground. */
-export const LAST_JUMP = -0.2;
-/** Outside the window by up to this much, the ball is met but not cleanly. */
-const NEARLY = 0.12;
-
-export interface Leap {
-  aim: Aim;
-  at: number;
-}
 
 export interface Header {
   /** When the jump was chosen, or null for never. */
   at: number | null;
-  met: "cleanly" | "badly" | "missed";
+  met: "cleanly" | "missed";
   /** Where the ball goes from the head. Null when it was missed. */
   flight: Flight | null;
 }
@@ -52,15 +43,11 @@ export const headerFrom = (right: number, out: number, unsteady: number): Chance
   speed: 13,
 });
 
-/** `window` is how many seconds are good enough for a clean header. */
-export function decideHeader(leap: Leap | null, window: number, chance: Chance, rng: Rng): Header {
-  if (!leap || leap.at > LAST_JUMP) return { at: null, met: "missed", flight: null };
-  const late = Math.abs(leap.at - BEST) - window / 2;
-  if (late > NEARLY) return { at: leap.at, met: "missed", flight: null };
-  if (late <= 0) return { at: leap.at, met: "cleanly", flight: takeShot(leap.aim, rng, chance) };
-  const poor = { ...chance, unsteady: chance.unsteady * 1.5, speed: 9.5 };
-  return { at: leap.at, met: "badly", flight: takeShot(leap.aim, rng, poor) };
-}
+export const decideHeader = (aim: Aim, chance: Chance, rng: Rng): Header => ({
+  at: BEST,
+  met: "cleanly",
+  flight: takeShot(aim, rng, chance),
+});
 
 /** How good a jump now would be: 1 is a clean header. */
 export function leapTiming(time: number, window: number): number {

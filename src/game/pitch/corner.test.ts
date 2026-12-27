@@ -7,20 +7,32 @@ import {
   cornerMan,
   cornerOf,
   decideCorner,
-  DELIVERIES,
   FREE,
   LAST_WORD,
+  cornerProspect,
+  meetsCorner,
   roomOf,
   TIGHT,
+  type Corner,
   type CornerPlay,
   type CornerSkill,
 } from "./corner";
+import type { Spot } from "./spot";
 import { BALL_RADIUS } from "./strike";
 import { distance, type Vec } from "./vec";
 
-const SKILL: CornerSkill = { room: 1.4, finish: 0.5, direct: 0.15 };
+const SKILL: CornerSkill = { room: 1.4, stray: 1.4, finish: 0.5, direct: 0.15 };
 const SEEDS = Array.from({ length: 400 }, (_, i) => i + 1);
 const STEP = 1 / 60;
+
+/** Pointing at each of them, at the goal, and at nobody. */
+const targets = (corner: Corner): Record<"short" | "near" | "far" | "direct" | "nobody", Spot> => ({
+  short: meetsCorner(corner, "short"),
+  near: meetsCorner(corner, "near"),
+  far: meetsCorner(corner, "far"),
+  direct: { x: 0, z: 0.8 },
+  nobody: { x: 0, z: 30 },
+});
 
 const hips = (
   who: (typeof CORNER_CAST)[number],
@@ -72,13 +84,16 @@ describe("a corner", () => {
     const seen = new Set<string>();
     for (const seed of SEEDS) {
       const corner = cornerOf(createRng(seed));
-      for (const to of [...DELIVERIES, null]) {
-        const { ending } = decideCorner(to, corner, SKILL, createRng(seed + 9));
+      for (const [to, spot] of Object.entries(targets(corner))) {
+        const { ending, to: meant } = decideCorner(spot, corner, SKILL, createRng(seed + 9));
         seen.add(ending);
-        if (to === null) expect(ending).toBe("cleared");
-        if (to === "near" || to === "far") {
+        if (to === "nobody") {
+          expect(["cleared", "lost"]).toContain(ending);
+          expect(cornerProspect(corner, spot, SKILL).to).toBeNull();
+        }
+        if ((to === "near" || to === "far") && meant === to) {
           const free = roomOf(corner, to, corner[to].arrives) > FREE;
-          expect(ending === "cleared").toBe(!free);
+          if (!free) expect(ending).toBe("cleared");
         }
       }
     }
@@ -87,11 +102,25 @@ describe("a corner", () => {
     );
   });
 
+  it("usually reaches the one it is aimed at when he is free", () => {
+    let [free, met] = [0, 0];
+    for (const seed of SEEDS) {
+      const corner = cornerOf(createRng(seed));
+      for (const to of ["near", "far"] as const) {
+        if (roomOf(corner, to, corner[to].arrives) <= FREE) continue;
+        free++;
+        const play = decideCorner(targets(corner)[to], corner, SKILL, createRng(seed + 5));
+        if (play.ending === "assist" || play.ending === "mate saved") met++;
+      }
+    }
+    expect(met / free).toBeGreaterThan(0.6);
+  });
+
   it("moves everybody, and the ball, as they would move", () => {
     for (const seed of SEEDS.slice(0, 24)) {
       const corner = cornerOf(createRng(seed));
-      for (const to of [...DELIVERIES, null]) {
-        const play = decideCorner(to, corner, SKILL, createRng(seed + 9));
+      for (const [to, spot] of Object.entries(targets(corner))) {
+        const play = decideCorner(spot, corner, SKILL, createRng(seed + 9));
         const at = (time: number) => {
           // As on the screen: nobody knows where it goes until it has been chosen.
           const now = time > LAST_WORD ? play : null;
@@ -119,7 +148,7 @@ describe("a corner", () => {
   it("goes in between the posts, and only when it is a goal", () => {
     for (const seed of SEEDS) {
       const corner = cornerOf(createRng(seed));
-      const play = decideCorner("direct", corner, SKILL, createRng(seed));
+      const play = decideCorner(targets(corner).direct, corner, SKILL, createRng(seed));
       let inside = false;
       for (let time = 0.1; time < play.settled + 1; time += STEP) {
         const [x, y, z] = cornerBall(time, corner, play);

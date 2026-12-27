@@ -1,14 +1,14 @@
-import { CircleGeometry, type Fog, Group, Mesh, RingGeometry, Vector3 } from "three";
+import { type Fog, Group, Vector3 } from "three";
 import {
   CORNER_CAST,
   cornerBall,
   cornerKeeper,
   cornerMan,
-  DELIVERIES,
+  cornerProspect,
   flagOf,
   isOurs,
   LAST_WORD,
-  roomOf,
+  meetsCorner,
   type Corner,
   type CornerMan,
   type CornerPlay,
@@ -17,44 +17,39 @@ import {
 } from "@/game/pitch/corner";
 import { keeperPose } from "@/game/pitch/keeper";
 import { STRIKE_START, strikePose } from "@/game/pitch/strike";
-import { clamp, mix, smooth, type Vec } from "@/game/pitch/vec";
+import type { Spot } from "@/game/pitch/spot";
+import { mix, smooth, type Vec } from "@/game/pitch/vec";
+import { AimScene, type AimEvents, type Preview } from "./AimScene";
 import { Figure } from "./Figure";
+import { MateMark } from "./Guide";
 import type { Cast } from "./looks";
 import type { CameraShot } from "./PitchView";
-import { buildBall, buildGoal, buildStand, guideMaterial, netGive, rollTo } from "./scenery";
-import { TimedScene, type Pointed, type TimedEvents } from "./TimedScene";
+import { buildBall, buildGoal, buildStand, netGive, rollTo } from "./scenery";
 
-/** Slowed down in the run-up, to have time to look at everybody. */
-const LOOKING = 0.62;
-const PACE = 0.85;
-/** How near a tap has to be to something, as a part of half the height of the picture. */
-const NEAR = 0.32;
-const RUNNERS = ["short", "near", "far"] as const;
+const WORDS: Readonly<Record<Delivery, string>> = {
+  short: "Short",
+  near: "Near post",
+  far: "Far post",
+  direct: "Straight at goal",
+};
 
-/** A corner, watched from the edge of the box. */
-export class CornerScene extends TimedScene<Delivery, CornerPlay> {
+/** A corner, aimed from behind the flag and watched from the edge of the box. */
+export class CornerScene extends AimScene<Spot, CornerPlay> {
   private readonly player: Figure;
   private readonly keeper: Figure;
   private readonly men: ReadonlyMap<CornerMan, { figure: Figure; place: Group }>;
   private readonly flag = new Group();
   private readonly ball = buildBall();
   private readonly goal = buildGoal();
-  private readonly marks: Record<(typeof RUNNERS)[number], { ring: Mesh; fill: Mesh }>;
-  /** Where they are, in their own coordinates, for the circles to follow. */
-  private readonly hips: Record<(typeof RUNNERS)[number], Vec> = {
-    short: [0, 0, 0],
-    near: [0, 0, 0],
-    far: [0, 0, 0],
-  };
+  private readonly marks: Record<"short" | "near" | "far", MateMark>;
   private clock = 0;
   protected readonly from = STRIKE_START;
-  protected readonly lastCall = LAST_WORD;
   protected override readonly lead = 1.6;
   protected override readonly across = [40, 48] as const;
 
   constructor(
     canvas: HTMLCanvasElement,
-    protected readonly events: TimedEvents<Delivery, CornerPlay>,
+    protected readonly events: AimEvents<Spot, CornerPlay>,
     private readonly skill: CornerSkill,
     private on: Corner,
     cast: Cast,
@@ -77,13 +72,7 @@ export class CornerScene extends TimedScene<Delivery, CornerPlay> {
         return [who, { figure, place }];
       }),
     );
-    const mark = () => {
-      const ring = new Mesh(new RingGeometry(0.85, 0.97, 48), guideMaterial(false));
-      const fill = new Mesh(new CircleGeometry(0.85, 40), guideMaterial(false));
-      for (const flat of [ring, fill]) flat.rotation.x = -Math.PI / 2;
-      this.scene.add(ring, fill);
-      return { ring, fill };
-    };
+    const mark = () => new MateMark(this.scene);
     this.marks = { short: mark(), near: mark(), far: mark() };
     this.flag.add(this.player.group);
     // The camera looks across the pitch, and there has to be something over there.
@@ -112,31 +101,38 @@ export class CornerScene extends TimedScene<Delivery, CornerPlay> {
       group.position.set(36 * side, 0, 36);
       group.rotation.y = (-Math.PI / 2) * side;
     }
-    this.reset();
+    this.begin();
   }
 
-  protected inputAt(point: Pointed | null, named?: string): Delivery | null {
-    if (!point) return DELIVERIES.find((to) => to === named) ?? null;
-    let near = { to: null as Delivery | null, off: NEAR };
-    for (const to of RUNNERS) {
-      const { x, z } = this.marks[to].ring.position;
-      for (const y of [0, 1.2]) {
-        const seen = new Vector3(x, y, z).project(this.camera);
-        const off = Math.hypot((seen.x - point.x) * this.aspect, seen.y - point.y);
-        if (off < near.off) near = { to, off };
-      }
-    }
-    if (near.to) return near.to;
-    const goal = this.onGoalLine(point);
-    return goal && Math.abs(goal.x) < 4.2 && goal.y > -0.2 && goal.y < 3 ? "direct" : null;
+  protected stopsAt(): number | null {
+    return this.play ? null : LAST_WORD;
+  }
+
+  protected origin(): Vec {
+    return flagOf(this.on);
+  }
+
+  protected atGoal(): boolean {
+    return false;
+  }
+
+  /** Seen from the side, the goal is part of the grass in front of it. */
+  protected toGoal(): null {
+    return null;
+  }
+
+  protected override toGrass(x: number, z: number): Spot {
+    return { x, z };
+  }
+
+  protected show(spot: Spot): Preview {
+    const { to, stray, risk } = cornerProspect(this.on, spot, this.skill);
+    this.guide.ball(this.origin(), [spot.x, 0, spot.z], stray, to === "short" ? 0 : 4.5);
+    return to === null ? { words: "Nobody there" } : { words: WORDS[to], risk };
   }
 
   protected settledAt({ settled }: CornerPlay): number {
     return settled;
-  }
-
-  protected override pace(): number {
-    return this.time < 0 ? LOOKING : PACE;
   }
 
   protected draw(passed: number): CameraShot {
@@ -148,8 +144,16 @@ export class CornerScene extends TimedScene<Delivery, CornerPlay> {
       place.position.set(...at);
       place.rotation.y = turn;
       figure.pose(pose);
-      if (who === "mate") this.hips.short = pose.pelvis;
-      else if (who === "near" || who === "far") this.hips[who] = pose.pelvis;
+      const to = who === "mate" ? "short" : who;
+      if (to !== "short" && to !== "near" && to !== "far") continue;
+      if (!this.aiming) {
+        this.marks[to].hide();
+        continue;
+      }
+      place.updateWorldMatrix(true, false);
+      const seen = (spot: Vec) => place.localToWorld(new Vector3(...spot)).toArray();
+      const [x, , z] = seen(pose.pelvis);
+      this.marks[to].show(seen(pose.head), [x, 0, z], meetsCorner(on, to));
     }
     const ball = cornerBall(time, on, play);
     rollTo(this.ball, ball);
@@ -160,24 +164,7 @@ export class CornerScene extends TimedScene<Delivery, CornerPlay> {
     const since = scored ? time - play.settled + (play.to === "direct" ? 0.3 : 0) : 0;
     this.goal.bulge(ball, since > 0 ? netGive(since) * (play?.to === "direct" ? 0.3 : 1) : 0);
     this.cheer(since);
-    this.guide();
     return this.watch(ball);
-  }
-
-  private guide(): void {
-    const { time, on, skill } = this;
-    for (const to of RUNNERS) {
-      const { ring, fill } = this.marks[to];
-      ring.visible = fill.visible = !this.play;
-      const who = to === "short" ? "mate" : to;
-      const { place } = this.men.get(who)!;
-      const at = place.localToWorld(new Vector3(...this.hips[to]));
-      ring.position.set(at.x, 0.012, at.z);
-      fill.position.set(at.x, 0.01, at.z);
-      const good = clamp(roomOf(on, to, time) / skill.room, 0, 1);
-      fill.scale.setScalar(this.open ? Math.max(0.01, good === 1 ? 1 : good * 0.85) : 0.01);
-      Object.assign(fill.material, { opacity: good === 1 ? 0.95 : 0.35 });
-    }
   }
 
   private watch(ball: Vec): CameraShot {
@@ -188,12 +175,16 @@ export class CornerScene extends TimedScene<Delivery, CornerPlay> {
     const box: CameraShot = upright
       ? { from: [-side * 15, 10, 24], at: [side * 7, 0, 5] }
       : { from: [-side * 6, 16, 39], at: [side * 6, 0, 10] };
+    // High up behind whoever takes it, to see who is coming and where the space is.
+    const flag: CameraShot = upright
+      ? { from: [side * 48, 13, 1], at: [side * 21, 0, 5] }
+      : { from: [side * 46, 9, 0], at: [side * 14, 0, 6] };
     if (this.replaying || (play && time > 0)) {
       const near: CameraShot = { from: [-side * 7, 4, 18], at: [ball[0] * 0.4, 1.2, 3] };
       if (play?.to === "short" || play?.ending === "cleared") return box;
       const go = this.replaying || this.still ? 1 : smooth(time, 0.2, 1.1);
       return { from: mix(box.from, near.from, go), at: mix(box.at, near.at, go) };
     }
-    return box;
+    return flag;
   }
 }

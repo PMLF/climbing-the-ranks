@@ -1,26 +1,28 @@
 import type { Risk } from "../dice";
 import type { Rng } from "../rng";
-import { takeShot, type Aim, type Chance } from "./aim";
+import { riskOf, takeShot, type Aim, type Chance } from "./aim";
 import { fly, type Flight } from "./ball";
 import type { Skeleton } from "./body";
 import { WIND_UP, type Kick } from "./kick";
 import { atFeet, carried, kickAt, runnerPose, shifted, spotOf, type Line } from "./runners";
+import { GOLDEN, strayed, type Spot } from "./spot";
 import { BALL_RADIUS } from "./strike";
-import { clamp, mix, smooth, type Vec } from "./vec";
+import { clamp, distance, mix, smooth, type Vec } from "./vec";
 
 /**
- * Open play with the ball at the player's feet: people run, lanes open and close, and the
- * player picks what to do and when. Nothing is looked up in a table: a pass is cut out
- * because a defender really is in its way, and offside because the runner really is behind
- * the last one. `generate.ts` makes these plays up.
+ * Open play with the ball at the player's feet: people run, and then it all stops for the
+ * player to look up. They point at the goal, at a team-mate or at the grass, and it goes on
+ * from there. Nothing is looked up in a table: a pass is cut out because a defender really is
+ * in its way, and offside because the runner really is behind the last one. `generate.ts`
+ * makes these plays up.
  */
 
 export type Act =
   /** To a team-mate, who keeps the ball or, with `finish`, shoots. */
-  | { kind: "pass"; to: string; lofted: boolean; finish: boolean }
+  | { kind: "pass"; to: string; finish: boolean }
   | { kind: "shoot" }
   /** Past the defender who closes the player down, and then a shot if the goal is near. */
-  | { kind: "carry"; shoot: boolean };
+  | { kind: "carry" };
 
 export interface Runner {
   line: Line;
@@ -30,42 +32,57 @@ export interface Runner {
 export interface OpenPlay {
   /** Everybody but the keeper. `player` has the ball and `closer` is coming for it. */
   runners: Readonly<Record<string, Runner>>;
+  /** What the play was made for. The player may do something else. */
   acts: Readonly<Record<Risk, Act>>;
   /** The side of the player on which the defender arrives: 1 is the right. */
   pressed: 1 | -1;
+  /** When it stops for the player to choose. */
+  holds: number;
   /** The defender gets to the ball. */
   tackled: number;
-  /** After this there is no time to get the ball away. */
-  lastChoice: number;
 }
 
+/** What the player points at. */
+export type Target = { goal: Aim } | { grass: Spot };
+
 export interface Decision {
-  choice: Risk;
-  /** For a shot. */
-  aim: Aim;
-  at: number;
+  target: Target;
+  /** The shot after going past a defender, which is aimed once past him. */
+  then?: Aim;
 }
 
 /** What this player can do. */
 export interface Skill {
   /** For the shot: 1 is average, less is better. */
   unsteady: number;
+  /** How far off a pass of ten metres can end up, in metres. */
+  stray: number;
   /** How near a defender has to be to a pass to get to it. A better pass is harder to reach. */
   reach: number;
-  /** How many seconds are good enough to go past a defender. */
-  window: number;
+  /** How likely it is to go past a defender. */
+  past: number;
   /** How likely a team-mate is to score from each kind of pass. */
   finish: Readonly<Record<Risk, number>>;
 }
 
 export type Ending =
-  "goal" | "missed" | "kept" | "past" | "assist" | "mate saved" | "cut out" | "offside" | "tackled";
+  | "goal"
+  | "missed"
+  | "kept"
+  | "past"
+  | "assist"
+  | "mate saved"
+  | "cut out"
+  | "offside"
+  | "astray"
+  | "tackled";
 
 interface Pass {
-  to: string;
+  /** Null when nobody of ours is anywhere near it. */
+  to: string | null;
   lofted: boolean;
   from: Vec;
-  /** Where it would be met. */
+  /** Where it comes down, or is met. */
   at: Vec;
   leaves: number;
   arrives: number;
@@ -74,6 +91,7 @@ interface Pass {
 }
 
 export interface Attack {
+  /** How risky it was. Null if the player did nothing. */
   choice: Risk | null;
   ending: Ending;
   /** The player's kick, or null if there was none. */
@@ -83,6 +101,8 @@ export interface Attack {
   carry: { from: number; aside: number } | null;
   /** The shot, whoever takes it, and when it is struck. */
   shot: { flight: Flight; struck: number; by: string; kick: Kick } | null;
+  /** Past the defender with the goal ahead: when it stops again for the player to aim. */
+  onward: number | null;
   /** When there is nothing left to find out. */
   settled: number;
 }
@@ -131,21 +151,46 @@ function nearest(
   return best;
 }
 
-function passTo(play: OpenPlay, act: Act & { kind: "pass" }, leaves: number) {
-  const line = lineOf(play, act.to);
-  const { speed, least } = act.lofted ? LOFTED : GROUND;
-  let arrives = leaves + least;
-  let at = carried(line, arrives);
-  let struck = kickAt(lineOf(play, "player"), leaves, !act.lofted, at);
-  // They run on while the ball is on its way, so it takes more than one go.
-  for (let go = 0; go < 3; go++) {
-    const far = Math.hypot(at[0] - struck.from[0], at[2] - struck.from[2]);
-    arrives = leaves + Math.max(least, far / speed);
-    at = carried(line, arrives);
-    struck = kickAt(lineOf(play, "player"), leaves, !act.lofted, at);
+/** A ball played further than this goes through the air. */
+const LONG = 14;
+/** How far a team-mate goes out of his way for a pass. */
+const BENDS = 2.4;
+
+/** The player's kick towards a spot on the grass, and how the ball gets there. */
+function kickTo(play: OpenPlay, { x, z }: Spot, leaves: number) {
+  const at: Vec = [x, BALL_RADIUS, z];
+  const player = lineOf(play, "player");
+  const far = distance(kickAt(player, leaves, true, at).from, at);
+  const lofted = far > LONG;
+  const { speed, least } = lofted ? LOFTED : GROUND;
+  const { kick, from } = kickAt(player, leaves, !lofted, at);
+  return {
+    kick,
+    pass: { lofted, from, at, leaves, arrives: leaves + Math.max(least, far / speed) },
+  };
+}
+
+/** The team-mate nearest to a pass when it comes down, and how far he has to go for it. */
+function receiver(play: OpenPlay, { at, arrives }: Pick<Pass, "at" | "arrives">) {
+  let best: { to: string | null; off: number } = { to: null, off: Infinity };
+  for (const [to, { line, ours }] of Object.entries(play.runners)) {
+    if (!ours || to === "player") continue;
+    const off = distance(carried(line, arrives), at);
+    if (off < best.off) best = { to, off };
   }
-  const { to, lofted } = act;
-  return { kick: struck.kick, pass: { to, lofted, from: struck.from, at, leaves, arrives } };
+  return best.off <= BENDS ? best : { to: null, off: best.off };
+}
+
+/** Where a team-mate meets a pass if he just keeps running. */
+export function meets(play: OpenPlay, to: string): Spot {
+  const leaves = play.holds + WIND_UP;
+  let [x, , z] = carried(lineOf(play, to), leaves + 0.8);
+  // He runs on while the ball is on its way, so it takes more than one go.
+  for (let go = 0; go < 5; go++) {
+    const { arrives } = kickTo(play, { x, z }, leaves).pass;
+    [x, , z] = carried(lineOf(play, to), arrives);
+  }
+  return { x, z };
 }
 
 /** A foot or a shoulder ahead is given the benefit of the doubt. */
@@ -166,63 +211,24 @@ export function isOffside(play: OpenPlay, to: string, time: number): boolean {
 
 /* Going past someone. */
 
-/** The best moment to go is this long before the defender arrives. */
-const BEST = 0.62;
+/** It begins this long before the defender arrives. */
+const BEFORE = 0.62;
 const SWERVE = 0.5;
 const ASIDE = 1.9;
+/** Pointing at the grass this close is running there with the ball. */
+const CLOSE = 3.4;
+/** How far from goal it still makes sense to aim at it. */
+const IN_RANGE = 38;
 
-/** How good going past the defender now would be: 1 gets by. */
-function carryTiming(play: OpenPlay, time: number, window: number): number {
-  const off = Math.abs(time - (play.tackled - BEST));
-  return off <= window / 2 ? 1 : clamp(1 - (off - window / 2) / 1.4, 0, 0.99);
+/** Whether there is a goal to shoot at from where the player is. */
+export const inRange = (play: OpenPlay): boolean =>
+  spotOf(lineOf(play, "player"), play.holds)[2] < IN_RANGE;
+
+/** Whether a player who gets past the defender is near enough to shoot. */
+function leadsToGoal(play: OpenPlay): boolean {
+  const [x, , z] = spotOf(lineOf(play, "player"), play.tackled + 1);
+  return z > 8 && z < 24 && Math.abs(x) < z * 0.7;
 }
-
-/** The first moment that is too late to go past him. */
-const lastFor = (play: OpenPlay, act: Act, skill: Skill): number =>
-  act.kind === "carry" ? play.tackled - BEST + skill.window / 2 : play.lastChoice;
-
-/** How good each choice would be now: 1 comes off. A shot is always up to the aim. */
-export function timing(play: OpenPlay, choice: Risk, time: number, skill: Skill): number {
-  const act = play.acts[choice];
-  if (act.kind === "carry") return carryTiming(play, time, skill.window);
-  if (time > play.lastChoice) return 0;
-  if (act.kind === "shoot") return 1;
-  const leaves = time + WIND_UP;
-  if (isOffside(play, act.to, leaves)) return 0;
-  const { off } = nearest(play, passTo(play, act, leaves).pass);
-  return off >= skill.reach ? 1 : clamp(off / skill.reach, 0, 0.99);
-}
-
-/** The longest spell in which a choice comes off, from the first moment one can choose. */
-export function spell(play: OpenPlay, choice: Risk, skill: Skill): { from: number; to: number } {
-  const step = 0.05;
-  let best = { from: 0, to: 0 };
-  let from: number | null = null;
-  const end = lastFor(play, play.acts[choice], skill) + step;
-  for (let time = 0.2; time <= end + step; time += step) {
-    const good = time <= end && timing(play, choice, time, skill) === 1;
-    if (good) from ??= time;
-    else {
-      if (from !== null && time - step - from > best.to - best.from)
-        best = { from, to: time - step };
-      from = null;
-    }
-  }
-  return best;
-}
-
-/** Where to look for a choice: the free player, the space behind, or the ground to run into. */
-export function targetOf(play: OpenPlay, choice: Risk, time: number): Vec | null {
-  const act = play.acts[choice];
-  if (act.kind === "shoot") return null;
-  if (act.kind === "pass") return passTo(play, act, time + WIND_UP).pass.at;
-  const [x, , z] = spotOf(lineOf(play, "player"), time + 0.7);
-  return [x - play.pressed * ASIDE, 0, z];
-}
-
-/** The last moment to choose anything. */
-export const lastCall = (play: OpenPlay, skill: Skill): number =>
-  Math.max(...Object.values(play.acts).map((act) => lastFor(play, act, skill)));
 
 /* What comes of it. */
 
@@ -234,10 +240,11 @@ function chanceFrom(from: Vec, unsteady: number, pressed: number): Chance {
   };
 }
 
-/** The shot from wherever the ball will be. */
-export function shotFrom(play: OpenPlay, time: number, unsteady: number): Chance {
-  const { from } = kickAt(lineOf(play, "player"), time + WIND_UP, false, [0, 0, 0]);
-  return chanceFrom(from, unsteady, smooth(time, play.lastChoice - 0.7, play.lastChoice + 0.3));
+/** The shot from where it stops: harder the nearer the defender. */
+export function shotFrom(play: OpenPlay, unsteady: number): Chance {
+  const { holds, tackled } = play;
+  const { from } = kickAt(lineOf(play, "player"), holds + WIND_UP, false, [0, 0, 0]);
+  return chanceFrom(from, unsteady, clamp((1.6 - tackled + holds) / 0.6, 0, 1));
 }
 
 /** Straight after going past someone there is no time to set oneself. */
@@ -256,7 +263,85 @@ function finishing(line: Line, by: string, struck: number, scores: boolean, rng:
   return { flight: fly({ from, target, speed: 21, bend: 0 }, !scores), struck, by, kick };
 }
 
-/** What comes of it. The decision is null if the player held on for too long. */
+/** Once past him: when the shot is struck, and what kind of shot it is. */
+const struckAfter = ({ tackled }: OpenPlay) => tackled + 0.95;
+export function shotAfter(play: OpenPlay, carry: { aside: number }, unsteady: number): Chance {
+  const { from } = kickAt(besides(play, carry), struckAfter(play), false, [0, 0, 0]);
+  return { ...chanceFrom(from, unsteady * OFF_BALANCE, 0), speed: STRETCHED };
+}
+
+/** How far from where it was meant a pass can come down: the further, the more. */
+export function drift(play: OpenPlay, spot: Spot, skill: Skill): number {
+  const { lofted, from, at } = kickTo(play, spot, play.holds + WIND_UP).pass;
+  return skill.stray * (distance(from, at) / 10) * (lofted ? 1.15 : 1);
+}
+
+/** What pointing at a spot on the grass means. */
+type Meant =
+  { kind: "carry"; aside: 1 | -1 } | { kind: "pass"; to: string | null; lofted: boolean };
+
+function meant(play: OpenPlay, spot: Spot): Meant {
+  const [x, , z] = spotOf(lineOf(play, "player"), play.holds);
+  const { pass } = kickTo(play, spot, play.holds + WIND_UP);
+  const { to, off } = receiver(play, pass);
+  const near = Math.hypot(spot.x - x, spot.z - z) < CLOSE;
+  if (near && off > CLOSE / 2) return { kind: "carry", aside: spot.x < x ? -1 : 1 };
+  return { kind: "pass", to, lofted: pass.lofted };
+}
+
+/** Nobody goes through a defender. */
+const pastChance = (play: OpenPlay, aside: 1 | -1, { past }: Skill): number =>
+  aside === play.pressed ? 0 : past;
+
+/** A pass that comes down here: who gets it, and who gets in the way. */
+function passTo(play: OpenPlay, spot: Spot, skill: Skill) {
+  const leaves = play.holds + WIND_UP;
+  const { kick, pass } = kickTo(play, spot, leaves);
+  const { to, off } = receiver(play, pass);
+  const cutter = nearest(play, { ...pass, to });
+  const cut = cutter.off < skill.reach ? { by: cutter.by, time: cutter.time } : null;
+  const flagged = to !== null && isOffside(play, to, leaves);
+  // The flag only goes up if he gets to touch it.
+  const ending = cut ? "cut out" : flagged ? "offside" : to === null ? "astray" : "kept";
+  return { kick, pass: { ...pass, to, cut }, ending, off } as const;
+}
+
+const SAMPLES = 40;
+/** What would come of pointing here: what it is, how risky, and whether he is offside. */
+export interface Prospect {
+  what: "shot" | "carry" | "pass" | "long" | "nobody" | "offside";
+  risk: Risk;
+}
+
+export const riskFor = (works: number): Risk =>
+  works >= 0.85 ? "safe" : works >= 0.55 ? "balanced" : "risky";
+
+export function prospect(play: OpenPlay, target: Target, skill: Skill): Prospect {
+  if ("goal" in target) {
+    return { what: "shot", risk: riskOf(target.goal, shotFrom(play, skill.unsteady)) };
+  }
+  const spot = target.grass;
+  const intent = meant(play, spot);
+  if (intent.kind === "carry") {
+    return { what: "carry", risk: riskFor(pastChance(play, intent.aside, skill)) };
+  }
+  if (intent.to === null) return { what: "nobody", risk: "risky" };
+  if (isOffside(play, intent.to, play.holds + WIND_UP)) return { what: "offside", risk: "risky" };
+  return { what: intent.lofted ? "long" : "pass", risk: riskFor(comesOff(play, spot, skill)) };
+}
+
+/** The share of passes meant for a spot that get to somebody. */
+export function comesOff(play: OpenPlay, spot: Spot, skill: Skill): number {
+  const far = drift(play, spot, skill);
+  let good = 0;
+  for (let i = 0; i < SAMPLES; i++) {
+    const at = strayed(spot, far, (i * GOLDEN) % 1, (i + 0.5) / SAMPLES);
+    if (passTo(play, at, skill).ending === "kept") good++;
+  }
+  return good / SAMPLES;
+}
+
+/** What comes of it. The decision is null if the player let the defender come. */
 export function decideOpen(
   play: OpenPlay,
   decision: Decision | null,
@@ -264,62 +349,75 @@ export function decideOpen(
   rng: Rng,
 ): Attack {
   const luck = rng.next();
-  const none = { choice: null, kick: null, pass: null, carry: null, shot: null };
-  const act = decision && play.acts[decision.choice];
-  if (!act || decision.at > lastFor(play, act, skill)) {
-    return { ...none, ending: "tackled", settled: play.tackled + 0.25 };
-  }
-  const { choice, aim, at } = decision;
-  const base = { ...none, choice };
+  const none = { choice: null, kick: null, pass: null, carry: null, shot: null, onward: null };
+  const tackled = { ...none, ending: "tackled", settled: play.tackled + 0.25 } as const;
+  if (!decision) return tackled;
+  const { target, then } = decision;
+  const { risk } = prospect(play, target, skill);
+  const base = { ...none, choice: risk };
 
-  if (act.kind === "shoot") {
-    const struck = at + WIND_UP;
-    const chance = shotFrom(play, at, skill.unsteady);
-    const { kick, from } = kickAt(lineOf(play, "player"), struck, false, [aim.x, 0, 0]);
-    const flight = takeShot(aim, rng, { ...chance, spot: from });
-    const ending = flight.result === "goal" ? "goal" : "missed";
-    const shot = { flight, struck, by: "player", kick };
-    return { ...base, ending, kick, shot, settled: struck + flight.arrival };
-  }
-
-  if (act.kind === "carry") {
-    if (carryTiming(play, at, skill.window) < 1) {
-      return { ...base, ending: "tackled", settled: play.tackled + 0.25 };
-    }
-    const carry = { from: at, aside: -play.pressed * ASIDE };
-    if (!act.shoot) return { ...base, carry, ending: "past", settled: play.tackled + 0.7 };
-    const struck = play.tackled + 0.95;
-    const line = besides(play, carry);
+  /** The player's own shot. */
+  const shoot = (line: Line, aim: Aim, struck: number, chance: Chance) => {
     const { kick, from } = kickAt(line, struck, false, [aim.x, 0, 0]);
-    const flight = takeShot(aim, rng, {
-      ...chanceFrom(from, skill.unsteady * OFF_BALANCE, 0),
-      speed: STRETCHED,
-    });
-    const ending = flight.result === "goal" ? "goal" : "missed";
+    const flight = takeShot(aim, rng, { ...chance, spot: from });
+    const ending: Ending = flight.result === "goal" ? "goal" : "missed";
     const shot = { flight, struck, by: "player", kick };
-    return { ...base, carry, ending, kick, shot, settled: struck + flight.arrival };
+    return { ending, kick, shot, settled: struck + flight.arrival };
+  };
+
+  if ("goal" in target) {
+    const struck = play.holds + WIND_UP;
+    const chance = shotFrom(play, skill.unsteady);
+    return { ...base, ...shoot(lineOf(play, "player"), target.goal, struck, chance) };
   }
 
-  const leaves = at + WIND_UP;
-  const { kick, pass } = passTo(play, act, leaves);
-  const offside = isOffside(play, act.to, leaves);
-  const { by, time, off } = nearest(play, pass);
-  const cut = !offside && off < skill.reach ? { by, time } : null;
-  const made = { ...base, kick, pass: { ...pass, cut } };
-  if (cut) return { ...made, ending: "cut out", settled: cut.time + 0.2 };
-  if (offside) return { ...made, ending: "offside", settled: pass.arrives };
-  if (!act.finish) return { ...made, ending: "kept", settled: pass.arrives + 0.3 };
-  const scores = luck < skill.finish[choice];
-  const shot = finishing(lineOf(play, act.to), act.to, pass.arrives + SETTLES, scores, rng);
-  const ending = scores ? "assist" : "mate saved";
-  return { ...made, shot, ending, settled: shot.struck + shot.flight.arrival };
+  const intent = meant(play, target.grass);
+  if (intent.kind === "carry") {
+    if (luck >= pastChance(play, intent.aside, skill)) return { ...tackled, choice: risk };
+    const carry = { from: play.tackled - BEFORE, aside: intent.aside * ASIDE };
+    const past = { ...base, carry };
+    if (!leadsToGoal(play)) return { ...past, ending: "past", settled: play.tackled + 0.7 };
+    const struck = struckAfter(play);
+    if (!then) return { ...past, ending: "past", onward: struck - WIND_UP, settled: Infinity };
+    const chance = shotAfter(play, carry, skill.unsteady);
+    return { ...past, ...shoot(besides(play, carry), then, struck, chance) };
+  }
+
+  const far = drift(play, target.grass, skill);
+  const spot = strayed(target.grass, far, rng.next(), rng.next());
+  const { kick, pass, ending, off } = passTo(play, spot, skill);
+  const made = { ...base, kick, pass };
+  if (pass.cut) return { ...made, ending, settled: pass.cut.time + 0.2 };
+  if (pass.to === null) return { ...made, ending, settled: pass.arrives + 0.6 };
+  if (ending === "offside") return { ...made, ending, settled: pass.arrives };
+  const { to } = pass;
+  const wanted = RISKS.find((one) => {
+    const act = play.acts[one];
+    return act.kind === "pass" && act.to === to && act.finish;
+  });
+  if (!wanted) return { ...made, ending: "kept", settled: pass.arrives + 0.3 };
+  // A ball he has to go out of his way for is harder to finish.
+  const scores = luck < skill.finish[wanted] * (1 - 0.35 * (off / BENDS));
+  const line = towards(play, to, pass, 1);
+  const shot = finishing(line, to, pass.arrives + SETTLES, scores, rng);
+  const settled = shot.struck + shot.flight.arrival;
+  return { ...made, shot, ending: scores ? "assist" : "mate saved", settled };
 }
+
+const RISKS: readonly Risk[] = ["safe", "balanced", "risky"];
 
 /* What it looks like. */
 
 /** The player's line once past the defender. */
 const besides = (play: OpenPlay, { aside }: { aside: number }): Line =>
   shifted(lineOf(play, "player"), [aside, 0, 0]);
+
+/** A team-mate's run, bent towards where the pass comes down: 0 is not yet, 1 is all the way. */
+function towards(play: OpenPlay, name: string, { at, arrives }: Pass, part: number): Line {
+  const line = lineOf(play, name);
+  const [x, , z] = carried(line, arrives);
+  return shifted(line, [(at[0] - x) * part, 0, (at[2] - z) * part]);
+}
 
 const swerved = ({ from }: { from: number }, time: number) => smooth(time, from, from + SWERVE);
 
@@ -336,7 +434,12 @@ export function runnerAt(
     // The one who went for the ball and missed it is out of it for a while.
     const settled = name === "closer" && carry ? play.tackled : attack?.settled;
     const kick = attack?.shot?.by === name ? attack.shot.kick : null;
-    return { line: straight, pose: runnerPose(straight, time, kick, settled) };
+    const pass = attack?.pass;
+    const line =
+      pass?.to === name && !pass.cut
+        ? towards(play, name, pass, smooth(time, play.holds, pass.arrives - 0.1))
+        : straight;
+    return { line, pose: runnerPose(line, time, kick, settled) };
   }
   const line = carry ? shifted(straight, [carry.aside * swerved(carry, time), 0, 0]) : straight;
   return { line, pose: runnerPose(line, time, attack?.kick ?? null, attack?.settled) };
@@ -367,6 +470,12 @@ export function openBall(play: OpenPlay, time: number, attack: Attack | null): V
     return mix(at, own, taken);
   }
   if (time < pass.arrives) return passed(pass, time);
-  const to = lineOf(play, pass.to);
+  if (pass.to === null) {
+    // Nobody gets to it, so it rolls on.
+    const on = (1 - Math.exp(-1.2 * (time - pass.arrives))) * 0.35;
+    const [x, , z] = mix(pass.from, pass.at, 1 + on);
+    return [x, BALL_RADIUS, z];
+  }
+  const to = towards(play, pass.to, pass, 1);
   return shot ? atFeet(to, time, shot.kick) : carried(to, time, settled);
 }

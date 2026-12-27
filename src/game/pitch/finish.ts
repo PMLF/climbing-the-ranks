@@ -1,15 +1,15 @@
 import type { Rng } from "../rng";
-import { takeShot, type Chance } from "./aim";
+import { takeShot, type Aim, type Chance } from "./aim";
 import { buildSkeleton, type Skeleton } from "./body";
-import type { Header, Leap } from "./header";
+import type { Header } from "./header";
 import { kickerBody, WIND_UP, type Kick } from "./kick";
 import { kickAt, shifted, type Line } from "./runners";
 import { BALL_RADIUS } from "./strike";
-import { clamp, mix, sub, type Vec } from "./vec";
+import { mix, sub, type Vec } from "./vec";
 
 /**
  * Hitting a ball first time. It rolls across, or drops out of the air, and gets to where it
- * can be met at time 0; the player runs onto it and chooses when to swing. World
+ * can be met at time 0; the player runs onto it, and chooses where to send it as they are about to swing. World
  * coordinates, like a shot.
  */
 
@@ -25,13 +25,8 @@ export interface Service {
   line: Line;
 }
 
-/** A ball that is met has been swung at a little before the last moment to begin. */
-const EARLY = 0.24;
-export const BEST_SWING = -(WIND_UP + EARLY);
-/** Outside the window by up to this much, the ball is met but not cleanly. */
-const NEARLY = 0.1;
-/** After this the ball is past before anybody could swing. */
-export const LAST_SWING = -0.3;
+/** When it stops for the player to choose: a little before the swing begins. */
+export const BEST_SWING = -(WIND_UP + 0.1);
 export const SERVICE_TIME = 1.5;
 /** A ball that is dropping is met with less of a swing than one along the grass. */
 const SPEED = { drops: 18.5, rolls: 24 };
@@ -55,26 +50,11 @@ export function serve(
   };
 }
 
-/** `window` is how many seconds are good enough to hit it cleanly. */
-export function decideFinish(
-  leap: Leap | null,
-  window: number,
-  { chance }: Service,
-  rng: Rng,
-): Header {
-  if (!leap || leap.at > LAST_SWING) return { at: null, met: "missed", flight: null };
-  const late = Math.abs(leap.at - BEST_SWING) - window / 2;
-  if (late > NEARLY) return { at: leap.at, met: "missed", flight: null };
-  if (late <= 0) return { at: leap.at, met: "cleanly", flight: takeShot(leap.aim, rng, chance) };
-  const poor = { ...chance, unsteady: chance.unsteady * 1.6, speed: 17 };
-  return { at: leap.at, met: "badly", flight: takeShot(leap.aim, rng, poor) };
-}
-
-/** How good a swing now would be: 1 meets it cleanly. */
-export function swingTiming(time: number, window: number): number {
-  const off = Math.abs(time - BEST_SWING);
-  return off <= window / 2 ? 1 : clamp(1 - (off - window / 2) / 0.8, 0, 0.99);
-}
+export const decideFinish = (aim: Aim, { chance }: Service, rng: Rng): Header => ({
+  at: BEST_SWING,
+  met: "cleanly",
+  flight: takeShot(aim, rng, chance),
+});
 
 /* The ball. */
 

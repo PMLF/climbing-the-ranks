@@ -1,6 +1,6 @@
 import type { Rng } from "../rng";
 import { fly, type Flight } from "./ball";
-import { BEST, crossAt, decideHeader, headerFrom, LAST_JUMP, MEET_HEIGHT } from "./header";
+import { BEST, crossAt, MEET_HEIGHT } from "./header";
 import { BALL_RADIUS } from "./strike";
 import { add, combine, mix, radians, scale, smooth, type Vec } from "./vec";
 
@@ -43,17 +43,17 @@ export const highBall = (
   window,
 });
 
+/** After this it is too late to get off the ground. */
+export const LAST_JUMP = -0.2;
+/** Outside the window by up to this much, the ball is met but not cleanly. */
+const NEARLY = 0.12;
+
 /** `at` is when the player jumped, or null for never. */
 export function decideAerial(at: number | null, ball: HighBall, rng: Rng): Aerial {
-  const aim = { x: 0, y: 1 };
-  const { met, at: jumped } = decideHeader(
-    at === null || at > LAST_JUMP ? null : { at, aim },
-    ball.window,
-    headerFrom(0, ball.spot[2], 1),
-    rng,
-  );
-  if (met === "cleanly") return { at: jumped, result: "won", against: null };
-  if (met === "badly") return { at: jumped, result: "loose", against: null };
+  const jumped = at === null || at > LAST_JUMP ? null : at;
+  const late = jumped === null ? Infinity : Math.abs(jumped - BEST) - ball.window / 2;
+  if (late <= 0) return { at: jumped, result: "won", against: null };
+  if (late <= NEARLY) return { at: jumped, result: "loose", against: null };
   const side = rng.chance(0.5) ? 1 : -1;
   // Only a goalkeeper who comes and misses leaves the goal open.
   const conceded = ball.duty !== "head";

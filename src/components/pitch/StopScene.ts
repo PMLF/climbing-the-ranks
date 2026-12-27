@@ -1,4 +1,4 @@
-import { CircleGeometry, Group, Mesh, RingGeometry } from "three";
+import { Group } from "three";
 import { keeperPose } from "@/game/pitch/keeper";
 import {
   isBehind,
@@ -15,12 +15,12 @@ import {
 } from "@/game/pitch/stop";
 import { clamp, mix, smooth, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
+import { MomentMark, slowed } from "./Guide";
 import type { Cast } from "./looks";
 import type { CameraShot } from "./PitchView";
-import { buildBall, buildGoal, guideMaterial, rollTo } from "./scenery";
+import { buildBall, buildGoal, rollTo } from "./scenery";
 import { TimedScene, type TimedEvents } from "./TimedScene";
 
-const PACE = 0.72;
 const LEAD_IN = -2.1;
 
 /** From the side the player does not come from, unless the striker would then hide him. */
@@ -34,8 +34,7 @@ export class StopScene extends TimedScene<number, Stopped> {
   private readonly ball = buildBall();
   private readonly run = new Group();
   private readonly rival = new Group();
-  private readonly ring = new Mesh(new RingGeometry(0.44, 0.5, 48), guideMaterial(false));
-  private readonly disc = new Mesh(new CircleGeometry(0.44, 40), guideMaterial(false));
+  private readonly mark = new MomentMark(this.scene, 0.5, false);
   private clock = 0;
   protected readonly from = LEAD_IN;
   protected lastCall = 0;
@@ -53,16 +52,7 @@ export class StopScene extends TimedScene<number, Stopped> {
     this.keeper = new Figure(cast.goalie, 1);
     this.run.add(this.player.group);
     this.rival.add(this.forward.group);
-    for (const mark of [this.ring, this.disc]) mark.rotation.x = -Math.PI / 2;
-    this.scene.add(
-      this.run,
-      this.rival,
-      this.keeper.group,
-      buildGoal().group,
-      this.ball,
-      this.ring,
-      this.disc,
-    );
+    this.scene.add(this.run, this.rival, this.keeper.group, buildGoal().group, this.ball);
     this.serve(on);
     this.start();
   }
@@ -87,7 +77,7 @@ export class StopScene extends TimedScene<number, Stopped> {
   }
 
   protected override pace(): number {
-    return PACE;
+    return this.play ? 0.9 : slowed(stopTiming(this.time, this.on));
   }
 
   protected draw(passed: number): CameraShot {
@@ -103,12 +93,8 @@ export class StopScene extends TimedScene<number, Stopped> {
     this.keeper.pose(keeperPose(time, time > 0 ? (play?.against ?? null) : null, this.clock));
     this.cheer(play?.result === "won" ? time - this.settledAt(play) : 0);
 
-    this.ring.visible = this.disc.visible = this.open;
-    const good = stopTiming(time, on);
-    this.ring.position.set(ball[0], 0.012, ball[2]);
-    this.disc.position.set(ball[0], 0.01, ball[2]);
-    this.disc.scale.setScalar(Math.max(0.01, good));
-    Object.assign(this.disc.material, { opacity: good === 1 ? 0.95 : 0.35 });
+    if (this.open) this.mark.show(ball, stopTiming(time, on));
+    else this.mark.hide();
     return this.watch(ball);
   }
 

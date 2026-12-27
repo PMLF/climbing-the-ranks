@@ -23,14 +23,14 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   /** Watching it again. */
   protected replaying = false;
   /** 0 while waiting to start, and once it is over. */
-  private speed = 0;
+  protected speed = 0;
   private announced = false;
   protected abstract readonly events: TimedEvents<Input, Play>;
   protected abstract readonly from: number;
   /** The last moment to act. */
   protected abstract lastCall: number;
 
-  protected abstract inputAt(point: Pointed | null, choice?: string): Input | null;
+  protected abstract inputAt(point: Pointed | null): Input | null;
   /** When it is settled: the boot or the hands have got there, or the ball is in. */
   protected abstract settledAt(play: Play): number;
   protected abstract draw(passed: number): CameraShot;
@@ -43,15 +43,12 @@ export abstract class TimedScene<Input, Play> extends PitchView {
     return 1;
   }
 
+  /** For what stops to wait for the player: holds the time there. */
+  protected held(): void {}
+
   /** Whether the player can act now, so that the guide should be shown. */
   protected get open(): boolean {
     return this.speed > 0 && !this.play;
-  }
-
-  /** Whether a key other than the one to act did something, such as moving the aim. */
-  key(name: string): boolean {
-    void name;
-    return false;
   }
 
   begin(): void {
@@ -66,13 +63,10 @@ export abstract class TimedScene<Input, Play> extends PitchView {
     this.speed = 0;
   }
 
-  /**
-   * The player acts, pointing at the picture or not, or making one of several choices.
-   * Returns whether it was taken: pointing at nothing in particular is not.
-   */
-  act(point: Pointed | null, choice?: string): boolean {
+  /** The player acts, pointing at the picture or not. Returns whether it was taken. */
+  act(point: Pointed | null): boolean {
     if (!this.open) return false;
-    const input = this.inputAt(point, choice);
+    const input = this.inputAt(point);
     if (input === null) return false;
     this.play = this.events.onDecide(input);
     return this.play !== null;
@@ -87,8 +81,10 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   }
 
   protected step(passed: number): CameraShot {
-    const moved = passed * this.speed * (this.replaying ? 1 : this.pace());
-    this.time += moved;
+    const before = this.time;
+    this.time += passed * this.speed * (this.replaying ? 1 : this.pace());
+    this.held();
+    const moved = this.time - before;
     if (this.open && this.time > this.lastCall) this.play = this.events.onDecide(null);
     if (this.play && this.speed > 0) {
       const settled = this.settledAt(this.play);

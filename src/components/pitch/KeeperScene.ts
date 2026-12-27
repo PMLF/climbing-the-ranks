@@ -10,7 +10,7 @@ import { buildBall, buildGoal, buildStand, netGive, rollTo } from "./scenery";
 import { TimedScene, type Pointed, type TimedEvents } from "./TimedScene";
 
 /** The flight of the ball is slowed down until the keeper goes, or nobody could react. */
-const FLIGHT_PACE = 0.5;
+const FLIGHT_PACE = 0.36;
 const DIVE_PACE = 0.8;
 
 /** Facing a shot, watched from behind the goal. */

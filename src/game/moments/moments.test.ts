@@ -87,17 +87,15 @@ describe("variety", () => {
       .filter(({ header, finish }) => header || finish)
       .map((o) => [`${id}/${o.id}`, o] as const),
   );
-  it.each(met)("%s can be scored from, and is never certain", (_, { header, finish, risk }) => {
+  it.each(met)("%s can be scored from, and is never certain", (_, { header, finish }) => {
     for (let seed = 1; seed <= 4; seed++) {
       const share = (modifier: number) => {
         const rng = createRng(seed);
-        const meeting = header
-          ? headerAt(header, modifier, rng, risk)
-          : finishAt(finish!, modifier, rng, risk);
+        const meeting = header ? headerAt(header, modifier, rng) : finishAt(finish!, modifier, rng);
         const { chance } = wayOfMeeting(meeting);
         return Math.max(...[-2.6, 2.6].map((x) => chances({ x, y: 0.6 }, chance).goal));
       };
-      // Well timed, even by the worst player there is.
+      // Well aimed, even by the worst player there is.
       expect(share(-5)).toBeGreaterThan(0.08);
       expect(share(8)).toBeLessThan(0.97);
     }

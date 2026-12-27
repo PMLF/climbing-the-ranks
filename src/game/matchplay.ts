@@ -1,5 +1,6 @@
 import {
   decideOpen,
+  shotAfter,
   shotFrom,
   type Attack,
   type Decision,
@@ -19,7 +20,7 @@ import {
   type MomentOption,
   type MomentResult,
 } from "./moments";
-import { MATCH_ENERGY, attributeModifier, flawModifier } from "./player";
+import { MATCH_ENERGY, attributeModifier, flawModifier, type Attribute } from "./player";
 import { isMine, nextKick, stakes, tally, turnFor, winnerOf } from "./shootout";
 import { afterMatch, chanceOf, SET_PIECES, shootOutStanding, standingIn } from "./takers";
 import { halfTime } from "./dialogue";
@@ -27,24 +28,24 @@ import { nowHeard, wasHeard } from "./heard";
 import { tellCard, tellGoal, type Told } from "./commentary";
 import { holderKey } from "./staff";
 import { isCaptain, whoIs } from "./captaincy";
-import { describeAim, riskOf, takeShot, type Aim, type Chance } from "./pitch/aim";
+import { describeAim, FIRST_AIM, riskOf, takeShot, type Aim, type Chance } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
 import { createRng, hashSeed } from "./rng";
 import { decideTackle, duelOf, type Duel, type Tackle } from "./pitch/tackle";
-import type { Header, Leap } from "./pitch/header";
+import type { Header } from "./pitch/header";
 import { decideAerial, type Aerial, type HighBall } from "./pitch/aerial";
 import {
   cornerOf,
+  cornerProspect,
   decideCorner,
-  DELIVERY_RISK,
   type Corner,
   type CornerPlay,
   type CornerSkill,
-  type Delivery,
 } from "./pitch/corner";
 import { decideStop, type Stop, type Stopped } from "./pitch/stop";
 import { wayOfMeeting, type Meeting } from "./pitch/meeting";
 import { decideLayOff, type LaidOff, type LayOff } from "./pitch/layoff";
+import type { Spot } from "./pitch/spot";
 import { decideDive, faceShot, type Dive, type Faced, type KeeperPlay } from "./pitch/dive";
 import {
   OPEN_OUTCOME,
@@ -67,7 +68,6 @@ import {
   LAY_OFF_OUTCOME,
   layOffAt,
   tellFinish,
-  headerOutcome,
   saveOutcome,
   shotOutcome,
   TACKLE_OUTCOME,
@@ -603,7 +603,7 @@ const RESULT_TONE: Record<MomentResult, "goal" | "good" | "bad" | "neutral" | "c
 };
 
 /** The modifier added to a roll in a match: attribute, flaw, energy, form and morale. */
-export function momentModifier(save: Save, option: MomentOption): number {
+export function momentModifier(save: Save, option: Pick<MomentOption, "attribute">): number {
   return (
     attributeModifier(save.player.attributes[option.attribute]) +
     flawModifier(save.player, option.attribute) +
@@ -728,28 +728,26 @@ export function meetingFor(save: Save, optionId: string): Meeting | null {
   const { match, option } = choice;
   const modifier = momentModifier(save, option);
   const rng = drawn(save, match, "cross");
-  if (option.header) return headerAt(option.header, modifier, rng, option.risk);
-  return option.finish ? finishAt(option.finish, modifier, rng, option.risk) : null;
+  if (option.header) return headerAt(option.header, modifier, rng);
+  return option.finish ? finishAt(option.finish, modifier, rng) : null;
 }
 
-/** A header or a first-time finish in place of a roll. `leap` is null if nobody moved. */
-export function playMeeting(draft: Save, optionId: string, leap: Leap | null): Header | null {
+/** A header or a first-time finish in place of a roll. */
+export function playMeeting(draft: Save, optionId: string, aim: Aim): Header | null {
   const choice = currentChoice(draft, optionId);
   const meeting = meetingFor(draft, optionId);
   if (!choice || !meeting) return null;
   const { match, entry } = choice;
   const rng = drawn(draft, match, "header");
-  const way = wayOfMeeting(meeting);
-  const made = way.decide(leap, rng);
-  const risk = leap ? riskOf(leap.aim, way.chance) : "safe";
-  const timing = { cleanly: "Well timed", badly: "Badly timed", missed: "Missed" }[made.met];
+  const { chance, decide } = wayOfMeeting(meeting);
+  const made = decide(aim, rng);
   const [what, tell] =
     meeting.by === "head"
       ? (["Header", tellHeader] as const)
       : (["First time", tellFinish] as const);
-  record(match, entry.minute, headerOutcome(made, risk), {
-    text: tell(made, rng),
-    detail: `${what} · ${timing}`,
+  record(match, entry.minute, shotOutcome(made.flight!, riskOf(aim, chance)), {
+    text: tell(made.flight!, rng),
+    detail: `${what} · Aimed ${describeAim(aim).toLowerCase()}`,
   });
   advanceMatch(draft);
   return made;
@@ -790,17 +788,17 @@ export function layOffFor(save: Save, optionId: string): LayOff | null {
   if (!choice?.option.layOff) return null;
   const { match, option } = choice;
   const modifier = momentModifier(save, option);
-  return layOffAt(option.layOff!, modifier, drawn(save, match, "cross"), option.risk);
+  return layOffAt(option.layOff!, modifier, drawn(save, match, "cross"));
 }
 
-/** The same, in place of a roll. `at` is null if the player never moved. */
-export function playLayOff(draft: Save, optionId: string, at: number | null): LaidOff | null {
+/** The same, in place of a roll. */
+export function playLayOff(draft: Save, optionId: string, to: Spot): LaidOff | null {
   const choice = currentChoice(draft, optionId);
   const on = layOffFor(draft, optionId);
   if (!choice || !on) return null;
   const { match, entry } = choice;
   const rng = drawn(draft, match, "laid off");
-  const play = decideLayOff(at, on, rng);
+  const play = decideLayOff(to, on, rng);
   const { result, rating, note, texts } = LAY_OFF_OUTCOME[play.result];
   record(
     match,
@@ -859,22 +857,21 @@ export function cornerSetup(save: Save): { corner: Corner; skill: CornerSkill } 
   };
 }
 
-/** The whole corner in place of a roll. `to` is null if the player never chose. */
-export function playCorner(draft: Save, to: Delivery | null): CornerPlay | null {
+/** The whole corner in place of a roll, sent to a spot on the grass. */
+export function playCorner(draft: Save, spot: Spot): CornerPlay | null {
   const setup = cornerSetup(draft);
   const match = draft.match;
   const entry = match?.timeline[match.cursor];
   if (!setup || !match || !entry) return null;
   const rng = drawn(draft, match, "delivery");
-  const play = decideCorner(to, setup.corner, setup.skill, rng);
+  const play = decideCorner(spot, setup.corner, setup.skill, rng);
+  const { risk } = cornerProspect(setup.corner, spot, setup.skill);
   const { result, rating, note, texts } = CORNER_OUTCOME[play.ending];
-  const detail = `Corner${to ? ` · ${RISK_LABELS[DELIVERY_RISK[to]]}` : ""} · ${note}`;
+  const detail = `Corner · ${RISK_LABELS[risk]} · ${note}`;
   record(match, entry.minute, { result, rating }, { text: rng.pick(texts), detail });
   advanceMatch(draft);
   return play;
 }
-
-const RISK_ORDER = ["safe", "balanced", "risky"] as const;
 
 /** Plays are the same every time they are asked for, so the last one is kept. */
 let lastOpen: { seed: number; play: OpenPlay } | null = null;
@@ -893,17 +890,21 @@ export function openSetup(save: Save): { play: OpenPlay; skill: Skill } | null {
     lastOpen = { seed, play: openPlay(moment.open, createRng(seed)) };
   }
   const { play } = lastOpen;
-  const [safe, balanced, risky] = RISK_ORDER.map((risk) =>
-    momentModifier(
-      save,
-      moment.options.find((option) => option.risk === risk)!,
-    ),
-  );
-  const modifiers = { safe: safe!, balanced: balanced!, risky: risky! };
-  return { play, skill: skillFor(modifiers, play.acts) };
+  const modifier = (attribute: Attribute) => momentModifier(save, { attribute });
+  return {
+    play,
+    skill: skillFor({
+      pass: modifier("vision"),
+      shoot: modifier("technique"),
+      carry: Math.max(modifier("pace"), modifier("technique")),
+    }),
+  };
 }
 
-/** The whole play in place of a roll. `decision` is null if the player never chose. */
+/**
+ * The whole play in place of a roll. `decision` is null if the player never chose. Nothing is
+ * kept while the player is past the defender and has a shot to aim.
+ */
 export function playOpen(draft: Save, decision: Decision | null): Attack | null {
   const setup = openSetup(draft);
   const match = draft.match;
@@ -912,13 +913,16 @@ export function playOpen(draft: Save, decision: Decision | null): Attack | null 
   const { play, skill } = setup;
   const rng = createRng(hashSeed(diceSeed(draft), "attack", match.fixtureId, match.cursor));
   const attack = decideOpen(play, decision, skill, rng);
-  const { ending, shot, choice } = attack;
+  const { ending, shot, choice, carry, onward } = attack;
+  if (onward !== null) return attack;
   if (ending === "goal" || ending === "missed") {
-    const { aim, at } = decision!;
-    const outcome = shotOutcome(shot!.flight, riskOf(aim, shotFrom(play, at, skill.unsteady)));
+    const { target, then } = decision!;
+    const aim = then ?? ("goal" in target ? target.goal : FIRST_AIM);
+    const chance = carry ? shotAfter(play, carry, skill.unsteady) : shotFrom(play, skill.unsteady);
+    const outcome = shotOutcome(shot!.flight, riskOf(aim, chance));
     record(match, entry.minute, outcome, {
       text: tellShot(shot!.flight, rng),
-      detail: `${attack.carry ? "Past the defender, and a shot" : "Shot"} · Aimed ${describeAim(aim).toLowerCase()}`,
+      detail: `${carry ? "Past the defender, and a shot" : "Shot"} · Aimed ${describeAim(aim).toLowerCase()}`,
     });
   } else {
     const keeping = getMoment(entry.momentId ?? "")?.group === "GK";

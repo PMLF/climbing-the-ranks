@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { NoPicture } from "./NoPicture";
 import {
   useEffect,
   useEffectEvent,
@@ -9,26 +9,30 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import type { Risk } from "@/game/dice";
 import { canDraw } from "./canDraw";
-import { RiskTag } from "./Dice";
 import type { Cast } from "./pitch/looks";
 import type { Pointed, TimedEvents, TimedScene } from "./pitch/TimedScene";
 import styles from "./shot.module.css";
 import ui from "./ui.module.css";
 
-/** What both a tackle and a save need to know when they belong to a match. */
-export interface InMatch<Input, Play> {
+/** What anything played in 3D needs to know when it belongs to a match. */
+export interface AimedMatch<Input, Play> {
   cast: Cast;
   caption: string;
-  /** Decides it and keeps the result. The input is null if the player never acted. */
-  take: (input: Input | null) => Play | null;
-  /** It has started, so there is no going back. */
-  onStart: () => void;
+  /** Decides it and keeps the result. */
+  take: (input: Input) => Play | null;
   onDone: () => void;
+  /** Set while trying things out: goes back to before it. */
+  onRetry?: () => void;
 }
 
-interface Result {
+/** The same for what does not wait: the input is null if the player never acted. */
+export interface InMatch<Input, Play> extends AimedMatch<Input | null, Play> {
+  /** It has started, so there is no going back. */
+  onStart: () => void;
+}
+
+export interface Result {
   words: string;
   good: boolean;
 }
@@ -46,14 +50,13 @@ export function TimedGame<Input, Play>({
   decide,
   describe,
   onAgain,
-  choices,
   wide = false,
-  note,
 }: {
   match?: InMatch<Input, Play>;
   name: string;
   /** What the button says while there is something to do. */
-  verb?: string;
+  verb: string;
+  /** One short line: when to press. */
   help: string;
   /** For practice: what the number of good ones is called. */
   tally: string;
@@ -63,15 +66,10 @@ export function TimedGame<Input, Play>({
   describe: (play: Play) => Result;
   /** Whether the picture is better kept from getting tall. */
   wide?: boolean;
-  /** Set when there is more than one thing to do: a button for each, in place of `verb`. */
-  choices?: readonly { id: string; label: string; risk: Risk }[];
-  /** Something to say next to the button, such as the aim in words. */
-  note?: string;
   /** For practice: before another go. */
   onAgain?: (scene: TimedScene<Input, Play>) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
   const scene = useRef<TimedScene<Input, Play> | null>(null);
   const [supported] = useState(canDraw);
   const [phase, setPhase] = useState<Phase>("waiting");
@@ -107,16 +105,14 @@ export function TimedGame<Input, Play>({
     };
   }, []);
 
-  function act(point: Pointed | null = null, choice?: string) {
+  function act(point: Pointed | null = null) {
     if (!scene.current) return;
     if (phase === "waiting") {
       match?.onStart();
       scene.current.begin();
       setPhase("running");
-      // The button that was pressed goes away.
-      if (choices) stage.current?.focus({ preventScroll: true });
     } else if (phase === "running") {
-      if (point || choice || !choices) scene.current.act(point, choice);
+      scene.current.act(point);
     } else if (phase === "over" || phase === "replaying") {
       if (match) return match.onDone();
       onAgain?.(scene.current);
@@ -133,8 +129,8 @@ export function TimedGame<Input, Play>({
   }
 
   /** The moment a finger or button goes down counts, not when it comes up again. */
-  const pressed = (event: PointerEvent, choice?: string) => {
-    if (phase === "running" && event.button === 0) act(null, choice);
+  const pressed = (event: PointerEvent) => {
+    if (phase === "running" && event.button === 0) act();
   };
 
   function touched(event: PointerEvent<HTMLDivElement>) {
@@ -147,33 +143,19 @@ export function TimedGame<Input, Play>({
   }
 
   function keyed(event: KeyboardEvent) {
-    if (scene.current?.key(event.key)) return event.preventDefault();
-    const chosen = choices?.[Number(event.key) - 1];
-    if (chosen && phase === "running") return act(null, chosen.id);
     if (event.key !== " ") return;
     event.preventDefault();
     if (!event.repeat) act();
   }
 
-  if (!supported) {
-    return (
-      <div className={styles.notice}>
-        <p>This part needs 3D graphics, and your browser has them turned off or missing.</p>
-        <Link className={ui.button} href="/">
-          Back to the game
-        </Link>
-      </div>
-    );
-  }
+  if (!supported) return <NoPicture />;
 
   const shown = phase === "over" || phase === "replaying";
   const won = results.filter(({ good }) => good).length;
-  const choosing = choices && (phase === "running" || phase === "acting") ? choices : null;
   const label = shown ? (match ? "Play on" : "Again") : phase === "waiting" ? "Start" : verb;
   return (
     <>
       <div
-        ref={stage}
         className={wide ? styles.wide : styles.stage}
         role="application"
         aria-label={name}
@@ -189,44 +171,21 @@ export function TimedGame<Input, Play>({
         </p>
       </div>
       <div className={styles.controls}>
-        {note === undefined ? null : (
-          <div className={styles.aim}>
-            <p className={styles.where} role="status" aria-label="Aim">
-              {note}
-            </p>
-          </div>
-        )}
-        <div className={choosing ? styles.choices : styles.actions}>
-          {choosing ? (
-            choosing.map(({ id, label, risk }) => (
-              <button
-                key={id}
-                type="button"
-                className={`${ui.buttonSecondary} ${styles.choice}`}
-                onPointerDown={(event) => pressed(event, id)}
-                // Enter and Space; a pointer has already chosen by now.
-                onClick={() => act(null, id)}
-                aria-disabled={phase === "acting"}
-              >
-                {label}
-                <RiskTag risk={risk} />
-              </button>
-            ))
-          ) : (
-            <>
-              {/* One button that changes its words, so keyboard focus stays on it. */}
-              <button
-                type="button"
-                className={ui.button}
-                onPointerDown={pressed}
-                onClick={phase === "running" ? undefined : () => act()}
-                onKeyDown={keyed}
-                aria-disabled={phase === "acting"}
-              >
-                {label}
-              </button>
-            </>
-          )}
+        <p id="timed-help" className={styles.hint}>
+          {help}
+        </p>
+        <div className={styles.actions}>
+          {/* One button that changes its words, so keyboard focus stays on it. */}
+          <button
+            type="button"
+            className={ui.button}
+            onPointerDown={pressed}
+            onClick={phase === "running" ? undefined : () => act()}
+            onKeyDown={keyed}
+            aria-disabled={phase === "acting"}
+          >
+            {label}
+          </button>
           {shown ? (
             <button
               type="button"
@@ -234,13 +193,15 @@ export function TimedGame<Input, Play>({
               onClick={replay}
               aria-disabled={phase === "replaying"}
             >
-              Watch in slow motion
+              Watch again
+            </button>
+          ) : null}
+          {shown && match?.onRetry ? (
+            <button type="button" className={ui.buttonSecondary} onClick={match.onRetry}>
+              Try again
             </button>
           ) : null}
         </div>
-        <p id="timed-help" className={styles.help}>
-          {help}
-        </p>
       </div>
     </>
   );

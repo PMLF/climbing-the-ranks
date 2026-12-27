@@ -1,5 +1,6 @@
-import { CircleGeometry, type Fog, Group, Mesh, RingGeometry } from "three";
+import { type Fog, Group } from "three";
 import {
+  LAST_JUMP,
   highBallAt,
   keeperHands,
   rivalJump,
@@ -11,24 +12,17 @@ import {
   type HighBall,
 } from "@/game/pitch/aerial";
 import type { Skeleton } from "@/game/pitch/body";
-import {
-  CROSS_TIME,
-  crossedFrom,
-  headerPose,
-  LAST_JUMP,
-  leapTiming,
-  type Header,
-} from "@/game/pitch/header";
+import { CROSS_TIME, crossedFrom, headerPose, leapTiming, type Header } from "@/game/pitch/header";
 import { keeperPose } from "@/game/pitch/keeper";
 import { strikePose } from "@/game/pitch/strike";
 import { add, mix, smooth, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
+import { MomentMark, slowed } from "./Guide";
 import type { Cast } from "./looks";
 import type { CameraShot } from "./PitchView";
-import { buildBall, buildGoal, buildStand, guideMaterial, netGive, rollTo } from "./scenery";
+import { buildBall, buildGoal, buildStand, netGive, rollTo } from "./scenery";
 import { TimedScene, type TimedEvents } from "./TimedScene";
 
-const PACE = 0.7;
 const LEAD_IN = -2.5;
 /** The forward comes from the other side of the ball. */
 const BEYOND = 0.5;
@@ -42,8 +36,7 @@ export class AerialScene extends TimedScene<number, Aerial> {
   private readonly keeper: Figure | null;
   private readonly ball = buildBall();
   private readonly goal = buildGoal();
-  private readonly ring: Mesh;
-  private readonly disc: Mesh;
+  private readonly mark = new MomentMark(this.scene, 0.4, true);
   private readonly run = new Group();
   private readonly rival = new Group();
   private readonly wing = new Group();
@@ -77,18 +70,7 @@ export class AerialScene extends TimedScene<number, Aerial> {
     this.rival.add(this.forward.group);
     this.rival.rotation.y = Math.PI;
     this.wing.add(this.crosser.group);
-    this.ring = new Mesh(new RingGeometry(0.33, 0.38, 48), guideMaterial(true));
-    this.disc = new Mesh(new CircleGeometry(0.33, 40), guideMaterial(true));
-    this.scene.add(
-      opposite.group,
-      this.run,
-      this.rival,
-      this.wing,
-      this.goal.group,
-      this.ball,
-      this.ring,
-      this.disc,
-    );
+    this.scene.add(opposite.group, this.run, this.rival, this.wing, this.goal.group, this.ball);
     if (this.keeper) this.scene.add(this.keeper.group);
     this.stand();
     this.reset();
@@ -110,8 +92,6 @@ export class AerialScene extends TimedScene<number, Aerial> {
     const from = crossedFrom({ spot, unsteady: 1 }, side);
     this.wing.position.set(from[0], 0, from[2]);
     this.wing.rotation.y = Math.atan2(spot[0] - from[0], spot[2] - from[2]);
-    this.ring.position.set(...spot);
-    this.disc.position.set(...spot);
   }
 
   protected inputAt(): number {
@@ -123,7 +103,7 @@ export class AerialScene extends TimedScene<number, Aerial> {
   }
 
   protected override pace(): number {
-    return PACE;
+    return this.play ? 0.9 : slowed(leapTiming(this.time, this.on.window));
   }
 
   protected draw(passed: number): CameraShot {
@@ -159,10 +139,8 @@ export class AerialScene extends TimedScene<number, Aerial> {
     this.goal.bulge(ball, flight?.result === "goal" && since > 0 ? netGive(since) : 0);
     this.cheer(play?.result === "won" ? time : 0);
 
-    this.ring.visible = this.disc.visible = this.open && time > -CROSS_TIME;
-    const good = leapTiming(time, on.window);
-    this.disc.scale.setScalar(Math.max(0.01, good));
-    Object.assign(this.disc.material, { opacity: good === 1 ? 0.95 : 0.4 });
+    if (this.open && time > -CROSS_TIME) this.mark.show(spot, leapTiming(time, on.window));
+    else this.mark.hide();
 
     if (this.replaying) {
       const back = this.aspect < 1 ? 9 : 7;

@@ -63,6 +63,9 @@
   --shadow-pop: 0 18px 50px rgb(0 0 0 / 0.28);
   --content-width: 68rem;
   --motion-fast: 120ms;
+  /* Over the 3D picture, which is as dark in both themes. */
+  --color-on-picture: #ffffff;
+  --color-picture-edge: #16302a;
   --motion-ease: cubic-bezier(0.2, 0, 0, 1);
 }
 

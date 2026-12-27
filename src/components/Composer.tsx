@@ -14,7 +14,7 @@ import {
   weekPreview,
 } from "@/game/game";
 import { momentModifier } from "@/game/matchplay";
-import { isPlayable, isWhole } from "@/game/moments";
+import { isPlayable, isWhole, type MomentOption } from "@/game/moments";
 import {
   ATTRIBUTE_NAMES,
   INTENSITIES,
@@ -31,7 +31,7 @@ import { RiskTag, signed } from "./Dice";
 import { GeneratedReplies } from "./GeneratedReplies";
 import type { Live } from "./LiveMatch";
 import { Segments } from "./Profiles";
-import { useMomentChoice } from "./useMomentChoice";
+import { useCanDraw } from "./useCanDraw";
 import game from "./game.module.css";
 import styles from "./ui.module.css";
 
@@ -66,14 +66,12 @@ function Choice({
   risk,
   attribute,
   bonus,
-  note,
   onClick,
 }: {
   label: string;
   risk: Risk;
   attribute: Attribute;
   bonus: number;
-  note?: string;
   onClick: () => void;
 }) {
   return (
@@ -81,7 +79,6 @@ function Choice({
       <span className={styles.optionLabel}>{label}</span>
       <span className={styles.optionHint}>
         {ATTRIBUTE_NAMES[attribute]} {signed(bonus)}
-        {note ? ` · ${note}` : ""}
       </span>
       <RiskTag risk={risk} />
     </button>
@@ -208,6 +205,12 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
   );
 }
 
+/** What is played in 3D is not also rolled for: the dice are for browsers that cannot draw. */
+function offered(options: readonly MomentOption[], in3d: boolean): readonly MomentOption[] {
+  const played = in3d ? options.filter(isPlayable) : [];
+  return played.length > 0 ? played : options;
+}
+
 /** What the bottom of the chat holds during a match, or null when the card has it all. */
 function MatchControls({
   save,
@@ -221,11 +224,11 @@ function MatchControls({
   onPlay: (played: Played) => void;
 }) {
   const { moment, state } = live.view;
-  const play = useMomentChoice();
+  const in3d = useCanDraw();
   if (live.atDecision && moment) {
     const minute = state.timeline[state.cursor]?.minute ?? live.minute;
     // Choosing is part of playing this one, so there is one way in.
-    const whole = isWhole(moment.moment) && play.in3d;
+    const whole = isWhole(moment.moment) && in3d;
     return (
       <>
         <Ask
@@ -244,36 +247,24 @@ function MatchControls({
           >
             <span className={styles.optionLabel}>Play it</span>
             <span className={styles.optionHint}>
-              {moment.moment.open ? "Look up and choose on the run" : "You take it"} · you play it
-              in 3D
+              {moment.moment.open ? "The ball is yours" : "You take it"}
             </span>
           </button>
         ) : null}
-        {(whole ? [] : moment.moment.options).map((option) => (
+        {(whole ? [] : offered(moment.moment.options, in3d)).map((option) => (
           <Choice
             key={option.id}
             label={option.label}
             risk={option.risk}
             attribute={option.attribute}
             bonus={momentModifier(save, option)}
-            note={isPlayable(option) && play.in3d ? "you play it in 3D" : undefined}
             onClick={() =>
-              isPlayable(option) && play.in3d
+              isPlayable(option) && in3d
                 ? onPlay({ save, optionId: option.id, title: option.label })
                 : update(submitMoment(save, option.id))
             }
           />
         ))}
-        {play.able && (isWhole(moment.moment) || moment.moment.options.some(isPlayable)) ? (
-          <label className={game.momentChoice}>
-            <input
-              type="checkbox"
-              checked={play.in3d}
-              onChange={(event) => play.choose(event.target.checked)}
-            />
-            Play key moments in 3D
-          </label>
-        ) : null}
       </>
     );
   }

@@ -115,9 +115,7 @@
   display: grid;
   grid-template-areas:
     "aim"
-    "actions"
-    "options"
-    "help";
+    "actions";
   gap: var(--space-3);
   align-items: center;
 }
@@ -128,6 +126,7 @@
   gap: var(--space-3);
   align-items: center;
   justify-content: space-between;
+  min-height: 2rem;
 }
 
 .where {
@@ -145,100 +144,99 @@
   flex: 1;
 }
 
-.choices {
-  composes: actions;
-}
-
-/* The label over its risk, so that three fit side by side on a phone. */
-.choice {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  align-items: center;
-  padding-inline: var(--space-2);
-  touch-action: manipulation;
-}
-
 .actions button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
 }
 
-.options {
-  grid-area: options;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* One pill with a camera in each part. */
-.cameras {
-  display: flex;
-  flex: 2 1 14rem;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
-  background: var(--color-surface);
-}
-
-.camera {
-  position: relative;
-  display: grid;
-  flex: 1;
-  place-items: center;
-  min-height: 2.75rem;
-  padding-inline: var(--space-3);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.camera input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.camera:has(input:checked) {
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
-}
-
-.camera:has(input:focus-visible) {
-  outline: 3px solid var(--color-focus);
-  outline-offset: -3px;
-  border-radius: 999px;
-}
-
-.toggle {
-  flex: 1 1 8rem;
-  min-height: 2.75rem;
-  padding-inline: var(--space-4);
-  border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.toggle[aria-pressed="true"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
-}
-
-.help {
-  grid-area: help;
+/* One short line, in the place where the aim is told. */
+.hint {
+  grid-area: aim;
   margin: 0;
   color: var(--color-text-muted);
-  font-size: var(--text-sm);
+}
+
+/* Over the picture: the ball held back, and the finger that shows how. */
+.over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.band,
+.handBand {
+  stroke: var(--color-on-picture);
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+
+.grip {
+  fill: var(--color-on-picture);
+  stroke: var(--color-picture-edge);
+  stroke-width: 2;
+}
+
+.finger {
+  fill: var(--color-on-picture);
+  stroke: var(--color-picture-edge);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+/* Held still in the pulled position for those who ask for less motion. */
+.hand {
+  transform: translate(-28px, 84px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hand {
+    animation: pull-back 2.4s var(--motion-ease) infinite;
+  }
+
+  .handBand {
+    stroke-dasharray: 89;
+    animation: stretch 2.4s var(--motion-ease) infinite;
+  }
+}
+
+@keyframes pull-back {
+  0%,
+  12% {
+    transform: translate(0, 0);
+  }
+
+  60%,
+  80% {
+    transform: translate(-28px, 84px);
+  }
+
+  86%,
+  100% {
+    transform: translate(-28px, 84px);
+    opacity: 0;
+  }
+}
+
+@keyframes stretch {
+  0%,
+  12% {
+    stroke-dashoffset: 89;
+  }
+
+  60%,
+  80% {
+    stroke-dashoffset: 0;
+  }
+
+  84%,
+  100% {
+    stroke-dashoffset: 89;
+    opacity: 0;
+  }
 }
 
 .notice {
@@ -254,25 +252,15 @@
 
 @media (min-width: 48rem) {
   .controls {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "aim options actions"
-      "help help help";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "aim actions";
   }
 
   .aim {
     justify-content: flex-start;
   }
 
-  .options {
-    flex-wrap: nowrap;
-  }
-
   .actions {
     min-width: 17rem;
-  }
-
-  .choices {
-    min-width: 27rem;
   }
 }

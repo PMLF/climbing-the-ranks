@@ -25,12 +25,11 @@ import {
   shotChance,
   tackleChance,
 } from "@/game/matchplay";
-import { getMoment, isWhole } from "@/game/moments";
 import { tally } from "@/game/shootout";
 import type { Dive } from "@/game/pitch/dive";
-import type { Delivery } from "@/game/pitch/corner";
 import type { Decision } from "@/game/pitch/open";
-import type { Leap } from "@/game/pitch/header";
+import type { Aim } from "@/game/pitch/aim";
+import type { Spot } from "@/game/pitch/spot";
 import type { Position } from "@/game/player";
 import { hashSeed } from "@/game/rng";
 import type { Save } from "@/game/state";
@@ -49,9 +48,11 @@ import {
   TackleGame,
 } from "./games";
 import { castFor } from "./pitch/looks";
-import { useMomentChoice } from "./useMomentChoice";
 import styles from "./shot.module.css";
 import ui from "./ui.module.css";
+
+/** While the 3D parts are being tried out, each of them can be played again. */
+const CAN_RETRY = process.env.NEXT_PUBLIC_RETRY_MOMENTS === "1";
 
 const SHIRT_NUMBER: Record<Position, number> = {
   GK: 1,
@@ -95,13 +96,13 @@ export function MatchMoment({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  /** Counts the goes at it, while trying things out. */
+  const [go, setGo] = useState(0);
   /** Started: there is no going back. Kept: the result is in the career. */
   const [state, setState] = useState<"open" | "started" | "kept">("open");
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
   }, []);
-
-  const { choose } = useMomentChoice();
 
   const match = save.match;
   const chance = shotChance(save, optionId);
@@ -113,8 +114,6 @@ export function MatchMoment({
   const stop = stopFor(save, optionId);
   const layOff = layOffFor(save, optionId);
   const corner = cornerSetup(save);
-  const moment = getMoment(match?.timeline[match.cursor]?.momentId ?? "");
-  const whole = moment !== undefined && isWhole(moment);
   if (!match) return null;
   if (!chance && !duel && !faced && !cross && !aerial && !open && !stop && !corner && !layOff)
     return null;
@@ -143,6 +142,12 @@ export function MatchMoment({
     update(next);
   }
 
+  function shoot(aim: Aim) {
+    const made = submitShot(save, optionId, aim);
+    if (made) keep(made.save);
+    return made?.flight ?? null;
+  }
+
   function tackle(start: number | null) {
     const made = submitTackle(save, optionId, start);
     if (made) keep(made.save);
@@ -155,8 +160,8 @@ export function MatchMoment({
     return made?.play ?? null;
   }
 
-  function head(leap: Leap | null) {
-    const made = submitMeeting(save, optionId, leap);
+  function head(aim: Aim) {
+    const made = submitMeeting(save, optionId, aim);
     if (made) keep(made.save);
     return made?.header ?? null;
   }
@@ -173,44 +178,48 @@ export function MatchMoment({
     return made?.play ?? null;
   }
 
-  function layItOff(at: number | null) {
-    const made = submitLayOff(save, optionId, at);
+  function layItOff(to: Spot) {
+    const made = submitLayOff(save, optionId, to);
     if (made) keep(made.save);
     return made?.play ?? null;
   }
 
-  function deliver(to: Delivery | null) {
+  function deliver(to: Spot) {
     const made = submitCorner(save, to);
     if (made) keep(made.save);
     return made?.play ?? null;
   }
 
-  function attack(decision: Decision | null) {
+  function attack(decision: Decision) {
     const made = submitOpen(save, decision);
-    if (made) keep(made.save);
+    // Past the defender, there is still a shot to aim before anything is kept.
+    if (made && made.attack.onward === null) keep(made.save);
     return made?.attack ?? null;
   }
 
   /** Closing the picture while it is running lets the forward, or the cross, go by. */
   function closed() {
     if (state === "started") {
-      if (open) attack(null);
-      else if (cross) head(null);
-      else if (aerial) rise(null);
+      if (aerial) rise(null);
       else if (stop) block(null);
-      else if (layOff) layItOff(null);
-      else if (corner) deliver(null);
       else tackle(null);
     }
     onClose();
   }
 
+  /** Only when the picture cannot be shown. */
   function roll() {
-    // There are three choices to roll for, so they are offered instead.
-    if (whole) choose(false);
-    else update(submitMoment(save, optionId));
+    update(submitMoment(save, optionId));
     onClose();
   }
+
+  function retry() {
+    update(save);
+    setState("open");
+    setGo(go + 1);
+  }
+  const common = { cast, caption, onDone: onClose, onRetry: CAN_RETRY ? retry : undefined };
+  const onStart = () => setState("started");
 
   return (
     <dialog
@@ -226,17 +235,13 @@ export function MatchMoment({
           <h2 className={styles.title}>{title}</h2>
           {/* Its space is kept, so the picture does not change size as the ball is struck. */}
           <span className={state === "open" ? styles.ways : styles.unseen}>
-            {whole ? null : (
-              <button type="button" className={ui.linkButton} onClick={roll}>
-                Roll instead
-              </button>
-            )}
             <button type="button" className={ui.linkButton} onClick={onClose}>
               Back
             </button>
           </span>
         </header>
         <Fallback
+          key={go}
           instead={
             <div className={styles.notice}>
               <p>The 3D picture could not be shown.</p>
@@ -251,111 +256,32 @@ export function MatchMoment({
           }
         >
           {chance ? (
-            <ShotGame
-              match={{
-                chance,
-                cast,
-                caption,
-                take: (aim) => {
-                  const shot = submitShot(save, optionId, aim);
-                  if (shot) keep(shot.save);
-                  return shot?.flight ?? null;
-                },
-                onDone: onClose,
-              }}
-            />
+            <ShotGame chance={chance} match={{ ...common, take: shoot }} />
           ) : faced ? (
             <KeeperGame
               shot={faced}
-              match={{
-                cast,
-                caption,
-                take: dive,
-                // It counts as a goal until there is a dive, so that leaving and coming back
-                // does not show where the ball goes.
-                onStart: () => dive(null),
-                onDone: onClose,
-              }}
+              // It counts as a goal until there is a dive, so that leaving and coming back
+              // does not show where the ball goes.
+              match={{ ...common, take: dive, onStart: () => dive(null) }}
             />
           ) : open ? (
-            <AttackGame
-              on={open.play}
-              skill={open.skill}
-              match={{
-                cast,
-                caption,
-                take: attack,
-                onStart: () => setState("started"),
-                onDone: onClose,
-              }}
-            />
+            <AttackGame on={open.play} skill={open.skill} match={{ ...common, take: attack }} />
           ) : stop ? (
-            <StopGame
-              stop={stop}
-              match={{
-                cast,
-                caption,
-                take: block,
-                onStart: () => setState("started"),
-                onDone: onClose,
-              }}
-            />
+            <StopGame stop={stop} match={{ ...common, take: block, onStart }} />
           ) : layOff ? (
-            <LayOffGame
-              ball={layOff}
-              match={{
-                cast,
-                caption,
-                take: layItOff,
-                onStart: () => setState("started"),
-                onDone: onClose,
-              }}
-            />
+            <LayOffGame ball={layOff} match={{ ...common, take: layItOff }} />
           ) : corner ? (
             <CornerGame
               on={corner.corner}
               skill={corner.skill}
-              match={{
-                cast,
-                caption,
-                take: deliver,
-                onStart: () => setState("started"),
-                onDone: onClose,
-              }}
+              match={{ ...common, take: deliver }}
             />
           ) : aerial ? (
-            <AerialGame
-              ball={aerial}
-              match={{
-                cast,
-                caption,
-                take: rise,
-                onStart: () => setState("started"),
-                onDone: onClose,
-              }}
-            />
+            <AerialGame ball={aerial} match={{ ...common, take: rise, onStart }} />
           ) : cross ? (
-            <Meet
-              meeting={cross}
-              match={{
-                cast,
-                caption,
-                take: head,
-                onStart: () => setState("started"),
-                onDone: onClose,
-              }}
-            />
+            <Meet meeting={cross} match={{ ...common, take: head }} />
           ) : (
-            <TackleGame
-              duel={duel!}
-              match={{
-                cast,
-                caption,
-                take: tackle,
-                onStart: () => setState("started"),
-                onDone: onClose,
-              }}
-            />
+            <TackleGame duel={duel!} match={{ ...common, take: tackle, onStart }} />
           )}
         </Fallback>
       </div>

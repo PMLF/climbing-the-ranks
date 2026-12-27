@@ -124,4 +124,6 @@ export const SCENERY = {
   ball: "#f7f8f5",
   ballPatch: "#1d2422",
   aim: "#c4ff8a",
+  /** The right moment. */
+  now: "#ffffff",
 } as const;

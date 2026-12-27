@@ -31,7 +31,7 @@ export function KeeperGame({
       verb="Dive"
       tally="saved"
       wide
-      help="The ball is going somewhere inside the ring, and the ring closes in as you read the shot. Dive early to reach the corners, or wait to be surer. Tap where you want to dive; the button and Space go for the middle of the ring."
+      help="Tap where you want to dive. The ball is going somewhere inside the ring."
       make={(canvas, events) =>
         new KeeperScene(canvas, events, first, blur, match?.cast ?? PRACTICE_CAST)
       }

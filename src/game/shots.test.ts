@@ -11,6 +11,7 @@ import {
 import {
   kickOff,
   matchScore,
+  layOffFor,
   matchView,
   playMoment,
   openSetup,
@@ -25,14 +26,14 @@ import {
 } from "./matchplay";
 import { isWhole, MOMENTS } from "./moments";
 import { chances, type Aim } from "./pitch/aim";
-import { spell } from "./pitch/open";
+import { meets, type Decision } from "./pitch/open";
+import { spotOf } from "./pitch/runners";
 import type { Risk } from "./dice";
-import { DELIVERIES, FREE, TIGHT } from "./pitch/corner";
+import { FREE, meetsCorner, TIGHT } from "./pitch/corner";
 import { bestStop } from "./pitch/stop";
 import { cornerSkill } from "./shots";
 import { submitCorner, submitLayOff, submitStop } from "./game";
 import { BEST } from "./pitch/header";
-import { BEST_SWING } from "./pitch/finish";
 import { wayOfMeeting } from "./pitch/meeting";
 import { decideTackle, type TackleStyle } from "./pitch/tackle";
 import { emptyPoints, type Position } from "./player";
@@ -228,30 +229,37 @@ describe("a cross sent on to a team-mate", () => {
     return save;
   };
 
+  const toHim = (save: Save, optionId: string) => {
+    const [x, , z] = layOffFor(save, optionId)!.at;
+    return { x, z };
+  };
+
   it("counts what the team-mate does with it, for the team and for the player", () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= 40; seed++) {
       const save = at(seed, "cut-back", "ST");
-      const made = submitLayOff(save, "stop-it", BEST_SWING)!;
+      const made = submitLayOff(save, "stop-it", toHim(save, "stop-it"))!;
       const [before, after] = [save.match!, made.save.match!];
       const scored = made.play.result === "assist" ? 1 : 0;
       seen.add(made.play.result);
       expect(after.addedFor - before.addedFor).toBe(scored);
-      expect(after.ratingDelta).toBeGreaterThan(before.ratingDelta);
+      expect(after.ratingDelta > before.ratingDelta).toBe(made.play.result !== "loose");
       expect(after.cursor).toBeGreaterThan(before.cursor);
-      expect(submitLayOff(save, "stop-it", BEST_SWING)!.play.result).toBe(made.play.result);
+      expect(submitLayOff(save, "stop-it", toHim(save, "stop-it"))!.play.result).toBe(
+        made.play.result,
+      );
       expect(parseSave(JSON.parse(JSON.stringify(made.save)))).not.toBeNull();
     }
-    expect([...seen].sort()).toEqual(["assist", "mate saved"]);
+    expect([...seen]).toEqual(expect.arrayContaining(["assist", "mate saved"]));
   });
 
-  it("costs something when it is missed, but never a goal", () => {
+  it("is worth nothing when it goes to nobody, and never costs a goal", () => {
     const save = at(2, "far-post", "ST");
-    const made = submitLayOff(save, "back-across", null)!;
-    expect(made.play.result).toBe("missed");
-    expect(made.save.match!.ratingDelta).toBeLessThan(save.match!.ratingDelta);
+    const made = submitLayOff(save, "back-across", { x: 30, z: 30 })!;
+    expect(made.play.result).toBe("loose");
+    expect(made.save.match!.ratingDelta).toBeLessThanOrEqual(save.match!.ratingDelta);
     expect(made.save.match!.addedAgainst).toBe(save.match!.addedAgainst);
-    expect(submitLayOff(save, "down", BEST)).toBeNull();
+    expect(submitLayOff(save, "down", { x: 0, z: 5 })).toBeNull();
   });
 });
 
@@ -346,11 +354,11 @@ describe("a save in a match", () => {
 });
 
 describe("a header in a match", () => {
-  it("counts as it is shown: a goal, a miss, or the cross going by", () => {
+  it("counts as it is shown: a goal, a save or a miss", () => {
     const results = new Set<string>();
     for (let seed = 1; seed <= 25; seed++) {
       const { save, optionId } = atChance(seed, "header");
-      const made = submitMeeting(save, optionId, { at: BEST, aim: { x: -2.2, y: 0.6 } })!;
+      const made = submitMeeting(save, optionId, { x: -2.2, y: 0.6 })!;
       expect(made.header.met).toBe("cleanly");
       const { result } = made.header.flight!;
       const [before, after] = [save.match!, made.save.match!];
@@ -361,14 +369,6 @@ describe("a header in a match", () => {
     }
     expect(results.has("goal")).toBe(true);
     expect(results.size).toBeGreaterThan(1);
-
-    const { save, optionId } = atChance(2, "header");
-    for (const leap of [null, { at: BEST + 0.32, aim: { x: 0, y: 1 } }]) {
-      const { header, save: after } = submitMeeting(save, optionId, leap)!;
-      expect(header.flight).toBeNull();
-      expect(after.match!.goals).toBe(save.match!.goals);
-      expect(after.match!.ratingDelta).toBeLessThan(save.match!.ratingDelta);
-    }
   });
 
   it("is easier for a stronger player, never certain, and only where there is a cross", () => {
@@ -378,7 +378,6 @@ describe("a header in a match", () => {
     const option = options.find(({ id }) => id === optionId)!;
     save.player.attributes[option.attribute] += 6;
     const after = meetingFor(save, optionId)!;
-    expect(after.window).toBeGreaterThan(before.window);
     const steadiness = (meeting: typeof before) => wayOfMeeting(meeting).chance.unsteady;
     expect(steadiness(after)).toBeLessThan(steadiness(before));
     save.player.attributes[option.attribute] = 60;
@@ -386,7 +385,7 @@ describe("a header in a match", () => {
     expect(chances({ x: -2.4, y: 0.6 }, best).goal).toBeLessThan(0.95);
     expect(submitShot(save, optionId, CORNER)).toBeNull();
     const shot = atChance(3);
-    expect(submitMeeting(shot.save, shot.optionId, null)).toBeNull();
+    expect(submitMeeting(shot.save, shot.optionId, CORNER)).toBeNull();
   });
 
   it("comes from either side, and not always to the same place", () => {
@@ -400,28 +399,22 @@ describe("a header in a match", () => {
 });
 
 describe("a first-time finish in a match", () => {
-  it("counts as it is shown, and is lost when nobody swings", () => {
+  it("counts as it is shown", () => {
     const results = new Set<string>();
     for (let seed = 1; seed <= 25; seed++) {
       const { save, optionId } = atChance(seed, "finish");
       const { header, save: after } = submitMeeting(save, optionId, {
-        at: BEST_SWING,
-        aim: { x: -2.4, y: 0.6 },
+        x: -2.4,
+        y: 0.6,
       })!;
       expect(header.met).toBe("cleanly");
       const { result } = header.flight!;
       expect(after.match!.goals - save.match!.goals).toBe(result === "goal" ? 1 : 0);
-      expect(after.match!.log.some(({ detail }) => detail === "First time · Well timed")).toBe(
-        true,
-      );
+      expect(after.match!.log.some(({ detail }) => detail?.startsWith("First time"))).toBe(true);
       results.add(result);
     }
     expect(results.has("goal")).toBe(true);
     expect(results.size).toBeGreaterThan(1);
-    const { save, optionId } = atChance(2, "finish");
-    const { match } = submitMeeting(save, optionId, null)!.save;
-    expect(match!.ratingDelta).toBeLessThan(save.match!.ratingDelta);
-    expect(match!.addedAgainst).toBe(save.match!.addedAgainst);
   });
 });
 
@@ -483,7 +476,9 @@ describe("a corner in a match", () => {
     for (let seed = 1; seed < 40; seed++) {
       const save = atCorner(seed);
       expect(cornerSetup(save)).toEqual(cornerSetup(save));
-      for (const to of [...DELIVERIES, null]) {
+      const { corner } = cornerSetup(save)!;
+      const spots = (["short", "near", "far"] as const).map((to) => meetsCorner(corner, to));
+      for (const to of [...spots, { x: 0, z: 0.8 }, { x: 0, z: 30 }]) {
         const { save: after, play } = submitCorner(save, to)!;
         expect(submitCorner(save, to)!.play.ending).toBe(play.ending);
         seen.add(play.ending);
@@ -494,7 +489,7 @@ describe("a corner in a match", () => {
       }
     }
     expect(seen.size).toBeGreaterThanOrEqual(7);
-    expect(submitCorner(atChance(3).save, "near")).toBeNull();
+    expect(submitCorner(atChance(3).save, { x: 0, z: 5 })).toBeNull();
   });
 
   it("is better taken by a better player", () => {
@@ -506,21 +501,6 @@ describe("a corner in a match", () => {
     expect(good!.direct).toBeGreaterThan(bad!.direct);
     expect(bad!.room).toBeLessThan(FREE);
     expect(good!.room).toBeGreaterThan(TIGHT);
-  });
-});
-
-describe("a goalkeeper out of the box", () => {
-  it("plays it out, or is punished for waiting", () => {
-    const save = atAttack(2, "GK");
-    const { play, skill } = openSetup(save)!;
-    for (const choice of ["safe", "balanced", "risky"] as const) {
-      const { from, to } = spell(play, choice, skill);
-      const { save: after } = submitOpen(save, { choice, at: (from + to) / 2, aim: CORNER })!;
-      expect(after.match!.ratingDelta).toBeGreaterThan(save.match!.ratingDelta);
-      expect(after.match!.addedAgainst).toBe(save.match!.addedAgainst);
-    }
-    const { match } = submitOpen(save, null)!.save;
-    expect(match!.addedAgainst).toBe(save.match!.addedAgainst + 1);
   });
 });
 
@@ -536,11 +516,48 @@ function atAttack(seed: number, position: Position): Save {
 }
 
 describe("an attack in a match", () => {
-  const take = (save: Save, choice: Risk) => {
-    const { play, skill } = openSetup(save)!;
-    const { from, to } = spell(play, choice, skill);
-    return submitOpen(save, { choice, at: (from + to) / 2, aim: CORNER })!;
+  /** What somebody who means this would point at. */
+  const meant = (save: Save, risk: Risk): Decision => {
+    const { play } = openSetup(save)!;
+    const act = play.acts[risk];
+    if (act.kind === "shoot") return { target: { goal: CORNER } };
+    if (act.kind === "pass") return { target: { grass: meets(play, act.to) } };
+    const [x, , z] = spotOf(play.runners.player!.line, play.holds);
+    const grass = { x: x - play.pressed * 1.8, z: z - 1.6 };
+    return { target: { grass }, then: CORNER };
   };
+  const take = (save: Save, risk: Risk) => submitOpen(save, meant(save, risk))!;
+
+  it("is kept only once the shot after going past somebody has been aimed", () => {
+    let waited = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const save = atAttack(seed, "ST");
+      const { play } = openSetup(save)!;
+      const risk = (["balanced", "risky"] as const).find((r) => play.acts[r].kind === "carry");
+      if (!risk) continue;
+      const { target } = meant(save, risk);
+      const first = submitOpen(save, { target })!;
+      if (first.attack.onward === null) continue;
+      waited++;
+      expect(first.save.match).toEqual(save.match);
+      const second = submitOpen(save, { target, then: CORNER })!;
+      expect(second.save.match!.cursor).toBeGreaterThan(save.match!.cursor);
+    }
+    expect(waited).toBeGreaterThan(0);
+  });
+
+  it("is dangerous for a goalkeeper only when he gives it away", () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const save = atAttack(seed, "GK");
+      const { save: after, attack } = take(save, "safe");
+      const kept = ["kept", "past"].includes(attack.ending);
+      expect(after.match!.ratingDelta > save.match!.ratingDelta).toBe(kept);
+      if (kept) expect(after.match!.addedAgainst).toBe(save.match!.addedAgainst);
+    }
+    const save = atAttack(2, "GK");
+    const { match } = submitOpen(save, null)!.save;
+    expect(match!.addedAgainst).toBe(save.match!.addedAgainst + 1);
+  });
 
   it.each(["ST", "CM", "RB"] as const)(
     "comes up for a %s and counts for what it was",
@@ -562,7 +579,6 @@ describe("an attack in a match", () => {
         }
       }
       expect([...seen]).toEqual(expect.arrayContaining(["goal", "missed", "assist"]));
-      expect(seen).not.toContain("offside");
     },
   );
 

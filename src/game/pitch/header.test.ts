@@ -9,20 +9,17 @@ import {
   decideHeader,
   headerFrom,
   headerPose,
-  LAST_JUMP,
-  leapTiming,
   MEET_HEIGHT,
   type Header,
 } from "./header";
 import { BALL_RADIUS } from "./strike";
 import { distance, type Vec } from "./vec";
 
-const WINDOW = 0.2;
 const STEP = 1 / 120;
 const CHANCE = headerFrom(0.6, 7.5, 2);
 const AIM = { x: -2.2, y: 0.8 };
-const jump = (off: number) =>
-  decideHeader({ at: BEST + off, aim: AIM }, WINDOW, CHANCE, createRng(4));
+const HEADED = decideHeader(AIM, CHANCE, createRng(4));
+const MISSED: Header = { at: null, met: "missed", flight: null };
 /** The ball as the player sees it: +z is towards the goal. */
 const ballFor = (time: number, header: Header): Vec => {
   const [x, y, z] =
@@ -45,26 +42,6 @@ describe("the cross", () => {
   });
 });
 
-describe("the timing of the jump", () => {
-  it("is clean in the window, poor just outside it and a miss further away", () => {
-    for (const side of [-1, 1]) {
-      expect(jump(side * 0.09).met).toBe("cleanly");
-      expect(jump(side * 0.15).met).toBe("badly");
-      expect(jump(side * 0.25).met).toBe("missed");
-      expect(jump(side * 0.25).flight).toBeNull();
-    }
-    expect(decideHeader(null, WINDOW, CHANCE, createRng(1)).at).toBeNull();
-    const late = { at: LAST_JUMP + 0.01, aim: AIM };
-    expect(decideHeader(late, WINDOW, CHANCE, createRng(1)).at).toBeNull();
-  });
-
-  it("is shown honestly: the circle is full exactly when the header would be clean", () => {
-    for (let time = -1.3; time < LAST_JUMP; time += 0.013) {
-      expect(leapTiming(time, WINDOW) === 1).toBe(jump(time - BEST).met === "cleanly");
-    }
-  });
-});
-
 describe("the jump", () => {
   const bones = (s: Skeleton) =>
     ([0, 1] as const).flatMap((i) => [
@@ -73,10 +50,8 @@ describe("the jump", () => {
       [distance(s.shoulders[i], s.elbows[i]), BONES.upperArm],
       [distance(s.elbows[i], s.hands[i]), BONES.foreArm],
     ]);
-  const offs = [-0.6, -0.25, -0.15, -0.08, 0, 0.08, 0.15, 0.25, 0.36];
 
-  it.each(offs)("holds together without jumps when it is %s s off", (off) => {
-    const header = jump(off);
+  it.each([HEADED, MISSED])("holds together without jumps when it is met $met", (header) => {
     let last = pose(-2.4, header);
     for (let time = -2.4 + STEP; time < 2; time += STEP) {
       const now = pose(time, header);
@@ -93,20 +68,20 @@ describe("the jump", () => {
     }
   });
 
-  it("puts the forehead on the ball whenever it is met", () => {
-    for (const off of offs) {
-      const header = jump(off);
-      if (!header.flight) continue;
-      const gap = distance(pose(0, header).head, ballFor(0, header));
-      expect(gap, String(off)).toBeGreaterThan(0.16);
-      expect(gap, String(off)).toBeLessThan(0.36);
-    }
+  it("puts the forehead on the ball", () => {
+    const gap = distance(pose(0, HEADED).head, ballFor(0, HEADED));
+    expect(gap).toBeGreaterThan(0.16);
+    expect(gap).toBeLessThan(0.36);
+  });
+
+  it("is already on its way up when it stops for the player to aim", () => {
+    expect(HEADED.at).toBe(BEST);
+    expect(BEST).toBeGreaterThan(-CROSS_TIME);
   });
 
   it("leaves the grass, and the ball goes over anyone who does not", () => {
-    const up = pose(0, jump(0));
+    const up = pose(0, HEADED);
     for (const ankle of up.ankles) expect(ankle[1]).toBeGreaterThan(0.4);
-    const stayed = decideHeader(null, WINDOW, CHANCE, createRng(1));
-    expect(MEET_HEIGHT - pose(0, stayed).head[1]).toBeGreaterThan(0.4);
+    expect(MEET_HEIGHT - pose(0, MISSED).head[1]).toBeGreaterThan(0.4);
   });
 });

@@ -1,25 +1,22 @@
-import type { Chance } from "./aim";
+import type { Aim, Chance } from "./aim";
 import type { Skeleton } from "./body";
 import {
+  BEST_SWING,
   decideFinish,
   finisherPose,
-  LAST_SWING,
   servedFrom,
   SERVICE_TIME,
   serviceAt,
-  swingTiming,
   type Service,
 } from "./finish";
 import {
+  BEST,
   CROSS_TIME,
   crossAt,
   crossedFrom,
   decideHeader,
   headerPose,
-  LAST_JUMP,
-  leapTiming,
   type Header,
-  type Leap,
 } from "./header";
 import type { Rng } from "../rng";
 import { placeOf, spotOf } from "./runners";
@@ -30,8 +27,7 @@ import type { Vec } from "./vec";
  * the foot. Time 0 is when it gets to where it can be met.
  */
 export type Meeting =
-  | { by: "head"; chance: Chance; side: 1 | -1; window: number }
-  | { by: "foot"; service: Service; window: number };
+  { by: "head"; chance: Chance; side: 1 | -1 } | { by: "foot"; service: Service };
 
 /** The same questions, whichever part of the body it is. */
 export interface Way {
@@ -39,12 +35,11 @@ export interface Way {
   side: 1 | -1;
   /** From the ball being played in to it getting there. */
   travels: number;
-  lastCall: number;
+  /** When it stops for the player to choose where it goes. */
+  holds: number;
   servedFrom: Vec;
   ballAt: (time: number) => Vec;
-  /** How good acting now would be: 1 meets it cleanly. */
-  timing: (time: number) => number;
-  decide: (leap: Leap | null, rng: Rng) => Header;
+  decide: (aim: Aim, rng: Rng) => Header;
   /** Where the player's own coordinates start, and how far they are turned. */
   place: { at: Vec; turn: number };
   pose: (time: number, play: Header | null, ball: Vec) => Skeleton;
@@ -53,7 +48,6 @@ export interface Way {
 }
 
 export function wayOfMeeting(meeting: Meeting): Way {
-  const { window } = meeting;
   if (meeting.by === "foot") {
     const { service } = meeting;
     const { chance, line, side } = service;
@@ -61,11 +55,10 @@ export function wayOfMeeting(meeting: Meeting): Way {
       chance,
       side,
       travels: SERVICE_TIME,
-      lastCall: LAST_SWING,
+      holds: BEST_SWING,
       servedFrom: servedFrom(service),
       ballAt: (time) => serviceAt(time, service),
-      timing: (time) => swingTiming(time, window),
-      decide: (leap, rng) => decideFinish(leap, window, service, rng),
+      decide: (aim, rng) => decideFinish(aim, service, rng),
       place: placeOf(line),
       pose: (time, play) => finisherPose(time, service, play),
       out: (time) => spotOf(line, Math.min(time, 0.3))[2],
@@ -77,11 +70,10 @@ export function wayOfMeeting(meeting: Meeting): Way {
     chance,
     side,
     travels: CROSS_TIME,
-    lastCall: LAST_JUMP,
+    holds: BEST,
     servedFrom: crossedFrom(chance, side),
     ballAt: (time) => crossAt(time, chance, side),
-    timing: (time) => leapTiming(time, window),
-    decide: (leap, rng) => decideHeader(leap, window, chance, rng),
+    decide: (aim, rng) => decideHeader(aim, chance, rng),
     // Movements are worked out towards +z; here the goal is the other way.
     place: { at: [spot[0], 0, spot[2]], turn: Math.PI },
     pose: (time, play, ball) =>

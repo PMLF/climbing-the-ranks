@@ -15,7 +15,7 @@ import {
 import { PRACTICE_KICK } from "@/game/pitch/wall";
 import styles from "./shot.module.css";
 
-const FreeKick = () => <ShotGame practice={PRACTICE_KICK} />;
+const FreeKick = () => <ShotGame chance={PRACTICE_KICK} />;
 
 const PAGES = {
   attack: { title: "On the break", Game: AttackGame },

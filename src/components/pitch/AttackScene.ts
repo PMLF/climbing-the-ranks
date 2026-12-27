@@ -1,82 +1,66 @@
-import { CircleGeometry, Group, Mesh, RingGeometry, Vector3 } from "three";
-import type { Risk } from "@/game/dice";
-import { aimAt, aimFromKey, spread, type Aim } from "@/game/pitch/aim";
+import { Group } from "three";
+import { describeAim, riskOf, type Aim } from "@/game/pitch/aim";
 import {
+  drift,
+  inRange,
   isOffside,
-  lastCall,
+  meets,
   openBall,
+  prospect,
   runnerAt,
+  shotAfter,
   shotFrom,
-  targetOf,
-  timing,
   type Attack,
   type Decision,
   type OpenPlay,
+  type Prospect,
   type Skill,
 } from "@/game/pitch/open";
+import { ASIDE_OF } from "@/game/pitch/generate";
 import { keeperPose } from "@/game/pitch/keeper";
 import { WIND_UP } from "@/game/pitch/kick";
-import { placeOf, spotOf } from "@/game/pitch/runners";
+import { placeOf, spotOf, toWorld } from "@/game/pitch/runners";
 import { mix, smooth, type Vec } from "@/game/pitch/vec";
+import { AimScene, type AimEvents, type Preview } from "./AimScene";
 import { Figure } from "./Figure";
+import { MateMark } from "./Guide";
 import type { Cast } from "./looks";
 import type { CameraShot } from "./PitchView";
-import { buildBall, buildGoal, guideMaterial, netGive, rollTo } from "./scenery";
-import { TimedScene, type Pointed, type TimedEvents } from "./TimedScene";
+import { buildBall, buildGoal, netGive, rollTo } from "./scenery";
 
-/** Slowed a little, to have time to look up and choose. */
-const PACE = 0.72;
 const LEAD_IN = -0.9;
-/** How near a tap has to be to something, as a part of half the height of the picture. */
-const NEAR = 0.3;
-const RISKS: readonly Risk[] = ["safe", "balanced", "risky"];
-
-/** On the grass where a pass would be met, or where to run: full when it is on. */
-interface Mark {
-  ring: Mesh;
-  fill: Mesh;
-}
+const WORDS: Readonly<Record<Exclude<Prospect["what"], "shot">, string>> = {
+  carry: "Take him on",
+  pass: "Pass",
+  long: "High pass",
+  nobody: "Nobody there",
+  offside: "He is offside",
+};
 
 /** Open play with the ball at the player's feet, watched from behind. */
-export class AttackScene extends TimedScene<Decision, Attack> {
+export class AttackScene extends AimScene<Decision, Attack> {
   private figures = new Map<string, { figure: Figure; place: Group }>();
   private readonly keeper: Figure;
   private readonly ball = buildBall();
   private readonly goal = buildGoal();
-  private readonly target: Mesh;
-  private readonly centre: Mesh;
-  private readonly marks: Record<Risk, Mark>;
+  private mates = new Map<string, MateMark>();
   private clock = 0;
+  /** How the player went past the defender, while there is a shot left to aim. */
+  private started: Decision | null = null;
   protected readonly from = LEAD_IN;
-  protected lastCall = 0;
   protected override readonly across = [50, 50] as const;
   protected override readonly tall = [28, 60] as const;
 
   constructor(
     canvas: HTMLCanvasElement,
-    protected readonly events: TimedEvents<Decision, Attack>,
+    protected readonly events: AimEvents<Decision, Attack>,
     private readonly skill: Skill,
     private on: OpenPlay,
-    private aim: Aim,
-    /** Called when the arrow keys move the aim. */
-    private readonly onAim: (aim: Aim) => void,
     private readonly cast: Cast,
   ) {
     super(canvas, cast.fans, 16);
     this.keeper = new Figure(cast.keeper);
-    this.target = new Mesh(new RingGeometry(0.94, 1, 56), guideMaterial(true));
-    this.centre = new Mesh(new CircleGeometry(0.09, 20), guideMaterial(true));
-    const mark = (): Mark => {
-      const ring = new Mesh(new RingGeometry(0.85, 0.97, 48), guideMaterial(false));
-      const fill = new Mesh(new CircleGeometry(0.85, 40), guideMaterial(false));
-      for (const flat of [ring, fill]) {
-        flat.rotation.x = -Math.PI / 2;
-        this.scene.add(flat);
-      }
-      return { ring, fill };
-    };
-    this.marks = { safe: mark(), balanced: mark(), risky: mark() };
-    this.scene.add(this.keeper.group, this.goal.group, this.ball, this.target, this.centre);
+    this.scene.add(this.keeper.group, this.goal.group, this.ball);
     this.serve(on);
     this.start();
   }
@@ -84,11 +68,16 @@ export class AttackScene extends TimedScene<Decision, Attack> {
   /** Another one, for practice. */
   serve(on: OpenPlay): void {
     this.on = on;
-    this.lastCall = lastCall(on, this.skill);
     for (const { figure, place } of this.figures.values()) {
       this.scene.remove(place);
       figure.dispose();
     }
+    for (const mark of this.mates.values()) mark.hide();
+    this.mates = new Map(
+      Object.entries(on.runners)
+        .filter(([name, { ours }]) => ours && name !== "player")
+        .map(([name]) => [name, new MateMark(this.scene)]),
+    );
     const { player, number, mate, forward } = this.cast;
     // Shirt numbers nobody else has, and faces that are not all the same.
     const ours = [8, 11, 7, 10].filter((other) => other !== number);
@@ -108,50 +97,62 @@ export class AttackScene extends TimedScene<Decision, Attack> {
         return [name, { figure, place }];
       }),
     );
-    this.reset();
+    this.begin();
   }
 
-  override key(name: string): boolean {
-    const moved = this.play ? null : aimFromKey(this.aim, name);
-    if (!moved) return false;
-    this.aim = moved;
-    this.onAim(moved);
-    return true;
+  override reset(): void {
+    super.reset();
+    this.started = null;
   }
 
-  protected inputAt(point: Pointed | null, named?: string): Decision | null {
-    const choice = point ? this.pointedAt(point) : RISKS.find((risk) => risk === named);
-    return choice ? { choice, aim: this.aim, at: this.time } : null;
+  protected stopsAt(): number | null {
+    return this.play ? this.play.onward : this.on.holds;
   }
 
-  /** What a tap is nearest to: someone to pass to, the ground to run into, or the goal. */
-  private pointedAt(point: Pointed): Risk | null {
-    const away = ([x, y, z]: Vec) => {
-      const seen = new Vector3(x, y, z).project(this.camera);
-      return Math.hypot((seen.x - point.x) * this.aspect, seen.y - point.y);
-    };
-    let near = { risk: null as Risk | null, off: NEAR };
-    for (const risk of RISKS) {
-      const act = this.on.acts[risk];
-      const mark = targetOf(this.on, risk, Math.max(0, this.time));
-      if (!mark) continue;
-      let off = away(mark);
-      if (act.kind === "pass") {
-        const [x, , z] = spotOf(this.on.runners[act.to]!.line, this.time);
-        off = Math.min(off, away([x, 1, z]));
-      }
-      if (off < near.off) near = { risk, off };
+  protected origin(): Vec {
+    return this.ball.position.toArray();
+  }
+
+  /** Past the defender there is only the shot left. */
+  protected atGoal(): boolean {
+    return this.play !== null;
+  }
+
+  protected toGoal(aim: Aim): Decision | null {
+    if (this.started) return { ...this.started, then: aim };
+    return inRange(this.on) ? { target: { goal: aim } } : null;
+  }
+
+  protected override toGrass(x: number, z: number): Decision {
+    return { target: { grass: { x, z } } };
+  }
+
+  protected show({ target, then }: Decision): Preview {
+    const { on, skill } = this;
+    const aim = then ?? ("goal" in target ? target.goal : null);
+    if (aim) {
+      const carry = this.play?.carry;
+      const chance = carry ? shotAfter(on, carry, skill.unsteady) : shotFrom(on, skill.unsteady);
+      this.guide.shot(aim, chance);
+      return { words: `Shot · ${describeAim(aim)}`, risk: riskOf(aim, chance) };
     }
-    const shot = RISKS.find((risk) => this.on.acts[risk].kind === "shoot");
-    const goal = this.onGoalLine(point);
-    // The goal is far away and small, so it comes first unless something is right there.
-    if (goal && Math.abs(goal.x) < 4.4 && goal.y > -0.3 && goal.y < 3.4 && near.off > NEAR / 3) {
-      this.aim = aimAt(goal);
-      this.onAim(this.aim);
-      // Where there is no shot to take now, this only moves the aim.
-      return shot ?? null;
-    }
-    return near.risk;
+    const { grass } = target as Extract<typeof target, { grass: unknown }>;
+    const { what, risk } = prospect(on, target, skill);
+    const from = this.origin();
+    const far = Math.hypot(grass.x - from[0], grass.z - from[2]);
+    const [stray, rise] = what === "carry" ? [0.6, 0] : [drift(on, grass, skill), 0];
+    this.guide.ball(from, [grass.x, 0, grass.z], stray, what === "long" ? 0.8 + 0.13 * far : rise);
+    return what === "nobody" || what === "offside"
+      ? { words: WORDS[what] }
+      : { words: WORDS[what as "pass"], risk };
+  }
+
+  override release(): boolean {
+    const wanted = this.inputAt();
+    const made = super.release();
+    // Past him, and the shot is still to come.
+    if (made && this.stopsAt() !== null) this.started = wanted;
+    return made;
   }
 
   protected settledAt({ settled }: Attack): number {
@@ -163,11 +164,6 @@ export class AttackScene extends TimedScene<Decision, Attack> {
     return (carry?.from ?? kick?.time ?? settled) - 0.6;
   }
 
-  protected override pace(): number {
-    // Once it is chosen there is nothing to wait for.
-    return this.play ? 0.9 : PACE;
-  }
-
   protected draw(passed: number): CameraShot {
     this.clock += passed;
     const { time, play } = this;
@@ -177,6 +173,12 @@ export class AttackScene extends TimedScene<Decision, Attack> {
       place.position.set(...at);
       place.rotation.y = turn;
       figure.pose(pose);
+      const mark = this.mates.get(name);
+      if (!mark) continue;
+      // Whoever is offside cannot be found, and is not pointed out.
+      const off = isOffside(this.on, name, this.on.holds + WIND_UP);
+      if (!this.aiming || play || off) mark.hide();
+      else mark.show(toWorld(line, pose.head), spotOf(line, time), meets(this.on, name));
     }
     const ball = openBall(this.on, time, play);
     rollTo(this.ball, ball);
@@ -186,7 +188,6 @@ export class AttackScene extends TimedScene<Decision, Attack> {
     const inNet = shot?.flight.result === "goal" ? since - shot.flight.arrival : 0;
     this.goal.bulge(ball, inNet > 0 ? netGive(inNet) : 0);
     this.cheer(inNet);
-    this.guide();
     return this.watch(ball);
   }
 
@@ -195,10 +196,10 @@ export class AttackScene extends TimedScene<Decision, Attack> {
     const [px, , z] = spotOf(this.on.runners.player!.line, Math.min(time, play?.settled ?? time));
     // Upright on a phone it looks down from higher, which shows more grass and less sky.
     const upright = this.aspect < 1;
-    const back = upright ? 8.5 : 9;
+    const back = upright ? 10 : 9.5;
     const behind: CameraShot = {
-      from: [px * 0.75, upright ? 7.2 : 4.4, z + back],
-      at: [px * 0.62, upright ? 0 : 0.9, z - (upright ? 7 : 9)],
+      from: [px * ASIDE_OF, upright ? 7.2 : 4.4, z + back],
+      at: [px * 0.78, upright ? 0 : 0.9, z - (upright ? 7 : 9)],
     };
     const moves = play?.pass?.leaves ?? play?.shot?.struck;
     if (moves === undefined) return behind;
@@ -210,32 +211,5 @@ export class AttackScene extends TimedScene<Decision, Attack> {
       from: mix(behind.from, [x * 0.45, upright ? 6 : 4, Math.max(follow + back + 1, 13)], go),
       at: mix(behind.at, [x * 0.6, 0.8, follow - 7], go),
     };
-  }
-
-  private guide(): void {
-    const { aim, on } = this;
-    const waiting = !this.play;
-    const time = Math.max(0, this.time);
-    const shoots = Object.values(on.acts).some(
-      (act) => act.kind === "shoot" || (act.kind === "carry" && act.shoot),
-    );
-    this.target.visible = this.centre.visible = waiting && shoots;
-    for (const risk of RISKS) {
-      const { ring, fill } = this.marks[risk];
-      const act = on.acts[risk];
-      const spot = waiting ? targetOf(on, risk, time) : null;
-      const off = act.kind === "pass" && isOffside(on, act.to, time + WIND_UP);
-      ring.visible = fill.visible = spot !== null && !off;
-      if (!spot) continue;
-      ring.position.set(spot[0], 0.012, spot[2]);
-      fill.position.set(spot[0], 0.01, spot[2]);
-      const good = timing(on, risk, time, this.skill);
-      fill.scale.setScalar(Math.max(0.01, this.open ? good : 0));
-      Object.assign(fill.material, { opacity: good === 1 ? 0.95 : 0.35 });
-    }
-    if (!waiting) return;
-    this.target.position.set(aim.x, aim.y, 0.14);
-    this.target.scale.setScalar(spread(aim, shotFrom(on, time, this.skill.unsteady)));
-    this.centre.position.set(aim.x, aim.y, 0.14);
   }
 }

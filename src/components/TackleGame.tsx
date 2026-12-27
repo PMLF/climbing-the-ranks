@@ -35,7 +35,7 @@ export function TackleGame({ match, duel }: { match?: InMatch<number, Tackle>; d
       name="The tackle"
       verb="Tackle"
       tally="won"
-      help="Go in when he has pushed the ball away from his feet: the circle around it is full. The further he pushes it, the longer you have. Too early or too late and you take the man. Tap the picture, the button or Space."
+      help="Tap when the circle is full."
       make={(canvas, events) =>
         new TackleScene(canvas, events, first, match?.cast ?? PRACTICE_CAST)
       }

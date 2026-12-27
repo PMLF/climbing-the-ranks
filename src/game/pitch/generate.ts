@@ -2,11 +2,11 @@ import type { Risk } from "../dice";
 import type { Rng } from "../rng";
 import { WIND_UP } from "./kick";
 import {
+  comesOff,
+  isOffside,
+  meets,
   SETTLES,
   shotFrom,
-  spell,
-  targetOf,
-  timing,
   type Act,
   type OpenPlay,
   type Runner,
@@ -17,9 +17,9 @@ import { add, clamp, mix, scale, type Vec } from "./vec";
 
 /**
  * Makes up a different attack every time. Where everybody is and where they run is drawn at
- * random, and then the play is tried out before anyone sees it: every choice must come off
- * at some moment even for a poor player, nobody may run through anybody else, and all of it
- * must be in the picture. A play that fails is thrown away and another one drawn.
+ * random, and then the play is tried out before anyone sees it: there must be a way to win it
+ * even for a poor player, nobody may run through anybody else, and all of it must be in the
+ * picture. A play that fails is thrown away and another one drawn.
  */
 
 export const TEMPLATES = [
@@ -56,10 +56,9 @@ interface Place {
   runs?: true;
 }
 
-const pass = (to: string, how: { lofted?: true; finish?: true } = {}): Act => ({
+const pass = (to: string, how: { finish?: true } = {}): Act => ({
   kind: "pass",
   to,
-  lofted: how.lofted ?? false,
   finish: how.finish ?? false,
 });
 const near: Place = { side: [3.6, 5.6], ahead: [0.5, 3.5] };
@@ -88,7 +87,7 @@ const SHAPES: Readonly<Record<Template, Shape>> = {
     wide: [0, 8],
     acts: {
       safe: pass("mate"),
-      balanced: pass("winger", { lofted: true }),
+      balanced: pass("winger"),
       risky: pass("runner", { finish: true }),
     },
     mates: { mate: near, winger: wing, runner: beyond },
@@ -99,7 +98,7 @@ const SHAPES: Readonly<Record<Template, Shape>> = {
     wide: [0, 8],
     acts: {
       safe: pass("mate"),
-      balanced: { kind: "carry", shoot: false },
+      balanced: { kind: "carry" },
       risky: pass("runner", { finish: true }),
     },
     mates: { mate: near, runner: beyond },
@@ -111,7 +110,7 @@ const SHAPES: Readonly<Record<Template, Shape>> = {
     wide: [0, 5],
     acts: {
       safe: pass("mate"),
-      balanced: { kind: "carry", shoot: true },
+      balanced: { kind: "carry" },
       risky: { kind: "shoot" },
     },
     mates: { mate: near },
@@ -124,7 +123,7 @@ const SHAPES: Readonly<Record<Template, Shape>> = {
     acts: {
       safe: pass("mate", { finish: true }),
       balanced: { kind: "shoot" },
-      risky: { kind: "carry", shoot: true },
+      risky: { kind: "carry" },
     },
     mates: { mate: { side: [3.8, 5.8], ahead: [-0.5, 1.5], runs: true } },
     spare: 0,
@@ -157,9 +156,9 @@ const SHAPES: Readonly<Record<Template, Shape>> = {
     out: [66, 70],
     wide: [0, 10],
     acts: {
-      safe: pass("winger", { lofted: true }),
+      safe: pass("winger"),
       balanced: pass("mate"),
-      risky: { kind: "carry", shoot: false },
+      risky: { kind: "carry" },
     },
     mates: { mate: near, winger: wing },
     spare: 0,
@@ -170,8 +169,8 @@ const SHAPES: Readonly<Record<Template, Shape>> = {
     wide: [0, 12],
     acts: {
       safe: pass("mate"),
-      balanced: pass("winger", { lofted: true }),
-      risky: { kind: "carry", shoot: false },
+      balanced: pass("winger"),
+      risky: { kind: "carry" },
     },
     mates: { mate: near, winger: wing },
     spare: 1,
@@ -182,7 +181,7 @@ const SHAPES: Readonly<Record<Template, Shape>> = {
     wide: [2, 10],
     acts: {
       safe: pass("mate"),
-      balanced: pass("winger", { lofted: true }),
+      balanced: pass("winger"),
       risky: pass("runner", { finish: true }),
     },
     mates: { mate: near, winger: wing, runner: beyond },
@@ -195,7 +194,7 @@ const SHAPES: Readonly<Record<Template, Shape>> = {
     acts: {
       safe: pass("mate"),
       balanced: pass("runner", { finish: true }),
-      risky: { kind: "carry", shoot: true },
+      risky: { kind: "carry" },
     },
     mates: { mate: near, runner: { side: [4, 8], ahead: [3, 6.5], runs: true } },
     spare: 1,
@@ -205,17 +204,20 @@ const SHAPES: Readonly<Record<Template, Shape>> = {
 /** The worst player there is. Whatever comes off for this one comes off for anybody. */
 export const WORST: Skill = {
   unsteady: 2,
+  stray: 1.3,
   reach: 1.05,
-  window: 0.36,
+  past: 0.35,
   finish: { safe: 0.1, balanced: 0.2, risky: 0.3 },
 };
 
-/** How long a choice has to be on for, in seconds. The bigger the risk, the shorter. */
-const LEAST: Record<Risk, number> = { safe: 0.7, balanced: 0.45, risky: 0.3 };
-/** Always being on would leave nothing to look for. */
-const MOST: Record<Risk, number> = { safe: 9, balanced: 1.7, risky: 1.1 };
-/** Time to look up first. */
-const SEEN = 0.55;
+/** How often a pass meant for each has to get there, and no more, for the worst player. */
+const WORKS: Record<Risk, readonly [number, number]> = {
+  safe: [0.88, 1],
+  balanced: [0.6, 0.97],
+  risky: [0.4, 0.8],
+};
+/** Now and then the one who runs in behind has gone too soon, and it is there to be seen. */
+const TOO_SOON = 0.15;
 
 /** Goes at finding a place for one defender. */
 const GOES = 12;
@@ -259,12 +261,13 @@ function draw(shape: Shape, rng: Rng): OpenPlay | null {
   }
 
   // The one who closes the player down, coming from ahead on one side.
-  const tackled = between(2.5, 3.2);
+  const holds = between(1, 1.6);
+  const tackled = holds + WIND_UP + between(0.45, 1);
   const slant = pressed * between(8, 30);
   const stretch = 0.8;
-  const meets = add(spotOf(player, tackled), [pressed, 0, -1.4]);
+  const caught = add(spotOf(player, tackled), [pressed, 0, -1.4]);
   const back = scale(wayOf({ ...player, heading: 180 - slant, rate: 1, stretch }), -tackled);
-  const from = add(meets, back);
+  const from = add(caught, back);
   runners.closer = {
     ours: false,
     line: { x: from[0], z: from[2], heading: 180 - slant, rate: 1, phase: rng.next(), stretch },
@@ -275,12 +278,13 @@ function draw(shape: Shape, rng: Rng): OpenPlay | null {
     runners,
     acts: shape.acts,
     pressed,
+    holds,
     tackled,
-    lastChoice: tackled - WIND_UP - 0.33,
   };
   if (!keepsApart(draft) || !inThePicture(draft) || !shotsMakeSense(draft)) return null;
 
   const passes = ALL.filter((risk) => shape.acts[risk].kind === "pass");
+  const tooSoon = rng.chance(TOO_SOON);
   let count = 0;
   const defend = (across: Vec, time: number, retreat: number) => {
     const line: Line = {
@@ -298,14 +302,16 @@ function draw(shape: Shape, rng: Rng): OpenPlay | null {
   for (const risk of passes) {
     // A few goes at each of them is much quicker than starting all over.
     let placed = false;
+    const { to } = shape.acts[risk] as Act & { kind: "pass" };
+    const target = meets(draft, to);
+    const time = holds + WIND_UP;
     for (let go = 0; go < GOES && !placed; go++) {
-      // In the way early or late, seldom in between.
-      const early = rng.chance(risk === "safe" ? 0.4 : 0.75);
-      const time = early ? between(-0.3, 0.9) : between(2.2, 3.2);
-      const target = targetOf(draft, risk, time)!;
-      const start = spotOf(player, time + WIND_UP);
-      defend(mix(start, target, between(0.45, 0.8)), time + WIND_UP + 0.3, between(0.5, 0.85));
-      placed = keepsApart(draft) && comesOff(draft, risk);
+      // Near the way of it, on one side or the other, and never on it.
+      const start = spotOf(player, time);
+      const [x, , z] = mix(start, [target.x, 0, target.z], between(0.45, 0.9));
+      const off = sign() * between(1.2, risk === "safe" ? 4 : 2.6);
+      defend([x + off, 0, z + between(-1.2, 1.2)], time + 0.4, between(0.5, 0.85));
+      placed = keepsApart(draft) && fits(draft, risk, tooSoon);
       if (!placed) {
         delete runners[`defender${count}`];
         count -= 1;
@@ -340,16 +346,18 @@ function keepsApart(play: OpenPlay): boolean {
 /** How far behind the player the camera is, and how much of the width it sees on a phone. */
 const BEHIND = 10;
 const SEES = 0.44;
+/** The camera stands behind the player and a little nearer the middle: this much of the way out. */
+export const ASIDE_OF = 0.9;
 
-/** Whoever the player may choose is in the picture for as long as there is a choice. */
+/** Whoever the player may choose is in the picture when it stops. */
 function inThePicture(play: OpenPlay): boolean {
-  return [0.2, play.lastChoice].every((time) => {
-    const [px, , pz] = spotOf(play.runners.player!.line, time);
-    return ALL.every((risk) => {
-      const target = targetOf(play, risk, time);
-      const ahead = target ? pz - target[2] + BEHIND : 1;
-      return !target || Math.abs(target[0] - px * 0.75) < SEES * ahead;
-    });
+  const [px, , pz] = spotOf(play.runners.player!.line, play.holds);
+  return Object.entries(play.runners).every(([name, { line, ours }]) => {
+    if (!ours || name === "player") return true;
+    const target = meets(play, name);
+    return [target, { x: spotOf(line, play.holds)[0], z: spotOf(line, play.holds)[2] }].every(
+      ({ x, z }) => Math.abs(x - px * ASIDE_OF) < SEES * (pz - z + BEHIND),
+    );
   });
 }
 
@@ -358,52 +366,35 @@ function shotsMakeSense(play: OpenPlay): boolean {
   return ALL.every((risk) => {
     const act = play.acts[risk];
     if (act.kind === "shoot") {
-      return [0.3, play.lastChoice].every((time) => {
-        const [x, , z] = shotFrom(play, time, 1).spot;
-        return z > 9 && z < 27 && Math.abs(x) < z * 0.75;
-      });
+      const [x, , z] = shotFrom(play, 1).spot;
+      return z > 9 && z < 27 && Math.abs(x) < z * 0.75;
     }
-    if (act.kind === "carry") {
-      const [x, , z] = spotOf(play.runners.player!.line, play.tackled + 1);
-      return !act.shoot || (z > 8 && z < 24 && Math.abs(x) < z * 0.7);
-    }
-    if (!act.finish) return true;
+    if (act.kind === "carry" || !act.finish) return true;
     const { line } = play.runners[act.to]!;
-    return [0.4, play.lastChoice].every((time) => {
-      const [x, , z] = spotOf(line, time + WIND_UP + 0.9 + SETTLES);
-      return z > 5.5 && z < 25 && Math.abs(x) < Math.max(5, z * 0.7);
-    });
+    const [x, , z] = spotOf(line, play.holds + WIND_UP + 0.9 + SETTLES);
+    return z > 5.5 && z < 25 && Math.abs(x) < Math.max(5, z * 0.7);
   });
 }
 
-function comesOff(play: OpenPlay, risk: Risk): boolean {
-  const { from, to } = spell(play, risk, WORST);
-  const { kind } = play.acts[risk];
-  // Going past someone is a matter of timing, and that is the same every time.
-  const least = kind === "carry" ? 0.25 : LEAST[risk];
-  return (
-    to >= SEEN + least * 0.5 && to - from >= least && (kind === "shoot" || to - from <= MOST[risk])
-  );
+/** Whether a pass is as hard as it is meant to be. */
+function fits(play: OpenPlay, risk: Risk, tooSoon: boolean): boolean {
+  const act = play.acts[risk];
+  if (act.kind !== "pass") return true;
+  const off = isOffside(play, act.to, play.holds + WIND_UP);
+  if (risk === "risky" && tooSoon) return off;
+  const works = comesOff(play, meets(play, act.to), WORST);
+  const [least, most] = WORKS[risk];
+  return !off && works >= least && works <= most;
 }
 
-/** A defender may get in the way for an instant between two of the moments looked at. */
-function holdsThroughout(play: OpenPlay): boolean {
-  return ALL.every((risk) => {
-    const { from, to } = spell(play, risk, WORST);
-    for (let time = from; time <= to; time += 0.004) {
-      if (timing(play, risk, time, WORST) < 1) return false;
-    }
-    return true;
-  });
-}
-
-/** Whether a play can be shown to anybody. Cheap questions come first. */
+/** Whether a play can be shown to anybody: the safe way is open, and so is another. */
 export const isSound = (play: OpenPlay): boolean =>
   keepsApart(play) &&
   inThePicture(play) &&
-  ALL.every((risk) => comesOff(play, risk)) &&
   shotsMakeSense(play) &&
-  holdsThroughout(play);
+  fits(play, "safe", false) &&
+  fits(play, "balanced", false) &&
+  (fits(play, "risky", false) || fits(play, "risky", true));
 
 const TRIES = 20_000;
 
@@ -412,6 +403,7 @@ export function generateOpen(template: Template, rng: Rng): { play: OpenPlay; th
   const shape = SHAPES[template];
   for (let thrown = 0; thrown < TRIES; thrown++) {
     const play = draw(shape, rng);
+    // Those placed first may have been closed down by those placed later.
     if (play && isSound(play)) return { play, thrown };
   }
   throw new Error(`No sound play for ${template}`);
