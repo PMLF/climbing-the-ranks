@@ -43,23 +43,23 @@ FC Portuense B|FPB|53|blue white stripes blue|claret white solid claret|41.2`,
   `Paços Castores|PAC|49|yellow green solid green yellow|green yellow solid green|41.3
 Oliveira Azeméis UD|OAZ|47|red blue solid blue red|white red solid white|40.8
 Belém Cruz de Cristo|BEL|47|royal white solid white royal|white royal solid white|38.7
-CD Mafrense|MAF|47|green yellow solid green|yellow green solid yellow|38.9
+CD Mafrense|MAF|47|yellow green solid green yellow|green yellow solid green|38.9
 Varzinista SC|VAR|46|black white stripes black|sky white solid sky|41.4
 Trofa CD|TRO|46|red blue stripes blue|white red solid white|41.3
 Vitória Vimaranense B|VIB|46|white black solid black white|black white solid black|41.4
 Covilhã Serrano|COS|46|green white solid white green|white green solid white|40.3
-Fafense AD|FAF|45|yellow black solid black yellow|white black solid white|41.5
+Fafense AD|FAF|45|yellow black solid black yellow|royal white solid royal|41.5
 Alcântara Atlético|ALC|45|yellow blue solid blue yellow|white blue solid white|38.7
 Santarém Scalabitana|SAN|44|red white solid red|white red solid white|39.2
 Évora Lusitano|EVL|44|green white stripes white|white green solid white|38.6
 Caldense SC|CAL|44|white black solid black white|red black solid red|39.4
 Leça da Palmeira FC|LEC|44|green white stripes green|white green solid white|41.2
 São João Malapeiros|SJM|43|red white solid white red|white blue solid white|40.9
-Viana Minhota|VIM|43|yellow black solid black yellow|white black solid white|41.7
+Viana Minhota|VIM|43|blue white stripes blue|black gold solid black|41.7
 Louletana DC|LOL|43|red white solid white red|white red solid white|37.1
-Paredense USC|PAR|42|royal red solid royal|white royal solid white|41.2
-Marco Canaveses 09|MAR|42|green white solid white green|white green solid white|41.2
-Sernache Vitória|SER|41|black white stripes black|red white solid red|39.8`,
+Paredense USC|PAR|42|royal white solid royal|white royal solid white|41.2
+Marco Canaveses 09|MAR|42|red white solid white red|white red solid white|41.2
+Sernache Vitória|SER|41|red gold solid red|white red solid white|39.8`,
   `Aveiro Beira-Ria|AVR|42|yellow black solid black yellow|black yellow solid black|40.6
 Sanjoanino AD|SJO|41|black white stripes black|red white solid red|40.9
 Amadora 1.º Dezembrista|DEZ|41|red white solid white red|blue white solid blue|38.8
@@ -69,7 +69,7 @@ Oliveira Hospitalense|OHO|40|royal white stripes white|yellow royal solid yellow
 Vila Verde Minhoto|VVE|39|green white solid white green|white green solid white|41.6
 Barreiro Fabril|BAF|38|green white solid white green|white green solid white|38.7
 Amora Azul|AMZ|40|royal white solid royal|white royal solid white|38.6
-Montalegrense CDC|MTL|37|yellow blue solid blue yellow|white blue solid white|41.8
+Montalegrense CDC|MTL|37|royal white stripes royal|yellow blue solid yellow|41.8
 Setúbal Sadina|SET|41|green white stripes white|white green solid white|38.5
 Olhão Rubro-Negro|OLH|37|red black stripes black|white red solid white|37.0`,
 ] as const;
