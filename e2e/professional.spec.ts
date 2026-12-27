@@ -52,7 +52,7 @@ test("a suspended player reads it before training and watches from the stand", a
   const save = midSeason();
   for (const area of ["domestic", "europe"] as const) save.discipline[area].ban = 3;
   await open(page, save);
-  await expect(page.getByText(/you are suspended/).first()).toBeVisible();
+  await expect(page.getByText(/You are suspended/).first()).toBeVisible();
   await showPlayer(page, isMobile);
   await expect(page.getByText("Suspended for the next 3 league or cup matches.")).toBeVisible();
   // Only what is inside the page scrolls, never the page itself.

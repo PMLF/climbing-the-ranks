@@ -180,7 +180,7 @@ test("the training choice shows what it will do", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /^Training: / })).toBeVisible();
   await expect(page.getByText(/your manager: “.+”/i)).toBeVisible();
   await page.locator("label", { hasText: "Heavy" }).click();
-  await expect(page.getByText(/injury risk 4%/)).toBeVisible();
+  await expect(page.getByText(/Injury risk 4%/)).toBeVisible();
 });
 
 test("names in the story open profiles", async ({ page }) => {
@@ -413,7 +413,7 @@ test("on a phone the place in the league is always there, and opens the table", 
   test.skip(!isMobile, "A wide screen shows the table itself");
   await createCareer(page);
   // Nobody has a place before the first match.
-  const place = page.getByRole("banner").getByRole("button");
+  const place = page.getByRole("button", { name: /^Table of the|Open the table$/ });
   await expect(place).toHaveText(/^Table/);
   await playPreseason(page);
   for (let week = 0; week < 4 && !/^\d/.test(await place.innerText()); week++) await playWeek(page);
