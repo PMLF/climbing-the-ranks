@@ -6,6 +6,7 @@ import { layOffFinish, layOffOf, type LaidOff, type LayOff } from "./pitch/layof
 import type { BallSpot, LayOffHow, MomentResult, ShotSpot } from "./moments";
 import { BALL_RADIUS } from "./pitch/strike";
 import type { Chance } from "./pitch/aim";
+import { othersFor, type Loose } from "./pitch/rebound";
 import type { Act, Ending, Skill } from "./pitch/open";
 import { GOAL, type Flight, type Result } from "./pitch/ball";
 import { headerFrom } from "./pitch/header";
@@ -25,6 +26,18 @@ import { isBehind, stopOf, type Stop, type Stopped, type StopStyle } from "./pit
 
 /** How much each point of a roll's modifier steadies the shot. */
 const PER_POINT = 0.12;
+
+/** How far out the penalty spot is. */
+const PENALTY = 11;
+
+/** The same, with others about who go for it if it comes back. */
+export function withOthers(chance: Chance, rng: Rng): Chance {
+  const { spot, stands } = chance;
+  // Nobody else is near when the ball is lifted over the keeper from far out.
+  if (stands) return chance;
+  const penalty = spot[0] === 0 && spot[2] === PENALTY;
+  return { ...chance, others: othersFor(spot, penalty, rng) };
+}
 
 export function chanceFor(from: ShotSpot, modifier: number): Chance {
   const spot: Vec = [from.right, BALL_RADIUS, from.out];
@@ -56,6 +69,59 @@ export function shotOutcome(
 ): { result: MomentResult; rating: number } {
   if (result === "goal") return { result: "goal", rating: GOAL_RATING[risk] };
   return { result: "lost", rating: MISS_RATING[result] };
+}
+
+export interface Outcome {
+  result: MomentResult;
+  rating: number;
+  text: string;
+  detail: string;
+}
+
+/** What a loose ball adds to what the player did first. */
+const SECOND_BALL = {
+  scored: [
+    "It comes back to you and you do not miss a second time.",
+    "You are first to the loose ball, and you put it in.",
+    "Everybody stops for a moment but you. The rebound goes in.",
+  ],
+  missed: [
+    "It falls to you again, and the second one does not go in either.",
+    "You get to the loose ball first, but there is no second chance after that one.",
+  ],
+  left: ["It comes back to you, and the chance goes."],
+  "mate scored": [
+    "A team-mate is first to the loose ball and puts it in.",
+    "It falls to a team-mate, who only has to keep it down. Goal.",
+  ],
+  "mate missed": [
+    "A team-mate gets to the loose ball, and cannot put it in.",
+    "It falls to a team-mate, who snatches at it.",
+  ],
+  cleared: [
+    "A defender gets to the loose ball and hacks it away.",
+    "Three of you go for the loose ball. The defender gets there.",
+  ],
+} as const;
+
+/** What a moment comes to once the ball that came back has been dealt with. */
+export function withRebound(first: Outcome, loose: Loose | null, rng: Rng): Outcome {
+  if (!loose) return first;
+  const { rebound, second } = loose;
+  const scored = second?.flight?.result === "goal";
+  const adds = (what: keyof typeof SECOND_BALL, changed?: Partial<Outcome>): Outcome => ({
+    ...first,
+    ...changed,
+    text: `${first.text} ${rng.pick(SECOND_BALL[what])}`,
+    detail: `${first.detail} · Rebound`,
+  });
+  if (rebound.who === "marker") return adds("cleared");
+  if (rebound.who === "mate") {
+    if (!scored) return adds("mate missed");
+    return adds("mate scored", { result: "team goal", rating: Math.max(first.rating, 0) + 0.3 });
+  }
+  if (!second) return adds("left");
+  return scored ? adds("scored", { result: "goal", rating: GOAL_RATING.balanced }) : adds("missed");
 }
 
 /** How many seconds of each touch are good enough to win the ball, for a player's modifier. */
@@ -172,6 +238,15 @@ export function finishAt(at: BallSpot & { drops: boolean }, modifier: number, rn
     }),
   };
 }
+
+/** The same, with others about: see `withOthers`. */
+export const inACrowd = (meeting: Meeting, rng: Rng): Meeting =>
+  meeting.by === "head"
+    ? { ...meeting, chance: withOthers(meeting.chance, rng) }
+    : {
+        ...meeting,
+        service: { ...meeting.service, chance: withOthers(meeting.service.chance, rng) },
+      };
 
 /** A cross to send on to a team-mate. */
 export function layOffAt(

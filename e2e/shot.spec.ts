@@ -1,12 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { playOut, RESULTS, waits } from "./aiming";
 
 const stage = (page: Page) => page.getByRole("application", { name: "The shot" });
 const aim = (page: Page) => page.getByRole("status", { name: "Aim" });
-/** It has stopped, and stays so until the player lets go. */
-const waits = (page: Page) =>
-  expect(page.getByText("Pull the ball back, aim, and let go.")).toBeVisible({ timeout: 90_000 });
-const RESULTS = /^(Goal!|Saved|Off the post|Off the bar|Wide|Over the bar)$/;
+const all = (page: Page) => page.locator("body");
+const over = (page: Page) => page.getByRole("button", { name: "Again", exact: true });
 
 // Drawing in software, as test machines do, is slow: a smaller picture is drawn faster, and on a
 // bad day a whole play still takes its time.
@@ -26,14 +25,15 @@ async function open(page: Page) {
 test.describe("the 3D shot", () => {
   test("can be aimed, taken and watched again with the keyboard alone", async ({ page }) => {
     await open(page);
-    await waits(page);
+    await waits(all(page));
     await stage(page).focus();
     for (let i = 0; i < 24; i++) await page.keyboard.press("ArrowRight");
     for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
     await expect(aim(page)).toHaveText("Low, right corner");
 
     await page.keyboard.press("Space");
-    await expect(page.getByRole("status")).toHaveText(RESULTS, { timeout: 90_000 });
+    await playOut(page, all(page), over(page));
+    await expect(page.getByRole("status")).toHaveText(RESULTS);
     const result = await page.getByRole("status").innerText();
     await expect(page.getByText(/^[01] scored from 1$/)).toBeVisible();
 
@@ -41,14 +41,14 @@ test.describe("the 3D shot", () => {
     await expect(page.getByRole("status")).toHaveText(result);
     await expect(page.getByText(/^[01] scored from 1$/)).toBeVisible();
 
-    await page.getByRole("button", { name: "Again", exact: true }).click();
+    await over(page).click();
     await expect(stage(page)).toBeFocused();
     await expect(page.getByRole("status")).toHaveText("");
   });
 
   test("is played by pulling back from the ball and letting go", async ({ page }) => {
     await open(page);
-    await waits(page);
+    await waits(all(page));
     const box = (await stage(page).boundingBox())!;
     const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.6];
     await page.mouse.move(x, y);
@@ -60,18 +60,19 @@ test.describe("the 3D shot", () => {
     await page.mouse.move(x + 2, y + 2, { steps: 3 });
     await expect(aim(page)).toHaveCount(0);
     await page.mouse.up();
-    await waits(page);
+    await waits(all(page));
 
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x - box.width * 0.2, y + box.height * 0.1, { steps: 5 });
     await page.mouse.up();
-    await expect(page.getByRole("status")).toHaveText(RESULTS, { timeout: 90_000 });
+    await playOut(page, all(page), over(page));
+    await expect(page.getByRole("status")).toHaveText(RESULTS);
   });
 
   test("can be aimed with a tap, and played with a button", async ({ page }) => {
     await open(page);
-    await waits(page);
+    await waits(all(page));
     const box = (await stage(page).boundingBox())!;
     // Straight down the middle of the picture is the middle of the goal.
     let aimed = false;
@@ -82,7 +83,8 @@ test.describe("the 3D shot", () => {
     expect(aimed).toBe(true);
     await expect(page.getByText("Safe")).toBeVisible();
     await page.getByRole("button", { name: "Play it" }).click();
-    await expect(page.getByRole("status")).toHaveText(RESULTS, { timeout: 90_000 });
+    await playOut(page, all(page), over(page));
+    await expect(page.getByRole("status")).toHaveText(RESULTS);
   });
 
   test("has no accessibility, console or CSP problems", async ({ page }) => {
@@ -108,7 +110,7 @@ test.describe("the 3D shot", () => {
     const missing = page.getByText("needs 3D graphics");
     await expect(stage(page).or(missing)).toBeVisible();
     test.skip(await missing.isVisible(), "No WebGL in this browser");
-    await waits(page);
+    await waits(all(page));
     // Somewhere low on one side the wall is in the way, and that is what it says.
     const box = (await stage(page).boundingBox())!;
     const wall = page.getByText("Into the wall", { exact: true });
@@ -123,10 +125,8 @@ test.describe("the 3D shot", () => {
     await stage(page).focus();
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Space");
-    await expect(page.getByRole("status")).toHaveText(
-      /^(Goal!|Saved|Into the wall|Off the post|Off the bar|Wide|Over the bar)$/,
-      { timeout: 90_000 },
-    );
+    await playOut(page, all(page), over(page));
+    await expect(page.getByRole("status")).toHaveText(RESULTS);
     await expect(page.getByText(/^[01] scored from 1$/)).toBeVisible();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
@@ -140,7 +140,7 @@ test.describe("the 3D shot", () => {
     await open(page);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(wide).toBeLessThanOrEqual(320);
-    await waits(page);
+    await waits(all(page));
     await expect(page.getByText("Pull the ball back, aim, and let go.")).toBeInViewport();
   });
 });

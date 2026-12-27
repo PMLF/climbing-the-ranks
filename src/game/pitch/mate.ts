@@ -43,6 +43,7 @@ export function mateShot(
   from: (x: number) => Vec,
   speed: number,
   rng: Rng,
+  down?: Shot["down"],
 ): Flight {
   const ending = scores ? "goal" : missed(rng);
   const shotTo = (target: Shot["target"]): Shot => ({
@@ -50,6 +51,7 @@ export function mateShot(
     target,
     speed,
     bend: 0,
+    down,
   });
   for (let i = 0; i < TRIES; i++) {
     const shot = shotTo(placed(ending, rng));

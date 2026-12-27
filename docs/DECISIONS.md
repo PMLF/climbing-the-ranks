@@ -518,3 +518,15 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 **Why:** The first pre-season was the same six scenes in the same order, with the same first sentence, and the three offers followed from the name, so the same player got the same clubs. The owner found the start of every save exactly the same.
 
 **Consequences:** The first pre-season still introduces the same people, which the brief asks for, but each one has five or more scenes to be met in (`openings/`). `drawOpening` picks from the seed and leaves out whatever the career being replaced began with; after a deleted career there is nothing to leave out. What was drawn is in the save, so new scenes can be added without changing a career that has begun. A career from before has none, and goes on with the first six. The people at a club are still the same in every career (014, 015).
+
+## 098. The right moment is half a second
+
+**Why:** Time slows down before a tackle, a block or a jump so that the moment can be seen coming. It slowed to a fifth of the speed, which stretched the good moment to more than a second, and the owner found it too easy.
+
+**Consequences:** `slowed.ts` holds the one curve for all of them, and a test keeps what an average player gets between a third and eight tenths of a real second, and more for a better player.
+
+## 099. A loose ball belongs to whoever can be there first
+
+**Why:** The owner wants players to go for rebounds. Drawing from a table who gets one would have shown players giving up a ball they were next to.
+
+**Consequences:** `rebound.ts` works out from the flight of the ball and from where everybody is who can reach it, and when. Whoever has just shot sets off a little later. The first shot is decided and shown before the second is aimed, and is the same when both are worked out together. In a match it is already kept as a chance that went, so leaving in the middle does not give another go. A team-mate's goal from a rebound counts for the team and not as an assist, as in real statistics. A goalkeeper off the line and a shoot-out have no rebounds. Corners do not have them yet.

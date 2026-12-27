@@ -184,8 +184,10 @@ describe("playing it", () => {
       const save = another("ST", "first", seed);
       if (!save) continue;
       const before = save.match!.shootOut!.kicks.length;
-      const flight = playShot(save, "same-side", { x: 2, y: 0.6 })!;
-      expect(save.match!.shootOut!.kicks[before]).toBe(flight.result === "goal");
+      const shot = playShot(save, "same-side", { first: { x: 2, y: 0.6 } })!;
+      // Nobody may follow it in.
+      expect(shot.loose).toBeNull();
+      expect(save.match!.shootOut!.kicks[before]).toBe(shot.play.result === "goal");
       const keeper = another("GK", "none", seed);
       if (!keeper) continue;
       const from = keeper.match!.shootOut!.kicks.length;

@@ -10,16 +10,19 @@ import {
   type LaidOff,
   type LayOff,
 } from "@/game/pitch/layoff";
+import type { Flight } from "@/game/pitch/ball";
+import type { Chaser } from "@/game/pitch/rebound";
 import { strikePose } from "@/game/pitch/strike";
 import { mix, smooth, type Vec } from "@/game/pitch/vec";
 import { riskFor } from "@/game/pitch/open";
 import type { Spot } from "@/game/pitch/spot";
-import { AimScene, type AimEvents, type Preview } from "./AimScene";
+import type { Preview } from "./AimScene";
+import { ReboundScene, type FollowedEvents } from "./ReboundScene";
 import { Figure } from "./Figure";
 import { MateMark } from "./Guide";
 import type { Cast } from "./looks";
 import type { CameraShot } from "./PitchView";
-import { buildBall, buildGoal, netGive, rollTo } from "./scenery";
+import { netGive, rollTo } from "./scenery";
 
 /** The first look is at whoever plays it in. */
 const LEAD_IN = -2.5;
@@ -35,7 +38,7 @@ function spotOn({ at, turn, pose }: Placed): Spot {
 }
 
 /** Sending a cross on to a team-mate, watched from behind the two of them. */
-export class LayOffScene extends AimScene<Spot, LaidOff> {
+export class LayOffScene extends ReboundScene<Spot, LaidOff> {
   private readonly people: Record<Man, Figure>;
   private readonly places = {
     player: new Group(),
@@ -44,11 +47,7 @@ export class LayOffScene extends AimScene<Spot, LaidOff> {
     crosser: new Group(),
     holder: new Group(),
   };
-  private readonly keeper: Figure;
-  private readonly ball = buildBall();
-  private readonly goal = buildGoal();
   private readonly mark = new MateMark(this.scene);
-  private clock = 0;
   protected override readonly across = [52, 50] as const;
   protected override readonly tall = [28, 70] as const;
   protected readonly from = LEAD_IN;
@@ -56,11 +55,11 @@ export class LayOffScene extends AimScene<Spot, LaidOff> {
 
   constructor(
     canvas: HTMLCanvasElement,
-    protected readonly events: AimEvents<Spot, LaidOff>,
+    protected readonly events: FollowedEvents<Spot, LaidOff>,
     private on: LayOff,
     cast: Cast,
   ) {
-    super(canvas, cast.fans, 7);
+    super(canvas, cast, 7);
     const others = [9, 7, 11].filter((number) => number !== cast.number);
     this.people = {
       player: new Figure(cast.player, cast.number),
@@ -69,12 +68,10 @@ export class LayOffScene extends AimScene<Spot, LaidOff> {
       marker: new Figure(cast.forward, 5),
       holder: new Figure({ ...cast.forward, skin: cast.mate.skin }, 4),
     };
-    this.keeper = new Figure(cast.keeper);
     for (const who of MEN) {
       this.places[who].add(this.people[who].group);
       this.scene.add(this.places[who]);
     }
-    this.scene.add(this.keeper.group, this.goal.group, this.ball);
     this.serve(on);
     this.start();
   }
@@ -90,37 +87,45 @@ export class LayOffScene extends AimScene<Spot, LaidOff> {
     this.begin();
   }
 
-  protected stopsAt(): number | null {
-    return this.play ? null : this.on.way.holds;
+  protected holds(): number | null {
+    return this.done ? null : this.on.way.holds;
   }
 
-  protected origin(): Vec {
+  protected ballFrom(): Vec {
     return this.on.way.chance.spot;
   }
 
-  protected atGoal(): boolean {
+  protected goalOnly(): boolean {
     return false;
   }
 
   /** The angle is not there: this one is for somebody else. */
-  protected toGoal(): null {
+  protected shootAt(): null {
     return null;
   }
 
-  protected override toGrass(x: number, z: number): Spot {
+  protected override sendTo(x: number, z: number): Spot {
     return { x, z };
   }
 
-  protected show(spot: Spot): Preview {
+  protected preview(spot: Spot): Preview {
     const { on } = this;
-    const from = this.origin();
+    const from = this.ballFrom();
     this.guide.ball(from, [spot.x, 0, spot.z], on.stray, on.by === "head" ? 0.4 : 0);
     const works = getsThere(on, spot);
     return works < 0.1 ? { words: "Nobody there" } : { words: "To him", risk: riskFor(works) };
   }
 
-  protected settledAt(play: LaidOff): number {
+  protected doneAt(play: LaidOff): number {
     return settledLayOff(play);
+  }
+
+  protected shotOf({ flight, arrives }: LaidOff): { flight: Flight; struck: number } | null {
+    return flight && { flight, struck: arrives };
+  }
+
+  protected chaser(who: Chaser): Figure {
+    return this.people[who];
   }
 
   private put(who: Exclude<Man, "crosser">, { at, turn, pose }: Placed): void {
@@ -129,9 +134,8 @@ export class LayOffScene extends AimScene<Spot, LaidOff> {
     this.people[who].pose(pose);
   }
 
-  protected draw(passed: number): CameraShot {
-    this.clock += passed;
-    const { time, play, on } = this;
+  protected picture(): CameraShot {
+    const { time, done: play, on } = this;
     this.put("player", layingOff(time, on, play));
     const mate = layOffMan("mate", time, on, play);
     this.put("mate", mate);

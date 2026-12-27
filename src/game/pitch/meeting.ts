@@ -19,6 +19,8 @@ import {
   type Header,
 } from "./header";
 import type { Rng } from "../rng";
+import { hipsOf } from "./posed";
+import { among, follow, type Followed, type Tried } from "./rebound";
 import { placeOf, spotOf } from "./runners";
 import type { Vec } from "./vec";
 
@@ -80,4 +82,14 @@ export function wayOfMeeting(meeting: Meeting): Way {
       headerPose(time, play, [spot[0] - ball[0], ball[1], spot[2] - ball[2]]),
     out: (_, pose) => spot[2] - pose.pelvis[2],
   };
+}
+
+/** The whole of it: sent at goal, and what comes back. */
+export function meet(way: Way, { first, again }: Tried<Aim>, rng: Rng): Followed<Header> {
+  const play = way.decide(first, rng);
+  const { chance, place } = way;
+  if (!play.flight || !chance.others) return { play, loose: null };
+  const { spot } = chance;
+  const where = among(chance.others, (time) => hipsOf(place, way.pose(time, play, spot)));
+  return { play, loose: follow(play.flight, where, chance, again, rng) };
 }

@@ -1,5 +1,5 @@
 import {
-  decideOpen,
+  playOpenOut,
   shotAfter,
   shotFrom,
   type Attack,
@@ -28,7 +28,7 @@ import { nowHeard, wasHeard } from "./heard";
 import { tellCard, tellGoal, type Told } from "./commentary";
 import { holderKey } from "./staff";
 import { isCaptain, whoIs } from "./captaincy";
-import { describeAim, FIRST_AIM, riskOf, takeShot, type Aim, type Chance } from "./pitch/aim";
+import { describeAim, FIRST_AIM, riskOf, type Aim, type Chance } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
 import { createRng, hashSeed } from "./rng";
 import { decideTackle, duelOf, type Duel, type Tackle } from "./pitch/tackle";
@@ -43,8 +43,9 @@ import {
   type CornerSkill,
 } from "./pitch/corner";
 import { decideStop, type Stop, type Stopped } from "./pitch/stop";
-import { wayOfMeeting, type Meeting } from "./pitch/meeting";
-import { decideLayOff, type LaidOff, type LayOff } from "./pitch/layoff";
+import { meet, wayOfMeeting, type Meeting } from "./pitch/meeting";
+import { layItOff, type LaidOff, type LayOff } from "./pitch/layoff";
+import { takeChance, type Followed, type Tried } from "./pitch/rebound";
 import type { Spot } from "./pitch/spot";
 import { decideDive, faceShot, type Dive, type Faced, type KeeperPlay } from "./pitch/dive";
 import {
@@ -76,6 +77,10 @@ import {
   tellHeader,
   tellSave,
   tellShot,
+  withOthers,
+  inACrowd,
+  withRebound,
+  type Outcome,
 } from "./shots";
 import {
   approachAt,
@@ -760,6 +765,7 @@ export function matchView(save: Save): MatchView | null {
 const RESULT_NOTES: Record<MomentResult, string> = {
   goal: "You scored",
   assist: "You set up a goal",
+  "team goal": "Your team scored",
   chance: "A big chance",
   keep: "Possession kept",
   lost: "Possession lost",
@@ -771,6 +777,7 @@ const RESULT_NOTES: Record<MomentResult, string> = {
 const RESULT_TONE: Record<MomentResult, "goal" | "good" | "bad" | "neutral" | "concede"> = {
   goal: "goal",
   assist: "goal",
+  "team goal": "goal",
   chance: "good",
   keep: "neutral",
   lost: "bad",
@@ -829,6 +836,8 @@ function record(
   } else if (result === "assist") {
     match.addedFor += 1;
     match.assists += 1;
+  } else if (result === "team goal") {
+    match.addedFor += 1;
   } else if (result === "concede") {
     match.addedAgainst += 1;
   }
@@ -837,11 +846,15 @@ function record(
   match.log.push({
     minute,
     ...line,
-    icon: ["goal", "assist", "concede"].includes(result) ? "goal" : undefined,
+    icon: ["goal", "assist", "team goal", "concede"].includes(result) ? "goal" : undefined,
     tone: RESULT_TONE[result],
   });
   match.cursor += 1;
 }
+
+/** Records what came of a moment, with whatever a ball that came back led to. */
+const recordAll = (match: MatchState, minute: number, all: Outcome) =>
+  record(match, minute, all, all);
 
 /** Applies the player's choice for the current key moment and plays on. */
 export function playMoment(draft: Save, optionId: string): boolean {
@@ -875,27 +888,36 @@ export function shotChance(save: Save, optionId: string): Chance | null {
   if (!choice?.option.shotFrom) return null;
   const { match, option } = choice;
   const from = option.shotFrom!.wall ? freeKickSpot(drawn(save, match, "spot")) : option.shotFrom!;
-  return chanceFor(from, momentModifier(save, option));
+  const chance = chanceFor(from, momentModifier(save, option));
+  // In a shoot-out nobody may follow it in.
+  return match.shootOut ? chance : withOthers(chance, drawn(save, match, "others"));
 }
 
 /**
  * Takes a shot at goal in place of rolling for it. The same shot always ends the same way,
  * so leaving and coming back does not give a second try.
  */
-export function playShot(draft: Save, optionId: string, aim: Aim): Flight | null {
+export function playShot(
+  draft: Save,
+  optionId: string,
+  tried: Tried<Aim>,
+): Followed<Flight> | null {
   const choice = currentChoice(draft, optionId);
   const chance = shotChance(draft, optionId);
   if (!choice || !chance) return null;
   const { match, entry } = choice;
   const rng = createRng(hashSeed(diceSeed(draft), "shot", match.fixtureId, match.cursor));
-  const flight = takeShot(aim, rng, chance);
+  const aim = tried.first;
+  const taken = takeChance(tried, chance, rng);
   const risk = riskOf(aim, chance);
-  record(match, entry.minute, shotOutcome(flight, risk), {
-    text: tellShot(flight, rng),
+  const first = {
+    ...shotOutcome(taken.play, risk),
+    text: tellShot(taken.play, rng),
     detail: `Aimed ${describeAim(aim).toLowerCase()} · ${RISK_LABELS[risk]}`,
-  });
+  };
+  recordAll(match, entry.minute, withRebound(first, taken.loose, rng));
   advanceMatch(draft);
-  return flight;
+  return taken;
 }
 
 /** What comes of a choice is drawn from the match, so asking again gives the same. */
@@ -909,27 +931,35 @@ export function meetingFor(save: Save, optionId: string): Meeting | null {
   const { match, option } = choice;
   const modifier = momentModifier(save, option);
   const rng = drawn(save, match, "cross");
-  if (option.header) return headerAt(option.header, modifier, rng);
-  return option.finish ? finishAt(option.finish, modifier, rng) : null;
+  if (option.header) return inACrowd(headerAt(option.header, modifier, rng), rng);
+  return option.finish ? inACrowd(finishAt(option.finish, modifier, rng), rng) : null;
 }
 
 /** A header or a first-time finish in place of a roll. */
-export function playMeeting(draft: Save, optionId: string, aim: Aim): Header | null {
+export function playMeeting(
+  draft: Save,
+  optionId: string,
+  tried: Tried<Aim>,
+): Followed<Header> | null {
   const choice = currentChoice(draft, optionId);
   const meeting = meetingFor(draft, optionId);
   if (!choice || !meeting) return null;
   const { match, entry } = choice;
   const rng = drawn(draft, match, "header");
-  const { chance, decide } = wayOfMeeting(meeting);
-  const made = decide(aim, rng);
+  const aim = tried.first;
+  const way = wayOfMeeting(meeting);
+  const made = meet(way, tried, rng);
+  const flight = made.play.flight!;
   const [what, tell] =
     meeting.by === "head"
       ? (["Header", tellHeader] as const)
       : (["First time", tellFinish] as const);
-  record(match, entry.minute, shotOutcome(made.flight!, riskOf(aim, chance)), {
-    text: tell(made.flight!, rng),
+  const first = {
+    ...shotOutcome(flight, riskOf(aim, way.chance)),
+    text: tell(flight, rng),
     detail: `${what} · Aimed ${describeAim(aim).toLowerCase()}`,
-  });
+  };
+  recordAll(match, entry.minute, withRebound(first, made.loose, rng));
   advanceMatch(draft);
   return made;
 }
@@ -973,25 +1003,27 @@ export function layOffFor(save: Save, optionId: string): LayOff | null {
 }
 
 /** The same, in place of a roll. */
-export function playLayOff(draft: Save, optionId: string, to: Spot): LaidOff | null {
+export function playLayOff(
+  draft: Save,
+  optionId: string,
+  to: Tried<Spot>,
+): Followed<LaidOff> | null {
   const choice = currentChoice(draft, optionId);
   const on = layOffFor(draft, optionId);
   if (!choice || !on) return null;
   const { match, entry } = choice;
   const rng = drawn(draft, match, "laid off");
-  const play = decideLayOff(to, on, rng);
-  const { result, rating, note, texts } = LAY_OFF_OUTCOME[play.result];
-  record(
-    match,
-    entry.minute,
-    { result, rating },
-    {
-      text: rng.pick(mateTexts(play.flight, texts[on.by])),
-      detail: `For a team-mate · ${note}`,
-    },
-  );
+  const made = layItOff(to, on, rng);
+  const { result, rating, note, texts } = LAY_OFF_OUTCOME[made.play.result];
+  const first = {
+    result,
+    rating,
+    text: rng.pick(mateTexts(made.play.flight, texts[on.by])),
+    detail: `For a team-mate · ${note}`,
+  };
+  recordAll(match, entry.minute, withRebound(first, made.loose, rng));
   advanceMatch(draft);
-  return play;
+  return made;
 }
 
 /** The forward to stop near goal with this choice, or null for others. */
@@ -1091,25 +1123,26 @@ export function openSetup(save: Save): { play: OpenPlay; skill: Skill } | null {
  * The whole play in place of a roll. `decision` is null if the player never chose. Nothing is
  * kept while the player is past the defender and has a shot to aim.
  */
-export function playOpen(draft: Save, decision: Decision | null): Attack | null {
+export function playOpen(draft: Save, tried: Tried<Decision> | null): Followed<Attack> | null {
   const setup = openSetup(draft);
   const match = draft.match;
   const entry = match?.timeline[match.cursor];
   if (!setup || !match || !entry) return null;
   const { play, skill } = setup;
   const rng = createRng(hashSeed(diceSeed(draft), "attack", match.fixtureId, match.cursor));
-  const attack = decideOpen(play, decision, skill, rng);
-  const { ending, shot, choice, carry, onward } = attack;
-  if (onward !== null) return attack;
+  const made = playOpenOut(play, tried, skill, rng);
+  const { ending, shot, choice, carry, onward } = made.play;
+  if (onward !== null) return made;
+  let first: Outcome;
   if (ending === "goal" || ending === "missed") {
-    const { target, then } = decision!;
+    const { target, then } = tried!.first;
     const aim = then ?? ("goal" in target ? target.goal : FIRST_AIM);
     const chance = carry ? shotAfter(play, carry, skill.unsteady) : shotFrom(play, skill.unsteady);
-    const outcome = shotOutcome(shot!.flight, riskOf(aim, chance));
-    record(match, entry.minute, outcome, {
+    first = {
+      ...shotOutcome(shot!.flight, riskOf(aim, chance)),
       text: tellShot(shot!.flight, rng),
       detail: `${carry ? "Past the defender, and a shot" : "Shot"} · Aimed ${describeAim(aim).toLowerCase()}`,
-    });
+    };
   } else {
     const keeping = getMoment(entry.momentId ?? "")?.group === "GK";
     const { result, note, texts } =
@@ -1117,15 +1150,11 @@ export function playOpen(draft: Save, decision: Decision | null): Attack | null 
         ? KEEPER_OUTCOME[ending as keyof typeof KEEPER_OUTCOME]
         : OPEN_OUTCOME[ending];
     const rating = openRating(ending, choice ?? "balanced");
-    record(
-      match,
-      entry.minute,
-      { result, rating },
-      { text: rng.pick(mateTexts(attack.shot?.flight, texts)), detail: note },
-    );
+    first = { result, rating, text: rng.pick(mateTexts(shot?.flight, texts)), detail: note };
   }
+  recordAll(match, entry.minute, withRebound(first, made.loose, rng));
   advanceMatch(draft);
-  return attack;
+  return made;
 }
 
 /**

@@ -31,6 +31,8 @@ export interface Shot {
   wall?: Wall;
   /** How far off the line the keeper is when it is struck. */
   stands?: number;
+  /** Set when the keeper has just gone down: where, and how long it takes to get up again. */
+  down?: { at: number; late: number };
 }
 
 /** Opponents in the way of a free kick. */
@@ -114,14 +116,20 @@ export function blockedAt(shot: Shot): number | null {
   return null;
 }
 
+/** How far from the middle of the goal the keeper is when it is struck. */
+const keeperOf = ({ wall, down }: Shot): number => down?.at ?? wall?.keeper ?? 0;
+
 /** What a shot will come to, without working out its flight. */
 export const resultOf = (shot: Shot): Result =>
   blockedAt(shot) !== null
     ? "blocked"
     : outcome(
         crossingOf(shot),
-        arrivalOf(shot) - (shot.wall ? UNSIGHTED : 0) - (shot.stands ?? 0) / GETS_BACK,
-        shot.wall?.keeper ?? 0,
+        arrivalOf(shot) -
+          (shot.wall ? UNSIGHTED : 0) -
+          (shot.stands ?? 0) / GETS_BACK -
+          (shot.down?.late ?? 0),
+        keeperOf(shot),
       );
 
 /** `saved` says how it ends when the keeper is played by someone, and not worked out here. */
@@ -130,7 +138,7 @@ export function fly(shot: Shot, saved?: boolean): Flight {
   const arrival = blockedAt(shot) ?? arrivalOf(shot);
   const { start, pull, at: along } = pathOf(shot);
   const result = saved === undefined ? resultOf(shot) : saved ? "saved" : "goal";
-  const keeper = shot.wall?.keeper ?? 0;
+  const keeper = keeperOf(shot);
   const held = result === "saved" && Math.abs(target[0] - keeper) < CATCH_WIDTH;
 
   const points: Vec[] = [shot.from];
@@ -150,7 +158,7 @@ export function fly(shot: Shot, saved?: boolean): Flight {
     } else {
       if (!crossed) {
         crossed = true;
-        velocity = afterLine(result, velocity, target[0] - keeper);
+        velocity = afterLine(result, velocity, target[0] - keeper, target);
       }
       velocity = add(velocity, [0, GRAVITY * STEP, 0]);
       at = add(at, scale(velocity, STEP));
@@ -171,10 +179,18 @@ export function fly(shot: Shot, saved?: boolean): Flight {
 }
 
 /** What the keeper's hands or the woodwork do to the ball, `right` of the keeper. */
-function afterLine(result: Result, velocity: Vec, right: number): Vec {
+function afterLine(result: Result, velocity: Vec, right: number, [x, y]: Vec): Vec {
   const side = Math.sign(right) || 1;
-  if (result === "saved") return [side * 4.5, 1.6, 3.2];
-  if (result === "blocked") return [velocity[0] * 0.3 + 1.5, 2.5, -velocity[2] * 0.22];
+  // No two come back alike.
+  const odd = (Math.abs(x) * 37.3 + y * 91.7) % 1;
+  if (result === "saved") {
+    // Round the post for a corner, to the side, or back out in front of everybody.
+    if (Math.abs(x) > 1.8 && odd < 0.45) return [side * 7.5, 1.4, -1.6];
+    return [side * (4.9 - 3.9 * odd), 1.6, 2.4 + 3.4 * odd];
+  }
+  if (result === "blocked") {
+    return [velocity[0] * 0.3 + 9 * odd - 4.5, 2.5, -velocity[2] * (0.1 + 0.14 * odd)];
+  }
   if (result === "post") return [velocity[0] * 0.3 - side * 2, 1, -velocity[2] * 0.4];
   return velocity;
 }

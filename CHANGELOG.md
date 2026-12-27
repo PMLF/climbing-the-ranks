@@ -6,7 +6,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
-- Every career begins differently. There are nine ways for a club to have found you, and somebody there may already have an opinion about it. Thirty scenes, up from six, bring you together with your family, the manager, the dressing room, your rival and an agent, in a changing order. Some are only for who you are: an academy graduate, a street footballer, the coach's kid, a late bloomer, or somebody leaving for a country with another language. Starting again never repeats a scene from the career it replaces.
+- The ball is alive after a shot. When the keeper pushes it out, or it comes back off the frame or the wall, everybody near goes for it and whoever can be there first gets it. If that is you, the play stops again and you aim a second shot while the keeper is getting up. A team-mate can put it in too, and a defender clears it. It happens after shots, free kicks, penalties, headers, first-time finishes, attacks and lay-offs, and never leads to a goal at the other end.
+- Every career begins differently. There are nine ways for a club to have found you, and somebody there may already have an opinion about it. Thirty-five scenes, up from six, bring you together with your family, the manager, the dressing room, your rival and an agent, in a changing order. Some are only for who you are: an academy graduate, a street footballer, the coach's kid, a late bloomer, or somebody leaving for a country with another language. Starting again never repeats a scene from the career it replaces.
 - The three clubs that want you are others every time you create a player.
 - On a phone, the top of the screen always says where your club is in the league, with an arrow when it goes up or down. A tap opens the table.
 - The bar of a match shows how much has been played and when the goals came, and a finished match says whether you won, drew or lost.
@@ -62,6 +63,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- Tackles, blocks and jumps ask for better timing. The right moment lasted more than a second for an average player; it lasts about half a second now, and still depends on the player and on the risk.
+- A keeper no longer pushes every save out the same way: some go behind, some to the side and some back out in front of goal.
 - Moments in 3D are aimed by pulling the ball back with a finger and letting go, for shots and passes alike. Where you point is where it goes, low or high, to a team-mate or at goal; how close it gets depends on the player, the distance and the risk. The play stops for you to aim, for as long as you like. The buttons with ready-made choices are gone, and so is most of the text.
 - Moments that are about timing show one circle instead of several, slower, and it stays full for about a second.
 - Where the browser can draw in 3D, moments can no longer be rolled for. The setting is gone. Dice remain for browsers that cannot draw.
@@ -88,6 +91,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- A corner can be pulled back far enough to reach the near and the far post. The ball was too close to the bottom of the picture, and on a wide screen it was not in it.
 - Caldense SC play in black with white sleeves, white shorts and black and white hooped socks. Socks can have hoops now.
 - The score of a tie decided on penalties no longer runs out of its card.
 - Aiming a free kick at the wall shows the circle on the wall, where the ball would end up, and says so. It used to be drawn on the goal behind it.

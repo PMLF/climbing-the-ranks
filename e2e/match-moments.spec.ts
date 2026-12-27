@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { playOut, pull, RESULTS, waits } from "./aiming";
 import {
   currentScene,
   newGame,
@@ -84,20 +85,6 @@ async function open(page: Page, save: Save, in3d = true) {
 const draws = (page: Page) =>
   page.evaluate(() => document.createElement("canvas").getContext("webgl2") !== null);
 
-/** It has stopped for the player to aim. */
-const waits = (on: Locator) =>
-  expect(on.getByText("Pull the ball back, aim, and let go.")).toBeVisible({ timeout: 90_000 });
-
-/** Pulls back from the ball and lets go: down to play it forward, left to aim right. */
-async function pull(page: Page, on: Locator, right: number, down: number) {
-  const box = (await on.getByRole("application").boundingBox())!;
-  const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.5];
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + box.width * right, y + box.height * down, { steps: 5 });
-  await page.mouse.up();
-}
-
 test.describe("a shot in a match", () => {
   test("is taken in 3D, counts once, and the match goes on", async ({ page }) => {
     await open(page, atMoment("ST", "side-foot"));
@@ -122,16 +109,16 @@ test.describe("a shot in a match", () => {
     await waits(shot);
     await expect(shot.getByRole("button", { name: /Roll/ })).toHaveCount(0);
     await pull(page, shot, -0.2, 0.12);
-    const kept = await goals(page);
-    expect(kept.cursor).toBeGreaterThan(before.cursor);
+    // Kept as it is struck, even if the ball is still to come back.
+    expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
     await expect(shot.getByRole("button", { name: "Back" })).toBeHidden();
-    await expect(shot.getByRole("status")).toHaveText(
-      /^(Goal!|Saved|Off the post|Off the bar|Wide|Over the bar)$/,
-      { timeout: 90_000 },
-    );
-    const scored = (await shot.getByRole("status").innerText()) === "Goal!";
+    const over = shot.getByRole("button", { name: "Play on" });
+    await playOut(page, shot, over);
+    const kept = await goals(page);
+    await expect(shot.getByRole("status")).toHaveText(RESULTS);
+    const scored = /^Goal/.test(await shot.getByRole("status").innerText());
     expect(kept.goals - before.goals).toBe(scored ? 1 : 0);
-    await shot.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
+    await over.click();
     await expect(shot).toHaveCount(0);
     await expect(page.getByText(/Aimed .* · (Safe|Balanced|Risky)/)).toBeVisible();
     expect(await goals(page)).toEqual(kept);
@@ -289,18 +276,37 @@ for (const { path, stage, tally } of [
       .analyze();
     expect(results.violations).toEqual([]);
     await pull(page, all, 0.12, 0.12);
-    // Past a defender it stops again, for the shot.
     const over = page.getByRole("button", { name: "Again", exact: true });
-    const again = page.getByText("Pull the ball back, aim, and let go.");
-    await expect(over.or(again)).toBeVisible({ timeout: 90_000 });
-    if (await again.isVisible()) await pull(page, all, 0.12, 0.12);
-    await expect(over).toBeVisible({ timeout: 90_000 });
+    await playOut(page, all, over);
     await expect(page.getByText(tally)).toBeVisible();
     await over.click();
     await waits(all);
     expect(problems).toEqual([]);
   });
 }
+
+test("a ball that comes back can be put in at the second go", async ({ page }) => {
+  // The same luck every time: the keeper saves the first one, and the player gets to it.
+  await page.addInitScript((seed) => {
+    Object.defineProperty(crypto, "getRandomValues", {
+      value: (into: Uint32Array) => into.fill(seed),
+    });
+  }, 6);
+  await page.goto("/header");
+  const body = page.locator("body");
+  const missing = page.getByText("needs 3D graphics");
+  await expect(page.getByRole("application").or(missing)).toBeVisible();
+  test.skip(await missing.isVisible(), "No WebGL in this browser");
+  await waits(body);
+  await pull(page, body, 0.13, 0.05);
+  // It stops again, for the rebound.
+  await expect(body.getByText("Pull the ball back, aim, and let go.")).toBeHidden();
+  await waits(body);
+  await expect(body.getByText("0 scored from 0")).toBeVisible();
+  await pull(page, body, -0.2, 0.1);
+  await expect(body.getByText("Goal, second time!")).toBeVisible({ timeout: 60_000 });
+  await expect(body.getByText("1 scored from 1")).toBeVisible();
+});
 
 test("a corner can be pulled as far as the far post without leaving the picture", async ({
   page,
@@ -437,7 +443,9 @@ for (const { position, id, choice, told } of [
     await waits(dialog);
     expect(await goals(page)).toEqual(before);
     await pull(page, dialog, 0.1, 0.12);
-    await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
+    const over = dialog.getByRole("button", { name: "Play on" });
+    await playOut(page, dialog, over);
+    await over.click();
     expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
     await expect(page.getByText(told)).toBeVisible();
   });
@@ -463,11 +471,9 @@ test("an attack in a match waits for the player to aim, and counts", async ({ pa
   await page.keyboard.press("ArrowUp");
   await expect(dialog.getByRole("status", { name: "Aim" })).not.toBeEmpty();
   await pull(page, dialog, 0.02, 0.3);
-  const again = dialog.getByText("Pull the ball back, aim, and let go.");
   const over = dialog.getByRole("button", { name: "Play on" });
-  await expect(over.or(again)).toBeVisible({ timeout: 90_000 });
-  if (await again.isVisible()) await pull(page, dialog, 0.1, 0.12);
-  await over.click({ timeout: 90_000 });
+  await playOut(page, dialog, over);
+  await over.click();
   expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
 });
 
@@ -591,7 +597,7 @@ test("the coach's drill is played in 3D, and then the week goes on", async ({ pa
   await waits(drill);
   await pull(page, drill, 0.12, 0.12);
   const onwards = drill.getByRole("button", { name: "Continue" });
-  await expect(onwards).toBeVisible({ timeout: 90_000 });
+  await playOut(page, drill, onwards);
   // Nothing suggests going round again: that is only for trying things out.
   await expect(drill.getByRole("button")).toHaveText(["Back", "Watch again", "Continue"]);
   await onwards.click();

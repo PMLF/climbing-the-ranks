@@ -1,3 +1,4 @@
+import type { Others } from "./rebound";
 import type { Risk } from "../dice";
 import type { Rng } from "../rng";
 import { fly, GOAL, resultOf, type Flight, type Shot, type Wall } from "./ball";
@@ -30,6 +31,10 @@ export interface Chance {
   wall?: Wall;
   /** Set when the keeper is off the line: how far. */
   stands?: number;
+  /** Who else goes for it if it comes back. Without them the shot is the end of it. */
+  others?: Others;
+  /** Set for a rebound: the keeper is still on the ground (see Shot). */
+  down?: Shot["down"];
 }
 export const PRACTICE: Chance = { spot: SPOT, unsteady: 1 };
 
@@ -76,7 +81,7 @@ export const spread = (aim: Aim, { unsteady }: Chance): number =>
 /** A chip with little behind it takes longer to come down, and the keeper gets back to it. */
 const weight = ({ y }: Aim): number => 0.86 + 0.14 * clamp(y / 1.3, 0, 1);
 
-export const shotAt = (aim: Aim, { spot, speed, bend, dip, wall, stands }: Chance): Shot => ({
+export const shotAt = (aim: Aim, { spot, speed, bend, dip, wall, stands, down }: Chance): Shot => ({
   from: spot,
   target: aim,
   speed: (speed ?? SPEED) * (stands ? weight(aim) : 1),
@@ -84,6 +89,7 @@ export const shotAt = (aim: Aim, { spot, speed, bend, dip, wall, stands }: Chanc
   dip,
   wall,
   stands,
+  down,
 });
 
 /** How far off it can be in height, next to how far to the side. A chip is easier to judge. */

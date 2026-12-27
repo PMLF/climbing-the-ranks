@@ -212,7 +212,11 @@ export class Figure {
     mesh.matrixWorldNeedsUpdate = true;
   }
 
+  /** How it stands now. */
+  posed: Skeleton | null = null;
+
   pose(skeleton: Skeleton): void {
+    this.posed = skeleton;
     const v = (p: Vec) => new Vector3(p[0], p[1], p[2]);
     const between = (a: Vector3, b: Vector3, t: number) => a.clone().lerp(b, t);
     const pelvis = v(skeleton.pelvis);

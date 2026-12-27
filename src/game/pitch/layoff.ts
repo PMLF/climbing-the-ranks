@@ -5,6 +5,8 @@ import type { Header } from "./header";
 import { WIND_UP } from "./kick";
 import { mateShot } from "./mate";
 import { wayOfMeeting, type Meeting, type Way } from "./meeting";
+import { hipsOf } from "./posed";
+import { follow, type Followed, type Tried, type Whereabouts } from "./rebound";
 import { kickAt, placeOf, runnerPose, shifted, speedOf, spotOf, wayOf, type Line } from "./runners";
 import { GOLDEN, strayed, type Spot } from "./spot";
 import { BALL_RADIUS } from "./strike";
@@ -174,6 +176,20 @@ export function decideLayOff(target: Spot, on: LayOff, rng: Rng): LaidOff {
   const from = (right: number) => kickAt(line, arrives, false, [right, 0, 0]).from;
   const flight = mateShot(scores, from, 21, rng);
   return { at, result: scores ? "assist" : "mate saved", lands, arrives, flight };
+}
+
+/** The whole of it: sent on to him, and what comes back of his shot. */
+export function layItOff({ first, again }: Tried<Spot>, on: LayOff, rng: Rng): Followed<LaidOff> {
+  const play = decideLayOff(first, on, rng);
+  const { flight, arrives } = play;
+  if (!flight) return { play, loose: null };
+  const whereabouts: Whereabouts = (who, time) => {
+    const when = arrives + time;
+    const { at, turn, pose } =
+      who === "player" ? layingOff(when, on, play) : layOffMan(who, when, on, play);
+    return hipsOf({ at, turn }, pose);
+  };
+  return { play, loose: follow(flight, whereabouts, on.way.chance, again, rng) };
 }
 
 /** When there is nothing left to find out. */

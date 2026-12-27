@@ -41,6 +41,7 @@ import { breakAfter, carryOnAway, finishInternational, nameSquad, playNext } fro
 import { NATIONAL_ROLES, type Role } from "./people";
 import type { Aim } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
+import type { Followed, Tried } from "./pitch/rebound";
 import type { Attack, Decision } from "./pitch/open";
 import type { Aerial } from "./pitch/aerial";
 import type { CornerPlay } from "./pitch/corner";
@@ -507,12 +508,12 @@ export function submitDrink(save: Save, minute: number): Save {
 export function submitShot(
   save: Save,
   optionId: string,
-  aim: Aim,
-): { save: Save; flight: Flight } | null {
+  tried: Tried<Aim>,
+): { save: Save; made: Followed<Flight> } | null {
   if (save.phase !== "match" || !save.match) return null;
   const draft = copy(save);
-  const flight = playShot(draft, optionId, aim);
-  return flight && { save: draft, flight };
+  const made = playShot(draft, optionId, tried);
+  return made && { save: draft, made };
 }
 
 /** The same, for a tackle timed in 3D. */
@@ -531,12 +532,12 @@ export function submitTackle(
 export function submitMeeting(
   save: Save,
   optionId: string,
-  aim: Aim,
-): { save: Save; header: Header } | null {
+  tried: Tried<Aim>,
+): { save: Save; made: Followed<Header> } | null {
   if (save.phase !== "match" || !save.match) return null;
   const draft = copy(save);
-  const header = playMeeting(draft, optionId, aim);
-  return header && { save: draft, header };
+  const made = playMeeting(draft, optionId, tried);
+  return made && { save: draft, made };
 }
 
 /** The same, for a cross into the player's own box. */
@@ -567,12 +568,12 @@ export function submitStop(
 export function submitLayOff(
   save: Save,
   optionId: string,
-  to: Spot,
-): { save: Save; play: LaidOff } | null {
+  to: Tried<Spot>,
+): { save: Save; made: Followed<LaidOff> } | null {
   if (save.phase !== "match" || !save.match) return null;
   const draft = copy(save);
-  const play = playLayOff(draft, optionId, to);
-  return play && { save: draft, play };
+  const made = playLayOff(draft, optionId, to);
+  return made && { save: draft, made };
 }
 
 /** The same, for a corner. */
@@ -586,12 +587,12 @@ export function submitCorner(save: Save, to: Spot): { save: Save; play: CornerPl
 /** The same, for an attack played in 3D, which stops for the player to choose. */
 export function submitOpen(
   save: Save,
-  decision: Decision | null,
-): { save: Save; attack: Attack } | null {
+  tried: Tried<Decision> | null,
+): { save: Save; made: Followed<Attack> } | null {
   if (save.phase !== "match" || !save.match) return null;
   const draft = copy(save);
-  const attack = playOpen(draft, decision);
-  return attack && { save: draft, attack };
+  const made = playOpen(draft, tried);
+  return made && { save: draft, made };
 }
 
 /** The same, for a shot faced in goal in 3D. */

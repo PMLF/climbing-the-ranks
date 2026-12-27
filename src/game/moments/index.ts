@@ -38,7 +38,7 @@ export const POSITION_GROUP: Record<Position, MomentGroup> = {
 };
 
 export type MomentResult =
-  "goal" | "assist" | "chance" | "keep" | "lost" | "clear" | "beaten" | "concede";
+  "goal" | "assist" | "team goal" | "chance" | "keep" | "lost" | "clear" | "beaten" | "concede";
 
 /**
  * What happens, and how the player's match rating changes, for each kind, risk and roll.

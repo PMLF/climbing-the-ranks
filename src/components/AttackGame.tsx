@@ -5,17 +5,20 @@ import { describeResult } from "@/game/pitch/aim";
 import { practicePlay } from "@/game/pitch/generate";
 import { describeMate } from "@/game/pitch/mate";
 import {
-  decideOpen,
+  playOpenOut,
   type Attack,
   type Decision,
   type OpenPlay,
   type Skill,
 } from "@/game/pitch/open";
+import type { Followed, Tried } from "@/game/pitch/rebound";
 import { createRng } from "@/game/rng";
 import { AimGame } from "./AimGame";
+import { describeAll } from "./described";
 import { AttackScene } from "./pitch/AttackScene";
 import { PRACTICE_CAST } from "./pitch/looks";
 import type { AimedMatch } from "./TimedGame";
+import { useSeed } from "./useSeed";
 
 const PRACTICE_SKILL: Skill = {
   unsteady: 1.2,
@@ -56,12 +59,13 @@ export function AttackGame({
   on,
   skill = PRACTICE_SKILL,
 }: {
-  match?: AimedMatch<Decision, Attack>;
+  match?: AimedMatch<Tried<Decision>, Followed<Attack>>;
   on?: OpenPlay;
   skill?: Skill;
 }) {
   const [first] = useState(() => on ?? freshPlay());
   const served = useRef(first);
+  const { rng, next } = useSeed();
   return (
     <AimGame
       match={match}
@@ -70,9 +74,10 @@ export function AttackGame({
       make={(canvas, events) =>
         new AttackScene(canvas, events, skill, first, match?.cast ?? PRACTICE_CAST)
       }
-      decide={(decision) => decideOpen(served.current, decision, skill, freshRng())}
-      describe={describe}
+      decide={(tried) => playOpenOut(served.current, tried, skill, rng())}
+      describe={({ play, loose }) => describeAll(describe(play), loose)}
       onAgain={(scene) => {
+        next();
         served.current = freshPlay();
         if (scene instanceof AttackScene) scene.serve(served.current);
       }}

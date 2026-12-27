@@ -2,14 +2,17 @@
 
 import { describeMate } from "@/game/pitch/mate";
 import { useRef, useState } from "react";
-import { decideLayOff, type LaidOff, type LayOff } from "@/game/pitch/layoff";
+import { layItOff, type LaidOff, type LayOff } from "@/game/pitch/layoff";
+import type { Followed, Tried } from "@/game/pitch/rebound";
 import type { Spot } from "@/game/pitch/spot";
 import { createRng } from "@/game/rng";
 import { layOffAt } from "@/game/shots";
 import { AimGame } from "./AimGame";
+import { describeAll } from "./described";
 import { LayOffScene } from "./pitch/LayOffScene";
 import { PRACTICE_CAST } from "./pitch/looks";
 import type { AimedMatch } from "./TimedGame";
+import { useSeed } from "./useSeed";
 
 const freshRng = () => createRng(crypto.getRandomValues(new Uint32Array(1))[0]!);
 
@@ -29,9 +32,16 @@ const WORDS: Record<Exclude<LaidOff["result"], "mate saved">, string> = {
 };
 
 /** `ball` is the one that comes in a match. */
-export function LayOffGame({ match, ball }: { match?: AimedMatch<Spot, LaidOff>; ball?: LayOff }) {
+export function LayOffGame({
+  match,
+  ball,
+}: {
+  match?: AimedMatch<Tried<Spot>, Followed<LaidOff>>;
+  ball?: LayOff;
+}) {
   const [first] = useState(() => ball ?? anyLayOff(freshRng().pick(["head", "foot"] as const)));
   const served = useRef(first);
+  const { rng, next } = useSeed();
   return (
     <AimGame
       match={match}
@@ -40,12 +50,18 @@ export function LayOffGame({ match, ball }: { match?: AimedMatch<Spot, LaidOff>;
       make={(canvas, events) =>
         new LayOffScene(canvas, events, first, match?.cast ?? PRACTICE_CAST)
       }
-      decide={(to) => decideLayOff(to, served.current, freshRng())}
-      describe={({ result, flight }) => ({
-        words: result === "mate saved" ? describeMate(flight!) : WORDS[result],
-        good: result === "assist",
-      })}
+      decide={(tried) => layItOff(tried, served.current, rng())}
+      describe={({ play: { result, flight }, loose }) =>
+        describeAll(
+          {
+            words: result === "mate saved" ? describeMate(flight!) : WORDS[result],
+            good: result === "assist",
+          },
+          loose,
+        )
+      }
       onAgain={(scene) => {
+        next();
         served.current = anyLayOff(first.by);
         if (scene instanceof LayOffScene) scene.serve(served.current);
       }}

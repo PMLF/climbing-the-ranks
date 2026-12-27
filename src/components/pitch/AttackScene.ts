@@ -5,6 +5,7 @@ import {
   inRange,
   isOffside,
   meets,
+  nearestTo,
   openBall,
   prospect,
   runnerAt,
@@ -16,17 +17,19 @@ import {
   type Prospect,
   type Skill,
 } from "@/game/pitch/open";
+import type { Chaser, Followed } from "@/game/pitch/rebound";
 import { ASIDE_OF } from "@/game/pitch/generate";
 import { keeperPose } from "@/game/pitch/keeper";
 import { WIND_UP } from "@/game/pitch/kick";
 import { placeOf, spotOf, toWorld } from "@/game/pitch/runners";
 import { mix, smooth, type Vec } from "@/game/pitch/vec";
-import { AimScene, type AimEvents, type Preview } from "./AimScene";
+import type { Preview } from "./AimScene";
+import { ReboundScene, type FollowedEvents } from "./ReboundScene";
 import { Figure } from "./Figure";
 import { MateMark } from "./Guide";
 import type { Cast } from "./looks";
 import type { CameraShot } from "./PitchView";
-import { buildBall, buildGoal, netGive, rollTo } from "./scenery";
+import { netGive, rollTo } from "./scenery";
 
 const LEAD_IN = -0.9;
 const WORDS: Readonly<Record<Exclude<Prospect["what"], "shot">, string>> = {
@@ -38,13 +41,9 @@ const WORDS: Readonly<Record<Exclude<Prospect["what"], "shot">, string>> = {
 };
 
 /** Open play with the ball at the player's feet, watched from behind. */
-export class AttackScene extends AimScene<Decision, Attack> {
+export class AttackScene extends ReboundScene<Decision, Attack> {
   private figures = new Map<string, { figure: Figure; place: Group }>();
-  private readonly keeper: Figure;
-  private readonly ball = buildBall();
-  private readonly goal = buildGoal();
   private mates = new Map<string, MateMark>();
-  private clock = 0;
   /** How the player went past the defender, while there is a shot left to aim. */
   private started: Decision | null = null;
   protected readonly from = LEAD_IN;
@@ -53,14 +52,12 @@ export class AttackScene extends AimScene<Decision, Attack> {
 
   constructor(
     canvas: HTMLCanvasElement,
-    protected readonly events: AimEvents<Decision, Attack>,
+    protected readonly events: FollowedEvents<Decision, Attack>,
     private readonly skill: Skill,
     private on: OpenPlay,
     private readonly cast: Cast,
   ) {
-    super(canvas, cast.fans, 16);
-    this.keeper = new Figure(cast.keeper);
-    this.scene.add(this.keeper.group, this.goal.group, this.ball);
+    super(canvas, cast, 16);
     this.serve(on);
     this.start();
   }
@@ -105,40 +102,40 @@ export class AttackScene extends AimScene<Decision, Attack> {
     this.started = null;
   }
 
-  protected stopsAt(): number | null {
-    return this.play ? this.play.onward : this.on.holds;
+  protected holds(): number | null {
+    return this.done ? this.done.onward : this.on.holds;
   }
 
-  protected origin(): Vec {
+  protected ballFrom(): Vec {
     return this.ball.position.toArray();
   }
 
   /** Past the defender there is only the shot left. */
-  protected atGoal(): boolean {
-    return this.play !== null;
+  protected goalOnly(): boolean {
+    return this.done !== null;
   }
 
-  protected toGoal(aim: Aim): Decision | null {
+  protected shootAt(aim: Aim): Decision | null {
     if (this.started) return { ...this.started, then: aim };
     return inRange(this.on) ? { target: { goal: aim } } : null;
   }
 
-  protected override toGrass(x: number, z: number): Decision {
+  protected override sendTo(x: number, z: number): Decision {
     return { target: { grass: { x, z } } };
   }
 
-  protected show({ target, then }: Decision): Preview {
+  protected preview({ target, then }: Decision): Preview {
     const { on, skill } = this;
     const aim = then ?? ("goal" in target ? target.goal : null);
     if (aim) {
-      const carry = this.play?.carry;
+      const carry = this.done?.carry;
       const chance = carry ? shotAfter(on, carry, skill.unsteady) : shotFrom(on, skill.unsteady);
       this.guide.shot(aim, chance);
       return { words: `Shot · ${describeAim(aim)}`, risk: riskOf(aim, chance) };
     }
     const { grass } = target as Extract<typeof target, { grass: unknown }>;
     const { what, risk } = prospect(on, target, skill);
-    const from = this.origin();
+    const from = this.ballFrom();
     const far = Math.hypot(grass.x - from[0], grass.z - from[2]);
     const [stray, rise] = what === "carry" ? [0.6, 0] : [drift(on, grass, skill), 0];
     this.guide.ball(from, [grass.x, 0, grass.z], stray, what === "long" ? 0.8 + 0.13 * far : rise);
@@ -151,22 +148,30 @@ export class AttackScene extends AimScene<Decision, Attack> {
     const wanted = this.inputAt();
     const made = super.release();
     // Past him, and the shot is still to come.
-    if (made && this.stopsAt() !== null) this.started = wanted;
+    if (made && this.holds() !== null) this.started = wanted!.first;
     return made;
   }
 
-  protected settledAt({ settled }: Attack): number {
+  protected doneAt({ settled }: Attack): number {
     return settled;
   }
 
   /** From just before the ball is played. */
-  protected override replayFrom({ kick, carry, settled }: Attack): number {
+  protected override replayFrom({ play: { kick, carry, settled } }: Followed<Attack>): number {
     return (carry?.from ?? kick?.time ?? settled) - 0.6;
   }
 
-  protected draw(passed: number): CameraShot {
-    this.clock += passed;
-    const { time, play } = this;
+  protected shotOf({ shot }: Attack): Attack["shot"] {
+    return shot;
+  }
+
+  protected chaser(who: Chaser): Figure | null {
+    const name = who === "player" ? who : nearestTo(this.on, this.done!, who === "mate");
+    return name === null ? null : this.figures.get(name)!.figure;
+  }
+
+  protected picture(): CameraShot {
+    const { time, done: play } = this;
     for (const [name, { figure, place }] of this.figures) {
       const { line, pose } = runnerAt(this.on, name, time, play);
       const { at, turn } = placeOf(line);
@@ -192,7 +197,7 @@ export class AttackScene extends AimScene<Decision, Attack> {
   }
 
   private watch(ball: Vec): CameraShot {
-    const { time, play } = this;
+    const { time, done: play } = this;
     const [px, , z] = spotOf(this.on.runners.player!.line, Math.min(time, play?.settled ?? time));
     // Upright on a phone it looks down from higher, which shows more grass and less sky.
     const upright = this.aspect < 1;

@@ -3,44 +3,42 @@ import { describeAim, riskOf, type Aim } from "@/game/pitch/aim";
 import type { Header } from "@/game/pitch/header";
 import type { Way } from "@/game/pitch/meeting";
 import { keeperPose } from "@/game/pitch/keeper";
+import type { Flight } from "@/game/pitch/ball";
+import type { Chaser } from "@/game/pitch/rebound";
 import { strikePose } from "@/game/pitch/strike";
 import { clamp, mix, smooth, type Vec } from "@/game/pitch/vec";
-import { AimScene, type AimEvents, type Preview } from "./AimScene";
+import type { Preview } from "./AimScene";
+import { ReboundScene, type FollowedEvents } from "./ReboundScene";
 import { Figure } from "./Figure";
 import type { Cast } from "./looks";
 import type { CameraShot } from "./PitchView";
-import { buildBall, buildGoal, netGive, rollTo } from "./scenery";
+import { netGive, rollTo } from "./scenery";
 
 /** The first look is at whoever crosses it. */
 const LEAD_IN = -2.5;
 
 /** Sending a cross at goal first time, watched from behind the player. */
-export class MeetingScene extends AimScene<Aim, Header> {
+export class MeetingScene extends ReboundScene<Aim, Header> {
   private readonly player: Figure;
   private readonly crosser: Figure;
-  private readonly keeper: Figure;
-  private readonly ball = buildBall();
-  private readonly goal = buildGoal();
   private readonly run = new Group();
   private readonly wing = new Group();
-  private clock = 0;
   protected readonly from = LEAD_IN;
   protected override readonly lead = 1.35;
   protected override readonly across = [36, 46] as const;
 
   constructor(
     canvas: HTMLCanvasElement,
-    protected readonly events: AimEvents<Aim, Header>,
+    protected readonly events: FollowedEvents<Aim, Header>,
     private way: Way,
     cast: Cast,
   ) {
-    super(canvas, cast.fans, 7);
+    super(canvas, cast, 7);
     this.player = new Figure(cast.player, cast.number);
     this.crosser = new Figure(cast.mate, cast.number === 7 ? 11 : 7);
-    this.keeper = new Figure(cast.keeper);
     this.run.add(this.player.group);
     this.wing.add(this.crosser.group);
-    this.scene.add(this.run, this.wing, this.keeper.group, this.goal.group, this.ball);
+    this.scene.add(this.run, this.wing);
     this.stand();
     this.begin();
     this.start();
@@ -62,39 +60,47 @@ export class MeetingScene extends AimScene<Aim, Header> {
     this.wing.rotation.y = Math.atan2(spot[0] - from[0], spot[2] - from[2]);
   }
 
-  protected stopsAt(): number | null {
-    return this.play ? null : this.way.holds;
+  protected holds(): number | null {
+    return this.done ? null : this.way.holds;
   }
 
-  protected origin(): Vec {
+  protected ballFrom(): Vec {
     return this.way.chance.spot;
   }
 
-  protected atGoal(): boolean {
+  protected goalOnly(): boolean {
     return true;
   }
 
-  protected toGoal(aim: Aim): Aim {
+  protected shootAt(aim: Aim): Aim {
     return aim;
   }
 
-  protected show(aim: Aim): Preview {
+  protected preview(aim: Aim): Preview {
     const { chance } = this.way;
     this.guide.shot(aim, chance);
     return { words: describeAim(aim), risk: riskOf(aim, chance) };
   }
 
-  protected settledAt({ flight }: Header): number {
+  protected doneAt({ flight }: Header): number {
     return flight?.arrival ?? 0.3;
   }
 
-  protected draw(passed: number): CameraShot {
-    this.clock += passed;
-    const { time, play, way } = this;
+  protected shotOf({ flight }: Header): { flight: Flight; struck: number } | null {
+    return flight && { flight, struck: 0 };
+  }
+
+  protected chaser(who: Chaser): Figure {
+    return who === "player" ? this.player : this.stranger(who);
+  }
+
+  protected picture(): CameraShot {
+    const { time, done: play, way } = this;
     const { spot } = way.chance;
     const flight = play?.flight ?? null;
     const ball = flight && time > 0 ? flight.positionAt(time) : way.ballAt(time);
     rollTo(this.ball, ball);
+    this.wait(way.chance.others, ball);
     this.showMeeting();
     const pose = way.pose(time, play, ball);
     this.player.pose(pose);

@@ -223,3 +223,4 @@ Game loop and save system only.
 88. The main action and the most important facts stand out on every screen, with small animations that show what changed.
 89. During a match the player chooses between attacking, balanced and defensive, and between pushing harder, balanced and saving energy, with an energy bar on the screen.
 90. No two careers begin alike: how the club found the player, the scenes of the first pre-season, their order and the clubs that make an offer all change.
+91. A shot that is saved, blocked or hits the frame and stays in play is contested by the players near it. The player can get a second shot out of it, a team-mate can score and a defender can clear, and it never leads to a goal at the other end.

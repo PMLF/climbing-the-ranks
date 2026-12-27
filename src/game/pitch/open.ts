@@ -5,7 +5,18 @@ import type { Flight } from "./ball";
 import type { Skeleton } from "./body";
 import { WIND_UP, type Kick } from "./kick";
 import { mateShot } from "./mate";
-import { atFeet, carried, kickAt, runnerPose, shifted, spotOf, type Line } from "./runners";
+import { hipsOf } from "./posed";
+import { follow, type Followed, type Tried, type Whereabouts } from "./rebound";
+import {
+  atFeet,
+  carried,
+  kickAt,
+  placeOf,
+  runnerPose,
+  shifted,
+  spotOf,
+  type Line,
+} from "./runners";
 import { GOLDEN, strayed, type Spot } from "./spot";
 import { BALL_RADIUS } from "./strike";
 import { clamp, distance, mix, smooth, type Vec } from "./vec";
@@ -403,6 +414,44 @@ export function decideOpen(
 }
 
 const RISKS: readonly Risk[] = ["safe", "balanced", "risky"];
+
+/** Whoever is nearest to where the ball goes, on one side or the other. */
+export function nearestTo(play: OpenPlay, { shot }: Attack, ours: boolean): string | null {
+  if (!shot) return null;
+  const [x, , z] = shot.flight.positionAt(shot.flight.arrival + 0.9);
+  const far = (name: string) => {
+    const [px, , pz] = spotOf(lineOf(play, name), shot.struck);
+    return Math.hypot(px - x, pz - z);
+  };
+  return Object.keys(play.runners)
+    .filter((name) => name !== "player" && play.runners[name]!.ours === ours)
+    .reduce<string | null>((best, name) => (best && far(best) <= far(name) ? best : name), null);
+}
+
+/** The whole of it: what the player does, and what comes back of a shot. */
+export function playOpenOut(
+  play: OpenPlay,
+  tried: Tried<Decision> | null,
+  skill: Skill,
+  rng: Rng,
+): Followed<Attack> {
+  const attack = decideOpen(play, tried?.first ?? null, skill, rng);
+  const { shot } = attack;
+  if (!shot) return { play: attack, loose: null };
+  const names = {
+    player: "player",
+    mate: nearestTo(play, attack, true),
+    marker: nearestTo(play, attack, false),
+  };
+  const whereabouts: Whereabouts = (who, time) => {
+    const name = names[who];
+    if (!name) return null;
+    const { line, pose } = runnerAt(play, name, shot.struck + time, attack);
+    return hipsOf(placeOf(line), pose);
+  };
+  const chance = shotFrom(play, skill.unsteady);
+  return { play: attack, loose: follow(shot.flight, whereabouts, chance, tried?.again, rng) };
+}
 
 /* What it looks like. */
 

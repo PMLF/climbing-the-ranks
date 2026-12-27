@@ -28,6 +28,7 @@ import {
 import { tally } from "@/game/shootout";
 import type { Dive } from "@/game/pitch/dive";
 import type { Decision } from "@/game/pitch/open";
+import type { Tried } from "@/game/pitch/rebound";
 import type { Aim } from "@/game/pitch/aim";
 import type { Spot } from "@/game/pitch/spot";
 import type { Position } from "@/game/player";
@@ -124,10 +125,10 @@ export function MatchMoment({
     update(next);
   }
 
-  function shoot(aim: Aim) {
-    const made = submitShot(save, optionId, aim);
+  function shoot(tried: Tried<Aim>) {
+    const made = submitShot(save, optionId, tried);
     if (made) keep(made.save);
-    return made?.flight ?? null;
+    return made?.made ?? null;
   }
 
   function tackle(start: number | null) {
@@ -142,10 +143,10 @@ export function MatchMoment({
     return made?.play ?? null;
   }
 
-  function head(aim: Aim) {
-    const made = submitMeeting(save, optionId, aim);
+  function head(tried: Tried<Aim>) {
+    const made = submitMeeting(save, optionId, tried);
     if (made) keep(made.save);
-    return made?.header ?? null;
+    return made?.made ?? null;
   }
 
   function rise(at: number | null) {
@@ -160,10 +161,10 @@ export function MatchMoment({
     return made?.play ?? null;
   }
 
-  function layItOff(to: Spot) {
-    const made = submitLayOff(save, optionId, to);
+  function layItOff(tried: Tried<Spot>) {
+    const made = submitLayOff(save, optionId, tried);
     if (made) keep(made.save);
-    return made?.play ?? null;
+    return made?.made ?? null;
   }
 
   function deliver(to: Spot) {
@@ -172,11 +173,11 @@ export function MatchMoment({
     return made?.play ?? null;
   }
 
-  function attack(decision: Decision) {
-    const made = submitOpen(save, decision);
+  function attack(tried: Tried<Decision>) {
+    const made = submitOpen(save, tried);
     // Past the defender, there is still a shot to aim before anything is kept.
-    if (made && made.attack.onward === null) keep(made.save);
-    return made?.attack ?? null;
+    if (made && made.made.play.onward === null) keep(made.save);
+    return made?.made ?? null;
   }
 
   /** Closing the picture while it is running lets the forward, or the cross, go by. */

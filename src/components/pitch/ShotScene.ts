@@ -5,38 +5,35 @@ import { keeperPose } from "@/game/pitch/keeper";
 import { STRIKE_START, strikePose } from "@/game/pitch/strike";
 import { lobbedKeeper } from "@/game/pitch/lob";
 import { wallPose } from "@/game/pitch/wall";
+import type { Chaser } from "@/game/pitch/rebound";
 import { clamp, mix, smooth, type Vec } from "@/game/pitch/vec";
-import { AimScene, type AimEvents, type Preview } from "./AimScene";
+import type { Preview } from "./AimScene";
+import { ReboundScene, type FollowedEvents } from "./ReboundScene";
 import { Figure } from "./Figure";
 import { SCENERY, type Cast } from "./looks";
 import type { CameraShot } from "./PitchView";
-import { buildBall, buildGoal, netGive, rollTo, type Goal } from "./scenery";
+import { netGive, rollTo } from "./scenery";
 
 const IDLE_SWAY = 0.09;
 
 /** A shot at a ball that waits: shooter, keeper, and ball. */
-export class ShotScene extends AimScene<Aim, Flight> {
+export class ShotScene extends ReboundScene<Aim, Flight> {
   private readonly shooter: Figure;
-  private readonly keeper: Figure;
   private readonly wall: readonly Figure[];
-  private readonly ball = buildBall();
-  private readonly goal: Goal = buildGoal();
   /** The same shot, from where the keeper stands. */
   private faced: Flight | null = null;
-  private clock = 0;
   protected readonly from = STRIKE_START;
   protected override readonly lead = 1.6;
 
   /** Throws when the browser cannot draw in 3D. */
   constructor(
     canvas: HTMLCanvasElement,
-    protected readonly events: AimEvents<Aim, Flight>,
+    protected readonly events: FollowedEvents<Aim, Flight>,
     private readonly chance: Chance,
     cast: Cast,
   ) {
-    super(canvas, cast.fans, 9.5);
+    super(canvas, cast, 9.5);
     this.shooter = new Figure(cast.player, cast.number);
-    this.keeper = new Figure(cast.keeper);
     this.keeper.group.position.x = chance.wall?.keeper ?? 0;
     const { spot } = chance;
     // The strike is worked out with the ball at the origin, shooting towards +z.
@@ -51,47 +48,48 @@ export class ShotScene extends AimScene<Aim, Flight> {
       return man;
     });
 
-    this.scene.add(
-      this.goal.group,
-      this.shooter.group,
-      this.keeper.group,
-      ...this.wall.map(({ group }) => group),
-      this.ball,
-    );
+    this.scene.add(this.shooter.group, ...this.wall.map(({ group }) => group));
     this.begin();
     this.start();
   }
 
-  protected stopsAt(): number | null {
-    return this.play ? null : STRIKE_START;
+  protected holds(): number | null {
+    return this.done ? null : STRIKE_START;
   }
 
-  protected origin(): Vec {
+  protected ballFrom(): Vec {
     return this.chance.spot;
   }
 
-  protected atGoal(): boolean {
+  protected goalOnly(): boolean {
     return true;
   }
 
-  protected toGoal(aim: Aim): Aim {
+  protected shootAt(aim: Aim): Aim {
     return aim;
   }
 
-  protected show(aim: Aim): Preview {
+  protected preview(aim: Aim): Preview {
     this.guide.shot(aim, this.chance);
     const blocked = resultOf(shotAt(aim, this.chance)) === "blocked";
     return { words: blocked ? "Into the wall" : describeAim(aim), risk: riskOf(aim, this.chance) };
   }
 
-  protected settledAt({ arrival }: Flight): number {
+  protected doneAt({ arrival }: Flight): number {
     return arrival;
   }
 
-  protected draw(passed: number): CameraShot {
-    this.clock += passed;
+  protected shotOf(flight: Flight): { flight: Flight; struck: number } {
+    return { flight, struck: 0 };
+  }
+
+  protected chaser(who: Chaser): Figure {
+    return who === "player" ? this.shooter : this.stranger(who);
+  }
+
+  protected picture(): CameraShot {
     const { time, clock } = this;
-    const flight = this.play;
+    const flight = this.done;
     if (!flight) this.faced = null;
     else if (!this.faced) {
       const [x, y, z] = flight.crossing;
@@ -108,6 +106,7 @@ export class ShotScene extends AimScene<Aim, Flight> {
 
     const ball = flight && time > 0 ? flight.positionAt(time) : this.chance.spot;
     rollTo(this.ball, ball);
+    this.wait(this.chance.others, ball);
     for (const man of this.wall) {
       const seen = man.group.worldToLocal(new Vector3(...ball));
       man.pose(wallPose(flight ? time : STRIKE_START, seen.toArray()));
@@ -122,13 +121,13 @@ export class ShotScene extends AimScene<Aim, Flight> {
 
   /** Before the run-up: a slight sway, so nobody stands like a statue. */
   private sway(): number {
-    if (this.play || this.still) return 0;
+    if (this.done || this.still) return 0;
     return ((1 - Math.cos((performance.now() / 1000) * 2.2)) / 2) * IDLE_SWAY;
   }
 
   /** Further back and looking lower on narrow screens, so the goal and the shooter both fit. */
   private cameraFor(time: number, ball: Vec): CameraShot {
-    const flight = this.play;
+    const flight = this.done;
     // Comes forward with the run-up, then follows the ball in to see the save or the goal.
     const run = flight && !this.still ? smooth(time, STRIKE_START + 0.4, 0.1) : 0;
     // A ball that hits the wall never gets there, so the camera stays to see it come back.
