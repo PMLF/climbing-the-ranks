@@ -122,6 +122,9 @@ const SAYS: Record<TrainingFocusId, readonly string[]> = {
   ],
 };
 
+/** These look back on a match, so there has to have been one. */
+const LOOKS_BACK: readonly string[] = [SAYS.pace[0]!, SAYS.strength[0]!, SAYS.vision[1]!];
+
 /** Below this the coach takes the player out of training. */
 const NEEDS_REST = 42;
 
@@ -135,7 +138,10 @@ export function coachPlan(save: Save): CoachPlan {
   if (player.energy < NEEDS_REST) return { focus: "rest", says: rng.pick(SAYS.rest), drill: null };
   const focus = weighted(player, rng);
   const group = POSITION_GROUP[player.position];
-  return { focus, says: rng.pick(SAYS[focus]), drill: rng.pick(DRILLS[focus][group]) };
+  const lines = SAYS[focus].filter(
+    (line) => save.stats.appearances > 0 || !LOOKS_BACK.includes(line),
+  );
+  return { focus, says: rng.pick(lines), drill: rng.pick(DRILLS[focus][group]) };
 }
 
 function weighted(player: Save["player"], rng: Rng): Attribute {

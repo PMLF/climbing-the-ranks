@@ -28,7 +28,7 @@ A realistic, text-based football career RPG where your decisions and dice rolls 
 - **People are remembered.** After you move, former colleagues keep their history with you, even when they change clubs or retire.
 - **Player record (a panel, not a screen):** age, attributes, stats by season, career history by club, team trophies and individual awards (top scorer, player of the month or season, young player).
 - **Live world:** other leagues produce results, tables, transfers, sackings and news while you play, in simplified form.
-- Weekly loop: training plan (focus and intensity, with energy and injury risk), story scene, then a match in which the player decides a few key moments, then consequences. The player's choices change the score, so the match is not just a simulation.
+- Weekly loop: training (the coach decides what, the player how hard, with energy and injury risk, and a drill to play in 3D), story scene, then a match in which the player decides a few key moments, then consequences. The player's choices change the score, so the match is not just a simulation.
 - **Profiles:** names of people and clubs shown in the story and in matches open a profile (who they are, personality, how they feel about you, or the club's badge, kit, level and standing).
 - **Visual identity:** every club has a badge and a kit; colours show risk (Safe, Balanced, Risky), results and meters, always with words as well.
 - **Risk and reward:** most decisions offer a safe, a balanced and a risky option. The obvious option is easiest and pays least; the risky one is hard and can change your career, or hurt it. Each option shows its risk (Safe, Balanced, Risky) before you choose.
@@ -168,7 +168,7 @@ Game loop and save system only.
 33. Every club has a badge and a kit.
 34. Names of people and clubs in the main area open profiles, so the player always knows who they are dealing with.
 35. A more visual game: colour cues and clear hierarchy.
-36. Training that matters: focus and intensity with visible progress, energy and injury risk.
+36. Training that matters: the coach decides what to work on, the player plays the drill in 3D and decides how hard to work, with visible progress, energy and injury risk.
 37. Matches with decisions: key moments where the player's choices and rolls change the score and their own numbers.
 38. The play screen looks like a chat: history above, the current decision at the bottom; information beside it on desktop and behind tabs on phones.
 39. A pre-season build-up before the first match introduces teammates, family and friends and the manager.
@@ -216,3 +216,5 @@ Game loop and save system only.
 81. Moments in 3D vary: each one is made up when it comes, with offside, and is never one the player cannot succeed in. Blocks, a striker with his back to goal and corners are played in 3D too. So is setting up a team-mate in front of goal.
 82. In practice, players wear orange and yellow bibs. Each colour is a side.
 83. Taking penalties and free kicks is something the player has to earn, by gaining status in the team.
+84. In 3D the player aims everything with a ball by pulling it back with a finger: a shot or a pass, low or high, to whom and where. The play waits for the player. Little text, one or two circles at most and only for timing. No rolling instead of playing.
+85. During a match the player chooses between attacking, balanced and defensive, and between pushing harder, balanced and saving energy, with an energy bar on the screen.

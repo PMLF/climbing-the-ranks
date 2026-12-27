@@ -11,6 +11,7 @@ import {
   submitTraining,
 } from "../src/game/game";
 import { kickOff, matchView, playMoment, prepareMatch } from "../src/game/matchplay";
+import { coachPlan, DRILL_NAMES } from "../src/game/training";
 import { emptyPoints, type Position } from "../src/game/player";
 import { choices, startClub } from "../src/game/playthrough";
 import { seasonFor } from "../src/game/seasonData";
@@ -191,7 +192,7 @@ test("the tackle can be practised, and has no accessibility, console or CSP prob
   test.skip(await missing.isVisible(), "No WebGL in this browser");
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByRole("status")).toHaveText("He is past you", { timeout: 90_000 });
-  await page.getByRole("button", { name: "Again" }).click({ timeout: 90_000 });
+  await page.getByRole("button", { name: "Again", exact: true }).click({ timeout: 90_000 });
   await expect(page.getByText("0 won from 1")).toBeVisible();
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
@@ -203,10 +204,7 @@ test("the tackle can be practised, and has no accessibility, console or CSP prob
 test("a save in a match counts, and leaving does not give a second look", async ({ page }) => {
   await open(page, atMoment("GK", "set-dive"));
   const before = await goals(page);
-  await page
-    .getByRole("button", { name: /Play it/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: /Come out two steps/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("application", { name: "The save" }).focus();
   await page.keyboard.press("Space");
@@ -236,7 +234,7 @@ test("saves can be practised, and have no accessibility, console or CSP problems
   await page.getByRole("button", { name: "Start" }).click();
   await stage.click({ position: { x: 80, y: 120 } });
   await expect(page.getByRole("status")).toHaveText(/^(Saved!|Goal)$/, { timeout: 90_000 });
-  await page.getByRole("button", { name: "Again" }).click({ timeout: 90_000 });
+  await page.getByRole("button", { name: "Again", exact: true }).click({ timeout: 90_000 });
   await expect(page.getByText(/^[01] saved from 1$/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
   const results = await new AxeBuilder({ page })
@@ -254,8 +252,10 @@ test("a header in a match is aimed with the keyboard, and counts", async ({ page
   await waits(dialog);
   await dialog.getByRole("application", { name: "The header" }).focus();
   const aim = dialog.getByRole("status", { name: "Aim" });
-  for (let i = 0; i < 24; i++) await page.keyboard.press("ArrowLeft");
   for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
+  for (let i = 0; i < 24 && !(await aim.innerText()).endsWith("left corner"); i++) {
+    await page.keyboard.press("ArrowLeft");
+  }
   await expect(aim).toHaveText("Low, left corner");
   await page.keyboard.press("Space");
   await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
@@ -330,7 +330,7 @@ for (const { path, stage, missed, tally } of [
     test.skip(await missing.isVisible(), "No WebGL in this browser");
     await page.getByRole("button", { name: "Start" }).click();
     await expect(page.getByText(missed)).toBeVisible({ timeout: 90_000 });
-    await page.getByRole("button", { name: "Again" }).click({ timeout: 90_000 });
+    await page.getByRole("button", { name: "Again", exact: true }).click({ timeout: 90_000 });
     await expect(page.getByText(tally)).toBeVisible();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
@@ -487,4 +487,59 @@ test("a shoot-out is taken with one key, and the card counts the kicks", async (
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Space");
   await expect.poll(kicks, { timeout: 30_000 }).toBeGreaterThan(before);
+});
+
+test("how to play and how hard to work are chosen during the match", async ({ page }) => {
+  const save = atMoment("CM", "through");
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!window.localStorage.getItem(key!)) window.localStorage.setItem(key!, value!);
+    },
+    [KEY, JSON.stringify(submitMoment(save, "through"))],
+  );
+  await page.goto("/play");
+  await page.getByRole("button", { name: "Pause match" }).click();
+  await expect(page.getByRole("meter", { name: "Energy" })).toBeVisible();
+  const push = page.getByRole("radio", { name: "Push harder" });
+  await push.check({ force: true });
+  await expect(push).toBeChecked();
+  await page.getByRole("radio", { name: "Attacking" }).check({ force: true });
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(results.violations).toEqual([]);
+  const ways = await page.evaluate(
+    (key) => JSON.parse(window.localStorage.getItem(key)!).match.ways,
+    KEY,
+  );
+  expect(ways.at(-1)).toMatchObject({ stance: "attack", effort: "push" });
+});
+
+test("the coach's drill is played in 3D, and then the week goes on", async ({ page }) => {
+  let save = atMoment("ST", "side-foot");
+  // Back to a Monday with something to do, and the legs to do it.
+  save = { ...save, player: { ...save.player, energy: 90 }, injuredUntil: 0 };
+  for (let week = 1; week < 40; week++) {
+    save = { ...save, week, phase: "training", scene: null, match: null };
+    if (coachPlan(save).drill === "shot") break;
+  }
+  expect(coachPlan(save).drill).toBe("shot");
+  await page.addInitScript(
+    ([key, value]) => window.localStorage.setItem(key!, value!),
+    [KEY, JSON.stringify(save)],
+  );
+  await page.goto("/play");
+  test.skip(!(await draws(page)), "No WebGL in this browser");
+  await page.getByRole("button", { name: "Go to training" }).click();
+  const drill = page.getByRole("dialog", { name: DRILL_NAMES.shot });
+  for (let go = 1; go <= 3; go++) {
+    await expect(drill.getByText(`Go ${go} of 3`)).toBeVisible();
+    await waits(drill);
+    await pull(page, drill, 0.12, 0.12);
+    await drill
+      .getByRole("button", { name: go === 3 ? "Finish training" : "Again", exact: true })
+      .click({ timeout: 90_000 });
+  }
+  await expect(drill).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Go to training" })).toHaveCount(0);
 });

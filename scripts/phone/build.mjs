@@ -30,7 +30,11 @@ const result = await build({
     cssCodeSplit: false,
     lib: { entry: resolve(here, "main.tsx"), formats: ["iife"], name: "game" },
   },
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    // The page is for trying things out, so a moment can be tried again.
+    "process.env.NEXT_PUBLIC_RETRY_MOMENTS": '"1"',
+  },
 });
 
 const files = [result].flat().flatMap(({ output }) => output);

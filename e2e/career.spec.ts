@@ -176,10 +176,11 @@ test("a match waits for kick-off on its card, then runs and can be paused", asyn
 test("the training choice shows what it will do", async ({ page }) => {
   await createCareer(page);
   await playPreseason(page);
+  // The coach decides what; the player only how hard.
+  await expect(page.getByRole("heading", { name: /^Training: / })).toBeVisible();
+  await expect(page.getByText(/your manager: “.+”/i)).toBeVisible();
   await page.locator("label", { hasText: "Heavy" }).click();
   await expect(page.getByText(/injury risk 4%/)).toBeVisible();
-  await page.locator("label", { hasText: "Rest and recovery" }).click();
-  await expect(page.getByText(/Rest: energy/)).toBeVisible();
 });
 
 test("names in the story open profiles", async ({ page }) => {

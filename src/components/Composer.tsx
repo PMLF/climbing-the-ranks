@@ -28,7 +28,7 @@ import type { Save } from "@/game/state";
 import { coachPlan, DRILL_NAMES } from "@/game/training";
 import { rollModifier } from "@/game/story";
 import type { Risk } from "@/game/dice";
-import { ApproachControls } from "./ApproachControls";
+import { ApproachControls, EnergyBar } from "./ApproachControls";
 import { Drill } from "./Drill";
 import { RiskTag, signed } from "./Dice";
 import { GeneratedReplies } from "./GeneratedReplies";
@@ -239,6 +239,7 @@ function MatchControls({
         <p style={{ margin: 0 }}>
           <Segments segments={moment.segments} />
         </p>
+        <EnergyBar save={save} state={state} minute={minute} />
         {whole ? (
           <button
             type="button"

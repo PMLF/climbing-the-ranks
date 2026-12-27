@@ -459,14 +459,32 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 
 **Consequences:** Three league matches are needed, so short months have no prize for the player. The panel counts them in one line.
 
-## 088. The whole game in one file, to try it on a phone
-
-**Why:** Trying the game on a real phone needed a published site, or a computer on the same network. `node scripts/phone/build.mjs <file>` puts everything in one HTML file that can go on a private page. It uses the Vite that the tests already bring, and small stand-ins for the three parts of Next the game uses, so there is no new dependency and nothing of it reaches the real site.
-
-**Consequences:** It is for trying, not for publishing: scripts are inside the page, so the strict policy of the real site does not apply there, and stories written by a model are not available. The career stays in that browser. A new use of Next in a component needs a stand-in here.
-
 ## 088. One page to try the game on a phone
 
 **Why:** The game had never been played on a real phone, and putting it on a host is a step that has not been decided. `node scripts/phone/build.mjs <file>` puts the whole game in one HTML file, which can be shown as a private page. It uses Vite, which the tests already bring, and stand-ins for the three things the screens take from Next.
 
 **Consequences:** It is for trying only. There is no server behind it, so stories written by a model are not available, and the strict content policy of the real site does not apply there. A career stays in the browser that made it; the save can be exported and imported.
+
+## 089. Everything with a ball is aimed by pulling it back
+
+**Why:** The owner found the moments hard to read: too much text, up to four circles growing and shrinking at once, and buttons that chose for the player. Now the play stops when there is something to decide, the player pulls the ball back like a catapult and lets go, and a dotted line shows where it is meant to go. A pass or a shot, low or high, is where the player points. The play goes on once the ball is let go, and only then is the result decided: attributes, distance and risk say how far from the aim it ends up.
+
+**Consequences:** `AimScene` and `AimGame` are shared by every scene with a ball. Timing is left for tackles, blocks, high balls and saves, with one circle. The picture has three other ways in, for those who cannot drag: a tap and a button, or the arrow keys and Space. Dice for these moments are only there when the browser cannot draw, so they are tested with WebGL turned off.
+
+## 090. The player chooses how to play and how hard to work, not tactics
+
+**Why:** The brief does not want a tactics game, but the owner wants to manage effort. There are two choices of three, about the player and not the team: how far forward to play and how hard to work. They can be changed at any minute. More chances one way cost goals the other way, and hard work costs energy, which is on the match card and makes everything harder once it is low.
+
+**Consequences:** The season is already played from the seed, so a choice adds or takes away moments and goals after that minute only, and what has been told is never changed. The changes are kept with the match (`ways` in the save). A failed moment of the player's still never gives the other side a goal: the goals of an open game come from the match, whatever the player did with the ball.
+
+## 091. The coach decides the training, and the player plays the drill
+
+**Why:** Choosing one of six areas every week was the same screen every week. In real life the coach decides. `training.ts` picks from the position and from what the player lacks, and a rest when energy is low. The drill is the same 3D as in matches, in bibs and with an empty ground.
+
+**Consequences:** Three goes, from a little less progress than an ordinary week to a good deal more. Skipping the drill is an ordinary week, so nobody has to play it. The coach sometimes works on charisma, or the armband would be out of reach.
+
+## 092. Trying a moment again, only while testing
+
+**Why:** The owner wants to repeat moments while testing them. In the game itself a result stands.
+
+**Consequences:** `NEXT_PUBLIC_RETRY_MOMENTS=1` shows the button. The phone page always has it; a site does not unless somebody turns it on.

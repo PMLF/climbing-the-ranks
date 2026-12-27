@@ -19,7 +19,40 @@ function tradeOff({ stance, effort }: Approach, legs: number, inGoal: boolean): 
     : "Fewer chances at both ends.";
 }
 
-/** How far forward and how hard to play, and what is left in the legs. */
+/** What is left in the legs, for as long as the player is on the pitch. */
+export function EnergyBar({
+  save,
+  state,
+  minute,
+}: {
+  save: Save;
+  state: MatchState;
+  minute: number;
+}) {
+  const legs = legsAt(state, save.player.energy, minute);
+  const tone = legs < 15 ? game.legsLow : legs < WORN ? game.legsWarn : "";
+  return (
+    <div className={game.legs}>
+      <span id="legs">Energy</span>
+      <span
+        className={`${game.legsBar} ${tone}`}
+        role="meter"
+        aria-labelledby="legs"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={legs}
+      >
+        {/* Drawn, because the page allows no styles written into it. */}
+        <svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
+          <rect width={legs} height="1" />
+        </svg>
+      </span>
+      <span className={game.legsValue}>{legs}%</span>
+    </div>
+  );
+}
+
+/** How far forward and how hard to play. */
 export function ApproachControls({
   save,
   state,
@@ -39,26 +72,9 @@ export function ApproachControls({
     update(
       submitApproach(save, minute, { stance: approach.stance, effort: approach.effort, ...to }),
     );
-  const tone = legs < 15 ? game.legsLow : legs < WORN ? game.legsWarn : "";
   return (
     <>
-      <div className={game.legs}>
-        <span id="legs">Energy</span>
-        <span
-          className={`${game.legsBar} ${tone}`}
-          role="meter"
-          aria-labelledby="legs"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={legs}
-        >
-          {/* Drawn, because the page allows no styles written into it. */}
-          <svg viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
-            <rect width={legs} height="1" />
-          </svg>
-        </span>
-        <span className={game.legsValue}>{legs}%</span>
-      </div>
+      <EnergyBar save={save} state={state} minute={minute} />
       {inGoal ? null : (
         <fieldset className={game.chips} data-three>
           <legend>How you play</legend>

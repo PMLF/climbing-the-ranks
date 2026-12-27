@@ -6,8 +6,10 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- How you play and how hard you work, during a match: attacking, balanced or defensive, and push harder, balanced or save energy. Attacking brings more chances for you and more goals at both ends; working hard brings more chances and closes gaps, and empties the energy bar you can see on the match card. Tired legs make everything you do harder.
+- The coach decides what you train, by position and by what you lack, and says why. Most weeks there is a drill to play in 3D, three goes in orange and yellow bibs with nobody in the stands. The better it goes, the faster you improve. You choose how hard to work, and when you are worn out the week is for rest.
+- While testing, a moment in 3D can be tried again (`NEXT_PUBLIC_RETRY_MOMENTS=1`, always on in the phone page).
 - A script that puts the whole game in one page, to try it on a phone: `node scripts/phone/build.mjs`.
-- `scripts/phone/build.mjs`: the whole game in one file, to try it on a phone from a private page.
 - Loans. A player of up to 22 who does not play enough can spend a season at a smaller club, or half of one from January. His own club keeps the contract, goes on paying it and has him back in the summer, unless the other club buys him. Five new scenes, among them the man in the third row who has come to watch you.
 - The armband. You become vice-captain and then captain of your club by starting matches, being listened to and having the manager's trust, and your panel says what is missing. A captain plays a little more, is listened to, and has eight scenes of his own. The man who was captain before you is now your second, and stories about another captain no longer come up. You can lose it, and it stays behind when you change clubs.
 - Player of the Month, one for each league, decided when the month is over. If you were close, you read who won it.
@@ -53,6 +55,10 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- Moments in 3D are aimed by pulling the ball back with a finger and letting go, for shots and passes alike. Where you point is where it goes, low or high, to a team-mate or at goal; how close it gets depends on the player, the distance and the risk. The play stops for you to aim, for as long as you like. The buttons with ready-made choices are gone, and so is most of the text.
+- Moments that are about timing show one circle instead of several, slower, and it stays full for about a second.
+- Where the browser can draw in 3D, moments can no longer be rolled for. The setting is gone. Dice remain for browsers that cannot draw.
+- Clubs no longer show a bare "level" number. A club's profile says how strong its squad is in its league.
 - Santarém Scalabitana play in red and white.
 - A wild challenge is a red card about one time in three, and a yellow one otherwise.
 - Match ratings are closer to real ones. A poor match is a five, not a three, and a very good one an eight. What national team managers ask of goalkeepers, defenders and midfielders has moved with it.
@@ -69,6 +75,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- The colours of several clubs, checked against their real kits: Viana Minhota is blue and white, Marco red and white, Santarém red and white, among others.
 - The page no longer scrolls into an empty space far below the game.
 - Messages between weeks come from more people: nobody writes twice within four weeks, and somebody from a past club leaves at least fourteen between one and the next.
 - The commentary does not say the same thing twice in a match, two goals no longer come in the same minute, and nobody has made four fouls after ten minutes.

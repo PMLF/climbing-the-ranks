@@ -45,6 +45,13 @@ describe("the coach's plan for the week", () => {
     expect(weeks(3)).toBeGreaterThan(weeks(16) * 1.5);
   });
 
+  it("looks back on a match only once there has been one", () => {
+    const said = (save: (week: number) => Save) =>
+      WEEKS.some((week) => coachPlan(save(week)).says.startsWith("We were second to"));
+    expect(said((week) => at(week))).toBe(false);
+    expect(said((week) => ({ ...at(week), stats: { ...base.stats, appearances: 1 } }))).toBe(true);
+  });
+
   it("lets a tired player recover, whatever was asked for", () => {
     const tired = at(4, { energy: 20 });
     expect(coachPlan(tired)).toMatchObject({ focus: "rest", drill: null });
