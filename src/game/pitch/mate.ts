@@ -1,5 +1,4 @@
 import type { Rng } from "../rng";
-import { describeResult } from "./aim";
 import { fly, GOAL, resultOf, type Flight, type Result, type Shot } from "./ball";
 import type { Vec } from "./vec";
 
@@ -59,6 +58,11 @@ export function mateShot(
   return fly(shotTo({ x: scores ? 3.3 : 0.3, y: 0.5 }), !scores);
 }
 
-/** What became of a shot that did not go in, in words. */
-export const describeMate = (flight: Flight): string =>
-  flight.result === "saved" ? "The keeper saves it" : describeResult(flight);
+const WIDE = GOAL.halfWidth + GOAL.post;
+
+/** What became of a team-mate's shot that did not go in, in words. */
+export function describeMate({ result, crossing }: Flight): string {
+  if (result === "saved") return "The keeper saves it";
+  if (result === "post") return crossing[1] > GOAL.height ? "He hits the bar" : "He hits the post";
+  return Math.abs(crossing[0]) > WIDE ? "He puts it wide" : "He puts it over";
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "../rng";
-import { mateShot } from "./mate";
+import { describeMate, mateShot } from "./mate";
 import type { Vec } from "./vec";
 
 const FROM: readonly Vec[] = [
@@ -38,5 +38,16 @@ describe("a team-mate's shot", () => {
       const spread = saves.map(({ crossing }) => Math.abs(crossing[0]));
       expect(Math.max(...spread)).toBeGreaterThan(0.45);
     }
+  });
+
+  it("is told as his, and as it was", () => {
+    const told = new Set(FROM.flatMap((from) => shots(false, from)).map(describeMate));
+    expect([...told].sort()).toEqual([
+      "He hits the bar",
+      "He hits the post",
+      "He puts it over",
+      "He puts it wide",
+      "The keeper saves it",
+    ]);
   });
 });
