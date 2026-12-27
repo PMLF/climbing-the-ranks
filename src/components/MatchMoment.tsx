@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   submitMoment,
   submitOpen,
@@ -47,8 +47,8 @@ import {
   StopGame,
   TackleGame,
 } from "./games";
+import { Overlay } from "./Overlay";
 import { castFor } from "./pitch/looks";
-import styles from "./shot.module.css";
 import ui from "./ui.module.css";
 
 /** While the 3D parts are being tried out, each of them can be played again. */
@@ -67,17 +67,6 @@ const SHIRT_NUMBER: Record<Position, number> = {
   LW: 11,
 };
 
-/** If the 3D part fails to load or draw, the match must still be able to go on. */
-class Fallback extends Component<{ children: ReactNode; instead: ReactNode }, { failed: boolean }> {
-  override state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  override render() {
-    return this.state.failed ? this.props.instead : this.props.children;
-  }
-}
-
 /**
  * A shot, a header, a tackle or a save in the middle of a match, over the whole screen.
  * `save` is the career as it was when the chance came; the result is kept the moment it is decided.
@@ -95,15 +84,10 @@ export function MatchMoment({
   update: (next: Save) => void;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   /** Counts the goes at it, while trying things out. */
   const [go, setGo] = useState(0);
   /** Started: there is no going back. Kept: the result is in the career. */
   const [state, setState] = useState<"open" | "started" | "kept">("open");
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
-
   const match = save.match;
   const chance = shotChance(save, optionId);
   const duel = tackleChance(save, optionId);
@@ -222,69 +206,44 @@ export function MatchMoment({
   const onStart = () => setState("started");
 
   return (
-    <dialog
-      ref={dialog}
-      className={styles.overlay}
-      aria-label={title}
-      onClose={closed}
-      // Keys pressed here must not reach the game behind.
-      onKeyDown={(event) => event.stopPropagation()}
+    <Overlay
+      title={title}
+      back={state === "open" ? onClose : null}
+      onClosed={closed}
+      again={go}
+      instead={
+        <>
+          <p>The 3D picture could not be shown.</p>
+          <button type="button" className={ui.button} onClick={state === "open" ? roll : closed}>
+            {state === "open" ? "Roll for it" : "Play on"}
+          </button>
+        </>
+      }
     >
-      <div className={styles.page}>
-        <header className={styles.head}>
-          <h2 className={styles.title}>{title}</h2>
-          {/* Its space is kept, so the picture does not change size as the ball is struck. */}
-          <span className={state === "open" ? styles.ways : styles.unseen}>
-            <button type="button" className={ui.linkButton} onClick={onClose}>
-              Back
-            </button>
-          </span>
-        </header>
-        <Fallback
-          key={go}
-          instead={
-            <div className={styles.notice}>
-              <p>The 3D picture could not be shown.</p>
-              <button
-                type="button"
-                className={ui.button}
-                onClick={state === "open" ? roll : closed}
-              >
-                {state === "open" ? "Roll for it" : "Play on"}
-              </button>
-            </div>
-          }
-        >
-          {chance ? (
-            <ShotGame chance={chance} match={{ ...common, take: shoot }} />
-          ) : faced ? (
-            <KeeperGame
-              shot={faced}
-              // It counts as a goal until there is a dive, so that leaving and coming back
-              // does not show where the ball goes.
-              match={{ ...common, take: dive, onStart: () => dive(null) }}
-            />
-          ) : open ? (
-            <AttackGame on={open.play} skill={open.skill} match={{ ...common, take: attack }} />
-          ) : stop ? (
-            <StopGame stop={stop} match={{ ...common, take: block, onStart }} />
-          ) : layOff ? (
-            <LayOffGame ball={layOff} match={{ ...common, take: layItOff }} />
-          ) : corner ? (
-            <CornerGame
-              on={corner.corner}
-              skill={corner.skill}
-              match={{ ...common, take: deliver }}
-            />
-          ) : aerial ? (
-            <AerialGame ball={aerial} match={{ ...common, take: rise, onStart }} />
-          ) : cross ? (
-            <Meet meeting={cross} match={{ ...common, take: head }} />
-          ) : (
-            <TackleGame duel={duel!} match={{ ...common, take: tackle, onStart }} />
-          )}
-        </Fallback>
-      </div>
-    </dialog>
+      {chance ? (
+        <ShotGame chance={chance} match={{ ...common, take: shoot }} />
+      ) : faced ? (
+        <KeeperGame
+          shot={faced}
+          // It counts as a goal until there is a dive, so that leaving and coming back
+          // does not show where the ball goes.
+          match={{ ...common, take: dive, onStart: () => dive(null) }}
+        />
+      ) : open ? (
+        <AttackGame on={open.play} skill={open.skill} match={{ ...common, take: attack }} />
+      ) : stop ? (
+        <StopGame stop={stop} match={{ ...common, take: block, onStart }} />
+      ) : layOff ? (
+        <LayOffGame ball={layOff} match={{ ...common, take: layItOff }} />
+      ) : corner ? (
+        <CornerGame on={corner.corner} skill={corner.skill} match={{ ...common, take: deliver }} />
+      ) : aerial ? (
+        <AerialGame ball={aerial} match={{ ...common, take: rise, onStart }} />
+      ) : cross ? (
+        <Meet meeting={cross} match={{ ...common, take: head }} />
+      ) : (
+        <TackleGame duel={duel!} match={{ ...common, take: tackle, onStart }} />
+      )}
+    </Overlay>
   );
 }

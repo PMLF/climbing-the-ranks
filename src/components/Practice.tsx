@@ -13,11 +13,12 @@ import {
   TackleGame,
 } from "./games";
 import { PRACTICE_KICK } from "@/game/pitch/wall";
+import type { DrillId } from "@/game/training";
 import styles from "./shot.module.css";
 
 const FreeKick = () => <ShotGame chance={PRACTICE_KICK} />;
 
-const PAGES = {
+export const PAGES = {
   attack: { title: "On the break", Game: AttackGame },
   shot: { title: "Edge of the box", Game: ShotGame },
   "free-kick": { title: "Over the wall", Game: FreeKick },
@@ -29,10 +30,10 @@ const PAGES = {
   header: { title: "In the air", Game: HeaderGame },
   "lay-off": { title: "For somebody else", Game: LayOffGame },
   save: { title: "In goal", Game: KeeperGame },
-} as const;
+} as const satisfies Record<DrillId, unknown>;
 
 /** A page to practise one of the things that come up in matches. */
-export function Practice({ what }: { what: keyof typeof PAGES }) {
+export function Practice({ what }: { what: DrillId }) {
   const { title, Game } = PAGES[what];
   return (
     <main id="main" className={styles.page}>

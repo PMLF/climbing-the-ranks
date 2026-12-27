@@ -2,6 +2,7 @@
 
 import { NoPicture } from "./NoPicture";
 import {
+  useContext,
   useEffect,
   useEffectEvent,
   useRef,
@@ -12,6 +13,7 @@ import {
 import { canDraw } from "./canDraw";
 import type { Cast } from "./pitch/looks";
 import type { Pointed, TimedEvents, TimedScene } from "./pitch/TimedScene";
+import { DrillContext } from "./DrillContext";
 import styles from "./shot.module.css";
 import ui from "./ui.module.css";
 
@@ -71,6 +73,7 @@ export function TimedGame<Input, Play>({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<TimedScene<Input, Play> | null>(null);
+  const drill = useContext(DrillContext);
   const [supported] = useState(canDraw);
   const [phase, setPhase] = useState<Phase>("waiting");
   const [known, setKnown] = useState<Result | null>(null);
@@ -115,12 +118,17 @@ export function TimedGame<Input, Play>({
       scene.current.act(point);
     } else if (phase === "over" || phase === "replaying") {
       if (match) return match.onDone();
+      if (over) return drill.onDone(won);
       onAgain?.(scene.current);
       scene.current.reset();
       setKnown(null);
       setPhase("waiting");
     }
   }
+
+  const won = results.filter(({ good }) => good).length;
+  const over = drill !== null && results.length >= drill.goes;
+  const onwards = match ? "Play on" : over ? "Finish training" : "Again";
 
   function replay() {
     if (phase !== "over") return;
@@ -151,8 +159,12 @@ export function TimedGame<Input, Play>({
   if (!supported) return <NoPicture />;
 
   const shown = phase === "over" || phase === "replaying";
-  const won = results.filter(({ good }) => good).length;
-  const label = shown ? (match ? "Play on" : "Again") : phase === "waiting" ? "Start" : verb;
+  const label = shown ? onwards : phase === "waiting" ? "Start" : verb;
+  const caption =
+    match?.caption ??
+    (drill && !shown
+      ? `Go ${results.length + 1} of ${drill.goes}`
+      : `${won} ${tally} from ${results.length}`);
   return (
     <>
       <div
@@ -165,7 +177,7 @@ export function TimedGame<Input, Play>({
         onPointerDown={touched}
       >
         <canvas ref={canvas} className={styles.canvas} aria-hidden="true" />
-        <p className={styles.tally}>{match?.caption ?? `${won} ${tally} from ${results.length}`}</p>
+        <p className={styles.tally}>{caption}</p>
         <p className={`${styles.result} ${known ? styles.resultShown : ""}`} role="status">
           {known?.words}
         </p>

@@ -38,7 +38,7 @@ export const ATTRIBUTE_NAMES: Record<Attribute, string> = {
 export type Attributes = Record<Attribute, number>;
 
 /** How much each attribute matters for each position when working out overall quality. */
-const POSITION_WEIGHTS: Record<Position, Attributes> = {
+export const POSITION_WEIGHTS: Record<Position, Attributes> = {
   GK: { pace: 0.05, technique: 0.2, strength: 0.25, vision: 0.2, composure: 0.3, charisma: 0 },
   RB: { pace: 0.3, technique: 0.15, strength: 0.25, vision: 0.1, composure: 0.2, charisma: 0 },
   CB: { pace: 0.15, technique: 0.1, strength: 0.35, vision: 0.1, composure: 0.3, charisma: 0 },
@@ -318,6 +318,8 @@ export type IntensityId = (typeof INTENSITIES)[number]["id"];
 export interface TrainingPlan {
   focus: TrainingFocusId;
   intensity: IntensityId;
+  /** How many of the week's drills came off, if they were played. */
+  drill?: number;
 }
 
 /** What a rest week restores, and what playing a match costs. */

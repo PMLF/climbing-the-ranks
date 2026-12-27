@@ -45,8 +45,7 @@ function leaving(seed: number, reason: "choice" | "wants-out" | "pushed-out"): S
   return save;
 }
 
-const atGoodbye = (save: Save) =>
-  submitTraining(save, { focus: "technique", intensity: "balanced" });
+const atGoodbye = (save: Save) => submitTraining(save, { intensity: "balanced" });
 
 describe("scenes about leaving and meeting again", () => {
   const events = [

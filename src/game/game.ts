@@ -14,6 +14,7 @@ import {
 } from "./events";
 import { addJournal, pushFeed, resultLine, startScene } from "./feed";
 import { selectInvolvement } from "./match";
+import { coachPlan, drillBoost, GOES } from "./training";
 import type { Approach } from "./approach";
 import {
   changeApproach,
@@ -312,10 +313,11 @@ export function skipRemovedScene(save: Save): Save {
 }
 
 /** Step 1: plan the week's training. Moves on to the scene, or plays the quiet week. */
-export function submitTraining(save: Save, plan: TrainingPlan): Save {
+export function submitTraining(save: Save, how: Omit<TrainingPlan, "focus">): Save {
   if (save.phase !== "training") return save;
   const draft = copy(save);
-  draft.training = plan;
+  // What is worked on is up to the coach; how hard, and how well, is up to the player.
+  draft.training = { ...how, focus: coachPlan(save).focus };
   const scene = pickScene(draft, { invent: !draft.story });
   const event = scene ? getEvent(scene.eventId) : undefined;
   if (event) {
@@ -676,7 +678,7 @@ export function afterScene(draft: Save, scene: SceneResult | null): Save {
   // Nobody trains on an injury: those weeks are for getting better.
   const hurt = draft.injuredUntil >= draft.week;
   const plan: TrainingPlan = hurt ? { focus: "rest", intensity: "balanced" } : planned;
-  const boost = draft.tags.includes("coach-backer") ? 1.2 : 1;
+  const boost = (draft.tags.includes("coach-backer") ? 1.2 : 1) * drillBoost(plan.drill);
   const training = trainWeek(
     draft.player,
     plan,
@@ -693,7 +695,7 @@ export function afterScene(draft: Save, scene: SceneResult | null): Save {
     ? "Recovery"
     : plan.focus === "rest"
       ? focusLabel
-      : `${focusLabel}, ${intensityLabel.toLowerCase()}`;
+      : `${focusLabel}, ${intensityLabel.toLowerCase()}${plan.drill === undefined ? "" : ` · ${plan.drill} of ${GOES} came off in the drill`}`;
   pushFeed(draft, { type: "training", note: trainingNote, gains: training.gains });
   if (training.injuredWeeks > 0) {
     draft.injuredUntil = Math.max(draft.injuredUntil, draft.week + training.injuredWeeks - 1);

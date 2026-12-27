@@ -136,7 +136,7 @@ describe("a storyline", () => {
     expect(entry!.week).toBeGreaterThan(10);
     save.week = entry!.week;
     save.phase = "training";
-    const later = submitTraining(save, { focus: "rest", intensity: "balanced" });
+    const later = submitTraining(save, { intensity: "balanced" });
     expect(currentScene(later)?.event.id).toBe(entry!.eventId);
     expect(later.scheduled).toEqual([]);
     expect(saveSchema.safeParse(later).success).toBe(true);

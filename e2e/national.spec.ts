@@ -9,7 +9,7 @@ test("a player is called up and gets to an international", async ({ page }) => {
   await page.addInitScript(
     ([key, value]) => {
       if (!window.localStorage.getItem(key!)) window.localStorage.setItem(key!, value!);
-      window.localStorage.setItem("climbing-the-ranks:moments", "rolled");
+      HTMLCanvasElement.prototype.getContext = () => null;
     },
     [KEY, JSON.stringify(readyForCallUp())],
   );

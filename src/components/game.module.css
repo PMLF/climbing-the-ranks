@@ -522,8 +522,9 @@
   min-height: 2.75rem;
 }
 
-.pickNote {
-  color: var(--color-text-muted);
+/* What the coach wants from the week. */
+.coachSays {
+  margin: 0;
 }
 
 /* The button that moves the game on stays in reach while the choices scroll. */

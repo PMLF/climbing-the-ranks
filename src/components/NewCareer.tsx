@@ -51,9 +51,7 @@ function ClubOffer({
       <span>
         <strong>{club.name}</strong>
         <br />
-        <span className={styles.muted}>
-          {divisionName(club.country, club.division)}, level {club.rating}
-        </span>
+        <span className={styles.muted}>{divisionName(club.country, club.division)}</span>
       </span>
     </label>
   );
@@ -284,9 +282,7 @@ export function NewCareer() {
               />
               <span>
                 {entry.name}{" "}
-                <span className={styles.muted}>
-                  ({entry.divisions.length} divisions, the first at level {entry.strength})
-                </span>
+                <span className={styles.muted}>({entry.divisions.length} divisions)</span>
               </span>
             </label>
           ))}
@@ -330,7 +326,7 @@ export function NewCareer() {
                       <optgroup key={group.label} label={group.label}>
                         {group.clubs.map((club) => (
                           <option key={club.id} value={club.id}>
-                            {club.name} (level {club.rating})
+                            {club.name}
                           </option>
                         ))}
                       </optgroup>

@@ -36,7 +36,7 @@ export function step(save: Save, pickRisk = balanced): Save {
   const pick = <T extends { id: string; risk: string }>(options: T[] = []) =>
     (options.find((option) => option.risk === pickRisk(save.week)) ?? options[0])?.id ?? "";
   if (save.phase === "training") {
-    return submitTraining(save, { focus: "technique", intensity: "balanced" });
+    return submitTraining(save, { intensity: "balanced" });
   }
   if (save.phase === "scene") return submitChoice(save, pick(currentScene(save)?.event.options));
   if (save.phase === "result") return nextWeek(save);

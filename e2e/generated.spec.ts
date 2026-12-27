@@ -66,7 +66,7 @@ async function toGeneratedScene(page: Page) {
       .first()
       .click();
   }
-  await page.getByRole("button", { name: "Start the week" }).click();
+  await page.getByRole("button", { name: /^(Start the week|Skip the drill)$/ }).click();
 }
 
 test("a generated scene can be answered in your own words", async ({ page }) => {

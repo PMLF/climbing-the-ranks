@@ -141,7 +141,7 @@ describe("half a season away", () => {
     const other = fixture.home === startClub ? fixture.away : fixture.home;
     save.week = 23;
     save.loan = other;
-    let next = submitTraining(save, { focus: "rest", intensity: "light" });
+    let next = submitTraining(save, { intensity: "light" });
     for (let guard = 0; !next.match && guard < 4; guard++) next = step(next);
     expect(next.match!.involvement).toBe("unused");
   });

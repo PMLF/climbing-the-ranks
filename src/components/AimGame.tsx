@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useContext,
   useEffect,
   useEffectEvent,
   useRef,
@@ -13,6 +14,7 @@ import { RiskTag } from "./Dice";
 import { NoPicture } from "./NoPicture";
 import type { AimEvents, AimScene, Preview } from "./pitch/AimScene";
 import type { AimedMatch, Result } from "./TimedGame";
+import { DrillContext } from "./DrillContext";
 import styles from "./shot.module.css";
 import ui from "./ui.module.css";
 
@@ -69,6 +71,7 @@ export function AimGame<Input, Play>({
   const stage = useRef<HTMLDivElement>(null);
   const scene = useRef<AimScene<Input, Play> | null>(null);
   const held = useRef<Held | null>(null);
+  const drill = useContext(DrillContext);
   const [supported] = useState(canDraw);
   const [phase, setPhase] = useState<Phase>("running");
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -133,10 +136,16 @@ export function AimGame<Input, Play>({
 
   function carryOn() {
     if (match) return match.onDone();
+    if (over) return drill.onDone(won);
     setKnown(null);
     setPhase("running");
     if (scene.current) onAgain?.(scene.current);
+    stage.current?.focus({ preventScroll: true });
   }
+
+  const won = results.filter(({ good }) => good).length;
+  const over = drill !== null && results.length >= drill.goes;
+  const onwards = match ? "Play on" : over ? "Finish training" : "Again";
 
   function replay() {
     if (phase !== "over") return;
@@ -204,7 +213,11 @@ export function AimGame<Input, Play>({
   if (!supported) return <NoPicture />;
 
   const shown = phase === "over" || phase === "replaying";
-  const won = results.filter(({ good }) => good).length;
+  const caption =
+    match?.caption ??
+    (drill && !shown
+      ? `Go ${results.length + 1} of ${drill.goes}`
+      : `${won} ${tally} from ${results.length}`);
   return (
     <>
       <div
@@ -223,7 +236,7 @@ export function AimGame<Input, Play>({
         <canvas ref={canvas} className={styles.canvas} aria-hidden="true" />
         {band ? <Catapult {...band} /> : null}
         {hint && phase === "aiming" ? <Hand {...hint} /> : null}
-        <p className={styles.tally}>{match?.caption ?? `${won} ${tally} from ${results.length}`}</p>
+        <p className={styles.tally}>{caption}</p>
         <p className={`${styles.result} ${known ? styles.resultShown : ""}`} role="status">
           {known?.words}
         </p>
@@ -248,7 +261,7 @@ export function AimGame<Input, Play>({
           {shown ? (
             <>
               <button type="button" className={ui.button} onClick={carryOn}>
-                {match ? "Play on" : "Again"}
+                {onwards}
               </button>
               <button
                 type="button"

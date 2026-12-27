@@ -135,7 +135,7 @@ describe("asking to be first", () => {
     expect(save.scheduled.map((entry) => entry.eventId)).toEqual([eventId]);
     save.week += 3;
     save.phase = "training";
-    const asked = submitTraining(save, { focus: "rest", intensity: "balanced" });
+    const asked = submitTraining(save, { intensity: "balanced" });
     expect(currentScene(asked)?.event.id).toBe(eventId);
     expect(submitChoice(asked, "wait").phase).not.toBe("scene");
 

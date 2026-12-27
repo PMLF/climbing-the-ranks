@@ -58,7 +58,7 @@ test("an injured player is not asked to plan training", async ({ page }) => {
   await expect(page.getByText("You are injured")).toBeVisible();
   await expect(page.getByText("3 weeks to go")).toBeVisible();
   await expect(page.getByRole("radio", { name: /passing/i })).toHaveCount(0);
-  await page.getByRole("button", { name: "Start the week" }).click();
+  await page.getByRole("button", { name: /^(Start the week|Skip the drill)$/ }).click();
   await expect(page.getByText("You are injured")).toHaveCount(0);
 });
 

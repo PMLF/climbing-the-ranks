@@ -28,5 +28,5 @@ export function onTheShortlist(): Save {
   save.week = GALA_WEEK;
   save.phase = "training";
   inviteToGala(save);
-  return submitTraining(save, { focus: "technique", intensity: "balanced" });
+  return submitTraining(save, { intensity: "balanced" });
 }

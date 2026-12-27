@@ -39,7 +39,7 @@ function play(save: Save): Save {
   let current = save;
   for (let guard = 0; current.phase !== "done" && guard < 600; guard++) {
     if (current.phase === "training") {
-      current = submitTraining(current, { focus: "technique", intensity: "balanced" });
+      current = submitTraining(current, { intensity: "balanced" });
     } else if (current.phase === "scene") {
       current = submitChoice(current, currentScene(current)?.event.options[0]?.id ?? "");
     } else if (current.phase === "result") current = nextWeek(current);

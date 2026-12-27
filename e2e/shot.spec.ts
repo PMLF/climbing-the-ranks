@@ -2,6 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const stage = (page: Page) => page.getByRole("application", { name: "The shot" });
+const aim = (page: Page) => page.getByRole("status", { name: "Aim" });
+/** It has stopped, and stays so until the player lets go. */
+const waits = (page: Page) =>
+  expect(page.getByText("Pull the ball back, aim, and let go.")).toBeVisible({ timeout: 90_000 });
 const RESULTS = /^(Goal!|Saved|Off the post|Off the bar|Wide|Over the bar)$/;
 
 // Drawing in software, as test machines do, is slow: a smaller picture is drawn faster, and on a
@@ -22,46 +26,63 @@ async function open(page: Page) {
 test.describe("the 3D shot", () => {
   test("can be aimed, taken and watched again with the keyboard alone", async ({ page }) => {
     await open(page);
+    await waits(page);
     await stage(page).focus();
-    await expect(page.getByText("Mid-height, left", { exact: true })).toBeVisible();
     for (let i = 0; i < 24; i++) await page.keyboard.press("ArrowRight");
     for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
-    await expect(page.getByText("Low, right corner", { exact: true })).toBeVisible();
+    await expect(aim(page)).toHaveText("Low, right corner");
 
     await page.keyboard.press("Space");
-    await expect(page.getByText("0 goals from 0")).toBeVisible();
     await expect(page.getByRole("status")).toHaveText(RESULTS, { timeout: 90_000 });
     const result = await page.getByRole("status").innerText();
-    await expect(page.getByText(/^[01] goals? from 1$/)).toBeVisible();
+    await expect(page.getByText(/^[01] scored from 1$/)).toBeVisible();
 
     await page.getByRole("button", { name: "Watch again" }).click({ timeout: 90_000 });
     await expect(page.getByRole("status")).toHaveText(result);
-    await expect(page.getByText(/^[01] goals? from 1$/)).toBeVisible();
+    await expect(page.getByText(/^[01] scored from 1$/)).toBeVisible();
 
-    await page.getByRole("button", { name: "Next shot" }).click();
-    await expect(page.getByRole("button", { name: "Shoot" })).toBeFocused();
+    await page.getByRole("button", { name: "Again", exact: true }).click();
+    await expect(stage(page)).toBeFocused();
     await expect(page.getByRole("status")).toHaveText("");
   });
 
-  test("is aimed by dragging back from the ball, or by tapping the goal", async ({ page }) => {
+  test("is played by pulling back from the ball and letting go", async ({ page }) => {
     await open(page);
+    await waits(page);
     const box = (await stage(page).boundingBox())!;
     const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.6];
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + box.width * 0.3, y + box.height * 0.25, { steps: 5 });
-    await page.mouse.up();
-    await expect(page.getByText("High, left corner", { exact: true })).toBeVisible();
+    await expect(aim(page)).toHaveText("High, left corner");
     await expect(page.getByText("Risky")).toBeVisible();
+    // Back to where it began: letting go there plays nothing.
+    await page.mouse.move(x + 2, y + 2, { steps: 3 });
+    await expect(aim(page)).toHaveCount(0);
+    await page.mouse.up();
+    await waits(page);
 
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - box.width * 0.2, y + box.height * 0.1, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.getByRole("status")).toHaveText(RESULTS, { timeout: 90_000 });
+  });
+
+  test("can be aimed with a tap, and played with a button", async ({ page }) => {
+    await open(page);
+    await waits(page);
+    const box = (await stage(page).boundingBox())!;
     // Straight down the middle of the picture is the middle of the goal.
     let aimed = false;
     for (let down = 0.3; down < 0.6 && !aimed; down += 0.03) {
-      await page.mouse.click(x, box.y + box.height * down);
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height * down);
       aimed = await page.getByText("Low, centre", { exact: true }).isVisible();
     }
     expect(aimed).toBe(true);
     await expect(page.getByText("Safe")).toBeVisible();
+    await page.getByRole("button", { name: "Play it" }).click();
+    await expect(page.getByRole("status")).toHaveText(RESULTS, { timeout: 90_000 });
   });
 
   test("has no accessibility, console or CSP problems", async ({ page }) => {
@@ -87,13 +108,15 @@ test.describe("the 3D shot", () => {
     const missing = page.getByText("needs 3D graphics");
     await expect(stage(page).or(missing)).toBeVisible();
     test.skip(await missing.isVisible(), "No WebGL in this browser");
+    await waits(page);
     await stage(page).focus();
+    await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Space");
     await expect(page.getByRole("status")).toHaveText(
       /^(Goal!|Saved|Into the wall|Off the post|Off the bar|Wide|Over the bar)$/,
       { timeout: 90_000 },
     );
-    await expect(page.getByText(/^[01] goals? from 1$/)).toBeVisible();
+    await expect(page.getByText(/^[01] scored from 1$/)).toBeVisible();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag22aa"])
       .analyze();
@@ -106,7 +129,8 @@ test.describe("the 3D shot", () => {
     await open(page);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(wide).toBeLessThanOrEqual(320);
-    await expect(page.getByRole("button", { name: "Shoot" })).toBeInViewport();
+    await waits(page);
+    await expect(page.getByText("Pull the ball back, aim, and let go.")).toBeInViewport();
   });
 });
 

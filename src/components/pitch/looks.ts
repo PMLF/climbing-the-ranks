@@ -44,6 +44,7 @@ export interface Cast {
   goalie: Look;
   /** An outfield player of the other team. */
   forward: Look;
+  /** The colours in the stands. None at practice, where nobody is watching. */
   fans: readonly string[];
 }
 
@@ -73,7 +74,7 @@ export const PRACTICE_CAST: Cast = {
     hair: HOME_LOOK.hair,
   },
   forward: { ...HOME_LOOK, skin: "#8a5a3c", hair: "#17120f", bib: BIBS.yellow },
-  fans: ["#1f7d52", "#aeb8b1", "#2c4a3b", "#66756c", "#a08f62"],
+  fans: [],
 };
 
 /** The player in goal: a colour nobody else on the pitch wears. */

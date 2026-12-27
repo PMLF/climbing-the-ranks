@@ -41,7 +41,7 @@ function start(): Save {
 function toScene(from: Save = start()): Save {
   let save = from;
   for (let week = 0; week < 8; week++) {
-    save = submitTraining(save, { focus: "rest", intensity: "balanced" });
+    save = submitTraining(save, { intensity: "balanced" });
     if (awaitingScene(save)) return save;
     save = nextWeek({ ...save, phase: "result" });
   }

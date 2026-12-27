@@ -13,7 +13,7 @@ import {
   submitTraining,
 } from "./game";
 import { matchView } from "./matchplay";
-import { INTENSITY_IDS, TRAINING_FOCUS_IDS, type Position, type TrainingFocusId } from "./player";
+import { INTENSITY_IDS, type Position } from "./player";
 import { choices, startClub } from "./playthrough";
 import { createRng, type Rng } from "./rng";
 import { saveSchema, type Save } from "./state";
@@ -30,8 +30,8 @@ function press(save: Save, rng: Rng): Save {
   const actions: (() => Save)[] = [
     () =>
       submitTraining(save, {
-        focus: rng.pick(TRAINING_FOCUS_IDS as readonly TrainingFocusId[]),
         intensity: rng.pick(INTENSITY_IDS),
+        drill: rng.pick([undefined, 0, 3]),
       }),
     () => submitChoice(save, scene.length > 0 ? rng.pick(scene).id : "nothing"),
     () => submitKickOff(save),

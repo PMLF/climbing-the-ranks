@@ -591,6 +591,7 @@ export const saveSchema = z.object({
     .object({
       focus: z.enum(TRAINING_FOCUS_IDS),
       intensity: z.enum(INTENSITY_IDS),
+      drill: z.number().int().min(0).max(3).optional(),
     })
     .nullable(),
   injuredUntil: z.number().int().min(0).max(200),

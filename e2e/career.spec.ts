@@ -37,7 +37,7 @@ function finishedSeason(): Save {
   );
   for (let guard = 0; save.phase !== "done" && guard < 600; guard++) {
     if (save.phase === "training") {
-      save = submitTraining(save, { focus: "technique", intensity: "balanced" });
+      save = submitTraining(save, { intensity: "balanced" });
     } else if (save.phase === "scene") {
       save = submitChoice(save, currentScene(save)?.event.options[0]?.id ?? "");
     } else if (save.phase === "result") save = nextWeek(save);
@@ -61,9 +61,9 @@ async function createCareer(page: Page) {
       return array;
     };
   });
-  // Whole weeks are rolled for here; playing moments in 3D is tested in match-moments.
+  // Without 3D whole weeks are rolled for; playing the moments is tested in match-moments.
   await page.addInitScript(() => {
-    window.localStorage.setItem("climbing-the-ranks:moments", "rolled");
+    HTMLCanvasElement.prototype.getContext = () => null;
   });
   await page.goto("/");
   await page.getByRole("link", { name: "New career" }).click();
@@ -88,12 +88,14 @@ async function playPreseason(page: Page) {
     await replies(page).first().click();
     await expect(story.getByText(/^d20/)).toHaveCount(chapter);
   }
-  await expect(page.getByRole("button", { name: "Start the week" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /^(Start the week|Skip the drill)$/ }),
+  ).toBeVisible();
 }
 
 /** Plays from the training plan to the end of the week, match included. */
 async function playWeek(page: Page) {
-  await page.getByRole("button", { name: "Start the week" }).click();
+  await page.getByRole("button", { name: /^(Start the week|Skip the drill)$/ }).click();
   const next = page.getByRole("button", { name: /Next week|End the season/ });
   const actions = page
     .getByRole("button", { name: /^(Kick off|Skip to .*|Leave the pitch)$/ })
@@ -114,7 +116,7 @@ async function playWeek(page: Page) {
 async function toMatchDay(page: Page) {
   const kickOff = page.getByRole("button", { name: "Kick off" });
   const actions = page
-    .getByRole("button", { name: /^(Start the week|Next week)$/ })
+    .getByRole("button", { name: /^(Start the week|Skip the drill|Next week)$/ })
     .or(replies(page));
   for (let step = 0; step < 40 && !(await kickOff.isVisible()); step++) {
     await actions
@@ -229,7 +231,9 @@ test("a career survives reloading the page", async ({ page }) => {
   await createCareer(page);
   await playPreseason(page);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Start the week" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /^(Start the week|Skip the drill)$/ }),
+  ).toBeVisible();
   await expect(page.getByRole("log", { name: "Your story" })).toContainText("The dressing room");
 });
 
@@ -271,7 +275,9 @@ test("the score and clock stay in view when a decision appears", async ({ page }
   const decision = page.getByRole("heading", { name: /′ ·/ });
   const clock = page.getByTestId("clock");
   const actions = page
-    .getByRole("button", { name: /^(Start the week|Kick off|Next week|Leave the pitch)$/ })
+    .getByRole("button", {
+      name: /^(Start the week|Skip the drill|Kick off|Next week|Leave the pitch)$/,
+    })
     .or(replies(page));
   for (let step = 0; step < 300 && !(await decision.isVisible()); step++) {
     if (await actions.first().isVisible()) {
@@ -333,7 +339,7 @@ function goodbyeDay(): Save {
   save.week = 21;
   const key = holderKey(save, "friend");
   save.departures = [{ key, role: "friend", reason: "choice", week: 21 }];
-  return submitTraining(save, { focus: "technique", intensity: "balanced" });
+  return submitTraining(save, { intensity: "balanced" });
 }
 
 test("a team-mate says goodbye, and a card shows where they are going", async ({ page }) => {

@@ -181,7 +181,10 @@ const CROWD_GROUPS = 4;
 export function buildStand(fans: readonly string[]): Stand {
   const stand = new Group();
   const BOARD = 4;
-  const boards = [fans[0]!, SCENERY.boards[0], fans[1]!, SCENERY.boards[1]];
+  // At practice nobody is watching, and the boards are blank.
+  const boards = [fans[0], SCENERY.boards[0], fans[1], SCENERY.boards[1]].map(
+    (color) => color ?? SCENERY.boards[0],
+  );
   for (let i = -10; i < 10; i++) {
     const color = boards[(i + 20) % boards.length]!;
     const board = new Mesh(new BoxGeometry(BOARD - 0.06, 0.9, 0.1), flat(color));
@@ -198,7 +201,7 @@ export function buildStand(fans: readonly string[]): Stand {
     terrace.position.set(0, top / 2, z);
     stand.add(terrace);
     for (let x = -42; x < 42; x += 0.72) {
-      if (rng.chance(0.86)) places.push({ x: x + rng.next() * 0.2, y: top, z });
+      if (rng.chance(0.86) && fans.length > 0) places.push({ x: x + rng.next() * 0.2, y: top, z });
     }
   }
   stand.add(...roof(1.1 + ROWS * 0.62, -8 - ROWS * 0.95));

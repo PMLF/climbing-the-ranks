@@ -73,8 +73,7 @@ describe("playing a season", () => {
     let save = newGame(choices(), startClub, 33);
     let guard = 0;
     while (save.phase !== "scene" && guard++ < 60) {
-      if (save.phase === "training")
-        save = submitTraining(save, { focus: "rest", intensity: "balanced" });
+      if (save.phase === "training") save = submitTraining(save, { intensity: "balanced" });
       else if (save.phase === "result") save = nextWeek(save);
     }
     expect(save.phase).toBe("scene");
@@ -312,8 +311,7 @@ describe("matches", () => {
         let save = newGame(choices(position), "torrense-sc", seed);
         let guard = 0;
         while (!matchView(save)?.moment && save.phase !== "done" && guard++ < 200) {
-          if (save.phase === "training")
-            save = submitTraining(save, { focus: "rest", intensity: "balanced" });
+          if (save.phase === "training") save = submitTraining(save, { intensity: "balanced" });
           else if (save.phase === "scene")
             save = submitChoice(save, currentScene(save)?.event.options[0]?.id ?? "");
           else if (save.phase === "result") save = nextWeek(save);
@@ -436,8 +434,7 @@ describe("match day", () => {
     while (save.phase !== "match" && guard++ < 60) {
       if (save.phase === "scene")
         save = submitChoice(save, currentScene(save)?.event.options[0]?.id ?? "");
-      else if (save.phase === "training")
-        save = submitTraining(save, { focus: "rest", intensity: "light" });
+      else if (save.phase === "training") save = submitTraining(save, { intensity: "light" });
       else if (save.phase === "result") save = nextWeek(save);
     }
     return save;

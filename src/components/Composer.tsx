@@ -22,12 +22,14 @@ import {
   trainingForecast,
   type Attribute,
   type IntensityId,
-  type TrainingFocusId,
 } from "@/game/player";
+import { holderKey } from "@/game/staff";
 import type { Save } from "@/game/state";
+import { coachPlan, DRILL_NAMES } from "@/game/training";
 import { rollModifier } from "@/game/story";
 import type { Risk } from "@/game/dice";
 import { ApproachControls } from "./ApproachControls";
+import { Drill } from "./Drill";
 import { RiskTag, signed } from "./Dice";
 import { GeneratedReplies } from "./GeneratedReplies";
 import type { Live } from "./LiveMatch";
@@ -108,11 +110,15 @@ function SceneReplies({ save, update }: { save: Save; update: Update }) {
 }
 
 function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
-  const [focus, setFocus] = useState<TrainingFocusId>("technique");
   const [intensity, setIntensity] = useState<IntensityId>("balanced");
+  const [drilling, setDrilling] = useState(false);
+  const in3d = useCanDraw();
+  const { focus, says, drill } = coachPlan(save);
   const forecast = trainingForecast(save.player, { focus, intensity });
   const entry = TRAINING_FOCUS.find((item) => item.id === focus);
   const energyAfter = Math.max(0, Math.min(100, save.player.energy + forecast.energyChange));
+  const coach = save.people[holderKey(save, "coach")];
+  const train = (good?: number) => update(submitTraining(save, { intensity, drill: good }));
   const preview = weekPreview(save);
   const matches =
     preview.matches.length > 0
@@ -138,7 +144,7 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
           <button
             type="button"
             className={styles.button}
-            onClick={() => update(submitTraining(save, { focus: "rest", intensity: "balanced" }))}
+            onClick={() => update(submitTraining(save, { intensity: "balanced" }))}
           >
             Start the week
           </button>
@@ -148,60 +154,55 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
   }
   return (
     <>
-      <Ask focusKey={`training-${save.week}`}>Plan your training</Ask>
+      <Ask focusKey={`training-${save.week}`}>{`Training: ${entry?.label ?? ""}`}</Ask>
       <p className={game.note}>
         {matches}
         {ban}
       </p>
-      <fieldset className={game.chips}>
-        <legend>Work on</legend>
-        {TRAINING_FOCUS.map((item) => (
-          <label key={item.id} className={game.pick}>
-            <input
-              type="radio"
-              name="focus"
-              checked={focus === item.id}
-              onChange={() => setFocus(item.id)}
-            />
-            <span>{item.label}</span>
-            {item.attribute ? (
-              <span className={game.pickNote}>{save.player.attributes[item.attribute]}</span>
-            ) : null}
-          </label>
-        ))}
-      </fieldset>
-      <fieldset className={game.chips} data-three disabled={focus === "rest"}>
-        <legend>How hard</legend>
-        {INTENSITIES.map((item) => (
-          <label key={item.id} className={game.pick} title={item.description}>
-            <input
-              type="radio"
-              name="intensity"
-              checked={intensity === item.id}
-              onChange={() => setIntensity(item.id)}
-            />
-            <span>{item.label}</span>
-          </label>
-        ))}
-      </fieldset>
+      <p className={game.coachSays}>
+        {coach ? `${coach.name}, ` : "Your "}
+        {coach ? "your manager" : "manager"}: “{says}”
+      </p>
+      {focus === "rest" ? null : (
+        <fieldset className={game.chips} data-three>
+          <legend>How hard</legend>
+          {INTENSITIES.map((item) => (
+            <label key={item.id} className={game.pick} title={item.description}>
+              <input
+                type="radio"
+                name="intensity"
+                checked={intensity === item.id}
+                onChange={() => setIntensity(item.id)}
+              />
+              <span>{item.label}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className={game.act}>
         <p className={game.forecast} aria-live="polite">
           {focus === "rest"
-            ? `Rest: energy ${save.player.energy} → ${energyAfter}`
-            : `Energy ${save.player.energy} → ${energyAfter} · injury risk ${forecast.injuryPercent}%${
-                forecast.weeksToNext && entry?.attribute
-                  ? ` · next point in about ${forecast.weeksToNext} ${forecast.weeksToNext === 1 ? "week" : "weeks"}`
-                  : ""
-              }`}
+            ? `Energy ${save.player.energy} → ${energyAfter}`
+            : `${drill && in3d ? `${DRILL_NAMES[drill]}: do it well and you improve faster. ` : ""}Energy ${save.player.energy} → ${energyAfter} · injury risk ${forecast.injuryPercent}%`}
         </p>
-        <button
-          type="button"
-          className={styles.button}
-          onClick={() => update(submitTraining(save, { focus, intensity }))}
-        >
-          Start the week
-        </button>
+        {drill && in3d ? (
+          <>
+            <button type="button" className={styles.button} onClick={() => setDrilling(true)}>
+              Go to training
+            </button>
+            <button type="button" className={styles.buttonSecondary} onClick={() => train()}>
+              Skip the drill
+            </button>
+          </>
+        ) : (
+          <button type="button" className={styles.button} onClick={() => train()}>
+            Start the week
+          </button>
+        )}
       </div>
+      {drill && drilling ? (
+        <Drill what={drill} onDone={train} onClose={() => setDrilling(false)} />
+      ) : null}
     </>
   );
 }

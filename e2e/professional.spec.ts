@@ -63,7 +63,7 @@ test("a suspended player reads it before training and watches from the stand", a
   expect(content).toBeLessThanOrEqual(window!);
   await noViolations(page);
   if (isMobile) await page.getByRole("button", { name: "Story", exact: true }).last().click();
-  await page.getByRole("button", { name: "Start the week" }).click();
+  await page.getByRole("button", { name: /^(Start the week|Skip the drill)$/ }).click();
   await expect(page.getByText("You are suspended and will watch.")).toBeVisible();
 });
 

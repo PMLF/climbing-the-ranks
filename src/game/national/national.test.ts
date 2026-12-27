@@ -271,7 +271,7 @@ describe("away with the national team", () => {
       if (save.national.caps === 0) continue;
       const said = JSON.stringify(save.feed);
       expect(said.split("first cap for")).toHaveLength(2);
-      const home = submitTraining(save, { focus: "rest", intensity: "balanced" });
+      const home = submitTraining(save, { intensity: "balanced" });
       expect(currentScene(home)?.event.id).toBe("nt-first-cap-home");
       return;
     }

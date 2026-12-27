@@ -21,6 +21,7 @@ import {
   ratingIn,
 } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
+import { ordinal } from "./ordinal";
 import { Meter } from "./Meter";
 import { Popup } from "./Popup";
 import styles from "./ui.module.css";
@@ -179,6 +180,7 @@ function NationProfile({ save, nationId }: { save: Save; nationId: string }) {
   const nation = getNation(nationId);
   const yours = nationOf(save.player.nationality).id === nationId;
   const best = Math.max(...NATIONS.map((entry) => entry.rating));
+  const rank = NATIONS.filter((entry) => entry.rating > nation.rating).length + 1;
   return (
     <>
       <div className={styles.row}>
@@ -186,7 +188,13 @@ function NationProfile({ save, nationId }: { save: Save; nationId: string }) {
         <Kit club={nation} worn={nation.away} size={72} />
         {yours ? <span className={styles.chipAccent}>Your country</span> : null}
       </div>
-      <Meter label="Level" value={nation.rating} max={best} tone="info" text={`${nation.rating}`} />
+      <Meter
+        label="Squad"
+        value={nation.rating}
+        max={best}
+        tone="info"
+        text={`${rank}${ordinal(rank)} strongest of ${NATIONS.length}`}
+      />
     </>
   );
 }
@@ -241,13 +249,15 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
         ) : null}
       </dl>
       <Meter
-        label={
-          strengthRank > 0 ? `Level, ${strengthRank} of ${rivals.length} in the league` : "Level"
-        }
+        label="Squad"
         value={club.rating}
         max={best}
         tone="info"
-        text={`${club.rating}`}
+        text={
+          strengthRank > 0
+            ? `${strengthRank}${ordinal(strengthRank)} strongest of ${rivals.length} in the league`
+            : ""
+        }
       />
       <h3 className={styles.sectionTitle}>People you know here</h3>
       {known.length === 0 ? (

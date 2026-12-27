@@ -328,7 +328,7 @@ describe("an injured player", () => {
     const save = { ...midSeason(), injuredUntil: 12 };
     save.player = { ...save.player, energy: 40 };
     const { xp } = save.player;
-    let next = submitTraining(save, { focus: "pace", intensity: "heavy" });
+    let next = submitTraining(save, { intensity: "heavy" });
     while (next.phase === "scene") next = step(next, () => "safe");
     const training = next.feed.findLast((item) => item.type === "training");
     expect(training).toMatchObject({ note: "Recovery", gains: [] });
