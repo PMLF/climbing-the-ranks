@@ -50,7 +50,7 @@ Vitória Vimaranense B|VIB|46|white black solid black white|black white solid bl
 Covilhã Serrano|COS|46|green white solid white green|white green solid white|40.3
 Fafense AD|FAF|45|yellow black solid black yellow|white black solid white|41.5
 Alcântara Atlético|ALC|45|yellow blue solid blue yellow|white blue solid white|38.7
-Santarém Scalabitana|SAN|44|royal yellow solid royal|white royal solid white|39.2
+Santarém Scalabitana|SAN|44|red white solid red|white red solid white|39.2
 Évora Lusitano|EVL|44|green white stripes white|white green solid white|38.6
 Caldense SC|CAL|44|white black solid black white|red black solid red|39.4
 Leça da Palmeira FC|LEC|44|green white stripes green|white green solid white|41.2
