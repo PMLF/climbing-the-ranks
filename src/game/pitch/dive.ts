@@ -55,13 +55,18 @@ const SPEED = 24;
 export function faceShot(
   rng: Rng,
   spot: { right: number; out: number; speed?: number; stands?: number },
+  /** How good the forward is, from -1 to 1: the better, the nearer the post and the harder. */
+  rival = 0,
 ): Faced {
   const side = rng.chance(0.5) ? -1 : 1;
-  const target = { x: side * (0.3 + 2.8 * Math.sqrt(rng.next())), y: 0.2 + 1.8 * rng.next() };
+  const target = {
+    x: side * (0.3 + 2.8 * rng.next() ** (0.5 - 0.15 * rival)),
+    y: 0.2 + 1.8 * rng.next(),
+  };
   const shot: Shot = {
     from: [spot.right, BALL_RADIUS, spot.out],
     target,
-    speed: spot.speed ?? SPEED,
+    speed: (spot.speed ?? SPEED) + rival,
     bend: -3,
   };
   const turn = rng.next() * Math.PI * 2;

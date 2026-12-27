@@ -14,7 +14,7 @@ import {
   submitTraining,
   weekPreview,
 } from "@/game/game";
-import { isOnPitch, lastMinute, momentModifier } from "@/game/matchplay";
+import { isOnPitch, lastMinute, matchModifier } from "@/game/matchplay";
 import { isPlayable, isWhole, type MomentOption } from "@/game/moments";
 import {
   ATTRIBUTE_NAMES,
@@ -316,7 +316,7 @@ function MatchControls({
             label={option.label}
             risk={option.risk}
             attribute={option.attribute}
-            bonus={momentModifier(save, option)}
+            bonus={matchModifier(save, option)}
             onClick={() =>
               isPlayable(option) && in3d
                 ? onPlay({ save, optionId: option.id, title: option.label })

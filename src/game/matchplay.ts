@@ -20,7 +20,8 @@ import {
   type MomentOption,
   type MomentResult,
 } from "./moments";
-import { MATCH_ENERGY, attributeModifier, flawModifier, type Attribute } from "./player";
+import { MATCH_ENERGY, attributeEdge, flawModifier, type Attribute } from "./player";
+import { harderBy, rivalOf } from "./opponent";
 import { isMine, nextKick, stakes, tally, turnFor, winnerOf } from "./shootout";
 import { afterMatch, chanceOf, SET_PIECES, shootOutStanding, standingIn } from "./takers";
 import { halfTime } from "./dialogue";
@@ -366,6 +367,8 @@ function advanceMatch(draft: Save): void {
     if (!entry) return;
     if (!comesUp(draft, match, entry)) {
       entry.off = true;
+      // It never came to it, so it is still to be told.
+      if (entry.kind === "moment" && !entry.extra) untell(draft, entry.momentId!, entry.telling);
       match.cursor += 1;
       continue;
     }
@@ -430,7 +433,14 @@ function comesUp(save: Save, match: MatchState, entry: MatchState["timeline"][nu
   const legs = legsAt(match, save.player.energy, entry.minute);
   const group = POSITION_GROUP[save.player.position];
   const zone = group === "GK" ? "goal" : group === "DEF" ? "back" : "front";
-  return happens(entry, approachAt(match, entry.minute), legs, zone, match.playerSide);
+  return happens(
+    entry,
+    approachAt(match, entry.minute),
+    legs,
+    zone,
+    match.playerSide,
+    rivalOf(save),
+  );
 }
 
 /**
@@ -517,8 +527,9 @@ function rewind(draft: Save, match: MatchState, minute: number): void {
   const from = match.timeline.findIndex((entry) => entry.minute > minute);
   match.cursor = Math.min(match.cursor, from === -1 ? match.timeline.length : from);
   for (const entry of match.timeline.slice(match.cursor)) {
-    if (!entry.off && entry.extra && entry.kind === "moment") {
-      untell(draft, entry.momentId!, entry.telling);
+    if (entry.kind === "moment") {
+      if (!entry.off && entry.extra) untell(draft, entry.momentId!, entry.telling);
+      if (entry.off && !entry.extra) draft.told[entry.momentId!] = (entry.telling ?? 0) + 1;
     }
     delete entry.off;
   }
@@ -787,18 +798,22 @@ const RESULT_TONE: Record<MomentResult, "goal" | "good" | "bad" | "neutral" | "c
   concede: "concede",
 };
 
-/** The modifier added to a roll in a match: attribute, flaw, energy, form and morale. */
+/** What the player brings to a decision in a match: attribute, flaw, energy, form and morale. */
 export function momentModifier(save: Save, option: Pick<MomentOption, "attribute">): number {
   const { match } = save;
   const minute = match?.timeline[match.cursor]?.minute;
   const legs = match && minute ? legsAt(match, save.player.energy, minute) : 100;
   return (
     legsModifier(legs) +
-    attributeModifier(save.player.attributes[option.attribute]) +
+    attributeEdge(save.player.attributes[option.attribute]) +
     flawModifier(save.player, option.attribute) +
     formModifier(save)
   );
 }
+
+/** The same for a roll, where only whole points count. */
+export const matchModifier = (save: Save, option: Pick<MomentOption, "attribute">): number =>
+  Math.floor(momentModifier(save, option));
 
 /** The key moment being decided now and one of its choices, or null. */
 function currentChoice(save: Save, optionId: string) {
@@ -864,7 +879,7 @@ export function playMoment(draft: Save, optionId: string): boolean {
   const { match, entry, moment, option } = choice;
 
   const rng = createRng(hashSeed(diceSeed(draft), "moment", match.fixtureId, match.cursor));
-  const roll = rollCheck(rng, momentModifier(draft, option), option.risk);
+  const roll = rollCheck(rng, matchModifier(draft, option), option.risk, harderBy(rivalOf(draft)));
   const outcome = MOMENT_RESULTS[moment.kind][option.risk][roll.tier];
   const opponentId = match.playerSide === "home" ? match.awayId : match.homeId;
   const text = renderText(option.texts[roll.tier], draft, castKeys(draft), {
@@ -889,7 +904,7 @@ export function shotChance(save: Save, optionId: string): Chance | null {
   if (!choice?.option.shotFrom) return null;
   const { match, option } = choice;
   const from = option.shotFrom!.wall ? freeKickSpot(drawn(save, match, "spot")) : option.shotFrom!;
-  const chance = chanceFor(from, momentModifier(save, option));
+  const chance = chanceFor(from, momentModifier(save, option), rivalOf(save));
   // In a shoot-out nobody may follow it in.
   return match.shootOut ? chance : withOthers(chance, drawn(save, match, "others"));
 }
@@ -932,8 +947,9 @@ export function meetingFor(save: Save, optionId: string): Meeting | null {
   const { match, option } = choice;
   const modifier = momentModifier(save, option);
   const rng = drawn(save, match, "cross");
-  if (option.header) return inACrowd(headerAt(option.header, modifier, rng), rng);
-  return option.finish ? inACrowd(finishAt(option.finish, modifier, rng), rng) : null;
+  const rival = rivalOf(save);
+  if (option.header) return inACrowd(headerAt(option.header, modifier, rng, rival), rng);
+  return option.finish ? inACrowd(finishAt(option.finish, modifier, rng, rival), rng) : null;
 }
 
 /** A header or a first-time finish in place of a roll. */
@@ -975,6 +991,7 @@ export function aerialFor(save: Save, optionId: string): HighBall | null {
     momentModifier(save, option),
     drawn(save, match, "cross"),
     option.risk,
+    rivalOf(save),
   );
 }
 
@@ -1000,7 +1017,7 @@ export function layOffFor(save: Save, optionId: string): LayOff | null {
   if (!choice?.option.layOff) return null;
   const { match, option } = choice;
   const modifier = momentModifier(save, option);
-  return layOffAt(option.layOff!, modifier, drawn(save, match, "cross"));
+  return layOffAt(option.layOff!, modifier, drawn(save, match, "cross"), rivalOf(save));
 }
 
 /** The same, in place of a roll. */
@@ -1033,7 +1050,7 @@ export function stopFor(save: Save, optionId: string): Stop | null {
   if (!choice?.option.stop) return null;
   const { match, option } = choice;
   const modifier = momentModifier(save, option);
-  return stopAt(option.stop!, modifier, drawn(save, match, "stop"), option.risk);
+  return stopAt(option.stop!, modifier, drawn(save, match, "stop"), option.risk, rivalOf(save));
 }
 
 /** The same, in place of a roll. `at` is null if the player never went. */
@@ -1067,7 +1084,7 @@ export function cornerSetup(save: Save): { corner: Corner; skill: CornerSkill } 
     );
   return {
     corner: cornerOf(drawn(save, match, "corner")),
-    skill: cornerSkill({ balanced: modifier("balanced"), risky: modifier("risky") }),
+    skill: cornerSkill({ balanced: modifier("balanced"), risky: modifier("risky") }, rivalOf(save)),
   };
 }
 
@@ -1113,11 +1130,14 @@ export function openSetup(save: Save): { play: OpenPlay; skill: Skill } | null {
   const modifier = (attribute: Attribute) => momentModifier(save, { attribute });
   return {
     play,
-    skill: skillFor({
-      pass: modifier("vision"),
-      shoot: modifier("technique"),
-      carry: Math.max(modifier("pace"), modifier("technique")),
-    }),
+    skill: skillFor(
+      {
+        pass: modifier("vision"),
+        shoot: modifier("technique"),
+        carry: Math.max(modifier("pace"), modifier("technique")),
+      },
+      rivalOf(save),
+    ),
   };
 }
 
@@ -1139,7 +1159,7 @@ export function playOpen(draft: Save, tried: Tried<Decision> | null): Followed<A
   if (ending === "goal" || ending === "missed") {
     const { target, then } = tried!.first;
     const aim = then ?? ("goal" in target ? target.goal : FIRST_AIM);
-    const chance = carry ? shotAfter(play, carry, skill.unsteady) : shotFrom(play, skill.unsteady);
+    const chance = carry ? shotAfter(play, carry, skill) : shotFrom(play, skill);
     first = {
       ...shotOutcome(shot!.flight, riskOf(aim, chance)),
       text: tellShot(shot!.flight, rng),
@@ -1169,7 +1189,7 @@ export function tackleChance(save: Save, optionId: string): Duel | null {
   if (!choice || !style) return null;
   const { match, option } = choice;
   const rng = createRng(hashSeed(diceSeed(save), "duel", match.fixtureId, match.cursor));
-  return duelOf(tackleWindow(momentModifier(save, option), option.risk), rng, style);
+  return duelOf(tackleWindow(momentModifier(save, option), option.risk, rivalOf(save)), rng, style);
 }
 
 /** A tackle in place of a roll. `start` is when it was made, or null for never. */
@@ -1207,7 +1227,7 @@ export function facedShot(save: Save, optionId: string): { faced: Faced; blur: n
   const { match, option } = choice;
   const rng = createRng(hashSeed(diceSeed(save), "faced", match.fixtureId, match.cursor));
   return {
-    faced: faceShot(rng, option.facing!),
+    faced: faceShot(rng, option.facing!, rivalOf(save)),
     blur: blurFor(momentModifier(save, option), option.facing!),
   };
 }

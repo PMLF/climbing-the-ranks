@@ -129,7 +129,7 @@ export class AttackScene extends ReboundScene<Decision, Attack> {
     const aim = then ?? ("goal" in target ? target.goal : null);
     if (aim) {
       const carry = this.done?.carry;
-      const chance = carry ? shotAfter(on, carry, skill.unsteady) : shotFrom(on, skill.unsteady);
+      const chance = carry ? shotAfter(on, carry, skill) : shotFrom(on, skill);
       this.guide.shot(aim, chance);
       return { words: `Shot · ${describeAim(aim)}`, risk: riskOf(aim, chance) };
     }

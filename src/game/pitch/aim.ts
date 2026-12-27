@@ -35,6 +35,8 @@ export interface Chance {
   others?: Others;
   /** Set for a rebound: the keeper is still on the ground (see Shot). */
   down?: Shot["down"];
+  /** How good the keeper is, from -1 to 1. */
+  keeper?: number;
 }
 export const PRACTICE: Chance = { spot: SPOT, unsteady: 1 };
 
@@ -81,7 +83,10 @@ export const spread = (aim: Aim, { unsteady }: Chance): number =>
 /** A chip with little behind it takes longer to come down, and the keeper gets back to it. */
 const weight = ({ y }: Aim): number => 0.86 + 0.14 * clamp(y / 1.3, 0, 1);
 
-export const shotAt = (aim: Aim, { spot, speed, bend, dip, wall, stands, down }: Chance): Shot => ({
+export const shotAt = (
+  aim: Aim,
+  { spot, speed, bend, dip, wall, stands, down, keeper }: Chance,
+): Shot => ({
   from: spot,
   target: aim,
   speed: (speed ?? SPEED) * (stands ? weight(aim) : 1),
@@ -90,6 +95,7 @@ export const shotAt = (aim: Aim, { spot, speed, bend, dip, wall, stands, down }:
   wall,
   stands,
   down,
+  keeper,
 });
 
 /** How far off it can be in height, next to how far to the side. A chip is easier to judge. */

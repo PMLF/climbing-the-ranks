@@ -15,6 +15,7 @@ import type { TackleResult, TackleStyle } from "./pitch/tackle";
 import { clamp, type Vec } from "./pitch/vec";
 import { freeKick } from "./pitch/wall";
 import { lob } from "./pitch/lob";
+import type { Rival } from "./opponent";
 import type { Rng } from "./rng";
 import { FREE, TIGHT, type CornerPlay, type CornerSkill } from "./pitch/corner";
 import { isBehind, stopOf, type Stop, type Stopped, type StopStyle } from "./pitch/stop";
@@ -39,7 +40,13 @@ export function withOthers(chance: Chance, rng: Rng): Chance {
   return { ...chance, others: othersFor(spot, penalty, rng) };
 }
 
-export function chanceFor(from: ShotSpot, modifier: number): Chance {
+/** A shot from here, against a keeper this good. `rival` is from -1 to 1 all over this file. */
+export const chanceFor = (from: ShotSpot, modifier: number, rival: Rival = 0): Chance => ({
+  ...unguarded(from, modifier),
+  keeper: rival,
+});
+
+function unguarded(from: ShotSpot, modifier: number): Chance {
   const spot: Vec = [from.right, BALL_RADIUS, from.out];
   const unsteady = clamp(1.9 - PER_POINT * modifier, 0.9, 2.4);
   if (from.wall) return freeKick(spot, unsteady);
@@ -139,9 +146,12 @@ export function withRebound(
   return adds(told, { result: "goal", rating: GOAL_RATING.balanced });
 }
 
+/** A good forward leaves less time, and a poor one more. */
+const quicker = (rival: Rival): number => 1 - 0.18 * rival;
+
 /** How many seconds of each touch are good enough to win the ball, for a player's modifier. */
-export const tackleWindow = (modifier: number, risk: Risk): number =>
-  clamp(0.26 + 0.03 * modifier, 0.16, 0.42) * MOMENT_LONG[risk];
+export const tackleWindow = (modifier: number, risk: Risk, rival: Rival = 0): number =>
+  clamp((0.26 + 0.03 * modifier) * quicker(rival), 0.15, 0.42) * MOMENT_LONG[risk];
 
 export const TACKLE_OUTCOME: Record<
   TackleResult,
@@ -217,15 +227,15 @@ export const TACKLE_OUTCOME: Record<
 
 /** The good moment is longer for what is safe, and shorter for what is not. */
 const MOMENT_LONG: Record<Risk, number> = { safe: 1.2, balanced: 1, risky: 0.8 };
-const jumpWindow = (modifier: number, risk: Risk) =>
-  clamp(0.17 + 0.014 * modifier, 0.11, 0.3) * MOMENT_LONG[risk];
+const jumpWindow = (modifier: number, risk: Risk, rival: Rival) =>
+  clamp((0.17 + 0.014 * modifier) * quicker(rival), 0.1, 0.3) * MOMENT_LONG[risk];
 
 const anySide = (rng: Rng): 1 | -1 => (rng.chance(0.5) ? 1 : -1);
 /** Never exactly the same place twice. */
 const around = (value: number, by: number, rng: Rng) => value + (rng.next() * 2 - 1) * by;
 
 /** A cross to head at goal, from either side. */
-export function headerAt(at: BallSpot, modifier: number, rng: Rng): Meeting {
+export function headerAt(at: BallSpot, modifier: number, rng: Rng, rival: Rival = 0): Meeting {
   const side = anySide(rng);
   const [right, out] = [side * around(at.right, 0.5, rng), around(at.out, 0.6, rng)];
   // Close to goal there is less of it to see.
@@ -233,25 +243,31 @@ export function headerAt(at: BallSpot, modifier: number, rng: Rng): Meeting {
   return {
     by: "head",
     side,
-    chance: headerFrom(right, out, clamp(3 - 0.12 * modifier, 1.9, 3.5) * tight),
+    chance: {
+      ...headerFrom(right, out, clamp(3 - 0.12 * modifier, 1.9, 3.5) * tight),
+      keeper: rival,
+    },
   };
 }
 
 /** A ball to hit first time, from either side. */
-export function finishAt(at: BallSpot & { drops: boolean }, modifier: number, rng: Rng): Meeting {
+export function finishAt(
+  at: BallSpot & { drops: boolean },
+  modifier: number,
+  rng: Rng,
+  rival: Rival = 0,
+): Meeting {
   const side = anySide(rng);
   const spot = { right: side * around(at.right, 0.6, rng), out: around(at.out, 0.8, rng) };
   const unsteady =
     clamp((at.drops ? 3.4 : 2.7) - PER_POINT * modifier, 1.9, 3.8) * clamp(spot.out / 13, 0.9, 1.1);
-  return {
-    by: "foot",
-    service: serve(spot, unsteady, {
-      side,
-      drops: at.drops,
-      heading: around(0, 12, rng),
-      phase: rng.next(),
-    }),
-  };
+  const service = serve(spot, unsteady, {
+    side,
+    drops: at.drops,
+    heading: around(0, 12, rng),
+    phase: rng.next(),
+  });
+  return { by: "foot", service: { ...service, chance: { ...service.chance, keeper: rival } } };
 }
 
 /** The same, with others about: see `withOthers`. */
@@ -268,11 +284,14 @@ export function layOffAt(
   { by, held, ...at }: BallSpot & LayOffHow,
   modifier: number,
   rng: Rng,
+  rival: Rival = 0,
 ): LayOff {
   const meeting =
-    by === "head" ? headerAt(at, modifier, rng) : finishAt({ ...at, drops: false }, modifier, rng);
+    by === "head"
+      ? headerAt(at, modifier, rng, rival)
+      : finishAt({ ...at, drops: false }, modifier, rng, rival);
   // From further out, he scores less often.
-  const finish = layOffFinish(modifier) * (held ? 0.8 : 1);
+  const finish = layOffFinish(modifier, rival) * (held ? 0.8 : 1);
   return layOffOf(meeting, { finish, stray: clamp(1.15 - 0.06 * modifier, 0.5, 1.6) }, rng, held);
 }
 
@@ -355,17 +374,24 @@ export function aerialAt(
   modifier: number,
   rng: Rng,
   risk: Risk,
+  rival: Rival = 0,
 ): HighBall {
   const side = anySide(rng);
   const spot = { right: side * around(at.right, 0.5, rng), out: around(at.out, 0.5, rng) };
-  return highBall(at.duty, spot, side, jumpWindow(modifier, risk) * 1.2);
+  return highBall(at.duty, spot, side, jumpWindow(modifier, risk, rival) * 1.2);
 }
 
 /** A forward to stop near goal: about to shoot, or further out with his back to it. */
-export function stopAt(style: StopStyle, modifier: number, rng: Rng, risk: Risk): Stop {
+export function stopAt(
+  style: StopStyle,
+  modifier: number,
+  rng: Rng,
+  risk: Risk,
+  rival: Rival = 0,
+): Stop {
   const out = isBehind(style) ? around(22, 2.5, rng) : around(12.5, 1.5, rng);
   const spot = { right: around(0, 5, rng), out };
-  return stopOf(style, spot, anySide(rng), jumpWindow(modifier, risk) * 1.25, rng);
+  return stopOf(style, spot, anySide(rng), jumpWindow(modifier, risk, rival) * 1.25, rng);
 }
 
 type StopTold = { result: MomentResult; rating: number; note: string };
@@ -454,13 +480,15 @@ export const STOP_TEXTS: Record<StopStyle, Record<Stopped["result"], readonly st
 
 export const cornerSkill = (
   modifiers: Readonly<Record<"balanced" | "risky", number>>,
+  rival: Rival = 0,
 ): CornerSkill => ({
-  room: clamp(1.55 - 0.04 * modifiers.balanced, TIGHT + 0.1, FREE - 0.1),
+  room: clamp(1.55 - 0.04 * modifiers.balanced + 0.1 * rival, TIGHT + 0.1, FREE - 0.1),
   stray: clamp(1.7 - 0.09 * modifiers.balanced, 0.7, 2.4),
-  finish: clamp(0.4 + 0.02 * modifiers.balanced, 0.2, 0.65),
+  finish: clamp(0.4 + 0.02 * modifiers.balanced - 0.08 * rival, 0.2, 0.65),
   // It happens a few times in a career, even to those who are very good at it.
-  direct: clamp(0.07 + 0.012 * modifiers.risky, 0.03, 0.2),
+  direct: clamp(0.07 + 0.012 * modifiers.risky - 0.03 * rival, 0.03, 0.2),
   unsteady: clamp(1.5 - PER_POINT * modifiers.balanced, 0.8, 2),
+  keeper: rival,
 });
 
 export const CORNER_OUTCOME: Record<
@@ -644,13 +672,18 @@ export function tellHeader(flight: Flight, rng: Rng): string {
 }
 
 /** What a player can do in open play, from the modifiers of what each thing asks for. */
-export const skillFor = (modifiers: Readonly<Record<Act["kind"], number>>): Skill => {
-  const scores = (from: number) => clamp(from + 0.02 * modifiers.pass, 0.1, 0.75);
+/** Better defenders get to more passes and are harder to go past. Never beyond the worst there is, so every play can come off. */
+export const skillFor = (
+  modifiers: Readonly<Record<Act["kind"], number>>,
+  rival: Rival = 0,
+): Skill => {
+  const scores = (from: number) => clamp(from + 0.02 * modifiers.pass - 0.08 * rival, 0.1, 0.75);
   return {
     unsteady: clamp(1.5 - PER_POINT * modifiers.shoot, 0.8, 2),
     stray: clamp(0.95 - 0.06 * modifiers.pass, 0.35, 1.3),
-    reach: clamp(0.92 - 0.025 * modifiers.pass, 0.65, 1.05),
-    past: clamp(0.5 + 0.035 * modifiers.carry, 0.35, 0.85),
+    reach: clamp(0.92 - 0.025 * modifiers.pass + 0.08 * rival, 0.65, 1.05),
+    past: clamp(0.5 + 0.035 * modifiers.carry - 0.12 * rival, 0.35, 0.85),
+    keeper: rival,
     finish: { safe: scores(0.28), balanced: scores(0.42), risky: scores(0.52) },
   };
 };

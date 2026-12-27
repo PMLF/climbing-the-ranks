@@ -118,11 +118,15 @@ const hit = ([x, , z]: Vec): number => clamp(1.3 * Math.hypot(x, z), 16, 24);
 const HURRIED = 1.2;
 
 /** The second shot, for a player this steady. */
-export const secondChance = ({ at, keeper }: Rebound, { unsteady, wall }: Chance): Chance => ({
+export const secondChance = (
+  { at, keeper }: Rebound,
+  { unsteady, wall, keeper: level }: Chance,
+): Chance => ({
   spot: [at[0], BALL_RADIUS, at[2]],
   unsteady: HURRIED + unsteady,
   speed: hit(at),
   bend: 0,
+  keeper: level,
   ...(wall && at[2] > wall.men[0]![2] ? { wall } : { down: { at: keeper, late: GETTING_UP } }),
 });
 

@@ -1,3 +1,4 @@
+import { FIRST_DATES } from "./dates";
 import { describe, expect, it } from "vitest";
 import { getEvent, isCommon } from "./events";
 import { canRetire, mustRetire, newGame, retire, startNextSeason } from "./game";
@@ -66,6 +67,8 @@ describe("seasons", () => {
     const again = [...told].filter(([id, times]) => {
       // This player changes clubs every summer, so there are always people to part from.
       if (/^(farewell|reunion):/.test(id)) return times > 3;
+      // There are only so many first dates, and this one goes on more of them than that.
+      if (FIRST_DATES.includes(id)) return times > 2;
       const event = getEvent(id);
       return times > 1 && event && !isCommon(event) && !event.again;
     });

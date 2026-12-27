@@ -43,8 +43,9 @@ export function resolveRoll(die: number, modifier: number, difficulty: number): 
 }
 
 /** Rolls a d20 for a check. */
-export function rollCheck(rng: Rng, modifier: number, risk: Risk): Roll {
-  return resolveRoll(rng.int(1, 20), modifier, DIFFICULTY[risk]);
+/** `harder` is what somebody in the way adds to the difficulty. */
+export function rollCheck(rng: Rng, modifier: number, risk: Risk, harder = 0): Roll {
+  return resolveRoll(rng.int(1, 20), modifier, DIFFICULTY[risk] + harder);
 }
 
 /** The chance (0 to 1) of each result for a given modifier and risk, for tests and tuning. */

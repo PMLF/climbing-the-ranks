@@ -1,3 +1,4 @@
+import type { Rival } from "./opponent";
 import type { MatchState } from "./state";
 
 /**
@@ -109,6 +110,24 @@ function changeFor({ stance, effort }: Approach, legs: number, zone: Zone): Chan
   return { more, fewer };
 }
 
+/** The most that can be taken away: there is always something left to play for. */
+const MOST_FEWER = 0.6;
+
+/**
+ * The stronger side has more of the ball. A forward sees less of it against a better team and more
+ * against a poor one, and at the back it is the other way round.
+ */
+function withRival({ more, fewer }: Change, rival: Rival, zone: Zone): Change {
+  const busier = zone === "front" ? -rival : rival;
+  return {
+    more: { ...more, moments: more.moments + Math.max(0, busier) * 0.35 },
+    fewer: {
+      ...fewer,
+      moments: Math.min(MOST_FEWER, fewer.moments + Math.max(0, -busier) * 0.3),
+    },
+  };
+}
+
 /** Whether something that was on the cards for this minute happens, the way it is being played. */
 export function happens(
   entry: Entry,
@@ -116,10 +135,11 @@ export function happens(
   legs: number,
   zone: Zone,
   own: "home" | "away",
+  rival: Rival = 0,
 ): boolean {
   const { luck, extra = false } = entry;
   if (luck === undefined || (entry.kind !== "goal" && entry.kind !== "moment")) return true;
   const what = entry.kind === "moment" ? "moments" : entry.side === own ? "ours" : "theirs";
-  const { more, fewer } = changeFor(approach, legs, zone);
+  const { more, fewer } = withRival(changeFor(approach, legs, zone), rival, zone);
   return extra ? luck < more[what] : luck >= fewer[what];
 }

@@ -67,6 +67,8 @@ export interface Decision {
 export interface Skill {
   /** For the shot: 1 is average, less is better. */
   unsteady: number;
+  /** How good the keeper is, from -1 to 1. */
+  keeper?: number;
   /** How far off a pass of ten metres can end up, in metres. */
   stray: number;
   /** How near a defender has to be to a pass to get to it. A better pass is harder to reach. */
@@ -244,19 +246,23 @@ function leadsToGoal(play: OpenPlay): boolean {
 
 /* What comes of it. */
 
+/** What a shot depends on besides where it is from. */
+type Shooter = Pick<Skill, "unsteady" | "keeper">;
+
 /** A shot from here: easier from near, harder with a defender close. */
-function chanceFrom(from: Vec, unsteady: number, pressed: number): Chance {
+function chanceFrom(from: Vec, { unsteady, keeper }: Shooter, pressed: number): Chance {
   return {
     spot: from,
+    keeper,
     unsteady: unsteady * clamp(from[2] / 18, 0.5, 1.5) ** 2 * (1 + 0.2 * pressed),
   };
 }
 
 /** The shot from where it stops: harder the nearer the defender. */
-export function shotFrom(play: OpenPlay, unsteady: number): Chance {
+export function shotFrom(play: OpenPlay, shooter: Shooter): Chance {
   const { holds, tackled } = play;
   const { from } = kickAt(lineOf(play, "player"), holds + WIND_UP, false, [0, 0, 0]);
-  return chanceFrom(from, unsteady, clamp((1.6 - tackled + holds) / 0.6, 0, 1));
+  return chanceFrom(from, shooter, clamp((1.6 - tackled + holds) / 0.6, 0, 1));
 }
 
 /** Straight after going past someone there is no time to set oneself. */
@@ -274,9 +280,10 @@ function finishing(line: Line, by: string, struck: number, scores: boolean, rng:
 
 /** Once past him: when the shot is struck, and what kind of shot it is. */
 const struckAfter = ({ tackled }: OpenPlay) => tackled + 0.95;
-export function shotAfter(play: OpenPlay, carry: { aside: number }, unsteady: number): Chance {
+export function shotAfter(play: OpenPlay, carry: { aside: number }, shooter: Shooter): Chance {
   const { from } = kickAt(besides(play, carry), struckAfter(play), false, [0, 0, 0]);
-  return { ...chanceFrom(from, unsteady * OFF_BALANCE, 0), speed: STRETCHED };
+  const hurried = { ...shooter, unsteady: shooter.unsteady * OFF_BALANCE };
+  return { ...chanceFrom(from, hurried, 0), speed: STRETCHED };
 }
 
 /** How far from where it was meant a pass can come down: the further, the more. */
@@ -327,7 +334,7 @@ export const riskFor = (works: number): Risk =>
 
 export function prospect(play: OpenPlay, target: Target, skill: Skill): Prospect {
   if ("goal" in target) {
-    return { what: "shot", risk: riskOf(target.goal, shotFrom(play, skill.unsteady)) };
+    return { what: "shot", risk: riskOf(target.goal, shotFrom(play, skill)) };
   }
   const spot = target.grass;
   const intent = meant(play, spot);
@@ -376,7 +383,7 @@ export function decideOpen(
 
   if ("goal" in target) {
     const struck = play.holds + WIND_UP;
-    const chance = shotFrom(play, skill.unsteady);
+    const chance = shotFrom(play, skill);
     return { ...base, ...shoot(lineOf(play, "player"), target.goal, struck, chance) };
   }
 
@@ -388,7 +395,7 @@ export function decideOpen(
     if (!leadsToGoal(play)) return { ...past, ending: "past", settled: play.tackled + 0.7 };
     const struck = struckAfter(play);
     if (!then) return { ...past, ending: "past", onward: struck - WIND_UP, settled: Infinity };
-    const chance = shotAfter(play, carry, skill.unsteady);
+    const chance = shotAfter(play, carry, skill);
     return { ...past, ...shoot(besides(play, carry), then, struck, chance) };
   }
 
@@ -449,7 +456,7 @@ export function playOpenOut(
     const { line, pose } = runnerAt(play, name, shot.struck + time, attack);
     return hipsOf(placeOf(line), pose);
   };
-  const chance = shotFrom(play, skill.unsteady);
+  const chance = shotFrom(play, skill);
   return { play: attack, loose: follow(shot.flight, whereabouts, chance, tried?.again, rng) };
 }
 

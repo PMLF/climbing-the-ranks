@@ -254,4 +254,5 @@ export function layOffMan(
 }
 
 /** How often a team-mate scores from it, for a player's modifier. */
-export const layOffFinish = (modifier: number): number => clamp(0.36 + 0.02 * modifier, 0.2, 0.6);
+export const layOffFinish = (modifier: number, rival = 0): number =>
+  clamp(0.36 + 0.02 * modifier - 0.08 * rival, 0.15, 0.6);

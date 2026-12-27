@@ -568,3 +568,9 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 **Why:** The owner is right that a boy of 17 would not be on the bench of a Benfica. Selection gave anybody who did not start better than an even chance of coming on.
 
 **Consequences:** More than 14 points below the club, a player is left out, and closer than that the chance of coming on falls with the distance. A manager who believes in him bends it, one who doubts him the other way. Eight points or more below, from the first week of a window, `askForLoan` finds a club at his level a week at a time, and none asks twice in a season. Turning them all down is allowed, and costs a season of watching. The scenes and the summer offers from 085 stay.
+
+## 106. The opponent is a number from -1 to 1
+
+**Why:** The strength of the other club decided the score and nothing else: a keeper in the third division saved what one in the first did. The owner asked for a good balance.
+
+**Consequences:** `opponent.ts` works it out from the distance between the two teams (30 rating points are as far as it goes) and, less, from the level they play at. It moves things that exist on the pitch, and not the player's own feet: the keeper's reach by 25 cm, how near a pass a defender gets to it, the chance of going past him, how long the good moment for a tackle or a jump lasts, where a forward places a shot, and how many moments there are. Rolls get 2 points more or less to beat. A shot from the edge of the box by a middling player goes in 54% of the time at best against the poorest side, 43% in an even match and 33% against the best, while the same three shots by a very good one are 68, 54 and 42. Everything stays within the limits that plays are checked against when they are made up, so none becomes impossible. The ring and the Safe, Balanced and Risky labels already include it.

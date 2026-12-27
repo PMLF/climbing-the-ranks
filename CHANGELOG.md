@@ -6,6 +6,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- The other side matters in what you do yourself, not only in the score. Against a better team the keeper reaches further, defenders cut out more passes and are harder to go past, and forwards leave you less time and place their shots better. A forward sees less of the ball and a defender has more to do. Against a poorer team it is the other way round. There is always a way to succeed, and your own ability still counts for more.
 - You choose your shirt number: one of three when a career starts, at every new club, and again in a summer when you are worth more than before. A beginner gets the high ones that are left over. A place in the team brings the numbers everybody knows, and a star, or the captain, can have any in the squad. You wear it in every 3D moment and at training.
 - A big club has no place for a beginner. If you are far below the team you are not in the squad at all, and the club looks for somewhere you can play. Smaller clubs ask for you on loan, one at a time, while the transfer window is open, in the summer and in January. You see how much you would play there and here, and say yes or no.
 - A goalkeeper dives with a swipe: he goes where the finger goes, and as far. The moment counts. Too early and he is already on the grass when the ball comes, too late and it is past him. The ring turns white when it is time.
@@ -70,6 +71,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- Every point of an attribute counts in a 3D moment. Before, only every second one did.
 - The number on a player's back is in the middle of it, bigger, and in a colour that can be read on any shirt.
 - The energy drink has a lightning bolt and says +20%, and the energy in a match is a percentage too.
 - The further you are from the level of your club, the less you come on from the bench.
@@ -101,6 +103,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- A key moment that never came to happen no longer counts as told, so its words are not used up.
+- When a career has more first dates than there are written, they take turns instead of repeating the same one.
 - A goalkeeper no longer ends a dive with his back to the pitch, or a catch in the air with his head turned round. Nobody's neck turns further than a neck can.
 - Caldense's away kit is their home kit the other way round: white where it is black and black where it is white.
 - A corner can be pulled back far enough to reach the near and the far post. The ball was too close to the bottom of the picture, and on a wide screen it was not in it.

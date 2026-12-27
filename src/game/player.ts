@@ -259,10 +259,11 @@ export function flawModifier(player: Pick<Player, "flawId">, attribute: Attribut
   return flaw?.penalises === attribute ? -2 : 0;
 }
 
-/** The bonus an attribute gives to a check: 0 at 8, +1 for every 2 points above. */
-export function attributeModifier(value: number): number {
-  return Math.floor((value - 8) / 2);
-}
+/** What an attribute adds: 0 at 8, and half a point for every one above. */
+export const attributeEdge = (value: number): number => (value - 8) / 2;
+
+/** The same for a roll, where only whole points count. */
+export const attributeModifier = (value: number): number => Math.floor(attributeEdge(value));
 
 export const TRAINING_FOCUS_IDS = [
   "pace",

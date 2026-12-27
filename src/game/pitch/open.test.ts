@@ -212,7 +212,7 @@ describe("open play", () => {
       }
       if (!inRange(play)) continue;
       shots++;
-      scored += chances(AIM, shotFrom(play, GOOD.unsteady)).goal;
+      scored += chances(AIM, shotFrom(play, GOOD)).goal;
     }
     expect(more).toBeGreaterThan(less * 1.2);
     expect(scored / shots).toBeLessThan(0.75);

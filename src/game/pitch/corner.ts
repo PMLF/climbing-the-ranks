@@ -53,6 +53,8 @@ export interface CornerSkill {
   direct: number;
   /** How unsteady a shot is, if the ball comes back to the player. */
   unsteady: number;
+  /** How good the keeper is, from -1 to 1. */
+  keeper?: number;
 }
 
 export interface CornerPlay {
@@ -335,7 +337,7 @@ export function takeCorner(
   const loose = follow(
     flight,
     whereabouts,
-    { spot: flagOf(corner), unsteady: skill.unsteady },
+    { spot: flagOf(corner), unsteady: skill.unsteady, keeper: skill.keeper },
     again,
     rng,
     // The player does not wait at the flag to see what happens.

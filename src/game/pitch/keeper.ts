@@ -12,6 +12,8 @@ export interface Save {
   /** Where the ball crosses the line. */
   crossing: Vec;
   arrival: number;
+  /** How good he is, from -1 to 1. */
+  keeper?: number;
   /** Set when someone chose the dive: when it starts, when he is at full stretch and where. */
   dive?: { start: number; full: number; hands: Vec };
 }
@@ -50,10 +52,10 @@ export function keeperPose(time: number, save: Save | null, clock = time): Skele
 const handsOf = ([x, y]: Vec): Vec => [x, clamp(y, 0.25, 2.35), CATCH_DEPTH];
 
 /** A ball out of reach is still dived for, but the hands clearly fall short of it. */
-function bestHands({ crossing, arrival }: Save): Vec {
-  const short = canSave(crossing, arrival) ? 0 : FALL_SHORT;
+function bestHands({ crossing, arrival, keeper }: Save): Vec {
+  const short = canSave(crossing, arrival, keeper) ? 0 : FALL_SHORT;
   const wide = Math.abs(crossing[0]);
-  const reach = Math.max(0, Math.min(wide - short, keeperReach(arrival) - short / 2));
+  const reach = Math.max(0, Math.min(wide - short, keeperReach(arrival, keeper) - short / 2));
   return handsOf([(crossing[0] < 0 ? -1 : 1) * reach, crossing[1] - short / 2, 0]);
 }
 

@@ -33,6 +33,8 @@ export interface Shot {
   stands?: number;
   /** Set when the keeper has just gone down: where, and how long it takes to get up again. */
   down?: { at: number; late: number };
+  /** How good the keeper is, from -1 to 1. */
+  keeper?: number;
 }
 
 /** Opponents in the way of a free kick. */
@@ -58,16 +60,25 @@ export interface Flight {
   arrival: number;
   /** Where it crosses the goal line. */
   crossing: Vec;
+  /** How good the keeper is, from -1 to 1. */
+  keeper?: number;
   positionAt: (time: number) => Vec;
 }
 
-/** The furthest the keeper can get a hand, given how long the ball takes. */
-export function keeperReach(arrival: number): number {
-  return clamp(0.75 + (arrival - 0.32) * 5, 0.6, 2.7);
+/** How much further the best keeper gets than an ordinary one, in metres, and the worst less. */
+const BETTER = 0.25;
+
+/**
+ * The furthest the keeper can get a hand, given how long the ball takes. However good he is, a
+ * ball just inside the post is out of his reach.
+ */
+export function keeperReach(arrival: number, keeper = 0): number {
+  const more = BETTER * keeper;
+  return clamp(0.75 + more + (arrival - 0.32) * 5, 0.6, 2.7 + more);
 }
 
-export const canSave = (crossing: Vec, arrival: number): boolean =>
-  withinReach(crossing, keeperReach(arrival));
+export const canSave = (crossing: Vec, arrival: number, keeper = 0): boolean =>
+  withinReach(crossing, keeperReach(arrival, keeper));
 
 /** Whether hands that get `reach` metres to the side can get to a point on the goal line. */
 export function withinReach(crossing: Vec, reach: number): boolean {
@@ -77,7 +88,7 @@ export function withinReach(crossing: Vec, reach: number): boolean {
   return Math.hypot(across, up) < 1;
 }
 
-function outcome(crossing: Vec, arrival: number, keeper: number): Result {
+function outcome(crossing: Vec, arrival: number, stands: number, keeper?: number): Result {
   const [right, y] = crossing;
   const x = Math.abs(right);
   const clear = BALL_RADIUS + GOAL.post;
@@ -85,7 +96,7 @@ function outcome(crossing: Vec, arrival: number, keeper: number): Result {
   const height = GOAL.height + GOAL.post;
   if (x > width + clear || y > height + clear) return "off target";
   if (Math.abs(x - width) < clear || Math.abs(y - height) < clear) return "post";
-  return canSave([right - keeper, y, 0], arrival) ? "saved" : "goal";
+  return canSave([right - stands, y, 0], arrival, keeper) ? "saved" : "goal";
 }
 
 const crossingOf = (shot: Shot): Vec => [shot.target.x, Math.max(BALL_RADIUS, shot.target.y), 0];
@@ -130,6 +141,7 @@ export const resultOf = (shot: Shot): Result =>
           (shot.stands ?? 0) / GETS_BACK -
           (shot.down?.late ?? 0),
         keeperOf(shot),
+        shot.keeper,
       );
 
 /** `saved` says how it ends when the keeper is played by someone, and not worked out here. */
@@ -170,6 +182,7 @@ export function fly(shot: Shot, saved?: boolean): Flight {
     result,
     arrival,
     crossing: target,
+    keeper: shot.keeper,
     positionAt: (time) => {
       const index = clamp(time / STEP, 0, points.length - 1);
       const whole = Math.min(points.length - 2, Math.floor(index));

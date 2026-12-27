@@ -706,7 +706,8 @@ function partnership(
 function notToldYet(save: Save, eventId: string): string {
   if (!FIRST_DATES.includes(eventId) || !save.everSeen.includes(eventId)) return eventId;
   const left = FIRST_DATES.filter((id) => !save.everSeen.includes(id));
-  if (left.length === 0) return eventId;
+  // After that they come round again, but not the same one every time.
+  if (left.length === 0) return FIRST_DATES[save.partnerCount % FIRST_DATES.length]!;
   return createRng(hashSeed(save.seed, "date", save.season, save.week)).pick(left);
 }
 

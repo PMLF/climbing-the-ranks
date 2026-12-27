@@ -366,7 +366,7 @@ function shotsMakeSense(play: OpenPlay): boolean {
   return ALL.every((risk) => {
     const act = play.acts[risk];
     if (act.kind === "shoot") {
-      const [x, , z] = shotFrom(play, 1).spot;
+      const [x, , z] = shotFrom(play, WORST).spot;
       return z > 9 && z < 27 && Math.abs(x) < z * 0.75;
     }
     if (act.kind === "carry" || !act.finish) return true;
