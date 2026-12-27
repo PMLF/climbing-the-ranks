@@ -60,7 +60,7 @@ export function shotOutcome(
 
 /** How many seconds of each touch are good enough to win the ball, for a player's modifier. */
 export const tackleWindow = (modifier: number, risk: Risk): number =>
-  clamp(0.26 + 0.03 * modifier, 0.16, 0.5) * MOMENT_LONG[risk];
+  clamp(0.26 + 0.03 * modifier, 0.16, 0.42) * MOMENT_LONG[risk];
 
 export const TACKLE_OUTCOME: Record<
   TackleResult,

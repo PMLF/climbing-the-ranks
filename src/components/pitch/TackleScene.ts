@@ -1,3 +1,4 @@
+import { slowed } from "@/game/pitch/slowed";
 import { Group } from "three";
 import {
   defenderPose,
@@ -14,7 +15,7 @@ import { mirrored, type Skeleton } from "@/game/pitch/body";
 import { BALL_RADIUS } from "@/game/pitch/strike";
 import { clamp, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
-import { MomentMark, slowed } from "./Guide";
+import { MomentMark } from "./Guide";
 import type { Cast } from "./looks";
 import type { CameraShot } from "./PitchView";
 import { buildBall, buildGoal } from "./scenery";

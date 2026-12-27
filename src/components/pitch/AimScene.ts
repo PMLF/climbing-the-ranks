@@ -1,6 +1,7 @@
 import { Vector3 } from "three";
 import { aimAt, aimFromKey, aimFromPull, FIRST_AIM, type Aim } from "@/game/pitch/aim";
 import type { Risk } from "@/game/dice";
+import type { Spot } from "@/game/pitch/spot";
 import { clamp, type Vec } from "@/game/pitch/vec";
 import { Guide } from "./Guide";
 import { buildBall } from "./scenery";
@@ -60,6 +61,11 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
   protected abstract origin(): Vec;
   /** Whether only the goal can be aimed at. */
   protected abstract atGoal(): boolean;
+  /**
+   * How far along the grass a full pull sends the ball, in metres. Without it the aim moves over
+   * the picture, which is too coarse when the grass is seen from far away.
+   */
+  protected readonly reach: number | null = null;
   /** What pointing at the goal means, or null if it is too far away. */
   protected abstract toGoal(aim: Aim): Input | null;
   /** What pointing at the grass means. */
@@ -117,8 +123,23 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
     if (this.atGoal()) {
       return this.want(aimFromPull(right / FULL_PULL.right, down / FULL_PULL.down));
     }
+    if (this.reach !== null) return this.sendAlong({ right, down }, this.reach);
     const from = this.seen(this.origin());
     return this.look({ x: from.x - 2 * GAIN * right, y: from.y + 2 * GAIN * down });
+  }
+
+  /** Away from the finger on the picture, and as far on the grass as it was pulled. */
+  private sendAlong({ right, down }: Pull, reach: number): Preview | null {
+    const [x, , z] = this.origin();
+    const from = this.seen([x, 0, z]);
+    const far = Math.hypot(right * this.aspect, down);
+    const step = 0.02 / Math.max(Math.abs(right), Math.abs(down));
+    const near = this.under({ x: from.x - right * step, y: from.y + down * step });
+    const [dx, dz] = [near.x - x, near.z - z];
+    const metres = ((far / FULL_PULL.down) * reach) / Math.hypot(dx, dz);
+    const at = onPitch({ x: x + dx * metres, z: z + dz * metres });
+    this.cursor = this.seen([at.x, 0, at.z]);
+    return this.shown(this.toGrass(at.x, at.z));
   }
 
   /** Aims at a point of the picture, for those who would rather not drag. */
@@ -199,15 +220,21 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
   }
 
   /** The grass under a point of the picture, and no further than the goal line. */
-  private onGrass({ x, y }: Pointed): { x: number; z: number } {
+  private onGrass(point: Pointed): Spot {
+    return onPitch(this.under(point));
+  }
+
+  /** The same, wherever it is. */
+  private under({ x, y }: Pointed): Spot {
     const eye = this.camera.position;
     const ray = new Vector3(x, y, 0.5).unproject(this.camera).sub(eye);
-    const toLine = ray.z < 0 ? (0.6 - eye.z) / ray.z : Infinity;
+    const toLine = ray.z < 0 ? (LINE - eye.z) / ray.z : Infinity;
     const down = ray.y < 0 ? -eye.y / ray.y : Infinity;
-    const far = Math.min(toLine, down, 80 / ray.length());
-    return {
-      x: clamp(eye.x + ray.x * far, -33, 33),
-      z: Math.max(0.6, eye.z + ray.z * far),
-    };
+    const far = Math.min(toLine > 0 ? toLine : Infinity, down, 80 / ray.length());
+    return { x: eye.x + ray.x * far, z: eye.z + ray.z * far };
   }
 }
+
+/** As close to the goal line as the ball is ever played. */
+const LINE = 0.6;
+const onPitch = ({ x, z }: Spot): Spot => ({ x: clamp(x, -33, 33), z: Math.max(LINE, z) });

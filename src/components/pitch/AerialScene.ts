@@ -1,3 +1,4 @@
+import { slowed } from "@/game/pitch/slowed";
 import { type Fog, Group } from "three";
 import {
   LAST_JUMP,
@@ -17,7 +18,7 @@ import { keeperPose } from "@/game/pitch/keeper";
 import { strikePose } from "@/game/pitch/strike";
 import { add, mix, smooth, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
-import { MomentMark, slowed } from "./Guide";
+import { MomentMark } from "./Guide";
 import type { Cast } from "./looks";
 import type { CameraShot } from "./PitchView";
 import { buildBall, buildGoal, buildStand, netGive, rollTo } from "./scenery";

@@ -31,12 +31,14 @@ import { spotOf } from "./pitch/runners";
 import type { Risk } from "./dice";
 import { FREE, meetsCorner, TIGHT } from "./pitch/corner";
 import { bestStop } from "./pitch/stop";
-import { cornerSkill } from "./shots";
+import { cornerSkill, stopAt, tackleWindow } from "./shots";
+import { slowed } from "./pitch/slowed";
 import { submitCorner, submitLayOff, submitStop } from "./game";
 import { BEST } from "./pitch/header";
 import { wayOfMeeting } from "./pitch/meeting";
 import { decideTackle, type TackleStyle } from "./pitch/tackle";
 import { emptyPoints, type Position } from "./player";
+import { createRng } from "./rng";
 import { nextFixture } from "./seasonData";
 import { chanceFor } from "./shots";
 import { parseSave, type Save } from "./state";
@@ -608,5 +610,31 @@ describe("an attack in a match", () => {
     for (const moment of MOMENTS.filter(isWhole)) {
       expect(moment.options.map(({ risk }) => risk)).toEqual(["safe", "balanced", "risky"]);
     }
+  });
+});
+
+describe("the right moment to go in", () => {
+  /** In seconds as they go by for whoever is playing. */
+  const lasts = (window: number) => window / slowed(1);
+
+  it("takes some doing, and is there for everybody", () => {
+    const rng = createRng(4);
+    for (const risk of ["safe", "balanced", "risky"] as const) {
+      const times = [-2, 2, 6].flatMap((modifier) => [
+        lasts(tackleWindow(modifier, risk)),
+        lasts(stopAt("nick", modifier, rng, risk).window),
+      ]);
+      // Nobody reacts in less than about a fifth of a second, and a whole second is no test.
+      for (const time of times) {
+        expect(time).toBeGreaterThan(0.2);
+        expect(time).toBeLessThan(1.1);
+      }
+    }
+    expect(lasts(tackleWindow(0, "balanced"))).toBeLessThan(0.6);
+  });
+
+  it("is longer for a better player and for a safer choice", () => {
+    expect(tackleWindow(4, "balanced")).toBeGreaterThan(tackleWindow(0, "balanced"));
+    expect(tackleWindow(2, "safe")).toBeGreaterThan(tackleWindow(2, "risky"));
   });
 });

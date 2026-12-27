@@ -46,6 +46,8 @@ export class CornerScene extends AimScene<Spot, CornerPlay> {
   protected readonly from = STRIKE_START;
   protected override readonly lead = 1.6;
   protected override readonly across = [40, 48] as const;
+  /** A bit past the far post. */
+  protected override readonly reach = 42;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -175,11 +177,15 @@ export class CornerScene extends AimScene<Spot, CornerPlay> {
     const box: CameraShot = upright
       ? { from: [-side * 15, 10, 24], at: [side * 7, 0, 5] }
       : { from: [-side * 6, 16, 39], at: [side * 6, 0, 10] };
-    // High up behind whoever takes it, to see who is coming and where the space is.
+    // High up behind whoever takes it, to see who is coming and where the space is. The ball is
+    // far enough from the bottom of the picture for a finger to pull it back.
     const flag: CameraShot = upright
-      ? { from: [side * 46.5, 14, 1], at: [side * 20.5, 0, 5] }
-      : { from: [side * 46, 9, 0], at: [side * 14, 0, 6] };
-    if (this.replaying || (play && time > 0)) {
+      ? { from: [side * 52, 16, -1], at: [side * 24, 0, 5] }
+      : { from: [side * 58, 15, -3], at: [side * 22, 0, 6] };
+    const away = this.replaying || (play !== null && time > 0);
+    // While it is aimed, the picture is taken from up in this stand.
+    this.stands[1]!.group.visible = away;
+    if (away) {
       const near: CameraShot = { from: [-side * 7, 4, 18], at: [ball[0] * 0.4, 1.2, 3] };
       if (play?.to === "short" || play?.ending === "cleared") return box;
       const go = this.replaying || this.still ? 1 : smooth(time, 0.2, 1.1);

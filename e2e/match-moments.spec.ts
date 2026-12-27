@@ -302,6 +302,36 @@ for (const { path, stage, tally } of [
   });
 }
 
+test("a corner can be pulled as far as the far post without leaving the picture", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto("/corner");
+  const scene = page.getByRole("application", { name: "The corner" });
+  const missing = page.getByText("needs 3D graphics");
+  await expect(scene.or(missing)).toBeVisible();
+  test.skip(await missing.isVisible(), "No WebGL in this browser");
+  await waits(page.locator("body"));
+  const box = (await scene.boundingBox())!;
+  const [x, top] = [box.x + box.width / 2, box.y + 30];
+  await page.mouse.move(x, top);
+  await page.mouse.down();
+  await page.mouse.move(x, top + 30);
+  // Where the ball is, and so how much room there is for a finger under it.
+  const ball = await scene
+    .locator("line")
+    .evaluate((line) => (line as SVGLineElement).y1.baseVal.value);
+  const room = box.height - ball;
+  const words = new Set<string>();
+  for (let down = 40; down <= room; down += 6) {
+    for (const across of [-0.15, 0, 0.15]) {
+      await page.mouse.move(x + across * down, top + down);
+      words.add(await page.getByRole("status", { name: "Aim" }).innerText());
+    }
+  }
+  expect([...words]).toEqual(expect.arrayContaining(["Near post", "Far post"]));
+});
+
 for (const { path, stage, missed, tally } of [
   {
     path: "/stop",

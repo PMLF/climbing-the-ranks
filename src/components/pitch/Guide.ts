@@ -15,7 +15,7 @@ import {
 } from "three";
 import { shotAt, spread, upright, type Aim, type Chance } from "@/game/pitch/aim";
 import { fly } from "@/game/pitch/ball";
-import { smooth, type Vec } from "@/game/pitch/vec";
+import type { Vec } from "@/game/pitch/vec";
 import { SCENERY } from "./looks";
 import { guideMaterial } from "./scenery";
 
@@ -90,9 +90,6 @@ export class Guide {
     this.centre.scale.setScalar(flat ? 2 : 1);
   }
 }
-
-/** Slower and slower as the right moment comes, so that there is time to see it. */
-export const slowed = (good: number): number => 0.62 - 0.42 * smooth(good, 0.7, 1);
 
 /** One circle that fills up as the right moment comes, and changes colour when it is there. */
 export class MomentMark {
