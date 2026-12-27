@@ -109,6 +109,17 @@ test.describe("the 3D shot", () => {
     await expect(stage(page).or(missing)).toBeVisible();
     test.skip(await missing.isVisible(), "No WebGL in this browser");
     await waits(page);
+    // Somewhere low on one side the wall is in the way, and that is what it says.
+    const box = (await stage(page).boundingBox())!;
+    const wall = page.getByText("Into the wall", { exact: true });
+    let blocked = false;
+    for (let down = 0.36; down < 0.6 && !blocked; down += 0.04) {
+      for (let across = 0.2; across < 0.85 && !blocked; across += 0.08) {
+        await page.mouse.click(box.x + box.width * across, box.y + box.height * down);
+        blocked = await wall.isVisible();
+      }
+    }
+    expect(blocked).toBe(true);
     await stage(page).focus();
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Space");

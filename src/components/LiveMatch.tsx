@@ -26,7 +26,7 @@ export interface Live {
 function resumeMinute(match: MatchState): number {
   return match.log.reduce(
     (latest, line) => (line.detail ? Math.max(latest, line.minute) : latest),
-    match.ways.at(-1)?.from ?? 0,
+    Math.max(match.ways.at(-1)?.from ?? 0, ...match.drinks),
   );
 }
 

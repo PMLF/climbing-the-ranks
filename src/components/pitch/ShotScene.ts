@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
-import { describeAim, riskOf, SPOT, type Aim, type Chance } from "@/game/pitch/aim";
-import type { Flight } from "@/game/pitch/ball";
+import { describeAim, riskOf, shotAt, SPOT, type Aim, type Chance } from "@/game/pitch/aim";
+import { resultOf, type Flight } from "@/game/pitch/ball";
 import { keeperPose } from "@/game/pitch/keeper";
 import { STRIKE_START, strikePose } from "@/game/pitch/strike";
 import { lobbedKeeper } from "@/game/pitch/lob";
@@ -80,7 +80,8 @@ export class ShotScene extends AimScene<Aim, Flight> {
 
   protected show(aim: Aim): Preview {
     this.guide.shot(aim, this.chance);
-    return { words: describeAim(aim), risk: riskOf(aim, this.chance) };
+    const blocked = resultOf(shotAt(aim, this.chance)) === "blocked";
+    return { words: blocked ? "Into the wall" : describeAim(aim), risk: riskOf(aim, this.chance) };
   }
 
   protected settledAt({ arrival }: Flight): number {

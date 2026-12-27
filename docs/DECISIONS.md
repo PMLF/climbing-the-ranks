@@ -488,3 +488,15 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 **Why:** The owner wants to repeat moments while testing them. In the game itself a result stands.
 
 **Consequences:** `NEXT_PUBLIC_RETRY_MOMENTS=1` shows the button. The phone page always has it; a site does not unless somebody turns it on.
+
+## 093. A team-mate's shot is placed, not only decided
+
+**Why:** Whether a team-mate scores is decided by the chance the player gave him. The rest was drawn to fit: every shot that did not go in went straight at the keeper, so it looked as if nobody ever tried to score.
+
+**Consequences:** `mate.ts` draws the shot for open play, lay-offs and corners. When he does not score, about half are saved, a third miss the goal and the others hit the frame. In the rules it is still a chance made, worth the same to the player; only what is seen and told differs.
+
+## 094. Energy drinks cost a share of the wage
+
+**Why:** The owner wants a way to buy energy, at a price that still matters when the player is rich. A fixed price would be too much at the bottom or nothing at the top. A player puts aside about a third of the wage, so a drink costs 12% of a week's wage and the second in a match 24%: one a week can be afforded, two every week cannot.
+
+**Consequences:** The minutes are kept with the match (`drinks` in the save) and older saves have none. As with a change of approach, what has been told is not changed, and what comes after that minute is worked out again.

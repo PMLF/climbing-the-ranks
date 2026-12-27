@@ -18,6 +18,7 @@ import { coachPlan, drillBoost } from "./training";
 import type { Approach } from "./approach";
 import {
   changeApproach,
+  haveDrink,
   finishMatch,
   isLeagueMatch,
   isFullTime,
@@ -487,6 +488,13 @@ export function submitApproach(save: Save, minute: number, to: Approach): Save {
   if (save.phase !== "match") return save;
   const draft = copy(save);
   return changeApproach(draft, minute, to) ? draft : save;
+}
+
+/** Has an energy drink, before the match or during it. */
+export function submitDrink(save: Save, minute: number): Save {
+  if (save.phase !== "match") return save;
+  const draft = copy(save);
+  return haveDrink(draft, minute) ? draft : save;
 }
 
 /** The same, for a shot the player took in 3D. The flight is what there is to watch. */

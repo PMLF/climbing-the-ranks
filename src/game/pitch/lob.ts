@@ -13,7 +13,7 @@ import { clamp, mix, smooth, type Vec } from "./vec";
 /** Slow enough to go up a long way. The further out, the less anybody can place it. */
 export const lob = (spot: Vec, unsteady: number, stands: number): Chance => ({
   spot,
-  unsteady: 5 + unsteady * 6.5,
+  unsteady: 1 + unsteady * 2.4,
   speed: 17.5,
   stands,
 });

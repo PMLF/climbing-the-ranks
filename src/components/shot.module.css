@@ -27,6 +27,10 @@
   color: var(--color-text);
 }
 
+.overlay:focus {
+  outline: none;
+}
+
 .head {
   display: flex;
   flex-wrap: wrap;

@@ -1,7 +1,7 @@
 import type { Rng } from "../rng";
 import type { Risk } from "../dice";
 import { knocked } from "./aerial";
-import { CATCH_DEPTH, fly, type Flight } from "./ball";
+import { CATCH_DEPTH, type Flight } from "./ball";
 import type { Skeleton } from "./body";
 import { headerPose, MEET_HEIGHT, type Header } from "./header";
 import { SPEED } from "./jog";
@@ -9,6 +9,7 @@ import type { Save } from "./keeper";
 import { carried, placeOf, runnerPose, shifted, spotOf, wayOf, type Line } from "./runners";
 import { GOLDEN, strayed, type Spot } from "./spot";
 import { BALL_RADIUS } from "./strike";
+import { mateShot } from "./mate";
 import { add, clamp, distance, mix, smooth, type Vec } from "./vec";
 
 /**
@@ -249,12 +250,7 @@ export function decideCorner(
   const { x, z } = meetsCorner(corner, to);
   const off = Math.hypot(x - lands.x, z - lands.z) / BENDS[to];
   const scores = rng.chance(skill.finish * (1 - 0.35 * off));
-  const corners = { x: rng.chance(0.5) ? 1 : -1, y: 0.4 + rng.next() };
-  const aimed = scores
-    ? { x: corners.x * (2.4 + 0.8 * rng.next()), y: corners.y }
-    : { x: corners.x * (0.4 + 1.2 * rng.next()), y: corners.y };
-  const from: Vec = [lands.x, MEET_HEIGHT, lands.z];
-  const flight = fly({ from, target: aimed, speed: 13, bend: 0 }, !scores);
+  const flight = mateShot(scores, () => [lands.x, MEET_HEIGHT, lands.z], 13, rng);
   const ending = scores ? "assist" : "mate saved";
   return { to, lands, ending, flight, settled: arrives + flight.arrival };
 }

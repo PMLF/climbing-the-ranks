@@ -121,6 +121,19 @@ export function gainWeeks(draft: Save, weeks: number): string | null {
   return `Savings ${change > 0 ? "+" : "−"}${euros(Math.abs(change))}`;
 }
 
+/** What one costs, in weeks of the player's wages. About a third of a wage can be put aside. */
+const DRINK_SHARE = 0.12;
+/**
+ * The price of an energy drink. It goes up with the wage, so that it is as much of a decision
+ * at the top as at the bottom, and the second one in a match costs twice as much: having both
+ * every week eats into the savings.
+ */
+export function drinkPrice(save: Save, had: number): number {
+  const price = contractOf(save).wage * DRINK_SHARE * (had + 1);
+  const step = 10 ** Math.max(0, Math.floor(Math.log10(price)) - 1);
+  return Math.max(5, Math.round(price / step) * step);
+}
+
 /** People the player can pay out of his own pocket. */
 export const HELP = {
   physio: {

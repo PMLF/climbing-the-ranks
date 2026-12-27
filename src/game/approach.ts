@@ -18,7 +18,7 @@ export interface Approach {
 
 export const EVEN: Approach = { stance: "balanced", effort: "balanced" };
 
-type Timed = Pick<MatchState, "ways" | "involvement" | "enterMinute" | "exitMinute">;
+type Timed = Pick<MatchState, "ways" | "drinks" | "involvement" | "enterMinute" | "exitMinute">;
 type Entry = MatchState["timeline"][number];
 
 /** How the player is playing at this minute. */
@@ -41,8 +41,24 @@ function drained(match: Timed, minute: number): number {
 
 /** What is left in the legs at this minute, out of a hundred. A tired week starts lower. */
 export function legsAt(match: Timed, energy: number, minute: number): number {
-  return Math.max(0, Math.round(55 + 0.45 * energy - drained(match, minute)));
+  const from = match.involvement === "substitute" ? match.enterMinute : 0;
+  const to = Math.min(minute, match.exitMinute ?? minute);
+  let legs = 55 + 0.45 * energy;
+  const drink = (at: number) => {
+    const had = match.drinks.filter((when) => (at === from ? when <= from : when === at)).length;
+    legs = Math.min(100, legs + had * DRINK_GIVES);
+  };
+  drink(from);
+  for (let at = from + 1; at <= to; at++) {
+    legs = Math.max(0, legs - DRAIN[approachAt(match, at).effort]);
+    drink(at);
+  }
+  return Math.round(legs);
 }
+
+/** What an energy drink puts back, and how many a stomach can take in one match. */
+export const DRINK_GIVES = 20;
+export const MOST_DRINKS = 2;
 
 /** Tired legs count against every decision. */
 export const legsModifier = (legs: number): number => (legs < 15 ? -2 : legs < WORN ? -1 : 0);

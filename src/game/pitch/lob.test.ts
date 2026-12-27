@@ -19,13 +19,20 @@ const best = (modifier: number, from: Parameters<typeof chanceFor>[0]) => {
 
 describe("a shot over a keeper who is off the line", () => {
   it("can go in, rarely, and more often for a better player", () => {
-    expect(best(3, FROM)).toBeGreaterThan(0.15);
-    expect(best(3, FROM)).toBeLessThan(0.45);
+    expect(best(3, FROM)).toBeGreaterThan(0.28);
+    expect(best(3, FROM)).toBeLessThan(0.5);
     expect(best(6, FROM)).toBeGreaterThan(best(0, FROM));
   });
 
   it("is only worth trying because the keeper is out there", () => {
     expect(best(3, { ...FROM, stands: 0.5 })).toBeLessThan(best(3, FROM) / 2);
+  });
+
+  it("does not go over the goal when there is little behind it", () => {
+    const { goal, miss } = chances({ x: 0, y: 0.11 }, chanceFor(FROM, 0));
+    expect(miss).toBeLessThan(0.05);
+    // But then the keeper has the time to get back to it.
+    expect(goal).toBeLessThan(0.1);
   });
 
   it("goes well over the keeper on the way", () => {

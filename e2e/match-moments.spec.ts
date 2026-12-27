@@ -515,6 +515,32 @@ test("how to play and how hard to work are chosen during the match", async ({ pa
   expect(ways.at(-1)).toMatchObject({ stance: "attack", effort: "push" });
 });
 
+test("an energy drink costs money and fills the energy bar", async ({ page }) => {
+  const save = submitMoment(atMoment("CM", "through"), "through");
+  save.savings = 100_000;
+  save.player.energy = 50;
+  save.match!.drinks = [];
+  await page.addInitScript(
+    ([key, value]) => {
+      if (!window.localStorage.getItem(key!)) window.localStorage.setItem(key!, value!);
+    },
+    [KEY, JSON.stringify(save)],
+  );
+  await page.goto("/play");
+  await page.getByRole("button", { name: "Pause match" }).click();
+  const energy = page.getByRole("meter", { name: "Energy" });
+  const before = Number(await energy.getAttribute("aria-valuenow"));
+  await page.getByRole("button", { name: /^Drink / }).click();
+  await expect
+    .poll(async () => Number(await energy.getAttribute("aria-valuenow")))
+    .toBeGreaterThan(before + 10);
+  const left = await page.evaluate(
+    (key) => JSON.parse(window.localStorage.getItem(key)!).savings as number,
+    KEY,
+  );
+  expect(left).toBeLessThan(100_000);
+});
+
 test("the coach's drill is played in 3D, and then the week goes on", async ({ page }) => {
   let save = atMoment("ST", "side-foot");
   // Back to a Monday with something to do, and the legs to do it.

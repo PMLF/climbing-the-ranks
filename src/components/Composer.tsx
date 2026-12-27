@@ -239,7 +239,7 @@ function MatchControls({
         <p style={{ margin: 0 }}>
           <Segments segments={moment.segments} />
         </p>
-        <EnergyBar save={save} state={state} minute={minute} />
+        <EnergyBar save={save} state={state} minute={minute} update={update} />
         {whole ? (
           <button
             type="button"

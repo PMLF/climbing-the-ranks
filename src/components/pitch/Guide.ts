@@ -13,7 +13,7 @@ import {
   ShapeGeometry,
   SphereGeometry,
 } from "three";
-import { shotAt, spread, type Aim, type Chance } from "@/game/pitch/aim";
+import { shotAt, spread, upright, type Aim, type Chance } from "@/game/pitch/aim";
 import { fly } from "@/game/pitch/ball";
 import { smooth, type Vec } from "@/game/pitch/vec";
 import { SCENERY } from "./looks";
@@ -43,11 +43,17 @@ export class Guide {
     this.group.visible = false;
   }
 
-  /** A shot at goal. */
+  /** A shot at goal. The circle is where the way ends: at the wall, if that is as far as it gets. */
   shot(aim: Aim, chance: Chance): void {
     const flight = fly(shotAt(aim, chance));
     this.along((part) => flight.positionAt(flight.arrival * part), chance.spot[2]);
-    this.circle([aim.x, aim.y, 0.14], spread(aim, chance), false);
+    const { spot, wall } = chance;
+    if (flight.result === "blocked" && wall) {
+      const at = flight.positionAt(flight.arrival);
+      const part = (spot[2] - at[2]) / spot[2];
+      return this.circle([at[0], at[1], at[2] + 0.3], spread(aim, chance) * part, false);
+    }
+    this.circle([aim.x, aim.y, 0.14], spread(aim, chance), false, upright(chance));
   }
 
   /** A ball to a spot on the grass, which rises this much on the way. */
@@ -75,12 +81,12 @@ export class Guide {
     this.group.visible = true;
   }
 
-  private circle(at: Vec, radius: number, flat: boolean): void {
+  private circle(at: Vec, radius: number, flat: boolean, tall = 1): void {
     for (const mark of [this.ring, this.centre]) {
       mark.position.set(...at);
       mark.rotation.x = flat ? -Math.PI / 2 : 0;
     }
-    this.ring.scale.setScalar(radius);
+    this.ring.scale.set(radius, radius * tall, 1);
     this.centre.scale.setScalar(flat ? 2 : 1);
   }
 }

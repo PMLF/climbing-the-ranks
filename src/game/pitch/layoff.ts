@@ -1,8 +1,9 @@
 import type { Rng } from "../rng";
-import { fly, type Flight } from "./ball";
+import type { Flight } from "./ball";
 import { headed, type Placed } from "./corner";
 import type { Header } from "./header";
 import { WIND_UP } from "./kick";
+import { mateShot } from "./mate";
 import { wayOfMeeting, type Meeting, type Way } from "./meeting";
 import { kickAt, placeOf, runnerPose, shifted, speedOf, spotOf, wayOf, type Line } from "./runners";
 import { GOLDEN, strayed, type Spot } from "./spot";
@@ -169,13 +170,9 @@ export function decideLayOff(target: Spot, on: LayOff, rng: Rng): LaidOff {
   }
   // A ball he has to go out of his way for is harder to finish.
   const scores = rng.chance(on.finish * (1 - 0.35 * (off / BENDS)));
-  // Where the keeper has come from, or straight at him.
-  const side = x > 0 ? -1 : 1;
-  const aimed = scores
-    ? { x: side * (2.5 + 0.6 * rng.next()), y: 0.3 + 0.5 * rng.next() }
-    : { x: side * (0.3 + 0.9 * rng.next()), y: 0.5 + 0.4 * rng.next() };
-  const { from } = kickAt(shifted(mate, sub(lands, on.at)), arrives, false, [aimed.x, 0, 0]);
-  const flight = fly({ from, target: aimed, speed: 21, bend: 0 }, !scores);
+  const line = shifted(mate, sub(lands, on.at));
+  const from = (right: number) => kickAt(line, arrives, false, [right, 0, 0]).from;
+  const flight = mateShot(scores, from, 21, rng);
   return { at, result: scores ? "assist" : "mate saved", lands, arrives, flight };
 }
 
@@ -232,11 +229,13 @@ export function layOffMan(
   const target = play?.flight?.crossing;
   const kick =
     who === "mate" && target ? kickAt(mate, arrives, false, [target[0], 0, 0]).kick : null;
-  // Everybody stops once it has gone wrong, or been struck.
-  const struck = who === "holder" ? -0.95 : play?.flight ? arrives : who === "marker" ? 0.1 : 0.4;
+  // Everybody stops once it has gone wrong, or been struck. The marker sees that he is too late
+  // before that, or he would run into the back of him.
+  const late = who === "marker" ? 0.3 : 0;
+  const struck = who === "holder" ? -0.95 : play?.flight ? arrives - late : 0.4 - late;
   const settled = play ? struck : undefined;
   return { ...placeOf(line), pose: runnerPose(line, time, kick, settled) };
 }
 
 /** How often a team-mate scores from it, for a player's modifier. */
-export const layOffFinish = (modifier: number): number => clamp(0.3 + 0.02 * modifier, 0.15, 0.55);
+export const layOffFinish = (modifier: number): number => clamp(0.36 + 0.02 * modifier, 0.2, 0.6);

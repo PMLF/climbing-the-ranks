@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { describeMate } from "@/game/pitch/mate";
 import {
   cornerOf,
   decideCorner,
@@ -18,11 +19,10 @@ import type { AimedMatch } from "./TimedGame";
 const freshRng = () => createRng(crypto.getRandomValues(new Uint32Array(1))[0]!);
 const PRACTICE_SKILL: CornerSkill = { room: 1.4, stray: 1.4, finish: 0.5, direct: 0.15 };
 
-const WORDS: Record<CornerPlay["ending"], string> = {
+const WORDS: Record<Exclude<CornerPlay["ending"], "mate saved">, string> = {
   kept: "You keep the ball",
   lost: "He was marked",
   assist: "Goal! You set it up",
-  "mate saved": "The keeper saves it",
   cleared: "Headed away",
   goal: "Goal! Straight in",
   saved: "The keeper catches it",
@@ -51,7 +51,10 @@ export function CornerGame({
         new CornerScene(canvas, events, skill, first, match?.cast ?? PRACTICE_CAST)
       }
       decide={(to) => decideCorner(to, served.current, skill, freshRng())}
-      describe={({ ending }) => ({ words: WORDS[ending], good: GOOD.includes(ending) })}
+      describe={({ ending, flight }) => ({
+        words: ending === "mate saved" ? describeMate(flight!) : WORDS[ending],
+        good: GOOD.includes(ending),
+      })}
       onAgain={(scene) => {
         served.current = cornerOf(freshRng());
         if (scene instanceof CornerScene) scene.serve(served.current);

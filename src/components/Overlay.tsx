@@ -37,13 +37,17 @@ export function Overlay({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
+    if (dialog.current?.open) return;
+    dialog.current?.showModal();
+    // Otherwise the way out is what is lit up first.
+    dialog.current?.focus();
   }, []);
   return (
     <dialog
       ref={dialog}
       className={styles.overlay}
       aria-label={title}
+      tabIndex={-1}
       onClose={onClosed}
       // Keys pressed here must not reach the game behind.
       onKeyDown={(event) => event.stopPropagation()}

@@ -1,5 +1,6 @@
 "use client";
 
+import { describeMate } from "@/game/pitch/mate";
 import { useRef, useState } from "react";
 import { decideLayOff, type LaidOff, type LayOff } from "@/game/pitch/layoff";
 import type { Spot } from "@/game/pitch/spot";
@@ -22,9 +23,8 @@ function anyLayOff(by: LayOff["by"]): LayOff {
   return layOffAt({ by, right, out }, 4, rng);
 }
 
-const WORDS: Record<LaidOff["result"], string> = {
+const WORDS: Record<Exclude<LaidOff["result"], "mate saved">, string> = {
   assist: "He scores!",
-  "mate saved": "His shot is saved",
   loose: "To nobody",
 };
 
@@ -41,8 +41,8 @@ export function LayOffGame({ match, ball }: { match?: AimedMatch<Spot, LaidOff>;
         new LayOffScene(canvas, events, first, match?.cast ?? PRACTICE_CAST)
       }
       decide={(to) => decideLayOff(to, served.current, freshRng())}
-      describe={({ result }) => ({
-        words: WORDS[result],
+      describe={({ result, flight }) => ({
+        words: result === "mate saved" ? describeMate(flight!) : WORDS[result],
         good: result === "assist",
       })}
       onAgain={(scene) => {

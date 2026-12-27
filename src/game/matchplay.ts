@@ -67,6 +67,7 @@ import {
   staked,
   LAY_OFF_OUTCOME,
   layOffAt,
+  mateTexts,
   tellFinish,
   saveOutcome,
   shotOutcome,
@@ -76,7 +77,16 @@ import {
   tellSave,
   tellShot,
 } from "./shots";
-import { approachAt, effortSpent, happens, legsAt, legsModifier, type Approach } from "./approach";
+import {
+  approachAt,
+  effortSpent,
+  happens,
+  legsAt,
+  legsModifier,
+  MOST_DRINKS,
+  type Approach,
+} from "./approach";
+import { drinkPrice } from "./contracts";
 import { getTeam, isNation, nationOf } from "./national/nations";
 import { settleNational } from "./national/save";
 import type { MatchReport, MatchState, Save, ShootOut } from "./state";
@@ -310,6 +320,7 @@ export function prepareMatch(
     timeline,
     cursor: 0,
     ways: [],
+    drinks: [],
     addedFor: 0,
     addedAgainst: 0,
     goals: 0,
@@ -426,7 +437,7 @@ export function changeApproach(draft: Save, minute: number, to: Approach): boole
   const { timeline, log } = match;
   // Never back past the last decision or the last change.
   const settledBy = log.reduce((at, line) => (line.detail ? Math.max(at, line.minute) : at), 0);
-  const from = Math.max(minute, settledBy, match.ways.at(-1)?.from ?? 0);
+  const from = Math.max(minute, settledBy, match.ways.at(-1)?.from ?? 0, ...match.drinks);
   const next = timeline[match.cursor];
   const over = next ? next.minute : lastMinute(match);
   if (from >= over || !isOnPitch(match, from)) return false;
@@ -434,6 +445,44 @@ export function changeApproach(draft: Save, minute: number, to: Approach): boole
   rewind(draft, match, from);
   match.ways = [...match.ways.filter((way) => way.from < from), { from, ...to }];
   advanceMatch(draft);
+  return true;
+}
+
+/** Why there is no drink to be had now, or null if there is. */
+export function noDrink(save: Save, minute: number): "enough" | "fresh" | "money" | null {
+  const { match, player } = save;
+  if (!match || match.drinks.length >= MOST_DRINKS) return "enough";
+  if (legsAt(match, player.energy, minute) >= 98) return "fresh";
+  return save.savings < drinkPrice(save, match.drinks.length) ? "money" : null;
+}
+
+/** Pays for an energy drink and has it: before the match, or at this minute of it. */
+export function haveDrink(draft: Save, minute: number): boolean {
+  const { match } = draft;
+  if (!match || !Number.isInteger(minute) || noDrink(draft, minute)) return false;
+  if (!match.kickedOff && match.involvement !== "started" && match.involvement !== "substitute") {
+    return false;
+  }
+  const at = match.kickedOff ? Math.max(minute, match.ways.at(-1)?.from ?? 0, ...match.drinks) : 0;
+  let again = false;
+  if (match.kickedOff) {
+    const next = match.timeline[match.cursor];
+    const over = next ? next.minute : lastMinute(match);
+    if (at > over || !isOnPitch(match, at)) return false;
+    if (at < over) {
+      // What was worked out for tired legs is worked out again.
+      const settledBy = match.log.reduce(
+        (last, line) => (line.detail ? Math.max(last, line.minute) : last),
+        0,
+      );
+      if (at < settledBy) return false;
+      rewind(draft, match, at);
+      again = true;
+    } else if (!next) return false;
+  }
+  draft.savings -= drinkPrice(draft, match.drinks.length);
+  match.drinks = [...match.drinks, at];
+  if (again) advanceMatch(draft);
   return true;
 }
 
@@ -937,7 +986,7 @@ export function playLayOff(draft: Save, optionId: string, to: Spot): LaidOff | n
     entry.minute,
     { result, rating },
     {
-      text: rng.pick(texts[on.by]),
+      text: rng.pick(mateTexts(play.flight, texts[on.by])),
       detail: `For a team-mate · ${note}`,
     },
   );
@@ -1000,7 +1049,12 @@ export function playCorner(draft: Save, spot: Spot): CornerPlay | null {
   const { risk } = cornerProspect(setup.corner, spot, setup.skill);
   const { result, rating, note, texts } = CORNER_OUTCOME[play.ending];
   const detail = `Corner · ${RISK_LABELS[risk]} · ${note}`;
-  record(match, entry.minute, { result, rating }, { text: rng.pick(texts), detail });
+  record(
+    match,
+    entry.minute,
+    { result, rating },
+    { text: rng.pick(mateTexts(play.flight, texts)), detail },
+  );
   advanceMatch(draft);
   return play;
 }
@@ -1063,7 +1117,12 @@ export function playOpen(draft: Save, decision: Decision | null): Attack | null 
         ? KEEPER_OUTCOME[ending as keyof typeof KEEPER_OUTCOME]
         : OPEN_OUTCOME[ending];
     const rating = openRating(ending, choice ?? "balanced");
-    record(match, entry.minute, { result, rating }, { text: rng.pick(texts), detail: note });
+    record(
+      match,
+      entry.minute,
+      { result, rating },
+      { text: rng.pick(mateTexts(attack.shot?.flight, texts)), detail: note },
+    );
   }
   advanceMatch(draft);
   return attack;

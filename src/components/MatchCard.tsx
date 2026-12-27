@@ -15,6 +15,9 @@ import { Badge, Kit } from "./ClubVisuals";
 import type { Live } from "./LiveMatch";
 import { ClubLink, PersonName } from "./Profiles";
 import { Icon, MatchIcon } from "./Icons";
+import { DRINK_GIVES, MOST_DRINKS } from "@/game/approach";
+import { euros } from "@/game/contracts";
+import { EnergyBar } from "./ApproachControls";
 import game from "./game.module.css";
 import styles from "./ui.module.css";
 
@@ -95,7 +98,15 @@ const TEAM_TALKS = {
 };
 
 /** Before kick-off: who is playing, where they stand, your part in it, and a way to start. */
-function Preview({ save, state, onStart }: { save: Save; state: MatchState; onStart: () => void }) {
+function Preview({
+  save,
+  state,
+  update,
+}: {
+  save: Save;
+  state: MatchState;
+  update: (next: Save) => void;
+}) {
   const abroad = isInternational(state);
   const position = (clubId: string) => {
     if (abroad) return groupPlace(save, clubId);
@@ -136,7 +147,22 @@ function Preview({ save, state, onStart }: { save: Save; state: MatchState; onSt
             <PersonName personKey={coach.key} />: “{line}”
           </p>
         ) : null}
-        <button type="button" className={`${styles.button} ${game.kickOff}`} onClick={onStart}>
+        {state.involvement === "started" || state.involvement === "substitute" ? (
+          <>
+            <EnergyBar save={save} state={state} minute={0} update={update} />
+            {state.drinks.length < MOST_DRINKS ? (
+              <p className={`${styles.muted} ${styles.small}`}>
+                An energy drink gives {DRINK_GIVES} more, now or during the match. You have{" "}
+                {euros(save.savings)}.
+              </p>
+            ) : null}
+          </>
+        ) : null}
+        <button
+          type="button"
+          className={`${styles.button} ${game.kickOff}`}
+          onClick={() => update(submitKickOff(save))}
+        >
           Kick off
         </button>
       </div>
@@ -208,7 +234,7 @@ export function LiveMatchCard({
   if (!state.kickedOff) {
     return (
       <section className={game.match} aria-label="Match day">
-        <Preview save={save} state={state} onStart={() => update(submitKickOff(save))} />
+        <Preview save={save} state={state} update={update} />
       </section>
     );
   }

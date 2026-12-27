@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { describeResult } from "@/game/pitch/aim";
 import { practicePlay } from "@/game/pitch/generate";
+import { describeMate } from "@/game/pitch/mate";
 import {
   decideOpen,
   type Attack,
@@ -28,11 +29,10 @@ const freshRng = () => createRng(crypto.getRandomValues(new Uint32Array(1))[0]!)
 
 const freshPlay = (): OpenPlay => practicePlay(freshRng());
 
-const WORDS: Record<Exclude<Attack["ending"], "goal" | "missed">, string> = {
+const WORDS: Record<Exclude<Attack["ending"], "goal" | "missed" | "mate saved">, string> = {
   kept: "Good pass",
   past: "Past him",
   assist: "Goal! You set it up",
-  "mate saved": "The keeper saves it",
   "cut out": "Cut out",
   offside: "Offside",
   astray: "To nobody",
@@ -42,7 +42,11 @@ const GOOD: readonly Attack["ending"][] = ["goal", "assist", "kept", "past", "ma
 
 function describe({ ending, shot }: Attack) {
   const words =
-    ending === "goal" || ending === "missed" ? describeResult(shot!.flight) : WORDS[ending];
+    ending === "goal" || ending === "missed"
+      ? describeResult(shot!.flight)
+      : ending === "mate saved"
+        ? describeMate(shot!.flight)
+        : WORDS[ending];
   return { words, good: GOOD.includes(ending) };
 }
 

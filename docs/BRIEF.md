@@ -217,4 +217,6 @@ Game loop and save system only.
 82. In practice, players wear orange and yellow bibs. Each colour is a side.
 83. Taking penalties and free kicks is something the player has to earn, by gaining status in the team.
 84. In 3D the player aims everything with a ball by pulling it back with a finger: a shot or a pass, low or high, to whom and where. The play waits for the player. Little text, one or two circles at most and only for timing. No rolling instead of playing.
-85. During a match the player chooses between attacking, balanced and defensive, and between pushing harder, balanced and saving energy, with an energy bar on the screen.
+85. The player can buy an energy drink before or during a match. Its price goes up with the player's wage, so that it always costs something.
+86. A team-mate who is set up tries to place the shot: it can go in, be saved, hit the frame or miss.
+87. During a match the player chooses between attacking, balanced and defensive, and between pushing harder, balanced and saving energy, with an energy bar on the screen.

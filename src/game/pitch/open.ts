@@ -1,9 +1,10 @@
 import type { Risk } from "../dice";
 import type { Rng } from "../rng";
 import { riskOf, takeShot, type Aim, type Chance } from "./aim";
-import { fly, type Flight } from "./ball";
+import type { Flight } from "./ball";
 import type { Skeleton } from "./body";
 import { WIND_UP, type Kick } from "./kick";
+import { mateShot } from "./mate";
 import { atFeet, carried, kickAt, runnerPose, shifted, spotOf, type Line } from "./runners";
 import { GOLDEN, strayed, type Spot } from "./spot";
 import { BALL_RADIUS } from "./strike";
@@ -255,12 +256,9 @@ const STRETCHED = 18;
 export const SETTLES = 0.85;
 
 function finishing(line: Line, by: string, struck: number, scores: boolean, rng: Rng) {
-  const side = spotOf(line, struck)[0] > 0 ? -1 : 1;
-  const target = scores
-    ? { x: side * (2.95 + 0.25 * rng.next()), y: 0.3 + 0.3 * rng.next() }
-    : { x: side * (0.3 + 0.6 * rng.next()), y: 0.6 };
-  const { kick, from } = kickAt(line, struck, false, [target.x, 0, 0]);
-  return { flight: fly({ from, target, speed: 21, bend: 0 }, !scores), struck, by, kick };
+  const kickTowards = (x: number) => kickAt(line, struck, false, [x, 0, 0]);
+  const flight = mateShot(scores, (x) => kickTowards(x).from, 21, rng);
+  return { flight, struck, by, kick: kickTowards(flight.crossing[0]).kick };
 }
 
 /** Once past him: when the shot is struck, and what kind of shot it is. */

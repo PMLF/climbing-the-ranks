@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EVEN, legsAt, legsModifier, WORN, type Approach } from "./approach";
-import { newGame, submitApproach, submitFullTime } from "./game";
+import { drinkPrice } from "./contracts";
+import { newGame, submitApproach, submitDrink, submitFullTime } from "./game";
 import {
   isFullTime,
   isOnPitch,
@@ -184,5 +185,54 @@ describe("the legs", () => {
     expect(left(ALL_OUT)).toBeLessThan(left(EVEN));
     expect(left(EASY)).toBeGreaterThan(left(EVEN));
     expect(MATCH_ENERGY.started).toBeGreaterThan(0);
+  });
+});
+
+describe("an energy drink", () => {
+  const rich = (seed = 3, over = {}) => {
+    const save = started(seed, { energy: 60, ...over });
+    save.savings = 5_000;
+    return save;
+  };
+
+  it("puts something back in the legs, for money, twice a match at most", () => {
+    const save = rich();
+    const price = drinkPrice(save, 0);
+    const once = submitDrink(save, 0);
+    expect(once.savings).toBe(save.savings - price);
+    expect(legsAt(once.match!, 60, 1)).toBeGreaterThan(legsAt(save.match!, 60, 1) + 15);
+    expect(drinkPrice(save, 1)).toBeGreaterThan(price * 1.8);
+    // Tired enough for another, a while later.
+    const twice = submitDrink({ ...once, player: { ...once.player, energy: 20 } }, 1);
+    expect(twice.match!.drinks).toHaveLength(2);
+    expect(submitDrink(twice, 2)).toBe(twice);
+    expect(parseSave(JSON.parse(JSON.stringify(twice)))).not.toBeNull();
+  });
+
+  it("is not sold to somebody who cannot pay or does not need it", () => {
+    const poor = { ...rich(), savings: drinkPrice(rich(), 0) - 1 };
+    expect(submitDrink(poor, 0)).toBe(poor);
+    const fresh = rich(3, { energy: 100 });
+    expect(submitDrink(fresh, 0)).toBe(fresh);
+  });
+
+  it("costs the same share of the wage at the bottom and at the top", () => {
+    const paid = (wage: number) => ({ ...rich(), contract: { wage, until: 2030 } });
+    for (const wage of [300, 5_000, 180_000]) {
+      const week = wage * 0.3;
+      const one = drinkPrice(paid(wage), 0);
+      // One can be afforded every week. Two cannot, for long.
+      expect(one).toBeLessThan(week * 0.5);
+      expect(one + drinkPrice(paid(wage), 1)).toBeGreaterThan(week);
+    }
+  });
+
+  it("can be had before kick-off", () => {
+    const save = rich();
+    save.match = null;
+    prepareMatch(save, found.fixture, found.season, { involvement: "started", enterMinute: 0 });
+    expect(submitDrink(save, 0).match!.drinks).toEqual([0]);
+    prepareMatch(save, found.fixture, found.season, { involvement: "unused", enterMinute: 0 });
+    expect(submitDrink(save, 0)).toBe(save);
   });
 });

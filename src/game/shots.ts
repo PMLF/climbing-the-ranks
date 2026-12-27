@@ -186,6 +186,22 @@ export function layOffAt(
   return layOffOf(meeting, { finish, stray: clamp(1.15 - 0.06 * modifier, 0.5, 1.6) }, rng, held);
 }
 
+/** A team-mate's shot that the keeper had nothing to do with. */
+const MATE_MISSED: Readonly<Partial<Record<Result, readonly string[]>>> = {
+  post: [
+    "You find him, he beats the keeper, and it comes back off the frame of the goal.",
+    "The ball is perfect. His finish hits the woodwork, and you both hold your heads.",
+  ],
+  "off target": [
+    "You put it where he wants it, and he puts it past the goal.",
+    "He has time to pick a corner, and misses the goal. He raises a hand to you.",
+  ],
+};
+
+/** What is told of a team-mate's shot: other words than usual if the keeper did not save it. */
+export const mateTexts = (flight: Flight | null | undefined, usual: readonly string[]) =>
+  (flight && MATE_MISSED[flight.result]) || usual;
+
 /** What is told of it. The texts must fit what is seen, with the head or with the foot. */
 export const LAY_OFF_OUTCOME: Record<
   LaidOff["result"],
@@ -544,7 +560,7 @@ export const skillFor = (modifiers: Readonly<Record<Act["kind"], number>>): Skil
     stray: clamp(0.95 - 0.06 * modifiers.pass, 0.35, 1.3),
     reach: clamp(0.92 - 0.025 * modifiers.pass, 0.65, 1.05),
     past: clamp(0.5 + 0.035 * modifiers.carry, 0.35, 0.85),
-    finish: { safe: scores(0.2), balanced: scores(0.34), risky: scores(0.47) },
+    finish: { safe: scores(0.28), balanced: scores(0.42), risky: scores(0.52) },
   };
 };
 

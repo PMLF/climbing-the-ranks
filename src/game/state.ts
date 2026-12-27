@@ -193,6 +193,8 @@ const matchStateSchema = z.object({
     )
     .max(120)
     .default([]),
+  /** The minutes at which the player had an energy drink. */
+  drinks: z.array(z.number().int().min(0).max(120)).max(2).default([]),
   addedFor: z.number().int().min(0).max(30),
   addedAgainst: z.number().int().min(0).max(30),
   goals: z.number().int().min(0).max(30),

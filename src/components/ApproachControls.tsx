@@ -1,7 +1,17 @@
 "use client";
 
-import { approachAt, EFFORTS, legsAt, STANCES, WORN, type Approach } from "@/game/approach";
-import { submitApproach } from "@/game/game";
+import { drinkPrice, euros } from "@/game/contracts";
+import { noDrink } from "@/game/matchplay";
+import {
+  approachAt,
+  DRINK_GIVES,
+  EFFORTS,
+  legsAt,
+  STANCES,
+  WORN,
+  type Approach,
+} from "@/game/approach";
+import { submitApproach, submitDrink } from "@/game/game";
 import type { MatchState, Save } from "@/game/state";
 import game from "./game.module.css";
 
@@ -24,10 +34,12 @@ export function EnergyBar({
   save,
   state,
   minute,
+  update,
 }: {
   save: Save;
   state: MatchState;
   minute: number;
+  update: (next: Save) => void;
 }) {
   const legs = legsAt(state, save.player.energy, minute);
   const tone = legs < 15 ? game.legsLow : legs < WORN ? game.legsWarn : "";
@@ -48,7 +60,45 @@ export function EnergyBar({
         </svg>
       </span>
       <span className={game.legsValue}>{legs}%</span>
+      <Drink save={save} state={state} minute={minute} update={update} />
     </div>
+  );
+}
+
+/** An energy drink, out of the player's own pocket. Gone once two have been had. */
+function Drink({
+  save,
+  state,
+  minute,
+  update,
+}: {
+  save: Save;
+  state: MatchState;
+  minute: number;
+  update: (next: Save) => void;
+}) {
+  const without = noDrink(save, minute);
+  if (without === "enough") return null;
+  const price = euros(drinkPrice(save, state.drinks.length));
+  const why =
+    without === "money"
+      ? `, but you have ${euros(save.savings)}`
+      : without === "fresh"
+        ? ", but your legs are fresh"
+        : "";
+  // It begins with what is written on it, for those who press it by saying so.
+  const says = `Drink ${price}: ${DRINK_GIVES} more energy${why}`;
+  return (
+    <button
+      type="button"
+      className={game.drink}
+      aria-label={says}
+      title={says}
+      disabled={without !== null}
+      onClick={() => update(submitDrink(save, minute))}
+    >
+      Drink {price}
+    </button>
   );
 }
 
@@ -74,7 +124,7 @@ export function ApproachControls({
     );
   return (
     <>
-      <EnergyBar save={save} state={state} minute={minute} />
+      <EnergyBar save={save} state={state} minute={minute} update={update} />
       {inGoal ? null : (
         <fieldset className={game.chips} data-three>
           <legend>How you play</legend>

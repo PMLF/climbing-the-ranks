@@ -6,6 +6,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Energy drinks. Before a match or while you are on the pitch, one puts 20 back on the energy bar, two a match at most and the second at double the price. The price follows your wage, so it is as much of a decision at the top as in the third division.
+- A team-mate you set up goes for a corner like anybody else: it can go in, be saved, hit the post or the bar, or miss the goal, and the match says which. He also scores a little more often than before.
 - How you play and how hard you work, during a match: attacking, balanced or defensive, and push harder, balanced or save energy. Attacking brings more chances for you and more goals at both ends; working hard brings more chances and closes gaps, and empties the energy bar you can see on the match card. Tired legs make everything you do harder.
 - The coach decides what you train, by position and by what you lack, and says why. Most weeks there is a drill to play in 3D, one play in orange and yellow bibs with nobody in the stands. If it comes off you improve faster; trying it is never worse than skipping it. You choose how hard to work, and when you are worn out the week is for rest.
 - While testing, a moment in 3D can be tried again (`NEXT_PUBLIC_RETRY_MOMENTS=1`, always on in the phone page).
@@ -74,6 +76,9 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 - A first call-up from 34 is only for someone clearly good enough.
 
 ### Fixed
+
+- Aiming a free kick at the wall shows the circle on the wall, where the ball would end up, and says so. It used to be drawn on the goal behind it.
+- Lifting the ball over a goalkeeper off the line can be done. A soft one used to go over the goal every time; now it drops short, and the keeper has longer to get back to it.
 
 - The colours of several clubs, checked against their real kits: Viana Minhota is blue and white, Marco red and white, Santarém red and white, among others.
 - The page no longer scrolls into an empty space far below the game.
