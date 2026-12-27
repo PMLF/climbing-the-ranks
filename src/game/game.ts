@@ -578,11 +578,14 @@ export function submitLayOff(
 }
 
 /** The same, for a corner. */
-export function submitCorner(save: Save, to: Spot): { save: Save; play: CornerPlay } | null {
+export function submitCorner(
+  save: Save,
+  to: Tried<Spot>,
+): { save: Save; made: Followed<CornerPlay> } | null {
   if (save.phase !== "match" || !save.match) return null;
   const draft = copy(save);
-  const play = playCorner(draft, to);
-  return play && { save: draft, play };
+  const made = playCorner(draft, to);
+  return made && { save: draft, made };
 }
 
 /** The same, for an attack played in 3D, which stops for the player to choose. */

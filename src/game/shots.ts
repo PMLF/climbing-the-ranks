@@ -85,6 +85,14 @@ const SECOND_BALL = {
     "You are first to the loose ball, and you put it in.",
     "Everybody stops for a moment but you. The rebound goes in.",
   ],
+  "followed up": [
+    "You have followed it in from the flag. It drops in front of you, and you put it in.",
+    "It comes all the way back out to you, and you send it back where it belongs. Goal.",
+  ],
+  "followed up, missed": [
+    "It comes back out to you, and this time you shoot. It does not go in.",
+    "You have followed it in from the flag, and you get your shot away. No more than that.",
+  ],
   missed: [
     "It falls to you again, and the second one does not go in either.",
     "You get to the loose ball first, but there is no second chance after that one.",
@@ -105,7 +113,12 @@ const SECOND_BALL = {
 } as const;
 
 /** What a moment comes to once the ball that came back has been dealt with. */
-export function withRebound(first: Outcome, loose: Loose | null, rng: Rng): Outcome {
+export function withRebound(
+  first: Outcome,
+  loose: Loose | null,
+  rng: Rng,
+  fromFlag = false,
+): Outcome {
   if (!loose) return first;
   const { rebound, second } = loose;
   const scored = second?.flight?.result === "goal";
@@ -121,7 +134,9 @@ export function withRebound(first: Outcome, loose: Loose | null, rng: Rng): Outc
     return adds("mate scored", { result: "team goal", rating: Math.max(first.rating, 0) + 0.3 });
   }
   if (!second) return adds("left");
-  return scored ? adds("scored", { result: "goal", rating: GOAL_RATING.balanced }) : adds("missed");
+  if (!scored) return adds(fromFlag ? "followed up, missed" : "missed");
+  const told = fromFlag ? "followed up" : "scored";
+  return adds(told, { result: "goal", rating: GOAL_RATING.balanced });
 }
 
 /** How many seconds of each touch are good enough to win the ball, for a player's modifier. */
@@ -445,6 +460,7 @@ export const cornerSkill = (
   finish: clamp(0.4 + 0.02 * modifiers.balanced, 0.2, 0.65),
   // It happens a few times in a career, even to those who are very good at it.
   direct: clamp(0.07 + 0.012 * modifiers.risky, 0.03, 0.2),
+  unsteady: clamp(1.5 - PER_POINT * modifiers.balanced, 0.8, 2),
 });
 
 export const CORNER_OUTCOME: Record<

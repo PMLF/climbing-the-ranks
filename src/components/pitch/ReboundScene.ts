@@ -167,8 +167,7 @@ export abstract class ReboundScene<Input, Play> extends AimScene<Tried<Input>, F
     const { rebound, second } = loose;
     const { flight } = this.shotOf(this.done!)!;
     const time = this.time - this.struck;
-    const { from, homes, time: reached } = rebound;
-    if (time <= from - 0.2) return camera;
+    const { from, homes, runs, time: reached } = rebound;
 
     const ball = second && time > reached ? reboundBall(time, rebound, second) : null;
     if (ball) rollTo(this.ball, ball);
@@ -177,7 +176,8 @@ export abstract class ReboundScene<Input, Play> extends AimScene<Tried<Input>, F
       const [figure, home] = [this.chaser(who), homes[who]];
       if (!figure || !home) continue;
       const { place, pose } = chaserAt(who, time, home, rebound, seen);
-      take(figure, place, pose, smooth(time, from, from + TURNS));
+      const off = Math.min(from, from + runs[who].late);
+      take(figure, place, pose, smooth(time, off, off + TURNS));
     }
 
     // The keeper gets up and turns to whatever comes next.
@@ -199,8 +199,17 @@ export abstract class ReboundScene<Input, Play> extends AimScene<Tried<Input>, F
     const [x, , z] = rebound.at;
     const upright = this.aspect < 1;
     const go = this.still ? 1 : smooth(time, flight.arrival - 0.1, reached - LAST_LOOK);
+    // From out wide that is not the same as further from the goal line.
+    const back = upright ? 13 : 9;
+    const wide = smooth(Math.abs(x) / z, 0.8, 1.4);
+    const far = Math.hypot(x, z);
+    const behind: Vec = mix(
+      [x * 0.75, 0, z + back],
+      [x + (x / far) * back, 0, z + (z / far) * back],
+      wide,
+    );
     return {
-      from: mix(camera.from, [x * 0.75, upright ? 4.8 : 3.6, z + (upright ? 13 : 9)], go),
+      from: mix(camera.from, [behind[0], upright ? 4.8 : 3.6, behind[2]], go),
       at: mix(camera.at, [x * 0.35, 0.5, 0], go),
     };
   }

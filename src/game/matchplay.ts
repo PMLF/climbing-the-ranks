@@ -37,7 +37,7 @@ import { decideAerial, type Aerial, type HighBall } from "./pitch/aerial";
 import {
   cornerOf,
   cornerProspect,
-  decideCorner,
+  takeCorner,
   type Corner,
   type CornerPlay,
   type CornerSkill,
@@ -1071,24 +1071,25 @@ export function cornerSetup(save: Save): { corner: Corner; skill: CornerSkill } 
 }
 
 /** The whole corner in place of a roll, sent to a spot on the grass. */
-export function playCorner(draft: Save, spot: Spot): CornerPlay | null {
+export function playCorner(draft: Save, tried: Tried<Spot>): Followed<CornerPlay> | null {
   const setup = cornerSetup(draft);
   const match = draft.match;
   const entry = match?.timeline[match.cursor];
   if (!setup || !match || !entry) return null;
   const rng = drawn(draft, match, "delivery");
-  const play = decideCorner(spot, setup.corner, setup.skill, rng);
-  const { risk } = cornerProspect(setup.corner, spot, setup.skill);
-  const { result, rating, note, texts } = CORNER_OUTCOME[play.ending];
-  const detail = `Corner · ${RISK_LABELS[risk]} · ${note}`;
-  record(
-    match,
-    entry.minute,
-    { result, rating },
-    { text: rng.pick(mateTexts(play.flight, texts)), detail },
-  );
+  const made = takeCorner(tried, setup.corner, setup.skill, rng);
+  const { ending, flight } = made.play;
+  const { risk } = cornerProspect(setup.corner, tried.first, setup.skill);
+  const { result, rating, note, texts } = CORNER_OUTCOME[ending];
+  const first = {
+    result,
+    rating,
+    text: rng.pick(mateTexts(flight, texts)),
+    detail: `Corner · ${RISK_LABELS[risk]} · ${note}`,
+  };
+  recordAll(match, entry.minute, withRebound(first, made.loose, rng, true));
   advanceMatch(draft);
-  return play;
+  return made;
 }
 
 /** Plays are the same every time they are asked for, so the last one is kept. */

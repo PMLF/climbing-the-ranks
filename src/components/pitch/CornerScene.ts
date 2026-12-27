@@ -1,7 +1,9 @@
 import { type Fog, Group, Vector3 } from "three";
 import {
   CORNER_CAST,
+  comesBack,
   cornerBall,
+  cornerChaser,
   cornerKeeper,
   cornerMan,
   cornerProspect,
@@ -9,22 +11,26 @@ import {
   isOurs,
   LAST_WORD,
   meetsCorner,
+  takerAt,
   type Corner,
   type CornerMan,
   type CornerPlay,
   type CornerSkill,
   type Delivery,
 } from "@/game/pitch/corner";
+import type { Flight } from "@/game/pitch/ball";
 import { keeperPose } from "@/game/pitch/keeper";
+import type { Chaser } from "@/game/pitch/rebound";
 import { STRIKE_START, strikePose } from "@/game/pitch/strike";
 import type { Spot } from "@/game/pitch/spot";
 import { mix, smooth, type Vec } from "@/game/pitch/vec";
-import { AimScene, type AimEvents, type Preview } from "./AimScene";
+import type { Preview } from "./AimScene";
 import { Figure } from "./Figure";
 import { MateMark } from "./Guide";
 import type { Cast } from "./looks";
 import type { CameraShot } from "./PitchView";
-import { buildBall, buildGoal, buildStand, netGive, rollTo } from "./scenery";
+import { ReboundScene, type FollowedEvents } from "./ReboundScene";
+import { buildStand, netGive, rollTo } from "./scenery";
 
 const WORDS: Readonly<Record<Delivery, string>> = {
   short: "Short",
@@ -34,15 +40,11 @@ const WORDS: Readonly<Record<Delivery, string>> = {
 };
 
 /** A corner, aimed from behind the flag and watched from the edge of the box. */
-export class CornerScene extends AimScene<Spot, CornerPlay> {
+export class CornerScene extends ReboundScene<Spot, CornerPlay> {
   private readonly player: Figure;
-  private readonly keeper: Figure;
   private readonly men: ReadonlyMap<CornerMan, { figure: Figure; place: Group }>;
   private readonly flag = new Group();
-  private readonly ball = buildBall();
-  private readonly goal = buildGoal();
   private readonly marks: Record<"short" | "near" | "far", MateMark>;
-  private clock = 0;
   protected readonly from = STRIKE_START;
   protected override readonly lead = 1.6;
   protected override readonly across = [40, 48] as const;
@@ -51,15 +53,14 @@ export class CornerScene extends AimScene<Spot, CornerPlay> {
 
   constructor(
     canvas: HTMLCanvasElement,
-    protected readonly events: AimEvents<Spot, CornerPlay>,
+    protected readonly events: FollowedEvents<Spot, CornerPlay>,
     private readonly skill: CornerSkill,
     private on: Corner,
     cast: Cast,
   ) {
-    super(canvas, cast.fans, 6);
+    super(canvas, cast, 6);
     const { player, number, mate, forward } = cast;
     this.player = new Figure(player, number);
-    this.keeper = new Figure(cast.keeper);
     const ours = [9, 4, 11, 5].filter((other) => other !== number);
     const theirs = [5, 6, 2, 3];
     this.men = new Map(
@@ -82,7 +83,7 @@ export class CornerScene extends AimScene<Spot, CornerPlay> {
     this.stands.push(opposite);
     const air = this.scene.fog as Fog;
     [air.near, air.far] = [50, 120];
-    this.scene.add(this.flag, this.keeper.group, this.goal.group, this.ball, opposite.group);
+    this.scene.add(this.flag, opposite.group);
     this.serve(on);
     this.start();
   }
@@ -90,10 +91,9 @@ export class CornerScene extends AimScene<Spot, CornerPlay> {
   /** Another one, for practice. */
   serve(on: Corner): void {
     this.on = on;
-    const at = flagOf(on);
-    this.flag.position.set(at[0], 0, at[2]);
-    // Towards the middle of the box.
-    this.flag.rotation.y = Math.atan2(-at[0], 6 - at[2]);
+    const { at, turn } = takerAt(on);
+    this.flag.position.set(...at);
+    this.flag.rotation.y = turn;
     // Behind the run-up, and on the far side.
     for (const [i, side] of [
       [1, on.side],
@@ -106,40 +106,48 @@ export class CornerScene extends AimScene<Spot, CornerPlay> {
     this.begin();
   }
 
-  protected stopsAt(): number | null {
-    return this.play ? null : LAST_WORD;
+  protected holds(): number | null {
+    return this.done ? null : LAST_WORD;
   }
 
-  protected origin(): Vec {
+  protected ballFrom(): Vec {
     return flagOf(this.on);
   }
 
-  protected atGoal(): boolean {
+  protected goalOnly(): boolean {
     return false;
   }
 
   /** Seen from the side, the goal is part of the grass in front of it. */
-  protected toGoal(): null {
+  protected shootAt(): null {
     return null;
   }
 
-  protected override toGrass(x: number, z: number): Spot {
+  protected override sendTo(x: number, z: number): Spot {
     return { x, z };
   }
 
-  protected show(spot: Spot): Preview {
+  protected preview(spot: Spot): Preview {
     const { to, stray, risk } = cornerProspect(this.on, spot, this.skill);
-    this.guide.ball(this.origin(), [spot.x, 0, spot.z], stray, to === "short" ? 0 : 4.5);
+    this.guide.ball(this.ballFrom(), [spot.x, 0, spot.z], stray, to === "short" ? 0 : 4.5);
     return to === null ? { words: "Nobody there" } : { words: WORDS[to], risk };
   }
 
-  protected settledAt({ settled }: CornerPlay): number {
+  protected doneAt({ settled }: CornerPlay): number {
     return settled;
   }
 
-  protected draw(passed: number): CameraShot {
-    this.clock += passed;
-    const { time, play, on } = this;
+  protected shotOf(play: CornerPlay): { flight: Flight; struck: number } | null {
+    return comesBack(this.on, play);
+  }
+
+  protected chaser(who: Chaser): Figure | null {
+    const man = this.done && cornerChaser(who, this.done);
+    return man ? this.men.get(man)!.figure : this.player;
+  }
+
+  protected picture(): CameraShot {
+    const { time, on, done: play } = this;
     this.player.pose(strikePose(time));
     for (const [who, { figure, place }] of this.men) {
       const { at, turn, pose } = cornerMan(who, time, on, play);
@@ -148,7 +156,7 @@ export class CornerScene extends AimScene<Spot, CornerPlay> {
       figure.pose(pose);
       const to = who === "mate" ? "short" : who;
       if (to !== "short" && to !== "near" && to !== "far") continue;
-      if (!this.aiming) {
+      if (play || !this.aiming) {
         this.marks[to].hide();
         continue;
       }
@@ -170,12 +178,12 @@ export class CornerScene extends AimScene<Spot, CornerPlay> {
   }
 
   private watch(ball: Vec): CameraShot {
-    const { time, play, on } = this;
+    const { time, on, done: play } = this;
     const { side } = on;
     const upright = this.aspect < 1;
     // Everybody who can be found, from the edge of the box on the far side.
     const box: CameraShot = upright
-      ? { from: [-side * 15, 10, 24], at: [side * 7, 0, 5] }
+      ? { from: [-side * 15, 11, 26], at: [side * 4.5, 0, 5] }
       : { from: [-side * 6, 16, 39], at: [side * 6, 0, 10] };
     // High up behind whoever takes it, to see who is coming and where the space is. The ball is
     // far enough from the bottom of the picture for a finger to pull it back.

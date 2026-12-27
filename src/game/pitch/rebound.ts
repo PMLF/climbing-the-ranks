@@ -31,12 +31,20 @@ export interface Rebound {
   homes: Readonly<Record<Chaser, Vec | null>>;
   /** Where the keeper has got to by then, still getting up. */
   keeper: number;
+  /** How long after that each of them sets off, and how fast. */
+  runs: Runs;
 }
+
+export type Runs = Readonly<Record<Chaser, { late: number; speed: number }>>;
 
 const SPEED = 5.2;
 /** How long it takes to get going. Whoever has just shot has to find his feet first. */
 const SLOW_START = 0.22;
-const LATE: Record<Chaser, number> = { player: 0.35, mate: 0, marker: 0.35 };
+export const RUNS: Runs = {
+  player: { late: 0.35, speed: SPEED },
+  mate: { late: 0, speed: SPEED },
+  marker: { late: 0.35, speed: SPEED },
+};
 /** A ball any higher than this cannot be reached with a foot. */
 const KNEE_HIGH = 0.5;
 /** How far a leg gets. */
@@ -44,8 +52,8 @@ const LEG = 0.7;
 /** A ball nobody has reached after this long is somebody else's. */
 const PATIENCE = 2.6;
 
-const ran = (since: number): number =>
-  since <= 0 ? 0 : SPEED * (since - SLOW_START * (1 - Math.exp(-since / SLOW_START)));
+const ran = (since: number, speed: number): number =>
+  since <= 0 ? 0 : speed * (since - SLOW_START * (1 - Math.exp(-since / SLOW_START)));
 
 /** Where a keeper is who went for a ball that crossed here, this long after it did. */
 function keeperBy({ result, crossing }: Flight, stood: number, since: number, ball: Vec): number {
@@ -55,34 +63,44 @@ function keeperBy({ result, crossing }: Flight, stood: number, since: number, ba
   return went + (clamp(ball[0] * 0.25, -1.6, 1.6) - went) * clamp((since - 0.5) * 0.6, 0, 0.8);
 }
 
+/** Any further out than this it is no longer near goal. */
+const AT_THE_SIDE = 21;
 /** The line of the penalty area. */
 const BOX = 16.5;
 
 /** Who gets to it, or null if it is held, goes out, or is too far from everybody. */
-export function reboundOf(flight: Flight, whereabouts: Whereabouts, stood = 0): Rebound | null {
+export function reboundOf(
+  flight: Flight,
+  whereabouts: Whereabouts,
+  stood = 0,
+  runs = RUNS,
+): Rebound | null {
   const { result, arrival } = flight;
   if (result === "goal" || result === "off target") return null;
   // They follow a shot in; from outside the box at a penalty they are off as it is struck.
   const outside = (whereabouts("mate", 0)?.[2] ?? 0) > BOX;
   const from = outside ? -0.2 : Math.max(0.1, arrival - 0.3);
-  const homeOf = (who: Chaser) => whereabouts(who, from + LATE[who]);
+  const homeOf = (who: Chaser) => whereabouts(who, from + runs[who].late);
   const homes = { player: homeOf("player"), mate: homeOf("mate"), marker: homeOf("marker") };
   for (let time = arrival + 0.35; time < arrival + PATIENCE; time += 0.02) {
     const at = flight.positionAt(time);
     // Behind the line, or up against the post, there is nothing to play.
     if (at[2] < 1.2 || at[1] > KNEE_HIGH) continue;
-    if (Math.hypot(at[0], at[2]) < 1.2 || Math.abs(at[0]) > 17) return null;
+    if (Math.hypot(at[0], at[2]) < 1.2 || Math.abs(at[0]) > AT_THE_SIDE) return null;
     const spare = (who: Chaser) => {
       const home = homes[who];
       if (!home) return -Infinity;
       const [x, , z] = home;
-      return ran(time - from - LATE[who]) + LEG - Math.hypot(at[0] - x, at[2] - z);
+      return (
+        ran(time - from - runs[who].late, runs[who].speed) + LEG - Math.hypot(at[0] - x, at[2] - z)
+      );
     };
     const who = (["player", "mate", "marker"] as const).reduce((best, one) =>
       spare(one) > spare(best) ? one : best,
     );
     if (spare(who) >= 0) {
-      return { who, at, time, from, homes, keeper: keeperBy(flight, stood, time - arrival, at) };
+      const keeper = keeperBy(flight, stood, time - arrival, at);
+      return { who, at, time, from, homes, keeper, runs };
     }
   }
   return null;
@@ -93,6 +111,9 @@ export const LAST_LOOK = 0.34;
 /** How long the keeper is still getting up. */
 const GETTING_UP = 0.1;
 
+/** Hit harder from further out, where a slow one would never beat anybody. */
+const hit = ([x, , z]: Vec): number => clamp(1.3 * Math.hypot(x, z), 16, 24);
+
 /** There is no time to place it. */
 const HURRIED = 1.2;
 
@@ -100,7 +121,7 @@ const HURRIED = 1.2;
 export const secondChance = ({ at, keeper }: Rebound, { unsteady, wall }: Chance): Chance => ({
   spot: [at[0], BALL_RADIUS, at[2]],
   unsteady: HURRIED + unsteady,
-  speed: 16,
+  speed: hit(at),
   bend: 0,
   ...(wall && at[2] > wall.men[0]![2] ? { wall } : { down: { at: keeper, late: GETTING_UP } }),
 });
@@ -134,8 +155,9 @@ export function follow(
   taken: Chance,
   again: Aim | undefined,
   rng: Rng,
+  runs?: Runs,
 ): Loose | null {
-  const rebound = reboundOf(flight, whereabouts, taken.wall?.keeper);
+  const rebound = reboundOf(flight, whereabouts, taken.wall?.keeper, runs);
   if (!rebound) return null;
   const { who, at, keeper } = rebound;
   const chance = secondChance(rebound, taken);
@@ -236,7 +258,7 @@ export function chaserAt(
 ): { place: Place; pose: Skeleton } {
   const towards = (spot: Vec) => Math.atan2(spot[0] - home[0], spot[2] - home[2]);
   const to = rebound ? rebound.at : ball;
-  const go = rebound ? rebound.from + LATE[who] : Infinity;
+  const go = rebound ? rebound.from + rebound.runs[who].late : Infinity;
   // He watches the ball until he sees where it is going to be.
   const off = towards(to) - towards(ball);
   const sees = rebound ? smooth(time, go - 0.15, go + 0.2) : 0;
@@ -248,11 +270,12 @@ export function chaserAt(
   const far = Math.hypot(to[0] - home[0], to[2] - home[2]);
   const wins = who === rebound.who;
   // The one who gets there does so just as the ball does. The others give it up.
-  const whole = ran(rebound.time - go);
+  const { speed: legs } = rebound.runs[who];
+  const whole = ran(rebound.time - go, legs);
   const goal = Math.max(0, wins ? far - 0.5 : far - SHORT[who]);
   const pace = wins ? goal / Math.max(0.1, whole) : 1;
   const along = (when: number): Vec => {
-    const done = ran(when - go) * pace;
+    const done = ran(when - go, legs) * pace;
     // Slows down towards the end, however far that is.
     return [0, 0, wins ? done : goal * (1 - Math.exp(-done / Math.max(0.3, goal)))];
   };

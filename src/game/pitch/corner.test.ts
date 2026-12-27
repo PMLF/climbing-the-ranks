@@ -7,6 +7,8 @@ import {
   cornerMan,
   cornerOf,
   decideCorner,
+  comesBack,
+  takeCorner,
   FREE,
   LAST_WORD,
   cornerProspect,
@@ -17,11 +19,12 @@ import {
   type CornerPlay,
   type CornerSkill,
 } from "./corner";
+import type { Aim } from "./aim";
 import type { Spot } from "./spot";
 import { BALL_RADIUS } from "./strike";
 import { distance, type Vec } from "./vec";
 
-const SKILL: CornerSkill = { room: 1.4, stray: 1.4, finish: 0.5, direct: 0.15 };
+const SKILL: CornerSkill = { room: 1.4, stray: 1.4, finish: 0.5, direct: 0.15, unsteady: 1.3 };
 const SEEDS = Array.from({ length: 400 }, (_, i) => i + 1);
 const STEP = 1 / 60;
 
@@ -158,5 +161,51 @@ describe("a corner", () => {
       }
       expect(inside, `${seed} ${play.ending}`).toBe(play.ending === "goal");
     }
+  });
+});
+
+describe("a corner that comes back", () => {
+  const taken = SEEDS.flatMap((seed) => {
+    const corner = cornerOf(createRng(seed));
+    return (["near", "far"] as const).map((to) => {
+      const first = targets(corner)[to];
+      const take = (again?: Aim) =>
+        takeCorner({ first, ...(again && { again }) }, corner, SKILL, createRng(seed + 3));
+      return { corner, take, made: take() };
+    });
+  });
+  const loose = taken.filter(({ made }) => made.loose);
+
+  it("is anybody's: a team-mate's, a defender's, or the player's who followed it in", () => {
+    const by = (who: string) => loose.filter(({ made }) => made.loose!.rebound.who === who).length;
+    for (const who of ["player", "mate", "marker"]) expect(by(who), who).toBeGreaterThan(25);
+  });
+
+  it("does not come back once it is in, or caught", () => {
+    for (const { made } of loose) expect(["cleared", "mate saved"]).toContain(made.play.ending);
+  });
+
+  it("is picked up where the ball is, not before it is met", () => {
+    for (const { corner, made } of loose) {
+      const { flight, struck } = comesBack(corner, made.play)!;
+      const { at, time } = made.loose!.rebound;
+      expect(struck).toBeGreaterThan(0.5);
+      expect(distance(flight.positionAt(time), at)).toBeLessThan(1e-9);
+      expect(distance(cornerBall(struck + time, corner, made.play), at)).toBeLessThan(1e-9);
+    }
+  });
+
+  it("is the player's to shoot, and what came first does not change", () => {
+    const own = loose.filter(({ made }) => made.loose!.rebound.who === "player");
+    const goals = own.map(({ take, made }) => {
+      expect(made.loose!.second).toBeNull();
+      const again = take({ x: 2.6, y: 0.6 });
+      expect(again.play.ending).toBe(made.play.ending);
+      expect(again.loose!.rebound.at).toEqual(made.loose!.rebound.at);
+      return again.loose!.second!.flight!.result === "goal";
+    });
+    const share = goals.filter(Boolean).length / goals.length;
+    expect(share).toBeGreaterThan(0.08);
+    expect(share).toBeLessThan(0.5);
   });
 });

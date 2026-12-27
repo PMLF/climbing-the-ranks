@@ -537,17 +537,23 @@ describe("a corner in a match", () => {
       const { corner } = cornerSetup(save)!;
       const spots = (["short", "near", "far"] as const).map((to) => meetsCorner(corner, to));
       for (const to of [...spots, { x: 0, z: 0.8 }, { x: 0, z: 30 }]) {
-        const { save: after, play } = submitCorner(save, to)!;
-        expect(submitCorner(save, to)!.play.ending).toBe(play.ending);
+        const tried = { first: to, again: { x: 2.6, y: 0.6 } };
+        const { save: after, made } = submitCorner(save, tried)!;
+        const { play, loose } = made;
+        expect(submitCorner(save, tried)!.made.play.ending).toBe(play.ending);
         seen.add(play.ending);
+        if (loose) seen.add(loose.rebound.who);
+        const scored = loose?.second?.flight?.result === "goal";
+        const own = scored && loose.rebound.who === "player";
         const [was, is] = [save.match!, after.match!];
-        expect(is.goals - was.goals).toBe(play.ending === "goal" ? 1 : 0);
+        expect(is.goals - was.goals).toBe(play.ending === "goal" || own ? 1 : 0);
         expect(is.assists - was.assists).toBe(play.ending === "assist" ? 1 : 0);
         expect(is.addedAgainst).toBe(was.addedAgainst);
       }
     }
-    expect(seen.size).toBeGreaterThanOrEqual(7);
-    expect(submitCorner(atChance(3).save, { x: 0, z: 5 })).toBeNull();
+    expect(seen.size).toBeGreaterThanOrEqual(10);
+    expect([...seen]).toEqual(expect.arrayContaining(["player", "mate", "marker"]));
+    expect(submitCorner(atChance(3).save, { first: { x: 0, z: 5 } })).toBeNull();
   });
 
   it("is better taken by a better player", () => {

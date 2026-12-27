@@ -167,10 +167,10 @@ export function MatchMoment({
     return made?.made ?? null;
   }
 
-  function deliver(to: Spot) {
+  function deliver(to: Tried<Spot>) {
     const made = submitCorner(save, to);
     if (made) keep(made.save);
-    return made?.play ?? null;
+    return made?.made ?? null;
   }
 
   function attack(tried: Tried<Decision>) {

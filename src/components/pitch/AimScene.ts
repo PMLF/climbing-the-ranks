@@ -172,6 +172,7 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
     if (!this.aiming || !this.wanted) return false;
     const made = this.events.onDecide(this.wanted);
     this.clear();
+    this.meets.visible = false;
     if (!made) return false;
     this.play = made;
     this.announcedHold = false;

@@ -8,8 +8,10 @@ import { SPEED } from "./jog";
 import type { Save } from "./keeper";
 import { carried, placeOf, runnerPose, shifted, spotOf, wayOf, type Line } from "./runners";
 import { GOLDEN, strayed, type Spot } from "./spot";
-import { BALL_RADIUS } from "./strike";
+import { BALL_RADIUS, strikePose } from "./strike";
 import { mateShot } from "./mate";
+import { hipsOf, type Place } from "./posed";
+import { follow, RUNS, type Chaser, type Followed, type Tried } from "./rebound";
 import { add, clamp, distance, mix, smooth, type Vec } from "./vec";
 
 /**
@@ -49,6 +51,8 @@ export interface CornerSkill {
   /** How likely a free header is to go in, and a corner straight at goal. */
   finish: number;
   direct: number;
+  /** How unsteady a shot is, if the ball comes back to the player. */
+  unsteady: number;
 }
 
 export interface CornerPlay {
@@ -57,8 +61,10 @@ export interface CornerPlay {
   /** Where it comes down. */
   lands: Spot;
   ending: "kept" | "assist" | "mate saved" | "cleared" | "lost" | "goal" | "saved" | "wide";
-  /** The header, or the corner itself, on its way to goal. */
+  /** The header, on its way to goal. */
   flight: Flight | null;
+  /** The way it goes when it is headed away. */
+  away: Flight | null;
   /** When there is nothing left to find out. */
   settled: number;
 }
@@ -215,6 +221,38 @@ export function cornerProspect(
 /** How far whoever is spare can get to clear it. */
 const REACHED = 6;
 
+/** Out to the side it came from, straight out of the box, or anywhere in between. */
+function headedAway(
+  corner: Corner,
+  { to, lands }: Pick<CornerPlay, "to" | "lands">,
+  rng: Rng,
+): CornerPlay {
+  const { side } = corner;
+  // Whoever is there gets his head to it, and mostly sends it back the way it came.
+  const back = rng.chance(0.6);
+  const go: Vec = back
+    ? [side * (7 + 2.5 * rng.next()), 4 + rng.next(), 2.5 + 3 * rng.next()]
+    : [side * (5 * rng.next() - 3), 3.5 + 1.5 * rng.next(), 4 + 4 * rng.next()];
+  const made: CornerPlay = {
+    to,
+    lands,
+    ending: "cleared",
+    flight: null,
+    away: null,
+    settled: clearedAt(corner, to) + 0.25,
+  };
+  const from = deliveredTo(corner, made).at;
+  const away: Flight = {
+    result: "blocked",
+    arrival: 0,
+    crossing: from,
+    positionAt: (time) => knocked(from, go, time),
+  };
+  return { ...made, away };
+}
+const clearedAt = (corner: Corner, to: Delivery | null) =>
+  to === null ? CLEARED_AT : arrivalOf(corner, to);
+
 export function decideCorner(
   target: Spot,
   corner: Corner,
@@ -233,7 +271,7 @@ export function decideCorner(
     const [px, , pz] = POST_AT(corner.side);
     const far = Math.min(1, REACHED / Math.hypot(lands.x - px, lands.z - pz));
     const there = { x: px + (lands.x - px) * far, z: pz + (lands.z - pz) * far };
-    return { to, lands: there, ending: "cleared", flight: null, settled: 1.4 };
+    return headedAway(corner, { to, lands: there }, rng);
   }
   const arrives = arrivalOf(corner, to);
   const settled = arrives + 0.3;
@@ -241,18 +279,75 @@ export function decideCorner(
     const saved = rng.chance(0.6);
     const goal = rng.chance(skill.direct);
     const ending = goal ? "goal" : saved ? "saved" : "wide";
-    return { to, lands, ending, flight: null, settled };
+    return { to, lands, ending, flight: null, away: null, settled };
   }
   const free = isFree(corner, to, skill);
-  if (to === "short") return { to, lands, ending: free ? "kept" : "lost", flight: null, settled };
-  if (!free) return { to, lands, ending: "cleared", flight: null, settled };
+  if (to === "short") {
+    return { to, lands, ending: free ? "kept" : "lost", flight: null, away: null, settled };
+  }
+  if (!free) return headedAway(corner, { to, lands }, rng);
   // A ball he has to go out of his way for is harder to head.
   const { x, z } = meetsCorner(corner, to);
   const off = Math.hypot(x - lands.x, z - lands.z) / BENDS[to];
   const scores = rng.chance(skill.finish * (1 - 0.35 * off));
   const flight = mateShot(scores, () => [lands.x, MEET_HEIGHT, lands.z], 13, rng);
   const ending = scores ? "assist" : "mate saved";
-  return { to, lands, ending, flight, settled: arrives + flight.arrival };
+  return { to, lands, ending, flight, away: null, settled: arrives + flight.arrival };
+}
+
+/** The header at goal or the clearance, and when it was met, if it can come back to anybody. */
+export function comesBack(
+  corner: Corner,
+  { to, flight, away }: CornerPlay,
+): { flight: Flight; struck: number } | null {
+  const met = flight ?? away;
+  return met && { flight: met, struck: clearedAt(corner, to) };
+}
+
+/** Who goes for it: the man at the other post, whoever of theirs is free, and the player. */
+export function cornerChaser(who: Chaser, { to }: CornerPlay): CornerMan | null {
+  if (who === "player") return null;
+  if (who === "mate") return to === "far" ? "near" : "far";
+  return to === null ? "nearMarker" : "post";
+}
+
+/** How long after the kick the player is on his way into the box. */
+const FOLLOWS_IN = 0.55;
+
+/** The whole corner, and what comes of it if the ball stays in play. */
+export function takeCorner(
+  { first, again }: Tried<Spot>,
+  corner: Corner,
+  skill: CornerSkill,
+  rng: Rng,
+): Followed<CornerPlay> {
+  const play = decideCorner(first, corner, skill, rng);
+  const back = comesBack(corner, play);
+  if (!back) return { play, loose: null };
+  const { flight, struck } = back;
+  const whereabouts = (who: Chaser, since: number): Vec => {
+    const man = cornerChaser(who, play);
+    if (!man) return hipsOf(takerAt(corner), strikePose(FOLLOWS_IN));
+    const { pose, ...at } = cornerMan(man, struck + since, corner, play);
+    return hipsOf(at, pose);
+  };
+  const from = Math.max(0.1, flight.arrival - 0.3);
+  const loose = follow(
+    flight,
+    whereabouts,
+    { spot: flagOf(corner), unsteady: skill.unsteady },
+    again,
+    rng,
+    // The player does not wait at the flag to see what happens.
+    { ...RUNS, player: { late: FOLLOWS_IN - struck - from, speed: 7.2 } },
+  );
+  return { play, loose };
+}
+
+/** Behind the flag, facing the middle of the box. */
+export function takerAt(corner: Pick<Corner, "side">): Place {
+  const [x, , z] = flagOf(corner);
+  return { at: [x, 0, z], turn: Math.atan2(-x, 6 - z) };
 }
 
 /* The ball. */
@@ -277,7 +372,7 @@ export function cornerBall(time: number, corner: Corner, play: CornerPlay | null
   const from = flagOf(corner);
   if (!play || time <= 0) return from;
   const { to, ending } = play;
-  const arrives = to === null ? CLEARED_AT : arrivalOf(corner, to);
+  const arrives = clearedAt(corner, to);
   const { at, bend } = deliveredTo(corner, play);
   const { side } = corner;
   if (time <= arrives) {
@@ -298,7 +393,7 @@ export function cornerBall(time: number, corner: Corner, play: CornerPlay | null
     case "lost":
       return knocked(at, [-side * 5, 0, 5], since);
     case "cleared":
-      return knocked(at, [side * 3, 5, 11], since);
+      return play.away!.positionAt(since);
     case "saved":
       return at;
     case "wide":
