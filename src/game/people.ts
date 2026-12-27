@@ -37,7 +37,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 /** People the player only meets when called up by their country. */
 export const NATIONAL_ROLES: readonly Role[] = ["selector", "skipper"];
 
-/** Roles whose people belong to a club, so they are the same in every save. */
+/** Roles whose people belong to a club. */
 const CLUB_ROLES: readonly Role[] = ["coach", "captain", "rival", "friend", "journalist"];
 
 export const TRAITS = [
@@ -542,7 +542,8 @@ const MEN_ROLES: readonly Role[] = [
 
 /** Everyone's country: club people share the club's country, others the player's. */
 export interface PersonContext {
-  worldSeed: number;
+  /** What the people at the clubs are made from: see `peopleSeed` in the save. */
+  peopleSeed: number;
   saveSeed: number;
   clubId: string;
   clubCountryName: string;
@@ -565,15 +566,14 @@ export function personKey(role: Role, clubId: string, partnerCount = 0): string 
 }
 
 /**
- * Creates someone the first time the player meets them. Club people are made from the
- * fixed world seed, so a club's coach is the same in every save; the agent and family
- * come from the save's own seed. Hidden twists always come from the save seed.
+ * Creates someone the first time the player meets them. The same career always makes the same
+ * person, and another career makes somebody else.
  */
 export function createPerson(role: Role, context: PersonContext): Person {
   const isClubRole = CLUB_ROLES.includes(role);
   const key = context.key ?? personKey(role, context.clubId, context.partnerCount);
   const rng = createRng(
-    isClubRole ? hashSeed(context.worldSeed, key) : hashSeed(context.saveSeed, key),
+    isClubRole ? hashSeed(context.peopleSeed, key) : hashSeed(context.saveSeed, key),
   );
   const nationality = isClubRole ? context.clubCountryName : context.playerNationality;
   const traitMain = rng.pick(TRAITS);

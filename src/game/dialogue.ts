@@ -225,7 +225,8 @@ export function chatter(
     stage,
     heard = never,
     speakers = people,
-  }: { stage?: Stage; heard?: Heard; speakers?: Person[] } = {},
+    peopleSeed = 0,
+  }: { stage?: Stage; heard?: Heard; speakers?: Person[]; peopleSeed?: number } = {},
 ): Chatter | null {
   if (speakers.length === 0) return null;
   const memories = MEMORIES.filter((memory) => tags.includes(memory.tag)).flatMap((memory) =>
@@ -237,7 +238,7 @@ export function chatter(
   if (memories.length > 0 && rng.chance(0.25)) return rng.pick(memories);
 
   for (const person of rng.shuffle(speakers)) {
-    const rivalry = people.find((other) => bondBetween(person, other) === "tension");
+    const rivalry = people.find((other) => bondBetween(person, other, peopleSeed) === "tension");
     if (rivalry && rng.chance(0.12)) {
       const text = `Between you and me: ${rivalry.name} and I are not talking. Stay out of it if you can.`;
       if (!heard(text)) return { person, text };

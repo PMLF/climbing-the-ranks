@@ -16,6 +16,8 @@ import { EVENTS } from "./events";
 import { headlines, leagueTable, seasonSummary } from "./views";
 import { choices, playSeason, startClub, step } from "./playthrough";
 import { createPerson, personKey } from "./people";
+import { personAt } from "./staff";
+import { bondBetween } from "./characters";
 import { POSITIONS, emptyPoints, trainWeek } from "./player";
 import { OPENING_SCENES } from "./openings";
 import { ensurePeople } from "./story";
@@ -172,8 +174,8 @@ describe("content", () => {
 });
 
 describe("people", () => {
-  const context = (saveSeed: number) => ({
-    worldSeed: WORLD_SEED,
+  const context = (saveSeed: number, peopleSeed = saveSeed) => ({
+    peopleSeed,
     saveSeed,
     clubId: startClub,
     clubCountryName: "Portugal",
@@ -181,12 +183,41 @@ describe("people", () => {
     playerLastName: "Teste",
   });
 
-  it("makes the same coach at the same club in every save", () => {
-    const a = createPerson("coach", context(1));
-    const b = createPerson("coach", context(2));
-    expect(a.name).toBe(b.name);
-    expect(a.traitMain).toBe(b.traitMain);
-    expect(a.key).toBe(personKey("coach", startClub));
+  it("puts other people at the same club in another career, and the same ones in this one", () => {
+    const roles = ["coach", "captain", "rival", "friend", "journalist"] as const;
+    for (const role of roles) {
+      const all = Array.from({ length: 20 }, (_, seed) => createPerson(role, context(seed + 1)));
+      expect(new Set(all.map(({ name }) => name)).size).toBeGreaterThan(17);
+      expect(new Set(all.map(({ traitMain }) => traitMain)).size).toBeGreaterThan(3);
+      expect(all[0]).toEqual(createPerson(role, context(1)));
+      expect(all[0]!.key).toBe(personKey(role, startClub));
+    }
+  });
+
+  it("is a different club to join in every career, down to how they get on", () => {
+    const staff = (seed: number) => {
+      const save = newGame(choices("CM"), startClub, seed);
+      const [coach, captain] = [
+        personAt(save, "coach", startClub),
+        personAt(save, "captain", startClub),
+      ];
+      return { names: `${coach.name}, ${captain.name}`, bond: bondBetween(coach, captain, seed) };
+    };
+    const careers = Array.from({ length: 20 }, (_, i) => staff(i + 1));
+    expect(new Set(careers.map(({ names }) => names)).size).toBe(20);
+    expect(new Set(careers.map(({ bond }) => bond)).size).toBeGreaterThan(2);
+  });
+
+  it("leaves the people of a career from before as they were", () => {
+    const old: Partial<Save> = JSON.parse(
+      JSON.stringify(newGame(choices("CM"), startClub, 5)),
+    ) as Save;
+    delete old.peopleSeed;
+    const save = parseSave(old)!;
+    expect(save.peopleSeed).toBe(WORLD_SEED);
+    const other = { ...save, seed: 6 };
+    const [one, two] = [save, other].map((one) => personAt(one, "captain", startClub));
+    expect(one!.name).toBe(two!.name);
   });
 
   it("makes a different agent in different saves, but keeps the same person within a save", () => {
@@ -211,7 +242,7 @@ describe("messages between weeks", () => {
     let save = newGame(choices("CM"), startClub, 21);
     const elsewhere = leagueClubs(save.clubStates).find(({ id }) => id !== startClub)!;
     const old = createPerson("buddy", {
-      worldSeed: WORLD_SEED,
+      peopleSeed: 1,
       saveSeed: 1,
       clubId: startClub,
       clubCountryName: "Portugal",

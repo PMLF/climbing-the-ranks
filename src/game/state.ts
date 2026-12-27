@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ATTRIBUTES, INTENSITY_IDS, POSITIONS, TRAINING_FOCUS_IDS } from "./player";
 import { ROLES, TRAITS } from "./people";
+import { WORLD_SEED } from "./world";
 
 /**
  * The shape of a save. It is described once, with Zod, so the same description types
@@ -605,6 +606,11 @@ export const saveSchema = z.object({
   feed: z.array(feedSchema).max(FEED_LIMIT),
   /** The pre-season chapter being played, or null once the season has started. */
   preseason: z.number().int().min(0).max(20).nullable(),
+  /**
+   * What the people at the clubs are made from: the career's own seed. Careers from before this
+   * had the same people everywhere, and keep them.
+   */
+  peopleSeed: z.number().int().min(0).default(WORLD_SEED),
   /** How this career began: what brought the player to the club, and the first pre-season. */
   opening: z
     .object({ arrival: z.string().max(40), chapters: z.array(z.string().max(60)).max(10) })

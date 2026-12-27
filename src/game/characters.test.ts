@@ -10,7 +10,7 @@ import { renderText } from "./story";
 import { WORLD_SEED } from "./world";
 
 const context = {
-  worldSeed: WORLD_SEED,
+  peopleSeed: 1,
   saveSeed: 1,
   clubId: "torrense-sc",
   clubCountryName: "Portugal",
@@ -22,18 +22,29 @@ const people = ROLES.map((role) => createPerson(role, context));
 describe("characters", () => {
   it("gives everyone a story that does not change", () => {
     for (const person of people) {
-      expect(backstoryOf(person)).toBe(backstoryOf(person));
-      expect(backstoryOf(person).length).toBeGreaterThan(10);
+      expect(backstoryOf(person, 1)).toBe(backstoryOf(person, 1));
+      expect(backstoryOf(person, 1).length).toBeGreaterThan(10);
     }
+  });
+
+  it("has more than a few stories to tell, but only the first ones in a career from before", () => {
+    const stories = (peopleSeed: number) =>
+      new Set(
+        Array.from({ length: 200 }, (_, i) =>
+          backstoryOf({ ...people[0]!, name: `Somebody ${i}` }, peopleSeed),
+        ),
+      ).size;
+    expect(stories(1)).toBe(8);
+    expect(stories(WORLD_SEED)).toBe(3);
   });
 
   it("works out bonds between club people only, the same from both sides", () => {
     const coach = people.find((p) => p.role === "coach")!;
     const captain = people.find((p) => p.role === "captain")!;
     const parent = people.find((p) => p.role === "parent")!;
-    expect(bondBetween(coach, captain)).toBe(bondBetween(captain, coach));
-    expect(bondBetween(coach, parent)).toBeNull();
-    expect(bondBetween(coach, coach)).toBeNull();
+    expect(bondBetween(coach, captain, 1)).toBe(bondBetween(captain, coach, 1));
+    expect(bondBetween(coach, parent, 1)).toBeNull();
+    expect(bondBetween(coach, coach, 1)).toBeNull();
     expect(bondSentence("tension", "Rui")).toContain("Rui");
   });
 

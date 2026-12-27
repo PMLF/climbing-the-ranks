@@ -6,7 +6,6 @@ import { standings } from "./season";
 import type { Save } from "./state";
 import {
   COUNTRIES,
-  WORLD_SEED,
   clubsInDivision,
   countryName,
   getClub,
@@ -45,7 +44,7 @@ export function personAt(save: Save, role: SeatRole, clubId: string): Person {
     save.people[key] ??
     createPerson(role, {
       key,
-      worldSeed: WORLD_SEED,
+      peopleSeed: save.peopleSeed,
       saveSeed: save.seed,
       clubId,
       clubCountryName: countryName(getClub(clubId).country),
@@ -208,7 +207,7 @@ export function reasonFor(draft: Save, person: Person, fate: Fate): Departure["r
   if (person.role === "coach") return "choice";
   if ((draft.relationships[person.key] ?? 0) <= -15) return "wants-out";
   const coach = draft.people[holderKey(draft, "coach")];
-  if (coach && bondBetween(person, coach) === "tension") {
+  if (coach && bondBetween(person, coach, draft.peopleSeed) === "tension") {
     return "pushed-out";
   }
   return "choice";

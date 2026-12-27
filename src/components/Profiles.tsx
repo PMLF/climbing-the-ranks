@@ -131,12 +131,12 @@ function PersonProfile({
   const feeling = save.relationships[person.key] ?? 0;
   const club = person.clubId ? getClub(person.clubId) : null;
   const bonds = Object.values(save.people).flatMap((other) => {
-    const bond = bondBetween(person, other);
+    const bond = bondBetween(person, other, save.peopleSeed);
     return bond ? [bondSentence(bond, other.name)] : [];
   });
   return (
     <>
-      <p>{backstoryOf(person)}</p>
+      <p>{backstoryOf(person, save.peopleSeed)}</p>
       <dl className={styles.facts}>
         <dt>Age</dt>
         <dd>{person.age}</dd>

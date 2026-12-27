@@ -22,8 +22,8 @@ A realistic, text-based football career RPG where your decisions and dice rolls 
 - First club: take one of **three offers** shaped by your character, or **choose freely** from any of the clubs. Bigger clubs are harder: playing time depends on how good you are compared with the squad.
 - A world of several countries with leagues of different strength (stronger and weaker leagues, as in real life) and clubs of better and worse quality than yours. England (four divisions), Spain and Italy (two each) and Portugal (three), with the real clubs and numbers of clubs of 2026/27: 230 in the leagues. Offers come from the lowest division of the chosen country.
 - Clubs are the real ones under altered names, close enough to tell which is which ("Man UFC", "Sport Lisbonera"). Changed by the owner on 2026-12-25; before that they were fictional.
-- Fixed starting world: the same clubs, rivalries, finances and club staff in every save. From there each save evolves its own way.
-- **People are created when you meet them.** Nobody gets a profile until your paths cross. A person is made at the start of the game or later in the story, and the list grows as your career does: teammates, coaches, referees at your matches, family, a partner, best friends, your agent, brand people, journalists, rivals. Each has a personality, strengths, flaws and a way of speaking. Club people (staff, teammates, referees, journalists) are generated from a fixed world seed, so the same club has the same coach in every save. Your family, partner, friends and agent come from the save's own seed.
+- Fixed starting world: the same clubs, rivalries and finances in every save. The people at the clubs are others in each one. From there each save evolves its own way.
+- **People are created when you meet them.** Nobody gets a profile until your paths cross. A person is made at the start of the game or later in the story, and the list grows as your career does: teammates, coaches, referees at your matches, family, a partner, best friends, your agent, brand people, journalists, rivals. Each has a personality, strengths, flaws and a way of speaking. Everybody comes from the save's own seed, so the same club has another coach, captain and dressing room in every career.
 - **Relevance follows your life.** Only the people you interact with are developed. Everyone else exists as a name and a rating, enough for match and table simulation.
 - **People are remembered.** After you move, former colleagues keep their history with you, even when they change clubs or retire.
 - **Player record (a panel, not a screen):** age, attributes, stats by season, career history by club, team trophies and individual awards (top scorer, player of the month or season, young player).
@@ -50,7 +50,7 @@ A realistic, text-based football career RPG where your decisions and dice rolls 
 One small engine does all of the work and the variety lives in content data. Every save differs through:
 
 - **Hidden potential:** a starting potential is rolled and hidden. The goal is to become the best in the world, and your decisions and rolls make it more or less likely along the way, so nothing is fixed.
-- **Per-save secrets:** the public profile of each important person is fixed, but a hidden twist is drawn for each save (the agent is skimming money, the manager is about to be sacked, a rival is playing hurt). It only comes out if conditions are met.
+- **Per-save secrets:** who somebody seems to be is on their profile, and a hidden twist is drawn as well (the agent is skimming money, the manager is about to be sacked, a rival is playing hurt). It only comes out if conditions are met.
 - **Tags:** outcomes leave tags (rivalry, scandal, injury, favour owed). Later events require or react to tags, so different histories unlock different stories without extra code.
 - **Delayed consequences:** many outcomes schedule an event for weeks later, so a decision comes back.
 - **Weighted draws:** among eligible events, the next one is picked at random, with the save's seed.
@@ -94,7 +94,7 @@ Vercel, private repository. Aim: no running costs. Before any commercial launch,
 
 - A new player can create a character and reach the first match on a 320 px phone.
 - Every club that can be offered or joined can be played to the end of the season, and the people you meet there have full profiles.
-- A person is only created when you first interact with them, and club people are the same in every save.
+- A person is only created when you first interact with them, and is somebody else in every save.
 - A player of any nationality can be created, with fitting names for them and their family.
 - The player panel shows age, attributes, stats, history, team trophies and individual awards, and they update after matches and at season end.
 - A domestic cup and a continental competition run in the first season. The qualifiers are fixed when the save is created and are the strongest clubs of each country.
@@ -224,3 +224,4 @@ Game loop and save system only.
 89. During a match the player chooses between attacking, balanced and defensive, and between pushing harder, balanced and saving energy, with an energy bar on the screen.
 90. No two careers begin alike: how the club found the player, the scenes of the first pre-season, their order and the clubs that make an offer all change.
 91. A shot that is saved, blocked or hits the frame and stays in play is contested by the players near it. The player can get a second shot out of it, a team-mate can score and a defender can clear, and it never leads to a goal at the other end.
+92. Every career is its own: the same club has other people in it, with other names, personalities, pasts and ways of getting on with each other.

@@ -34,7 +34,6 @@ import {
   homeCountry,
   leagueClubs,
   ratingIn,
-  WORLD_SEED,
   tooOldFor,
 } from "./world";
 import { CAPTAIN_TAG, hasAnotherCaptain, isCaptain, whoIs } from "./captaincy";
@@ -444,7 +443,7 @@ export function ensurePeople(draft: Save, roles: readonly Role[]): Partial<Recor
     if (!draft.people[key]) {
       const person = createPerson(role, {
         key,
-        worldSeed: WORLD_SEED,
+        peopleSeed: draft.peopleSeed,
         saveSeed: draft.seed,
         clubId: draft.clubId,
         clubCountryName: countryName(club.country),

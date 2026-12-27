@@ -153,6 +153,7 @@ export function newGame(
   const draft: Save = {
     version: SAVE_VERSION,
     seed,
+    peopleSeed: seed,
     startYear: START_YEAR,
     week: 1,
     phase: "scene",
@@ -868,7 +869,12 @@ function addChatter(draft: Save): void {
   const moods = rng.shuffle(moodsOf(draft)).slice(0, 2);
   // Nobody writes every week.
   const speakers = around.filter((person) => weeksSinceSpoke(draft, person) >= SPOKE_REST.around);
-  const line = chatter(around, moods, draft.tags, rng, { stage: stageOf(draft), heard, speakers });
+  const line = chatter(around, moods, draft.tags, rng, {
+    stage: stageOf(draft),
+    heard,
+    speakers,
+    peopleSeed: draft.peopleSeed,
+  });
   if (line) say(draft.people[line.person.key]!, line.text);
 }
 

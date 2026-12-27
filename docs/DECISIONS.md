@@ -59,11 +59,13 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 
 ## 014. Public profiles are fixed; hidden twists are drawn per save
 
+**Replaced by 100.**
+
 **Why:** Keeps the same world in every save while making each story different. Needs the owner's confirmation.
 
 ## 015. People are created when met, not up front
 
-**Why:** The world does not need a profile for everyone, only for people the player meets. Club people are generated from a fixed world seed so they stay the same in every save; family, friends and agent use the save seed.
+**Why:** The world does not need a profile for everyone, only for people the player meets. Club people were generated from a fixed world seed, which 100 changed; family, friends and agent use the save seed.
 
 ## 016. Small, balanced qualification for cup and continental places
 
@@ -517,7 +519,7 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 
 **Why:** The first pre-season was the same six scenes in the same order, with the same first sentence, and the three offers followed from the name, so the same player got the same clubs. The owner found the start of every save exactly the same.
 
-**Consequences:** The first pre-season still introduces the same people, which the brief asks for, but each one has five or more scenes to be met in (`openings/`). `drawOpening` picks from the seed and leaves out whatever the career being replaced began with; after a deleted career there is nothing to leave out. What was drawn is in the save, so new scenes can be added without changing a career that has begun. A career from before has none, and goes on with the first six. The people at a club are still the same in every career (014, 015).
+**Consequences:** The first pre-season still introduces the same people, which the brief asks for, but each one has five or more scenes to be met in (`openings/`). `drawOpening` picks from the seed and leaves out whatever the career being replaced began with; after a deleted career there is nothing to leave out. What was drawn is in the save, so new scenes can be added without changing a career that has begun. A career from before has none, and goes on with the first six. The people at a club are others too since 100.
 
 ## 098. The right moment is half a second
 
@@ -530,3 +532,9 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 **Why:** The owner wants players to go for rebounds. Drawing from a table who gets one would have shown players giving up a ball they were next to.
 
 **Consequences:** `rebound.ts` works out from the flight of the ball and from where everybody is who can reach it, and when. Whoever has just shot sets off a little later. The first shot is decided and shown before the second is aimed, and is the same when both are worked out together. In a match it is already kept as a chance that went, so leaving in the middle does not give another go. A team-mate's goal from a rebound counts for the team and not as an assist, as in real statistics. A goalkeeper off the line and a shoot-out have no rebounds. Corners do not have them yet.
+
+## 100. The people at the clubs belong to the career
+
+**Why:** The owner wants every save to be unique. The clubs are real ones and stay, but the same club had the same manager, captain, rival and friend in every career, with the same personalities and the same feuds.
+
+**Consequences:** `peopleSeed` in the save is what club people, and how they get on, are made from. In a new career it is the career's seed. A career from before has the old fixed one, so nobody changes name or past halfway through. There are eight pasts for each job at a club instead of three.
