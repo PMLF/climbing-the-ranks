@@ -613,7 +613,12 @@ export const saveSchema = z.object({
   peopleSeed: z.number().int().min(0).default(WORLD_SEED),
   /** How this career began: what brought the player to the club, and the first pre-season. */
   opening: z
-    .object({ arrival: z.string().max(40), chapters: z.array(z.string().max(60)).max(10) })
+    .object({
+      arrival: z.string().max(40),
+      chapters: z.array(z.string().max(60)).max(10),
+      /** What the careers before this one began with, the latest first. */
+      earlier: z.array(z.string().max(60)).max(100).default([]),
+    })
     .nullable()
     .default(null),
   /** Training and scene results waiting for the week's match to finish. */

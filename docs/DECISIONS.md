@@ -519,7 +519,7 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 
 **Why:** The first pre-season was the same six scenes in the same order, with the same first sentence, and the three offers followed from the name, so the same player got the same clubs. The owner found the start of every save exactly the same.
 
-**Consequences:** The first pre-season still introduces the same people, which the brief asks for, but each one has five or more scenes to be met in (`openings/`). `drawOpening` picks from the seed and leaves out whatever the career being replaced began with; after a deleted career there is nothing to leave out. What was drawn is in the save, so new scenes can be added without changing a career that has begun. A career from before has none, and goes on with the first six. The people at a club are others too since 100.
+**Consequences:** The first pre-season still introduces the same people, which the brief asks for, but each one has five or more scenes to be met in (`openings/`). `drawOpening` picks from the seed and leaves out whatever the careers before began with, which each career hands on to the next (`earlier`), until there is nothing new and the oldest come back; after a deleted career there is nothing to leave out. What was drawn is in the save, so new scenes can be added without changing a career that has begun. A career from before has none, and goes on with the first six. The people at a club are others too since 100.
 
 ## 098. The right moment is half a second
 

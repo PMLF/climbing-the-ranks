@@ -98,9 +98,18 @@ function order(rng: ReturnType<typeof createRng>): Slot[] {
   return ["HOME", ...middle, "EVE"];
 }
 
+/** Those that no earlier career began with or, once all have been, the half longest ago. */
+function leastUsed<T extends { id: string }>(all: readonly T[], earlier: string[]): T[] {
+  const fresh = all.filter(({ id }) => !earlier.includes(id));
+  if (fresh.length > 0) return fresh;
+  return [...all]
+    .sort((a, b) => earlier.indexOf(b.id) - earlier.indexOf(a.id))
+    .slice(0, Math.ceil(all.length / 2));
+}
+
 /**
- * Draws the opening of a career, from its seed. Nothing in it was in the opening before, so
- * that starting again is never the same start again.
+ * Draws the opening of a career, from its seed. Starting again is a start that has not been
+ * seen, for as long as there are any, and never the one before.
  */
 export function drawOpening(
   save: Save,
@@ -108,19 +117,21 @@ export function drawOpening(
   before: Opening | null,
 ): Opening {
   const rng = createRng(hashSeed(save.seed, "opening"));
-  const arrival = rng.pick(ARRIVALS.filter(({ id }) => id !== before?.arrival));
+  const earlier = before
+    ? [...new Set([before.arrival, ...before.chapters, ...before.earlier])]
+    : [];
+  const arrival = rng.pick(leastUsed(ARRIVALS, earlier));
   const chapters = order(rng).map((slot) => {
-    const fresh = SLOTS[slot].filter(
-      (event) => fits(event) && !before?.chapters.includes(event.id),
-    );
+    const options = leastUsed(SLOTS[slot].filter(fits), earlier);
     // The scenes from before there were others to choose from have no weight of their own.
-    return rng.weighted(fresh.map((event) => ({ item: event.id, weight: event.weight || 6 })));
+    return rng.weighted(options.map((event) => ({ item: event.id, weight: event.weight || 6 })));
   });
-  return { arrival: arrival.id, chapters };
+  return { arrival: arrival.id, chapters, earlier };
 }
 
 /** The opening of every career from before there was more than one. */
 export const FIRST_OPENING: Opening = {
   arrival: "offer",
   chapters: [HOME, MANAGER, DRESSING_ROOM, RIVAL, AGENT, EVE].map((slot) => slot[0]!.id),
+  earlier: [],
 };

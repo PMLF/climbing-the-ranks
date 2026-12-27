@@ -7,6 +7,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 ### Added
 
 - Every career has its own people. The manager, the captain, your rival, your friend and the local journalist of a club are others in each save, with their own personality and past, and get on with each other in their own way. A career already begun keeps the people it has.
+- Starting again no longer brings back a first scene from two or three careers ago: every one is played before any returns.
 - The ball is alive after a shot. When the keeper pushes it out, or it comes back off the frame or the wall, everybody near goes for it and whoever can be there first gets it. If that is you, the play stops again and you aim a second shot while the keeper is getting up. A team-mate can put it in too, and a defender clears it. It happens after shots, free kicks, penalties, headers, first-time finishes, attacks and lay-offs, and never leads to a goal at the other end.
 - Every career begins differently. There are nine ways for a club to have found you, and somebody there may already have an opinion about it. Thirty-five scenes, up from six, bring you together with your family, the manager, the dressing room, your rival and an agent, in a changing order. Some are only for who you are: an academy graduate, a street footballer, the coach's kid, a late bloomer, or somebody leaving for a country with another language. Starting again never repeats a scene from the career it replaces.
 - The three clubs that want you are others every time you create a player.

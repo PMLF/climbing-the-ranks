@@ -66,6 +66,20 @@ describe("the start of a career", () => {
     }
   });
 
+  it("does not repeat a scene until every one like it has been played", () => {
+    let before = begin(1).opening!;
+    const careers = [before];
+    for (const seed of [2, 3, 4]) careers.push((before = begin(seed, before).opening!));
+    const all = careers.flatMap(({ arrival, chapters }) => [arrival, ...chapters]);
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("goes on after a career from before this was remembered", () => {
+    const save = begin(3);
+    const old = { ...save, opening: { ...save.opening!, earlier: undefined } };
+    expect(saveSchema.parse(old).opening!.earlier).toEqual([]);
+  });
+
   it("can be any of them", () => {
     const drawn = seeds(400).flatMap((seed) => {
       const { id } = BACKGROUNDS[seed % BACKGROUNDS.length]!;
