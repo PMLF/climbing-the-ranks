@@ -171,9 +171,12 @@ export function headerPose(
   const own = smooth(time, header.at + GATHER - 0.08, Math.min(-0.04, header.at + GATHER + 0.26));
   const now = buildSkeleton(body);
   const wanted = hands(time, now.chest);
+  // Once it is met, the eyes come down with it.
+  const ahead = add(now.chest, [0, 0.1, 1.5]);
   // A keeper goes up tall, without throwing the head at it.
   return buildSkeleton({
     ...body,
+    lookAt: mix(ball, ahead, smooth(time, -0.05, 0.3)),
     reach: [mix(now.hands[0], wanted[0], own), mix(now.hands[1], wanted[1], own)],
   });
 }

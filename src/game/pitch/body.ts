@@ -112,6 +112,17 @@ function tipped(level: Vec, up: Vec): Vec {
   return normalise(sub(level, scale(add(up, UP), turned)));
 }
 
+/** As far as a neck turns from where the chest faces. */
+const NECK = radians(75);
+
+/** The nearest direction to `look` that a neck can reach. */
+function withinReach(look: Vec, front: Vec): Vec {
+  const along = dot(look, front);
+  if (along >= Math.cos(NECK)) return look;
+  const aside = normalise(combine([look, 1], [front, -along]));
+  return combine([front, Math.cos(NECK)], [aside, Math.sin(NECK)]);
+}
+
 export function buildSkeleton(body: Body): Skeleton {
   const up = normalise(body.trunk);
   const hipRight = normalise(
@@ -143,8 +154,9 @@ export function buildSkeleton(body: Body): Skeleton {
   });
   // The neck only turns so far: the look is drawn part of the way back to the chest.
   const head = combine([neck, 1], [mix(up, UP, 0.5), 0.13]);
-  const look = normalise(
-    combine([normalise(sub(body.lookAt, head)), 1], [chestForward, 0.45], [UP, 0.12]),
+  const look = withinReach(
+    normalise(combine([normalise(sub(body.lookAt, head)), 1], [chestForward, 0.45], [UP, 0.12])),
+    chestForward,
   );
 
   return {
