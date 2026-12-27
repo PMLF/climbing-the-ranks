@@ -52,7 +52,7 @@ Fafense AD|FAF|45|yellow black solid black yellow|royal white solid royal|41.5
 Alcântara Atlético|ALC|45|yellow blue solid blue yellow|white blue solid white|38.7
 Santarém Scalabitana|SAN|44|red white solid red|white red solid white|39.2
 Évora Lusitano|EVL|44|green white stripes white|white green solid white|38.6
-Caldense SC|CAL|44|white black solid black white|red black solid red|39.4
+Caldense SC|CAL|44|black white sleeves white black/white|red black solid red|39.4
 Leça da Palmeira FC|LEC|44|green white stripes green|white green solid white|41.2
 São João Malapeiros|SJM|43|red white solid white red|white blue solid white|40.9
 Viana Minhota|VIM|43|blue white stripes blue|black gold solid black|41.7

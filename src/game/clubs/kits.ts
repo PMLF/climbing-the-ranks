@@ -1,4 +1,7 @@
-/** What a team wears. A kit is written as "primary secondary pattern shorts [socks]". */
+/**
+ * What a team wears. A kit is written as "primary secondary pattern shorts [socks]", and socks
+ * with hoops as "black/white".
+ */
 
 export const KIT_PATTERNS = [
   "solid",
@@ -19,6 +22,8 @@ export interface Kit {
   pattern: KitPattern;
   shorts: string;
   socks: string;
+  /** The second colour of socks with hoops. */
+  sockHoops?: string;
 }
 
 const COLOURS: Record<string, string> = {
@@ -58,12 +63,14 @@ export function kit(text: string): Kit {
     return found;
   };
   if (!isPattern(pattern)) throw new Error(`Unknown pattern in kit "${text}"`);
+  const [plain, hoops] = (sock ?? first ?? "").split("/");
   return {
     primary: colour(first),
     secondary: colour(second),
     pattern,
     shorts: colour(short),
-    socks: colour(sock ?? first),
+    socks: colour(plain),
+    ...(hoops ? { sockHoops: colour(hoops) } : {}),
   };
 }
 

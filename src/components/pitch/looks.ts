@@ -23,13 +23,14 @@ export const KEEPER_LOOK: Look = {
   gloves: "#f2f5f0",
 };
 
-type Clothes = Pick<Look, "shirt" | "trim" | "shorts" | "socks" | "pattern">;
+type Clothes = Pick<Look, "shirt" | "trim" | "shorts" | "socks" | "sockHoops" | "pattern">;
 
-const clothes = ({ primary, secondary, shorts, socks, pattern }: Kit): Clothes => ({
+const clothes = ({ primary, secondary, shorts, socks, sockHoops, pattern }: Kit): Clothes => ({
   shirt: primary,
   trim: secondary,
   shorts,
   socks,
+  sockHoops,
   pattern,
 });
 

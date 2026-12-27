@@ -86,6 +86,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- Caldense SC play in black with white sleeves, white shorts and black and white hooped socks. Socks can have hoops now.
 - The score of a tie decided on penalties no longer runs out of its card.
 - Aiming a free kick at the wall shows the circle on the wall, where the ball would end up, and says so. It used to be drawn on the goal behind it.
 - Lifting the ball over a goalkeeper off the line can be done. A soft one used to go over the goal every time; now it drops short, and the keeper has longer to get back to it.

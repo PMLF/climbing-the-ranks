@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { difference, kitsFor } from "@/game/clubs/kits";
+import { difference, kit, kitsFor } from "@/game/clubs/kits";
 import { CLUBS } from "@/game/world";
 import { castFor, SCENERY } from "./looks";
 
@@ -24,5 +24,16 @@ describe("the clothes in a match", () => {
         }
       }
     }
+  });
+
+  it("puts hoops on the socks of those who wear them, and on nobody else", () => {
+    const hooped = kit("black white sleeves white black/white");
+    const plain = kit("red white solid red");
+    const { player, keeper, forward } = castFor(hooped, plain, 9, 1);
+    expect(player.socks).toBe(hooped.primary);
+    expect(player.sockHoops).toBe(hooped.secondary);
+    expect(keeper.sockHoops).toBeUndefined();
+    expect(forward.sockHoops).toBeUndefined();
+    expect(() => kit("black white solid white black/nothing")).toThrow();
   });
 });

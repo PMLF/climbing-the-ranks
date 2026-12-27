@@ -825,6 +825,11 @@
   line-height: var(--leading-tight);
 }
 
+.team button {
+  justify-content: center;
+  text-align: center;
+}
+
 .score {
   font-size: 2.5rem;
   font-weight: 700;

@@ -24,6 +24,8 @@ export interface Look {
   trim: string;
   shorts: string;
   socks: string;
+  /** The second colour of socks with hoops. */
+  sockHoops?: string;
   skin: string;
   hair: string;
   boots: string;
@@ -88,6 +90,14 @@ const shirtPicture = (look: Look) =>
     }
   });
 
+const sockPicture = (socks: string, hoops: string) =>
+  picture((pen) => {
+    pen.fillStyle = socks;
+    pen.fillRect(0, 0, 128, 128);
+    pen.fillStyle = hoops;
+    for (const y of [16, 48, 80, 112]) pen.fillRect(0, y, 128, 16);
+  });
+
 /** A shirt number, on a plain patch where the shirt has a pattern. */
 const numberPicture = (number: number, color: string, behind: string | null) =>
   picture((pen) => {
@@ -119,7 +129,11 @@ export class Figure {
     const shirt = material(look.shirt);
     const trim = material(look.trim);
     const shorts = material(look.shorts);
-    const socks = material(look.socks);
+    const socks = material(look.sockHoops ? "#ffffff" : look.socks);
+    if (look.sockHoops) {
+      socks.map = sockPicture(look.socks, look.sockHoops);
+      this.pictures.push(socks.map as CanvasTexture);
+    }
     const skin = material(look.skin);
     const hair = material(look.hair);
     const boots = material(look.boots);
