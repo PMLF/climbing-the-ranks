@@ -15,13 +15,9 @@ import {
 } from "three";
 import type { Aim } from "@/game/pitch/aim";
 import { clamp, type Vec } from "@/game/pitch/vec";
+import { keptIn, type CameraShot, type Lens } from "./framing";
 import { SCENERY } from "./looks";
 import { buildPitch, buildStand, type Stand } from "./scenery";
-
-export interface CameraShot {
-  from: Vec;
-  at: Vec;
-}
 
 /** Longest step between two frames, so a hidden tab does not skip the action. */
 const LONGEST_FRAME = 0.1;
@@ -45,6 +41,7 @@ export abstract class PitchView {
   private readonly renderer: WebGLRenderer;
   private readonly resizer: ResizeObserver;
   private frame = 0;
+  private followed: Vec = [0, 0, 0];
   private last = 0;
 
   /**
@@ -96,6 +93,21 @@ export abstract class PitchView {
     this.camera.lookAt(...at);
     this.renderer.render(this.scene, this.camera);
   };
+
+  /** What the picture has room for, on this screen. */
+  protected get lens(): Lens {
+    const up = Math.tan((this.camera.fov * Math.PI) / 360);
+    return { right: up * this.aspect, up };
+  }
+
+  /**
+   * The same picture, turned if it has to be to keep the ball in it. Once it does not matter any
+   * more where the ball goes, it stays with where that was, rather than jump back.
+   */
+  protected following(shot: CameraShot, ball: Vec, matters: boolean): CameraShot {
+    if (matters) this.followed = ball;
+    return this.still ? shot : keptIn(shot, this.followed, this.lens);
+  }
 
   /** `since` is how long ago there was something to cheer; before that it is negative. */
   protected cheer(since: number): void {

@@ -22,7 +22,7 @@ import { ReboundScene, type FollowedEvents } from "./ReboundScene";
 import { Figure } from "./Figure";
 import { MateMark } from "./Guide";
 import type { Cast } from "./looks";
-import type { CameraShot } from "./PitchView";
+import { framed, standing, type CameraShot } from "./framing";
 import { netGive, rollTo } from "./scenery";
 
 /** The first look is at whoever plays it in. */
@@ -163,43 +163,40 @@ export class LayOffScene extends ReboundScene<Spot, LaidOff> {
     this.goal.bulge(ball, inNet > 0 ? netGive(inNet) : 0);
     this.cheer(inNet);
 
-    return this.watch();
+    return this.watch(ball);
   }
 
-  private watch(): CameraShot {
-    const { time, on } = this;
-    const { chance, side, travels } = on.way;
+  private watch(ball: Vec): CameraShot {
+    const { time, done: play, on } = this;
+    const { chance, side, travels, holds, ballAt } = on.way;
     const { spot } = chance;
     const upright = this.aspect < 1;
-    // Everybody in the picture when it stops: the player, whoever is coming, and the spot.
+    // Everybody in the picture when it stops, and the ball on its way to them.
     const seen = [
-      spotOn(layingOff(on.way.holds, on, null)),
-      spotOn(layOffMan("mate", on.way.holds, on, null)),
+      spotOn(layingOff(holds, on, null)),
+      spotOn(layOffMan("mate", holds, on, null)),
       { x: on.at[0], z: on.at[2] },
     ];
-    const xs = seen.map(({ x }) => x);
-    const [left, right] = [Math.min(...xs), Math.max(...xs)];
-    const middle = (left + right) / 2;
-    const near = Math.max(...seen.map(({ z }) => z));
-    const back =
-      ((right - left) / 2 + 1) / Math.tan((this.across[upright ? 0 : 1] * Math.PI) / 360);
+    const held = framed(
+      [ballAt(holds), ...seen.flatMap(({ x, z }) => standing(x, z))],
+      { turn: 0, down: upright ? 0.5 : 0.38 },
+      this.lens,
+    );
+    const middle = held.from[0];
     const closer = this.still ? 0 : smooth(time, 0, on.arrives + 0.3);
     const from = mix(
-      [middle, upright ? 9 : 6, near + Math.max(6, back - 2)],
+      held.from,
       [middle * 0.8, upright ? 5 : 3.6, on.at[2] + (upright ? 12 : 10)],
       closer,
     );
-    const at = mix([middle, 0, upright ? 6 : 4], [middle * 0.6, 1, 1.5], closer);
-    // First the cross being hit, then round to the two of them and the goal.
+    const at = mix(held.at, [middle * 0.6, 1, 1.5], closer);
+    // First the cross being hit, then round to the two of them.
     const turned =
       // Played in from midfield, everybody is in the picture from the start.
-      this.still || this.replaying || on.holder
-        ? 1
-        : smooth(time, -travels - 0.25, -travels + 0.55);
+      this.still || this.replaying || on.holder ? 1 : smooth(time, -travels - 0.25, holds);
     const wide = upright ? 17 : 9;
-    return {
-      from,
-      at: mix([spot[0] + side * wide, 1.2, spot[2] - 2], at, turned),
-    };
+    const shot = { from, at: mix([spot[0] + side * wide, 1.2, spot[2] - 2], at, turned) };
+    const settled = play ? this.doneAt(play) : Infinity;
+    return this.following(shot, ball, time < settled);
   }
 }

@@ -2,12 +2,16 @@ import type * as Three from "three";
 import { Box3, type Camera, Mesh, type Object3D, SphereGeometry, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { kit } from "@/game/clubs/kits";
-import { wayOfMeeting } from "@/game/pitch/meeting";
+import { decideAerial, highBall } from "@/game/pitch/aerial";
+import { layItOff } from "@/game/pitch/layoff";
+import { meet, wayOfMeeting, type Meeting } from "@/game/pitch/meeting";
 import { swingFor } from "@/game/pitch/steady";
 import { bestStop, stopBall, stopOf, stoppedPose } from "@/game/pitch/stop";
 import { BALL_RADIUS } from "@/game/pitch/strike";
-import { createRng } from "@/game/rng";
+import type { LayOffHow } from "@/game/moments";
+import { createRng, type Rng } from "@/game/rng";
 import { finishAt, headerAt, layOffAt } from "@/game/shots";
+import { AerialScene } from "./AerialScene";
 import { LayOffScene } from "./LayOffScene";
 import { castFor } from "./looks";
 import { MeetingScene } from "./MeetingScene";
@@ -24,6 +28,7 @@ vi.mock("three", async (original) => ({
     setSize() {}
     dispose() {}
     render(scene: Object3D, camera: Camera) {
+      camera.updateMatrixWorld();
       Object.assign(seen, { scene, camera });
     }
   },
@@ -83,6 +88,93 @@ describe("a ball that is still on its way", () => {
     expect(onHold).toHaveBeenCalled();
     expect(ballsInSight()).toBe(1);
     scene.dispose();
+  });
+});
+
+describe("the ball", () => {
+  const cast = castFor(kit("red white solid red"), kit("white blue solid white"), 9, 1);
+  const SCREENS = { "a phone": [366, 600], "a small phone": [340, 400], "a desktop": [1000, 600] };
+  type Dealt = { events: { onDecide: (input: never) => unknown }; build: Build };
+  type Build = (canvas: HTMLCanvasElement, events: never) => Played;
+  /** What all of them have in common, as far as this goes. */
+  type Played = { aiming?: boolean; begin(): void; dispose(): void } & Partial<
+    Pick<MeetingScene, "pull" | "release">
+  >;
+  const meeting = (on: Meeting, rng: Rng): Dealt => {
+    const way = wayOfMeeting(on);
+    return {
+      events: { onDecide: (tried) => meet(way, tried, rng) },
+      build: (canvas, events) => new MeetingScene(canvas, events, way, cast),
+    };
+  };
+  const layOff = (how: LayOffHow, rng: Rng): Dealt => {
+    const on = layOffAt({ right: rng.next() * 5 - 2.5, out: 9, ...how }, 4, rng);
+    return {
+      events: { onDecide: (tried) => layItOff(tried, on, rng) },
+      build: (canvas, events) => new LayOffScene(canvas, events, on, cast),
+    };
+  };
+  const right = (rng: Rng) => rng.next() * 3 - 1.5;
+  const DEAL: Record<string, (rng: Rng) => Dealt> = {
+    header: (rng) => meeting(headerAt({ right: right(rng), out: 7.5 }, 3, rng), rng),
+    finish: (rng) =>
+      meeting(
+        finishAt({ right: right(rng), out: 10 + rng.next() * 7, drops: rng.chance(0.4) }, 4, rng),
+        rng,
+      ),
+    "lay-off with the head": (rng) => layOff({ by: "head" }, rng),
+    "lay-off with the foot": (rng) => layOff({ by: "foot" }, rng),
+    "lay-off with a man at his back": (rng) => layOff({ by: "foot", held: true }, rng),
+    "high ball": (rng) => {
+      const spot = { right: right(rng), out: 5 + rng.next() * 3 };
+      const on = highBall(
+        rng.pick(["head", "catch"] as const),
+        spot,
+        rng.chance(0.5) ? 1 : -1,
+        0.2,
+      );
+      return {
+        events: { onDecide: (at) => decideAerial(at, on, rng) },
+        build: (canvas, events) => new AerialScene(canvas, events, on, cast),
+      };
+    },
+  };
+
+  /** Plays it to the end, and says how near the edge of the picture the ball ever was. */
+  function furthest({ events, build }: Dealt, [width, height]: number[]): number {
+    const canvas = document.createElement("canvas");
+    Object.defineProperties(canvas, {
+      clientWidth: { value: width },
+      clientHeight: { value: height },
+    });
+    let settled = false;
+    const onResult = () => (settled = true);
+    const scene = build(canvas, { onHold() {}, onEnd() {}, ...events, onResult } as never);
+    if (scene.aiming === undefined) scene.begin();
+    let edge = 0;
+    for (let i = 1; i < 300 && !settled; i++) {
+      frame(i * 60);
+      const play = Reflect.get(scene, "play") as { loose?: unknown } | null;
+      const time = Reflect.get(scene, "time") as number;
+      // What comes off the keeper or the post, or goes over the bar, is another matter.
+      if (play && (play.loose || time > 0.3)) break;
+      const ball = Reflect.get(scene, "ball") as Object3D;
+      const { x, y, z } = ball.getWorldPosition(new Vector3()).project(seen.camera!);
+      edge = Math.max(edge, z < 1 ? Math.max(Math.abs(x), Math.abs(y)) : Infinity);
+      if (scene.aiming && scene.pull!({ right: 0.05, down: 0.12 })) scene.release!();
+    }
+    scene.dispose();
+    return edge;
+  }
+
+  it.each(
+    Object.keys(DEAL).flatMap((what) =>
+      Object.entries(SCREENS).map(([screen, size]) => ({ what, screen, size })),
+    ),
+  )("is in the picture from the boot to the player: $what on $screen", ({ what, size }) => {
+    for (const seed of [1, 2, 3, 4]) {
+      expect(furthest(DEAL[what]!(createRng(seed * 77)), size)).toBeLessThan(0.97);
+    }
   });
 });
 

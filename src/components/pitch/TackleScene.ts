@@ -19,7 +19,7 @@ import { clamp, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
 import { MomentMark } from "./Guide";
 import type { Cast } from "./looks";
-import type { CameraShot } from "./PitchView";
+import type { CameraShot } from "./framing";
 import { buildBall, buildGoal } from "./scenery";
 import { TimedScene, type TimedEvents } from "./TimedScene";
 
@@ -34,7 +34,7 @@ export class TackleScene extends TimedScene<number, Tackle> {
   protected readonly from = LEAD_IN;
   protected lastCall = 0;
   private readonly run = new Group();
-  private readonly mark = new MomentMark(this.run, 0.5, false);
+  private readonly mark = new MomentMark(this.run, 0.5, null);
 
   constructor(
     canvas: HTMLCanvasElement,

@@ -30,7 +30,7 @@ import type { Preview } from "./AimScene";
 import { Figure } from "./Figure";
 import { MateMark } from "./Guide";
 import type { Cast } from "./looks";
-import type { CameraShot } from "./PitchView";
+import type { CameraShot } from "./framing";
 import { ReboundScene, type FollowedEvents } from "./ReboundScene";
 import { buildStand, netGive, rollTo } from "./scenery";
 
@@ -203,9 +203,10 @@ export class CornerScene extends ReboundScene<Spot, CornerPlay> {
     this.stands[1]!.group.visible = away;
     if (away) {
       const near: CameraShot = { from: [-side * 7, 4, 18], at: [ball[0] * 0.4, 1.2, 3] };
-      if (play?.to === "short" || play?.ending === "cleared") return box;
-      const go = this.replaying || this.still ? 1 : smooth(time, 0.2, 1.1);
-      return { from: mix(box.from, near.from, go), at: mix(box.at, near.at, go) };
+      const stays = play?.to === "short" || play?.ending === "cleared";
+      const go = stays ? 0 : this.replaying || this.still ? 1 : smooth(time, 0.2, 1.1);
+      const shot = { from: mix(box.from, near.from, go), at: mix(box.at, near.at, go) };
+      return this.following(shot, ball, time < (play?.settled ?? Infinity));
     }
     return flag;
   }

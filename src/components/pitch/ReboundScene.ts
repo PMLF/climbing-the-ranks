@@ -22,7 +22,7 @@ import { mix, smooth, type Vec } from "@/game/pitch/vec";
 import { AimScene, type AimEvents, type Preview } from "./AimScene";
 import { Figure } from "./Figure";
 import type { Cast } from "./looks";
-import type { CameraShot } from "./PitchView";
+import type { CameraShot } from "./framing";
 import { buildBall, buildGoal, netGive, rollTo } from "./scenery";
 
 export type FollowedEvents<Input, Play> = AimEvents<Tried<Input>, Followed<Play>>;
@@ -185,17 +185,17 @@ export abstract class ReboundScene<Input, Play> extends AimScene<Tried<Input>, F
     }
 
     // The keeper gets up and turns to whatever comes next.
-    const shot = second?.flight ?? null;
+    const next = second?.flight ?? null;
     const own = time - reached;
     const at: Place = { at: [rebound.keeper, 0, 0], turn: 0 };
-    const faced = shot && {
-      ...shot,
-      crossing: [shot.crossing[0] - rebound.keeper, shot.crossing[1], shot.crossing[2]] as Vec,
+    const faced = next && {
+      ...next,
+      crossing: [next.crossing[0] - rebound.keeper, next.crossing[1], next.crossing[2]] as Vec,
     };
     const up = smooth(time, flight.arrival + 0.3, reached - 0.05);
     take(this.keeper, at, keeperPose(own, own > 0 ? faced : null, this.clock), up);
 
-    const inNet = shot?.result === "goal" ? own - shot.arrival : 0;
+    const inNet = next?.result === "goal" ? own - next.arrival : 0;
     this.goal.bulge(seen, inNet > 0 ? netGive(inNet) : 0);
     this.cheer(inNet);
 
@@ -212,10 +212,11 @@ export abstract class ReboundScene<Input, Play> extends AimScene<Tried<Input>, F
       [x + (x / far) * back, 0, z + (z / far) * back],
       wide,
     );
-    return {
+    const shot = {
       from: mix(camera.from, [behind[0], upright ? 4.8 : 3.6, behind[2]], go),
       at: mix(camera.at, [x * 0.35, 0.5, 0], go),
     };
+    return this.following(shot, seen, time < (next ? reached + next.arrival : reached));
   }
 }
 

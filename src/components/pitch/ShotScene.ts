@@ -12,7 +12,7 @@ import type { Preview } from "./AimScene";
 import { ReboundScene, type FollowedEvents } from "./ReboundScene";
 import { Figure } from "./Figure";
 import { SCENERY, type Cast } from "./looks";
-import type { CameraShot } from "./PitchView";
+import type { CameraShot } from "./framing";
 import { netGive, rollTo } from "./scenery";
 
 const IDLE_SWAY = 0.09;

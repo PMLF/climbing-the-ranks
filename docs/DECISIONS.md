@@ -618,3 +618,11 @@ Measured with a simulated player who aims within some 12 cm and is 0.12 s off, a
 His level follows the player's from a distance that changes every summer, so that he is ahead in some years and behind in others and never disappears. When he moves he prefers the player's league, or they would hardly ever meet: in three simulated careers with a new club almost every year there were 10 to 13 matches between them. They are never team-mates: if the player signs for his club, he leaves it. That keeps every goal of the player's own team out of his count.
 
 His scenes come up when something calls for them, at most three in a season and each once in a career. They are also part of careers written by a model, which never writes about him itself.
+
+## 113. The camera is worked out from what has to be seen
+
+**Why:** Each kind of play had a camera placed by eye. Measured over many plays on three screens, a cross to head at goal was never in the picture while the player aimed, a cross to shoot nearly never on a phone, and a high ball came into it a quarter of a second before it had to be met.
+
+**Consequences:** `framing.ts` has two pure functions. `framed` gives the closest place from which a list of points is in the picture, for the shape of the screen. `keptIn` turns a picture no more than it takes to have the ball in it. Crosses use the first for the moment that waits for the player, and the rest use the second until the play is decided; then the camera stays where it is rather than jump back. A high ball is now watched along the cross instead of from behind the goal, which also shows the forward coming.
+
+What it costs is size: with the ball eight metres away in the same picture, everybody is smaller while the player aims. The camera goes closer again as the ball is met. Tests play each kind on two phones and a desktop and follow the ball from the boot to the player.

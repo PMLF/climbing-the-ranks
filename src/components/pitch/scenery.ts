@@ -101,6 +101,12 @@ export interface Goal {
   bulge: (at: Vec, depth: number) => void;
 }
 
+/** What has to be in the picture for the whole goal to be. */
+export const GOAL_CORNERS: readonly Vec[] = [-1, 1].flatMap((side): Vec[] => [
+  [side * GOAL.halfWidth, 0, 0],
+  [side * GOAL.halfWidth, GOAL.height, 0],
+]);
+
 export function buildGoal(): Goal {
   const goal = new Group();
   const frame = flat(SCENERY.frame);

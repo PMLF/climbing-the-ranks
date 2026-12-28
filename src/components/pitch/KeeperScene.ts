@@ -23,7 +23,7 @@ import { STRIKE_START, strikePose } from "@/game/pitch/strike";
 import { clamp, mix } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
 import { SCENERY, type Cast } from "./looks";
-import type { CameraShot } from "./PitchView";
+import type { CameraShot } from "./framing";
 import { buildBall, buildGoal, buildStand, netGive, rollTo } from "./scenery";
 import { TimedScene, type Pointed, type TimedEvents } from "./TimedScene";
 

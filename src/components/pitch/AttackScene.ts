@@ -32,7 +32,7 @@ import { ReboundScene, type FollowedEvents } from "./ReboundScene";
 import { Figure } from "./Figure";
 import { MateMark } from "./Guide";
 import type { Cast } from "./looks";
-import type { CameraShot } from "./PitchView";
+import type { CameraShot } from "./framing";
 import { netGive, rollTo } from "./scenery";
 
 const LEAD_IN = -0.9;
@@ -222,9 +222,10 @@ export class AttackScene extends ReboundScene<Decision, Attack> {
     const go = smooth(time, moves, moves + 1.1);
     const [x, , far] = ball;
     const follow = Math.max(far, 1);
-    return {
+    const shot = {
       from: mix(behind.from, [x * 0.45, upright ? 6 : 4, Math.max(follow + back + 1, 13)], go),
       at: mix(behind.at, [x * 0.6, 0.8, follow - 7], go),
     };
+    return this.following(shot, ball, time < play!.settled);
   }
 }

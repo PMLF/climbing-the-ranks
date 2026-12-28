@@ -1,5 +1,6 @@
 import type { Timing } from "@/game/pitch/steady";
-import { PitchView, type CameraShot } from "./PitchView";
+import type { CameraShot } from "./framing";
+import { PitchView } from "./PitchView";
 
 /** What the screen is asked, and told, while something with a right moment is played. */
 export interface TimedEvents<Input, Play> {

@@ -18,17 +18,20 @@ import type { Skeleton } from "@/game/pitch/body";
 import { CROSS_TIME, crossedFrom, headerPose, leapTiming, type Header } from "@/game/pitch/header";
 import { keeperPose } from "@/game/pitch/keeper";
 import { strikePose } from "@/game/pitch/strike";
-import { add, mix, smooth, type Vec } from "@/game/pitch/vec";
+import { add, mix, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
 import { MomentMark } from "./Guide";
 import type { Cast } from "./looks";
-import type { CameraShot } from "./PitchView";
+import { framed, standing, type CameraShot } from "./framing";
+import { GOAL } from "@/game/pitch/ball";
 import { buildBall, buildGoal, buildStand, netGive, rollTo } from "./scenery";
 import { TimedScene, type TimedEvents } from "./TimedScene";
 
 const LEAD_IN = -2.5;
 /** The forward comes from the other side of the ball. */
 const BEYOND = 0.5;
+/** The picture looks along the cross, and a little towards the goal. */
+const TURNED = 1.35;
 
 /** A cross into the player's own box, watched from behind the goal. */
 export class AerialScene extends TimedScene<number, Aerial> {
@@ -39,7 +42,7 @@ export class AerialScene extends TimedScene<number, Aerial> {
   private readonly keeper: Figure | null;
   private readonly ball = buildBall();
   private readonly goal = buildGoal();
-  private readonly mark = new MomentMark(this.scene, 0.4, true);
+  private readonly mark = new MomentMark(this.scene, 0.4, this.camera);
   private readonly run = new Group();
   private readonly rival = new Group();
   private readonly wing = new Group();
@@ -60,7 +63,6 @@ export class AerialScene extends TimedScene<number, Aerial> {
     const opposite = buildStand(cast.fans);
     opposite.group.position.set(0, 0, 58);
     opposite.group.rotation.y = Math.PI;
-    this.stands[0]!.group.visible = false;
     this.stands.push(opposite);
     const air = this.scene.fog as Fog;
     [air.near, air.far] = [62, 130];
@@ -90,6 +92,7 @@ export class AerialScene extends TimedScene<number, Aerial> {
   private stand(): void {
     const { spot, side } = this.on;
     this.run.position.set(spot[0], 0, spot[2]);
+    this.standOn(side);
     this.run.rotation.y = turnOf(this.on);
     this.rival.position.set(spot[0], 0, spot[2] + BEYOND);
     const from = crossedFrom({ spot, unsteady: 1 }, side);
@@ -156,12 +159,20 @@ export class AerialScene extends TimedScene<number, Aerial> {
         at: [spot[0], 1.6, spot[2]],
       };
     }
-    // First the cross being hit, then where it is going.
-    const turned = this.still ? 1 : smooth(time, -CROSS_TIME - 0.25, -CROSS_TIME + 0.55);
-    return {
-      // Over the bar, so that it is never in the way.
-      from: [spot[0] * 0.5, 4.8, -3.9],
-      at: mix([on.side * 15, 1, 4], [spot[0], 1.5, spot[2]], turned),
-    };
+    // From the other side, along the way the ball comes, so that it is seen from the boot on,
+    // with the goal it is all about at the edge of the picture.
+    const { side } = on;
+    const from = crossedFrom({ spot, unsteady: 1 }, side);
+    const shot = framed(
+      [
+        ...standing(spot[0], spot[2]),
+        ...standing(from[0], from[2]),
+        [spot[0], 3.4, spot[2] + 1],
+        [side * GOAL.halfWidth, GOAL.height, 0],
+      ],
+      { turn: side * TURNED, down: 0.2 },
+      this.lens,
+    );
+    return this.following(shot, ball, time < (play ? settledIn(play) : Infinity));
   }
 }

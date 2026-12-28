@@ -1,4 +1,5 @@
 import {
+  type Camera,
   CircleGeometry,
   ConeGeometry,
   Group,
@@ -110,14 +111,14 @@ export class MomentMark {
   private readonly ring: Mesh;
   private readonly disc: Mesh;
 
-  /** `over` draws it over the players; lying on the grass it is drawn under them. */
+  /** Drawn over the players and facing this camera, or without one lying on the grass. */
   constructor(
     scene: Object3D,
     private readonly size: number,
-    private readonly over: boolean,
+    private readonly camera: Camera | null,
   ) {
-    this.ring = new Mesh(new RingGeometry(0.88, 1, 48), guideMaterial(over));
-    this.disc = new Mesh(new CircleGeometry(0.88, 40), guideMaterial(over));
+    this.ring = new Mesh(new RingGeometry(0.88, 1, 48), guideMaterial(camera !== null));
+    this.disc = new Mesh(new CircleGeometry(0.88, 40), guideMaterial(camera !== null));
     scene.add(this.ring, this.disc);
     this.hide();
   }
@@ -131,8 +132,9 @@ export class MomentMark {
     const now = good === 1;
     this.ring.visible = this.disc.visible = true;
     for (const mark of [this.ring, this.disc]) {
-      mark.position.set(x, this.over ? y : 0.012, z);
-      mark.rotation.x = this.over ? 0 : -Math.PI / 2;
+      mark.position.set(x, this.camera ? y : 0.012, z);
+      if (this.camera) mark.quaternion.copy(this.camera.quaternion);
+      else mark.rotation.x = -Math.PI / 2;
       (mark.material as MeshBasicMaterial).color.set(now ? SCENERY.now : SCENERY.aim);
     }
     this.ring.scale.setScalar(this.size * (now ? 1.18 : 1));

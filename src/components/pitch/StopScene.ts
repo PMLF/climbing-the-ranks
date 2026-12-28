@@ -21,7 +21,7 @@ import { clamp, mix, smooth, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
 import { MomentMark } from "./Guide";
 import type { Cast } from "./looks";
-import type { CameraShot } from "./PitchView";
+import type { CameraShot } from "./framing";
 import { buildBall, buildGoal, rollTo } from "./scenery";
 import { TimedScene, type TimedEvents } from "./TimedScene";
 
@@ -38,7 +38,7 @@ export class StopScene extends TimedScene<number, Stopped> {
   private readonly ball = buildBall();
   private readonly run = new Group();
   private readonly rival = new Group();
-  private readonly mark = new MomentMark(this.scene, 0.5, false);
+  private readonly mark = new MomentMark(this.scene, 0.5, null);
   private clock = 0;
   protected readonly from = LEAD_IN;
   protected lastCall = 0;
@@ -126,6 +126,8 @@ export class StopScene extends TimedScene<number, Stopped> {
     // A ball that gets past is followed to see where it goes.
     const lost = play?.result === "lost" && !this.still && !this.replaying;
     const away = lost ? smooth(time, isBehind(on.style) ? 0.9 : 0.12, 1.6) * 0.75 : 0;
-    return { from, at: mix(at, [ball[0], 0.8, Math.max(0, ball[2])], away) };
+    const shot = { from, at: mix(at, [ball[0], 0.8, Math.max(0, ball[2])], away) };
+    const settled = play ? this.settledAt(play) : Infinity;
+    return this.following(shot, ball, time < settled);
   }
 }

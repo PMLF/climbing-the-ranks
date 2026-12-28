@@ -5,7 +5,7 @@ import type { Spot } from "@/game/pitch/spot";
 import { looseAt, timingAt, type Swing, type Timing } from "@/game/pitch/steady";
 import { clamp, type Vec } from "@/game/pitch/vec";
 import { Guide } from "./Guide";
-import type { CameraShot } from "./PitchView";
+import type { CameraShot } from "./framing";
 import { guideMaterial } from "./scenery";
 import { TimedScene, type Pointed, type TimedEvents } from "./TimedScene";
 
