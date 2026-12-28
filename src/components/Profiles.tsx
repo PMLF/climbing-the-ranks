@@ -17,6 +17,7 @@ import {
   countryName,
   getClub,
   homeCountry,
+  leagueIdOf,
   isAbroad,
   ratingIn,
 } from "@/game/world";
@@ -204,9 +205,9 @@ function ClubProfile({ save, clubId }: { save: Save; clubId: string }) {
   const standing = clubStanding(save, clubId);
   const rivals = isAbroad(club)
     ? []
-    : clubsInDivision(homeCountry(club).id, club.division, save.clubStates).sort(
-        (a, b) => b.rating - a.rating,
-      );
+    : clubsInDivision(homeCountry(club).id, club.division, save.clubStates)
+        .filter((entry) => leagueIdOf(entry) === leagueIdOf(club))
+        .sort((a, b) => b.rating - a.rating);
   const strengthRank = rivals.findIndex((entry) => entry.id === clubId) + 1;
   const best = Math.max(
     ...[...CLUBS, ...ABROAD_CLUBS].map((entry) => ratingIn(save.clubStates, entry.id)),

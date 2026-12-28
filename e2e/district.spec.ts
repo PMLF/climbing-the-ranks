@@ -27,6 +27,8 @@ test("a career in a district has its own league and place", async ({ page, isMob
   await expect(table).toContainText("Bombarral");
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(results.violations).toEqual([]);
+  await table.getByRole("button", { name: /Bombarral/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("of 16 in the league");
 });
 
 test("the season of a district club ends with offers that say which league they are from", async ({
