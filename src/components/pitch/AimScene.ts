@@ -1,10 +1,10 @@
-import { Vector3 } from "three";
+import { Mesh, RingGeometry, Vector3 } from "three";
 import { aimAt, aimFromKey, aimFromPull, FIRST_AIM, type Aim } from "@/game/pitch/aim";
 import type { Risk } from "@/game/dice";
 import type { Spot } from "@/game/pitch/spot";
 import { clamp, type Vec } from "@/game/pitch/vec";
 import { Guide } from "./Guide";
-import { buildBall } from "./scenery";
+import { guideMaterial } from "./scenery";
 import { TimedScene, type Pointed, type TimedEvents } from "./TimedScene";
 
 export interface AimEvents<Input, Play> extends TimedEvents<Input, Play> {
@@ -47,8 +47,8 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
   protected abstract override readonly events: AimEvents<Input, Play>;
   protected readonly lastCall = Infinity;
   protected readonly guide = new Guide(this.scene);
-  /** Where the player will meet a ball that is still on its way. */
-  private readonly meets = buildBall();
+  /** Where the player will meet a ball that is still on its way. Never a second ball. */
+  private readonly meets = new Mesh(new RingGeometry(0.17, 0.21, 40), guideMaterial(true));
   private announcedHold = false;
   /** Where on the picture the player points, for aiming at the pitch. */
   private cursor: Pointed | null = null;
@@ -83,13 +83,10 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
 
   /** Shows where a ball that is still coming will be played from. */
   protected showMeeting(): void {
-    if (!this.meets.parent) {
-      Object.assign(this.meets.material, { transparent: true, opacity: 0.6 });
-      this.meets.castShadow = false;
-      this.scene.add(this.meets);
-    }
+    if (!this.meets.parent) this.scene.add(this.meets);
     this.meets.visible = this.aiming;
     this.meets.position.set(...this.origin());
+    this.meets.quaternion.copy(this.camera.quaternion);
   }
 
   /** Whether it stands still, waiting for the player. */

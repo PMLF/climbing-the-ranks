@@ -107,6 +107,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- There is only ever one ball. While a cross or a pass is on its way, a thin ring shows where you will meet it, where there used to be a second ball.
+- The pitch has all its lines: along both sides, across the middle, the centre circle and the corners, with a flag in each.
 - A key moment that never came to happen no longer counts as told, so its words are not used up.
 - When a career has more first dates than there are written, they take turns instead of repeating the same one.
 - A goalkeeper no longer ends a dive with his back to the pitch, or a catch in the air with his head turned round. Nobody's neck turns further than a neck can.

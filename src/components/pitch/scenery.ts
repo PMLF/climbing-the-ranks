@@ -2,6 +2,7 @@ import {
   DoubleSide,
   BoxGeometry,
   Color,
+  CylinderGeometry,
   Group,
   InstancedMesh,
   LineBasicMaterial,
@@ -36,17 +37,34 @@ function ground(width: number, depth: number, x: number, z: number, y: number, c
   return mesh;
 }
 
+/** From the middle of the pitch to a touchline, and from the goal line to the halfway line. */
+const HALF_WIDTH = 34;
+const HALFWAY = 52.5;
+
+function cornerFlag(side: 1 | -1): Group {
+  const TALL = 1.5;
+  const flag = new Group();
+  const pole = new Mesh(new CylinderGeometry(0.02, 0.02, TALL, 8), flat(SCENERY.frame));
+  pole.position.y = TALL / 2;
+  const cloth = new Mesh(new BoxGeometry(0.4, 0.28, 0.01), flat(SCENERY.flag));
+  cloth.position.set(side * 0.2, TALL - 0.14, 0);
+  for (const part of [pole, cloth]) part.castShadow = true;
+  flag.add(pole, cloth);
+  flag.position.set(side * HALF_WIDTH, 0, 0);
+  return flag;
+}
+
 export function buildPitch(): Group {
   const pitch = new Group();
   const [dark, light] = SCENERY.grass;
   const STRIPE = 5.5;
-  for (let i = -2; i < 16; i++) {
+  for (let i = -2; i < 20; i++) {
     pitch.add(ground(90, STRIPE, 0, (i + 0.5) * STRIPE, 0, i % 2 === 0 ? dark : light));
   }
   const line = (width: number, depth: number, x: number, z: number) =>
     pitch.add(ground(width, depth, x, z, 0.006, SCENERY.line));
   const W = 0.12;
-  line(68, W, 0, 0);
+  line(HALF_WIDTH * 2 + W, W, 0, 0);
   for (const [half, depth] of [
     [20.16, 16.5],
     [9.16, 5.5],
@@ -55,14 +73,22 @@ export function buildPitch(): Group {
     line(W, depth, -half, depth / 2);
     line(W, depth, half, depth / 2);
   }
-  const ring = (geometry: RingGeometry) => {
+  line(HALF_WIDTH * 2, W, 0, HALFWAY);
+  for (const side of [-1, 1]) line(W, HALFWAY * 2, side * HALF_WIDTH, HALFWAY);
+  const ring = (geometry: RingGeometry, x = 0, z = 11) => {
     const mesh = new Mesh(geometry, flat(SCENERY.line));
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(0, 0.006, 11);
+    mesh.position.set(x, 0.006, z);
     mesh.receiveShadow = true;
     pitch.add(mesh);
   };
   ring(new RingGeometry(0, 0.11, 20));
+  ring(new RingGeometry(9.09, 9.21, 64), 0, HALFWAY);
+  for (const side of [-1, 1] as const) {
+    const inwards = side === 1 ? Math.PI : -Math.PI / 2;
+    ring(new RingGeometry(0.94, 1.06, 16, 1, inwards, Math.PI / 2), side * HALF_WIDTH, 0);
+    pitch.add(cornerFlag(side));
+  }
   // Only the part of the circle outside the penalty area is marked.
   const edge = Math.acos(5.5 / 9.15);
   ring(new RingGeometry(9.09, 9.21, 48, 1, -Math.PI / 2 - edge, edge * 2));

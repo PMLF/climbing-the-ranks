@@ -117,6 +117,7 @@ export const SCENERY = {
   grass: ["#2b7543", "#37874f"],
   line: "#e6ede8",
   frame: "#f4f6f4",
+  flag: "#e0a72e",
   net: "#c5cec8",
   stand: "#1c2a24",
   roof: "#17221f",
