@@ -5,7 +5,7 @@ import { POSITION_GROUP } from "./moments";
 import { createPerson, nameFor } from "./people";
 import { overallRating, type Position } from "./player";
 import { createRng, hashSeed } from "./rng";
-import { standings } from "./season";
+import { leagueOf } from "./season";
 import { clubFixtures, seasonFor } from "./seasonData";
 import type { PersonRecord, Save } from "./state";
 import {
@@ -15,6 +15,7 @@ import {
   getClub,
   homeCountry,
   leagueClubs,
+  leagueIdOf,
   ratingIn,
   tooOldFor,
 } from "./world";
@@ -100,7 +101,7 @@ export function ensurePeer(draft: Save): void {
   const rng = createRng(hashSeed(draft.seed, "peer"));
   const club = clubIn(draft.clubStates, draft.clubId);
   const near = clubsInDivision(homeCountry(club).id, club.division, draft.clubStates).filter(
-    ({ id }) => id !== club.id,
+    (other) => other.id !== club.id && leagueIdOf(other) === leagueIdOf(club),
   );
   const group = POSITION_GROUP[draft.player.position];
   const level = Math.min(95, overallRating(draft.player) + rng.int(0, 3));
@@ -211,7 +212,7 @@ export function closePeerSeason(draft: Save): void {
   if (!peer || !isPlaying(draft)) return;
   const clubId = peerClub(peer);
   const club = clubIn(draft.clubStates, clubId);
-  const table = standings(seasonFor(draft, SEASON_WEEKS), homeCountry(club).id, club.division);
+  const table = leagueOf(seasonFor(draft, SEASON_WEEKS), draft.clubStates, clubId);
   const place = table.findIndex((row) => row.clubId === clubId) + 1;
   peer.years.push({
     season: seasonLabel(draft.startYear),

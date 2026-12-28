@@ -474,7 +474,7 @@ export const saveSchema = z.object({
   clubStates: z.record(
     z.string().max(80),
     z.object({
-      division: z.number().int().min(1).max(5),
+      division: z.number().int().min(1).max(6),
       rating: z.number().min(0).max(120),
     }),
   ),
@@ -527,7 +527,7 @@ export const saveSchema = z.object({
       z.object({
         season: z.string().max(10),
         clubId: z.string().max(80),
-        division: z.number().int().min(1).max(5),
+        division: z.number().int().min(1).max(6),
         position: z.number().int().min(1).max(30),
         appearances: z.number().int().min(0),
         goals: z.number().int().min(0),
@@ -612,7 +612,7 @@ export const saveSchema = z.object({
           z.object({
             season: z.string().max(10),
             clubId: z.string().max(80),
-            division: z.number().int().min(1).max(5),
+            division: z.number().int().min(1).max(6),
             position: z.number().int().min(1).max(30),
             appearances: z.number().int().min(0),
             goals: z.number().int().min(0),

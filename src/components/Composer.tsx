@@ -30,7 +30,7 @@ import type { Save } from "@/game/state";
 import { coachPlan, DRILL_NAMES } from "@/game/training";
 import { rollModifier } from "@/game/story";
 import type { Risk } from "@/game/dice";
-import { clubIn, divisionName, getClub, ratingIn } from "@/game/world";
+import { clubIn, getClub, leagueName, ratingIn } from "@/game/world";
 import { chooseShirt, shirtChoices, shirtOf } from "@/game/shirts";
 import { LOAN_BONUS, playingTime } from "@/game/match";
 import { ShirtPicker } from "./ShirtPicker";
@@ -421,9 +421,7 @@ function LoanBid({ save, clubId, update }: { save: Save; clubId: string; update:
         <Badge club={club} size={40} />
         <div>
           <ClubLink clubId={clubId} badge={false} />
-          <div className={`${styles.muted} ${styles.small}`}>
-            {divisionName(club.country, club.division)}
-          </div>
+          <div className={`${styles.muted} ${styles.small}`}>{leagueName(club)}</div>
         </div>
         <PlayingTime save={save} clubId={clubId} bonus={LOAN_BONUS} />
       </section>

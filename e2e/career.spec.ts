@@ -163,8 +163,11 @@ test("pre-season introduces people before the first match", async ({ page }) => 
 test("weeks can be played, matches included, and the story keeps growing", async ({ page }) => {
   await createCareer(page);
   await playPreseason(page);
-  for (let week = 0; week < 3; week++) await playWeek(page);
-  await expect(page.getByRole("region", { name: /^Full time/ }).first()).toBeVisible();
+  // A district season starts a few weeks after the others.
+  const finished = page.getByRole("region", { name: /^Full time/ }).first();
+  for (let week = 0; week < 7 && !(await finished.isVisible()); week++) await playWeek(page);
+  await expect(finished).toBeVisible();
+  await playWeek(page);
 });
 
 test("a match waits for kick-off on its card, then runs and can be paused", async ({ page }) => {
@@ -435,7 +438,7 @@ test("on a phone the place in the league is always there, and opens the table", 
   const place = page.getByRole("button", { name: /^Table of the|Open the table$/ });
   await expect(place).toHaveText(/^Table/);
   await playPreseason(page);
-  for (let week = 0; week < 4 && !/^\d/.test(await place.innerText()); week++) await playWeek(page);
+  for (let week = 0; week < 8 && !/^\d/.test(await place.innerText()); week++) await playWeek(page);
   await expect(place).toHaveText(/^\d+(st|nd|rd|th).*of \d+/);
   const shown = parseInt(await place.innerText());
   await place.click();

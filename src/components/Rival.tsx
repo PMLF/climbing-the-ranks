@@ -4,7 +4,7 @@ import { peerClub, peerNumbers, peerOf, seasonsAbove } from "@/game/peer";
 import { overallRating } from "@/game/player";
 import type { Save } from "@/game/state";
 import { clubStanding, playedThrough } from "@/game/views";
-import { clubIn, divisionName, getClub, tierWords } from "@/game/world";
+import { clubIn, getClub, leagueName, tierWords } from "@/game/world";
 import { Badge } from "./ClubVisuals";
 import { ordinal } from "./ordinal";
 import { Avatar, ClubLink, PersonName } from "./Profiles";
@@ -86,7 +86,7 @@ export function RivalCard({ save, career = false }: { save: Save; career?: boole
     const position =
       standing && standing.played > 0 ? `${standing.position}${ordinal(standing.position)}, ` : "";
     return (
-      <span title={divisionName(club.country, club.division)}>
+      <span title={leagueName(club)}>
         {position}
         {tierWords(club.division)}
       </span>

@@ -28,6 +28,6 @@ describe("club offers", () => {
   });
 
   it("lists every club once for the picker", () => {
-    expect(clubChoices().flatMap((group) => group.clubs)).toHaveLength(230);
+    expect(clubChoices().flatMap((group) => group.clubs)).toHaveLength(352);
   });
 });

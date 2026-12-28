@@ -188,7 +188,10 @@ describe("a season", () => {
       "Semi-final": 4,
       Final: 1,
     });
-    expect(rounds("cup-POR")).toMatchObject({
+    expect(rounds("cup-POR")).toEqual({
+      "First round": 36,
+      "Second round": 46,
+      "Third round": 32,
       "Fourth round": 16,
       "Fifth round": 8,
       "Quarter-final": 4,

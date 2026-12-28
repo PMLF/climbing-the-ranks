@@ -1,17 +1,36 @@
 import { mayGoUp, tableIn, type Season, type TableRow } from "./competitions";
 import { PHASE_CLUBS } from "./europe";
+import {
+  districtDown,
+  fallers,
+  moveDistricts,
+  moveFourth,
+  straightDown,
+  withLowerLeagues,
+} from "./lower";
 import { createRng, hashSeed } from "./rng";
 import {
   ABROAD_CLUBS,
   CLUBS,
+  belowFourth,
+  clubIn,
   COUNTRIES,
   clubsInDivision,
+  DISTRICTS,
+  districtCup,
+  districtLeague,
   divisionId,
+  divisionsIn,
+  FOURTH_GROUPS,
+  FOURTH_SERIES,
   getClub,
   getCountry,
+  hasLowerLeagues,
   leagueClubs,
+  leagueIdOf,
   parentOf,
   tooOldFor,
+  type Club,
   type ClubStates,
   type Country,
   type CountryId,
@@ -25,6 +44,15 @@ import {
 export function tableIds(season: Season, country: CountryId, division: number): string[] {
   const id = divisionId(country, division);
   if (season.tables[id]) return [id];
+  if (id === "POR-5") {
+    return DISTRICTS.map((entry) => districtLeague(entry.id)).filter((own) => season.tables[own]);
+  }
+  if (id === "POR-4") {
+    // Whoever is in a promotion group is still in the table of the series too.
+    return [...FOURTH_GROUPS, ...FOURTH_SERIES]
+      .map((entry) => entry.id)
+      .filter((own) => season.tables[own]);
+  }
   const later = [`${id}-up`, `${id}-stay-north`, `${id}-stay-south`];
   const earlier = [`${id}-north`, `${id}-south`];
   return [later, earlier].find((ids) => ids.every((entry) => season.tables[entry])) ?? [];
@@ -37,8 +65,53 @@ export function tableIdOf(season: Season, states: ClubStates, clubId: string): s
   return ids.find((id) => season.tables[id]!.clubs.includes(clubId)) ?? null;
 }
 
+/** Tables of the same worth as one: the firsts, then the seconds and so on. */
+const inTurn = (groups: TableRow[][]): TableRow[] =>
+  Array.from({ length: Math.max(0, ...groups.map((group) => group.length)) }, (_, place) =>
+    groups
+      .flatMap((group) => group[place] ?? [])
+      .sort((a, b) => b.points - a.points || b.goalsFor - a.goalsFor),
+  ).flat();
+
+/** The fourth Portuguese division: its champion, the promotion groups, and then the rest. */
+function fourthStandings(season: Season): TableRow[] {
+  const tables = (entries: { id: string }[]) => entries.map(({ id }) => tableIn(season, id));
+  const top = inTurn(tables(FOURTH_GROUPS));
+  const champion = season.winners["POR-4"];
+  top.sort((a, b) => Number(b.clubId === champion) - Number(a.clubId === champion));
+  const through = new Set(top.map((row) => row.clubId));
+  const down = new Set(fallers(season));
+  const rest = inTurn(tables(FOURTH_SERIES)).filter((row) => !through.has(row.clubId));
+  return [
+    ...top,
+    ...rest.filter((row) => !down.has(row.clubId)),
+    ...rest.filter((row) => down.has(row.clubId)),
+  ];
+}
+
+/**
+ * The league a club is in, from first to last. In the districts that is only its own, and in the
+ * fourth division its series, or the promotion phase as a whole for those who are in it.
+ */
+export function leagueOf(season: Season, states: ClubStates, clubId: string): TableRow[] {
+  const { country, division } = { ...getClub(clubId), ...states[clubId] };
+  const own = leagueIdOf({ id: clubId, country, division });
+  if (season.tables[own]) return tableIn(season, own);
+  const all = standings(season, country as CountryId, division);
+  if (own !== "POR-4") return all;
+  const top = all.slice(0, FOURTH_GROUPS.flatMap(({ from }) => from).length * FOURTH_UP);
+  const phased = FOURTH_GROUPS.every(({ id }) => season.tables[id]);
+  if (phased && top.some((row) => row.clubId === clubId)) return top;
+  const series = FOURTH_SERIES.find(({ id }) => season.tables[id]?.clubs.includes(clubId));
+  return series ? tableIn(season, series.id) : all;
+}
+
 /** A whole division from first to last, even if it is played in groups. */
 export function standings(season: Season, country: CountryId, division: number): TableRow[] {
+  if (country === "POR" && division === 4) return fourthStandings(season);
+  if (country === "POR" && division === 5) {
+    return inTurn(tableIds(season, country, division).map((id) => tableIn(season, id)));
+  }
   const groups = tableIds(season, country, division).map((id) => tableIn(season, id));
   if (groups.length < 2) return groups[0] ?? [];
   // The promotion phase comes first. The other groups are level: firsts, seconds and so on.
@@ -118,6 +191,8 @@ const PLAYOFF_PLACES: Record<string, number> = {
   "POR-2": 1,
   "POR-3": 1,
 };
+/** Places of a series of the fourth that lead to the promotion phase, and of a group to the third. */
+const FOURTH_UP = 2;
 /** Divisions where the last place above relegation has to be defended. */
 const PLAYOUT_PLACES: Record<string, number> = { "ITA-2": 2, "POR-1": 1, "POR-2": 1 };
 
@@ -133,6 +208,39 @@ export function zonesOf(
   const id = divisionId(country.id, division);
   const { up, down } = country.divisions[division - 1]!;
   const zones: Zone[] = order.map(() => null);
+
+  if (id === "POR-4") {
+    if (tableId.includes("-up-")) {
+      let left = FOURTH_UP;
+      return order.map((club) =>
+        left > 0 && mayGoUp(states, club, 3) && left-- ? "promotion" : null,
+      );
+    }
+    const straight = order.length - straightDown(order.length);
+    return order.map((_, index) =>
+      index < FOURTH_UP
+        ? "phase"
+        : index >= straight
+          ? "relegation"
+          : index >= straight - 2
+            ? "playout"
+            : null,
+    );
+  }
+  if (id === "POR-5") {
+    const district = DISTRICTS.find((entry) => districtLeague(entry.id) === tableId)!.id;
+    const safe = order.length - districtDown(season, district);
+    const first = order.findIndex((club) => mayGoUp(states, club, 4));
+    return order.map((_, index) =>
+      index >= safe
+        ? "relegation"
+        : index !== first
+          ? null
+          : index === 0
+            ? "champion"
+            : "promotion",
+    );
+  }
 
   // The third Portuguese division is decided in phases.
   if (/-(north|south)$/.test(tableId) && !tableId.includes("-stay-")) {
@@ -204,6 +312,14 @@ function invitations(season: Season): Invited {
   ];
   const { champions, europa } = season.winners;
   if (champions && europa) invited["super-europe"] = [champions, europa];
+  // The cup winner of each district and the best of its league, but for the one that went up.
+  invited["cup-POR"] = DISTRICTS.flatMap(({ id }) => {
+    const [, ...league] = tableIn(season, districtLeague(id))
+      .map((row) => row.clubId)
+      .filter((club) => !parentOf(club));
+    const winner = season.winners[districtCup(id)];
+    return [...new Set([...(winner ? [winner] : []), ...league])].slice(0, 2);
+  });
   return invited;
 }
 
@@ -252,8 +368,12 @@ function movement(
 ): Map<string, number> {
   const next = new Map<string, number>();
   const tierOf = (club: string) => next.get(club) ?? states[club]?.division ?? 1;
-  const last = country.divisions.length;
-  country.divisions.forEach(({ tier, down }) => {
+  const lower = country.id === "POR" && hasLowerLeagues(states);
+  const divisions = divisionsIn(country, states);
+  const last = divisions.length;
+  divisions.forEach(({ tier, down }) => {
+    // The lower Portuguese leagues have rules of their own.
+    if (lower && tier > 3) return;
     const order = standings(season, country.id, tier).map((row) => row.clubId);
     const here = divisionId(country.id, tier);
     const below = divisionId(country.id, tier + 1);
@@ -263,7 +383,7 @@ function movement(
 
     const arriving: string[] = [];
     if (tier < last) {
-      const { up } = country.divisions[tier]!;
+      const { up } = divisions[tier]!;
       const eligible = standings(season, country.id, tier + 1)
         .map((row) => row.clubId)
         .filter((club) => mayGoUp(states, club, tier));
@@ -285,18 +405,23 @@ function movement(
     for (const club of leaving) next.set(club, tier + 1);
     for (const club of arriving) next.set(club, tier);
   });
+  if (lower) moveFourth(season, states, next, seed);
   // A reserve team never shares a division with its club: it goes down in place of another.
   for (const club of clubsInCountryOf(country)) {
     const parent = parentOf(club);
-    if (!parent || tierOf(parent) !== tierOf(club)) continue;
+    if (!parent || !(club in states) || tierOf(parent) !== tierOf(club)) continue;
+    // The district leagues are put right after this.
+    if (lower && tierOf(club) > 4) continue;
     const tier = tierOf(club);
+    const under = lower && tier === 4 ? belowFourth(club) : tier + 1;
     const saved = [...next].find(
-      ([other, to]) => to === tier + 1 && states[other]?.division === tier && other !== club,
+      ([other, to]) => to > tier && states[other]?.division === tier && other !== club,
     )?.[0];
     if (!saved) continue;
-    next.set(club, tier + 1);
+    next.set(club, under);
     next.set(saved, tier);
   }
+  if (lower) moveDistricts(season, states, next, seed);
   return next;
 }
 
@@ -320,7 +445,9 @@ export function nextWorld(season: Season, states: ClubStates, seed: number): Nex
     const moves = movement(season, states, country, seed);
     for (const id of clubsInCountryOf(country)) {
       const club = getClub(id);
-      const now = states[id] ?? { division: club.division, rating: club.rating };
+      const now = states[id];
+      // Clubs of the lower Portuguese leagues, in a career from before there were any.
+      if (!now) continue;
       const division = moves.get(id) ?? now.division;
       const step = now.division - division;
       if (step > 0) promoted.push(id);
@@ -328,12 +455,13 @@ export function nextWorld(season: Season, states: ClubStates, seed: number): Nex
       const rng = createRng(hashSeed(seed, "drift", id));
       // Clubs have good and bad years, but their size pulls them back to where they belong.
       const pull = (club.rating - now.rating) * 0.15;
-      const rating = Math.round(now.rating + rng.int(-2, 2) + pull + step * 2);
-      clubs[id] = { division, rating: Math.max(30, Math.min(94, rating)) };
+      const change = Math.sign(step) * 2;
+      const rating = Math.round(now.rating + rng.int(-2, 2) + pull + change);
+      clubs[id] = { division, rating: Math.max(20, Math.min(94, rating)) };
     }
   }
   return {
-    clubs,
+    clubs: hasLowerLeagues(states) ? clubs : withLowerLeagues(clubs, seed),
     europe: nextEurope(season, seed),
     invited: invitations(season),
     promoted,
@@ -345,7 +473,17 @@ export function nextWorld(season: Season, states: ClubStates, seed: number): Nex
 export function isOutside(states: ClubStates, clubId: string): boolean {
   const club = getClub(clubId);
   const division = states[clubId]?.division ?? club.division;
-  return division > getCountry(club.country as CountryId).divisions.length;
+  return division > divisionsIn(getCountry(club.country as CountryId), states).length;
+}
+
+/**
+ * Whether a club would know of somebody at another. Nobody abroad watches the fourth Portuguese
+ * division or the districts, and at home they are only watched from two divisions above.
+ */
+export function hearsOf(states: ClubStates, club: Club, from: string): boolean {
+  const own = clubIn(states, from);
+  if (own.country !== "POR" || own.division < 4) return true;
+  return club.country === own.country && club.division >= own.division - 2;
 }
 
 /**
@@ -368,7 +506,8 @@ export function transferOffers(
   const showing =
     player.appearances >= 5 ? Math.max(-4, Math.min(5, (player.averageRating - 6.5) * 4)) : -3;
   const others = leagueClubs(states).filter(
-    (club) => club.id !== ownClubId && !tooOldFor(club.id, player.age),
+    (club) =>
+      club.id !== ownClubId && !tooOldFor(club.id, player.age) && hearsOf(states, club, ownClubId),
   );
   // Nobody is too good for the biggest clubs.
   const biggest = Math.max(...others.map((club) => club.rating));

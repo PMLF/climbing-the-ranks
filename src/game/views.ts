@@ -15,13 +15,13 @@ import {
 } from "./competitions";
 import { isCaptain, whoIs } from "./captaincy";
 import { getTeam } from "./national/nations";
-import { isOutside, nextWorld, standings, tableIdOf, zonesOf, type Zone } from "./season";
+import { isOutside, leagueOf, nextWorld, tableIdOf, zonesOf, type Zone } from "./season";
 import { personAt } from "./staff";
 import { competitionName, seasonFor, setupOf } from "./seasonData";
 import type { PersonRecord, Save } from "./state";
 import {
   clubIn,
-  divisionName,
+  leagueName,
   getClub,
   homeCountry,
   isAbroad,
@@ -101,7 +101,9 @@ function cupIds(save: Save, clubId: string, season: Season): string[] {
   const extra = season.fixtures
     .filter((fixture) => /-play(offs|out)$/.test(fixture.competition) && involves(fixture, clubId))
     .map((fixture) => fixture.competition);
-  return [...invited, ...domestic, ...europe, ...new Set(extra)];
+  return [
+    ...new Set([...invited.filter((id) => id !== "cup-POR"), ...domestic, ...europe, ...extra]),
+  ];
 }
 
 /** The competitions a club is in this season, by name. */
@@ -109,7 +111,7 @@ export function clubCompetitions(save: Save, clubId: string): string[] {
   const club = clubIn(save.clubStates, clubId);
   const season = seasonFor(save, playedThrough(save));
   return [
-    ...(isAbroad(club) ? [] : [divisionName(club.country, club.division)]),
+    ...(isAbroad(club) ? [] : [leagueName(club)]),
     ...cupIds(save, clubId, season).map((id) => season.names[id] ?? id),
   ];
 }
@@ -230,7 +232,7 @@ export interface SeasonSummary {
 export function seasonSummary(save: Save): SeasonSummary {
   const season = seasonFor(save, SEASON_WEEKS);
   const club = clubIn(save.clubStates, save.clubId);
-  const table = standings(season, homeCountry(club).id, club.division);
+  const table = leagueOf(season, save.clubStates, save.clubId);
   const row = table.findIndex((entry) => entry.clubId === club.id);
   const next = nextWorld(season, save.clubStates, setupOf(save).seed);
   const cup = (Object.keys(EUROPEAN_CUPS) as EuropeanCup[]).find((id) =>
@@ -238,7 +240,7 @@ export function seasonSummary(save: Save): SeasonSummary {
   );
   return {
     season: seasonLabel(save.startYear),
-    divisionName: divisionName(club.country, club.division),
+    divisionName: leagueName(club),
     position: row + 1,
     clubs: table.length,
     points: table[row]?.points ?? 0,

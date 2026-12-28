@@ -5,7 +5,7 @@ import { tableIdOf } from "./season";
 import { seasonFor } from "./seasonData";
 import { personAt } from "./staff";
 import { newMonth, type MatchReport, type Save } from "./state";
-import { clubIn, divisionName, getClub } from "./world";
+import { clubIn, getClub, leagueName } from "./world";
 
 /** The player of the month, one in each league, decided when the month's last match is over. */
 
@@ -48,8 +48,7 @@ export function closeMonth(draft: Save): MonthNews | null {
   const { from, to } = BEST_OF_THE_REST;
   const behind = from + rng.next() * (to - from) - score(month);
   if (behind > SHORTLIST) return null;
-  const { country, division } = clubIn(draft.clubStates, draft.clubId);
-  const league = divisionName(country, division);
+  const league = leagueName(clubIn(draft.clubStates, draft.clubId));
   if (behind <= 0) {
     draft.trophies.push({
       season: seasonLabel(startYear),

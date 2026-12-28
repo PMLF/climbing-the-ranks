@@ -17,7 +17,7 @@ import { overallRating } from "@/game/player";
 import { RANKED } from "@/game/ranking";
 import type { Save } from "@/game/state";
 import { seasonSummary } from "@/game/views";
-import { clubIn, divisionName, getClub } from "@/game/world";
+import { clubIn, getClub, leagueName } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { ordinal } from "./ordinal";
 import { PlayerCard, SeasonTiles } from "./Sidebar";
@@ -191,7 +191,7 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
                     <strong>{option.name}</strong>
                     <br />
                     <span className={styles.muted}>
-                      {words(id, divisionName(option.country, option.division))}
+                      {words(id, leagueName(option))}
                       <br />
                       {contractText(
                         save.loanOffers.includes(id) || (id === home && !ending)

@@ -141,6 +141,9 @@ export const START_AGE = 17;
 export const POINTS_TO_SPEND = 12;
 export const MAX_START_ATTRIBUTE = 14;
 const BASE_ATTRIBUTE = 6;
+/** What everybody starts from at a club of a level. Those of the lowest leagues sign less. */
+const baseAttribute = (level: number): number =>
+  Math.max(2, Math.min(BASE_ATTRIBUTE, Math.round((level - 29) / 2.1)));
 export const MAX_ATTRIBUTE = 20;
 
 export interface CreationChoices {
@@ -208,12 +211,17 @@ export function validateCreation(choices: CreationChoices): string[] {
 }
 
 /** Builds the starting player. Throws if the choices are invalid. */
-export function createPlayer(choices: CreationChoices, saveSeed: number): Player {
+export function createPlayer(
+  choices: CreationChoices,
+  saveSeed: number,
+  /** The level of the first club. */
+  level: number,
+): Player {
   const problems = validateCreation(choices);
   if (problems.length > 0) throw new Error(problems.join(" "));
   const attributes: Attributes = { ...emptyPoints() };
   for (const attribute of ATTRIBUTES) {
-    attributes[attribute] = BASE_ATTRIBUTE + choices.points[attribute];
+    attributes[attribute] = baseAttribute(level) + choices.points[attribute];
   }
   for (const attribute of POSITION_BONUS[choices.position]) attributes[attribute] += 1;
   const background = BACKGROUNDS.find((b) => b.id === choices.backgroundId);

@@ -14,6 +14,7 @@ import {
   COUNTRIES,
   clubsInDivision,
   divisionId,
+  getClub,
   getCountry,
   initialClubStates,
   initialEurope,
@@ -135,7 +136,10 @@ describe("the next season", () => {
           expect(
             clubsInDivision(country.id, tier, next.clubs),
             `${country.id} ${tier}`,
-          ).toHaveLength(clubsInDivision(country.id, tier).length);
+          ).toHaveLength(
+            // The fourth Portuguese division grows after 2026/27.
+            country.id === "POR" && tier === 4 ? 64 : clubsInDivision(country.id, tier).length,
+          );
         }
       }
     }
@@ -145,7 +149,9 @@ describe("the next season", () => {
     for (const { setup, season, next } of worlds) {
       for (const { id } of CLUBS) {
         const [from, to] = [setup.clubs[id]!.division, next.clubs[id]!.division];
-        expect(Math.abs(to - from), id).toBeLessThanOrEqual(1);
+        // Most Portuguese districts have no league in the game, so there is nothing in between.
+        const step = getClub(id).country === "POR" && Math.max(from, to) === 6 ? 2 : 1;
+        expect(Math.abs(to - from), id).toBeLessThanOrEqual(step);
       }
       for (const country of COUNTRIES) {
         const order = standings(season, country.id, 1);
@@ -166,7 +172,9 @@ describe("the next season", () => {
       for (const { id } of CLUBS) {
         const parent = parentOf(id);
         if (!parent) continue;
-        expect(next.clubs[id]!.division, id).toBeGreaterThan(next.clubs[parent]!.division);
+        const [own, above] = [next.clubs[id]!.division, next.clubs[parent]!.division];
+        // Below the leagues there is nothing to share.
+        if (own < 6) expect(own, id).toBeGreaterThan(above);
       }
     }
   });
@@ -231,7 +239,7 @@ describe("transfer offers", () => {
   });
 
   it("always include a club when the player's own has left the leagues", () => {
-    const clubs = { ...states, "torrense-sc": { division: 4, rating: 40 } };
+    const clubs = { ...states, "torrense-sc": { division: 6, rating: 40 } };
     expect(isOutside(clubs, "torrense-sc")).toBe(true);
     expect(isOutside(states, "torrense-sc")).toBe(false);
     const [offer] = offers("torrense-sc", 5, 0, clubs);

@@ -133,7 +133,7 @@ import {
 import { seasonSummary } from "./views";
 import {
   clubIn,
-  divisionId,
+  leagueIdOf,
   getClub,
   initialClubStates,
   initialEurope,
@@ -173,7 +173,7 @@ export function newGame(
     feedTotal: 0,
     clubId: club.id,
     clubs: [{ clubId: club.id, fromWeek: 1 }],
-    player: createPlayer(choices, seed),
+    player: createPlayer(choices, seed, club.rating),
     season: 0,
     clubStates: initialClubStates(),
     europe: initialEurope(),
@@ -1087,7 +1087,7 @@ function endSeason(draft: Save): void {
 
   const season = seasonFor(draft, SEASON_WEEKS);
   const club = clubIn(draft.clubStates, draft.clubId);
-  const league = divisionId(club.country, club.division);
+  const league = leagueIdOf(club);
   const { leagueGoals } = draft.stats;
   if (leagueGoals > 0 && season.tables[league] && leagueGoals >= topScorer(draft, season, league)) {
     add(`Golden Boot (${summary.divisionName}, ${leagueGoals} goals)`, "individual");

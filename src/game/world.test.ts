@@ -5,11 +5,13 @@ import {
   ABROAD_CLUBS,
   CLUBS,
   COUNTRIES,
+  DISTRICTS,
   clubsInDivision,
   getClub,
   initialEurope,
   initialInvited,
   leagueClubs,
+  leagueName,
   initialClubStates,
   parentOf,
 } from "./world";
@@ -28,9 +30,9 @@ describe("world", () => {
       ENG: [20, 24, 24, 24],
       ESP: [20, 22],
       ITA: [20, 20],
-      POR: [18, 18, 20],
+      POR: [18, 18, 20, 56, 66],
     });
-    expect(leagueClubs(initialClubStates())).toHaveLength(230);
+    expect(leagueClubs(initialClubStates())).toHaveLength(352);
   });
 
   it("gives every club a unique id and name, and a short badge name", () => {
@@ -58,6 +60,19 @@ describe("world", () => {
         expect(average(id, tier)).toBeLessThan(average(id, tier - 1) - 3);
       }
     }
+  });
+
+  it("puts every Portuguese club in a district, and on a map where it can be needed", () => {
+    for (const club of CLUBS.filter((entry) => entry.country === "POR")) {
+      expect(club.district, club.name).toMatch(/^[a-z-]+$/);
+      expect(club.latitude, club.name).toBeGreaterThan(30);
+    }
+    const sizes = DISTRICTS.map(
+      ({ id }) => clubsInDivision("POR", 5).filter((club) => club.district === id).length,
+    );
+    expect(sizes).toEqual([16, 16, 18, 16]);
+    expect(leagueName(getClub("aparecida-de-lousada-fc"))).toBe("Porto District League");
+    expect(leagueName(getClub("setubal-sadina"))).toBe("Portuguese Fourth Division");
   });
 
   it("starts with 36 different clubs in each European competition", () => {

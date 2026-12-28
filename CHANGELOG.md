@@ -6,6 +6,10 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Portuguese football goes two levels deeper. Under the third division there is now the fourth, with its 56 clubs in four series, two promotion groups, ties to stay up and a title final, and it grows to 64 clubs in the second season, as in real life. Under that are the top leagues of the districts of Leiria, Lisbon, Porto and Setúbal, each with its real number of clubs and a district cup. The other districts send clubs up without having a league you can watch.
+- A career in Portugal can begin in a district league, on a wage to match. A player there starts with less ability than one in the third division, and no club abroad hears of him until he has climbed.
+- The Portuguese cup has its real rounds, from the first one on, with clubs from the districts in it.
+- Careers already begun get the new leagues after their next summer.
 - You always see the ball coming. With a cross to head, to shoot first time or to lay off, the ball, you and the goal are in the picture together while you aim, on any screen. A high ball into your own box is watched along the way it comes, from the boot to your head or hands. After that the picture turns with the ball.
 - A rival for your whole career. Somebody you knew as a boy starts when you do, at another club, and goes his own way: he moves, has great years and bad ones, and stops one day. His matches and goals come out of the results his clubs really have. When he is in the other team you see it before the match, and if he scores you know who it was. The People tab puts the two of you side by side, and so do the end of a season and the end of a career. Sixteen scenes follow what happens between you. A goalkeeper or a defender has a striker for a rival. Careers already begun get one too.
 - A week can end with something left open: a missed call, a deleted message, a line through your name on the manager's sheet. The next week always answers it. When a story of yours goes on, you see the title of its next chapter. There are 63 such hints, each at most once in a career, and eight new scenes written for them.

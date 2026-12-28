@@ -25,18 +25,10 @@ import type { Cause, Save } from "./state";
 import { gainWeeks, ownClub, renew, signFor, yearsLeft } from "./contracts";
 import { isTransferWindow, SEASON_WEEKS, WINTER_WINDOW } from "./calendar";
 import { getTeam, nationOf } from "./national/nations";
-import type { Fixture } from "./competitions";
+import { tableIn, type Fixture } from "./competitions";
 import { clubFixtures, seasonFor } from "./seasonData";
-import { standings } from "./season";
-import {
-  clubIn,
-  countryName,
-  getClub,
-  homeCountry,
-  leagueClubs,
-  ratingIn,
-  tooOldFor,
-} from "./world";
+import { hearsOf, tableIdOf } from "./season";
+import { clubIn, countryName, getClub, leagueClubs, ratingIn, tooOldFor } from "./world";
 import { CAPTAIN_TAG, hasAnotherCaptain, isCaptain, whoIs } from "./captaincy";
 import { makeRoom, matchesPeer, meetPeer } from "./peer";
 import { loanClubs, mayGoOnLoan } from "./loans";
@@ -168,12 +160,14 @@ function matchesSeason(save: Save, need: Requirements): boolean {
   }
   if (need.goalless && (save.stats.goals > 0 || save.stats.appearances < 6)) return false;
   if (!need.table) return true;
-  const club = clubIn(save.clubStates, save.clubId);
   const season = seasonFor(save, save.week - 1);
-  const table = standings(season, homeCountry(club).id, club.division);
+  const own = tableIdOf(season, save.clubStates, save.clubId);
+  const table = own ? tableIn(season, own) : [];
   const place = table.findIndex((row) => row.clubId === save.clubId);
   if (place < 0) return false;
-  return need.table === "top" ? place < NEAR_TOP : place >= table.length - NEAR_BOTTOM;
+  return need.table === "top"
+    ? place < NEAR_TOP
+    : place >= table.length - Math.min(NEAR_BOTTOM, table.length / 4);
 }
 
 /** Whether this is the player's first time at the club. Coming back from a loan is not. */
@@ -663,6 +657,7 @@ export function chooseTransferTarget(save: Save, direction: "up" | "down"): stri
   const options = leagueClubs(save.clubStates).filter((club) => {
     if (club.id === save.clubId) return false;
     if (tooOldFor(club.id, save.player.age)) return false;
+    if (!hearsOf(save.clubStates, club, save.clubId)) return false;
     const gap = club.rating - current;
     return direction === "up" ? gap >= 3 && gap <= 16 : gap <= -3 && gap >= -16;
   });

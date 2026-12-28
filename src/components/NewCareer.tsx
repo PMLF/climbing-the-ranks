@@ -21,7 +21,7 @@ import {
   type Attributes,
   type Position,
 } from "@/game/player";
-import { COUNTRIES, divisionName, getClub, type Club, type CountryId } from "@/game/world";
+import { COUNTRIES, getClub, leagueName, type Club, type CountryId } from "@/game/world";
 import { numbersFor } from "@/game/shirts";
 import { Badge, Kit } from "./ClubVisuals";
 import { ShirtPicker } from "./ShirtPicker";
@@ -47,7 +47,7 @@ function ClubOffer({
       <span>
         <strong>{club.name}</strong>
         <br />
-        <span className={styles.muted}>{divisionName(club.country, club.division)}</span>
+        <span className={styles.muted}>{leagueName(club)}</span>
       </span>
     </label>
   );

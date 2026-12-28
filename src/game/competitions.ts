@@ -3,11 +3,21 @@ import { drawPhase } from "./europe";
 import { createRng, hashSeed } from "./rng";
 import {
   COUNTRIES,
+  DISTRICTS,
+  FOURTH,
+  FOURTH_GROUPS,
+  FOURTH_SERIES,
   SERIES,
   clubsInDivision,
+  districtCup,
+  districtDays,
+  districtLeague,
   divisionId,
+  divisionsIn,
   getClub,
+  hasLowerLeagues,
   parentOf,
+  playedDistrict,
   ratingIn,
   type ClubStates,
   type Country,
@@ -337,6 +347,9 @@ export const PHASE_PLAYOFF = 24;
 /** The gaps in points that make the Italian second division skip its play-offs. */
 const NO_PLAYOFFS = 14;
 const NO_PLAYOUT = 4;
+
+/** How many clubs of the districts play in the Portuguese cup. */
+const DISTRICT_PLACES = 42;
 
 /** Reserve teams cannot reach the first division, or play in the same one as their club. */
 export function mayGoUp(clubs: ClubStates, id: string, division: number): boolean {
@@ -763,9 +776,7 @@ class Playing {
   /** The third Portuguese division: two series, then a promotion and a survival phase. */
   private seriesLeague(country: Country): boolean {
     const { name } = country.divisions[2]!;
-    const clubs = clubsInDivision(country.id, 3, this.setup.clubs).sort(
-      (a, b) => (b.latitude ?? 0) - (a.latitude ?? 0) || a.id.localeCompare(b.id),
-    );
+    const clubs = this.fromNorth(3);
     const half = clubs.length / 2;
     const series = [
       { id: "north", name: "North", clubs: clubs.slice(0, half) },
@@ -773,8 +784,12 @@ class Playing {
     ];
     let over = true;
     for (const part of series) {
-      const own = part.clubs.map((club) => club.id);
-      const done = this.league(`POR-3-${part.id}`, `${name}, ${part.name}`, own, SERIES.first);
+      const done = this.league(
+        `POR-3-${part.id}`,
+        `${name}, ${part.name}`,
+        part.clubs,
+        SERIES.first,
+      );
       over = over && done;
     }
     if (!over) return false;
@@ -796,20 +811,85 @@ class Playing {
     return finished;
   }
 
+  /** The clubs of a Portuguese division from north to south. */
+  private fromNorth(tier: number): string[] {
+    return clubsInDivision("POR", tier, this.setup.clubs)
+      .sort((a, b) => (b.latitude ?? 0) - (a.latitude ?? 0) || a.id.localeCompare(b.id))
+      .map((club) => club.id);
+  }
+
+  /**
+   * The fourth: four series, two promotion groups whose winners meet for the title, and ties
+   * between the clubs just above the last places to stay up.
+   */
+  private fourthLeague(name: string): boolean {
+    const clubs = this.fromNorth(4);
+    const size = clubs.length / FOURTH_SERIES.length;
+    const slots = FOURTH.first.slice(0, (size - 1) * 2);
+    const done = FOURTH_SERIES.map((series, i) =>
+      this.league(
+        series.id,
+        `${name}, ${series.name}`,
+        clubs.slice(i * size, (i + 1) * size),
+        slots,
+      ),
+    );
+    if (done.includes(false)) return false;
+
+    const playout = "POR-4-playout";
+    this.names[playout] = `${name} survival play-off`;
+    const orders = FOURTH_SERIES.map(({ id }) => this.ranking(id));
+    orders.forEach((order, i) => {
+      // The eleventh of a series meets the twelfth of its neighbour.
+      const other = orders[i % 2 === 0 ? i + 1 : i - 1]!;
+      this.tie(playout, `tie-${i + 1}`, "Tie", [weekend(36), weekend(37)], order[10]!, other[11]!);
+    });
+
+    const finished = FOURTH_GROUPS.map(({ id, name: phase, from }) => {
+      const tops = from.flatMap((series) => this.ranking(series.id).slice(0, 2));
+      return this.league(id, `${name}, ${phase}`, tops, FOURTH.promotion);
+    });
+    if (finished.includes(false)) return false;
+    const title = "POR-4-playoffs";
+    this.names[title] = `${name} title play-off`;
+    this.final(
+      title,
+      weekend(40),
+      FOURTH_GROUPS.map(({ id }) => this.ranking(id)[0]!),
+    );
+    if (this.winners[title]) this.winners["POR-4"] = this.winners[title];
+    return Boolean(this.winners[title]);
+  }
+
+  /** The fifth: a league in each of the districts the game plays. */
+  private districtLeagues(): boolean {
+    const clubs = clubsInDivision("POR", 5, this.setup.clubs);
+    return DISTRICTS.map(({ id: district, name }) => {
+      const id = districtLeague(district);
+      const own = clubs.filter((club) => club.district === district).map((club) => club.id);
+      const done = this.league(id, `${name} District League`, own, districtDays(own.length));
+      if (done) this.winners[id] = this.ranking(id)[0]!;
+      return done;
+    }).every(Boolean);
+  }
+
   /** Every league of a country, and what is decided after them. */
   leagues(country: Country): void {
-    const over = country.divisions.map(({ tier, name, matchdays }) => {
+    const divisions = divisionsIn(country, this.setup.clubs);
+    const over = divisions.map(({ tier, name, matchdays }) => {
       const id = divisionId(country.id, tier);
       this.names[id] = name;
       if (id === "POR-3") return this.seriesLeague(country);
+      if (id === "POR-4") return this.fourthLeague(name);
+      if (id === "POR-5") return this.districtLeagues();
       const clubs = clubsInDivision(country.id, tier, this.setup.clubs).map((club) => club.id);
       const done = this.league(id, name, clubs, matchdays);
       if (done) this.winners[id] = this.ranking(id)[0]!;
       return done;
     });
-    country.divisions.forEach(({ tier }, index) => {
+    divisions.forEach(({ tier }, index) => {
       if (country.id === "POR") {
-        if (over[index] && over[index + 1]) this.defend(country, tier);
+        if (tier < 3 && over[index] && over[index + 1]) this.defend(country, tier);
       } else if (tier > 1 && over[index]) this.playoffs(country, tier);
     });
   }
@@ -889,13 +969,49 @@ class Playing {
     ]);
   }
 
+  /** Who begins the Portuguese cup: the third and fourth divisions, and 42 district clubs. */
+  private firstRound(): string[] {
+    const national = this.cupClubs("POR", 3, 4);
+    const asked = (this.setup.invited["cup-POR"] ?? []).filter((club) => !national.includes(club));
+    const rest = this.cupClubs("POR", 6)
+      .filter((club) => !playedDistrict(club))
+      .sort((a, b) => ratingOf(this.setup, b) - ratingOf(this.setup, a) || (a < b ? -1 : 1));
+    return [...national, ...asked, ...rest.slice(0, DISTRICT_PLACES - asked.length)];
+  }
+
+  /** Each district's cup, for its league and the clubs that are just below it. */
+  districtCups(): void {
+    if (!hasLowerLeagues(this.setup.clubs)) return;
+    const clubs = this.cupClubs("POR", 5, 6);
+    for (const { id: district, name } of DISTRICTS) {
+      const joins = clubs.filter((club) => getClub(club).district === district);
+      this.cup(districtCup(district), `${name} District Cup`, [
+        { name: "First round", at: weekend(4), joins, left: 16 },
+        { name: "Last 16", at: weekend(12), left: 8 },
+        { name: "Quarter-final", at: weekend(21), left: 4 },
+        { name: "Semi-final", at: weekend(28), left: 2 },
+        { name: "Final", at: weekend(40), left: 1 },
+      ]);
+    }
+  }
+
   portugueseCups(country: Country): void {
-    const lower = this.cupClubs("POR", 2, 3, 4);
     this.superCup("super-POR", country.superCup, [weekend(1)]);
+    const top = this.cupClubs("POR", 1);
+    const early: CupRound[] = hasLowerLeagues(this.setup.clubs)
+      ? [
+          { name: "First round", at: weekend(5), joins: this.firstRound(), left: 77 },
+          { name: "Second round", at: weekend(6), joins: this.cupClubs("POR", 2), left: 46 },
+          { name: "Third round", at: weekend(10), joins: top, left: 32 },
+          { name: "Fourth round", at: weekend(14), left: 16 },
+        ]
+      : [
+          { name: "Second round", at: weekend(6), joins: this.cupClubs("POR", 2, 3, 4), left: 28 },
+          { name: "Third round", at: weekend(10), left: 14 },
+          { name: "Fourth round", at: weekend(14), joins: top, left: 16 },
+        ];
     this.cup("cup-POR", country.cup, [
-      { name: "Second round", at: weekend(6), joins: lower, left: 28 },
-      { name: "Third round", at: weekend(10), left: 14 },
-      { name: "Fourth round", at: weekend(14), joins: this.cupClubs("POR", 1), left: 16 },
+      ...early,
       { name: "Fifth round", at: weekend(17), left: 8 },
       { name: "Quarter-final", at: midweek(25), left: 4 },
       { name: "Semi-final", at: midweek(34), left: 2 },
@@ -948,6 +1064,7 @@ export function playSeason(
     POR: (country) => season.portugueseCups(country),
   };
   for (const country of COUNTRIES) cups[country.id](country);
+  season.districtCups();
   season.superCup(EUROPEAN_SUPER_CUP, "European Super Cup", [midweek(1)]);
   for (const id of Object.keys(EUROPEAN_CUPS) as EuropeanCup[]) season.european(id);
   season.noteTies();

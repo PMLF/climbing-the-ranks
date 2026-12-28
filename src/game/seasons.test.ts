@@ -103,8 +103,8 @@ describe("a club that leaves the leagues", () => {
     const first = playSeason(newGame(choices("CM"), startClub, 4));
     // The last club of the lowest division goes down, whoever that is.
     const season = seasonFor(first, 40);
-    const last = season.fixtures.filter((f) => f.competition === "POR-3-stay-north")[0]!;
-    const table = season.tables["POR-3-stay-north"]!.clubs;
+    const last = season.fixtures.filter((f) => f.competition === "POR-5-leiria")[0]!;
+    const table = season.tables["POR-5-leiria"]!.clubs;
     expect(table).toContain(last.home);
     const own = table.find((clubId) => seasonSummary({ ...first, clubId }).outside)!;
     const save: Save = { ...first, clubId: own, offers: [startClub] };

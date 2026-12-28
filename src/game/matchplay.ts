@@ -102,7 +102,7 @@ import { ensurePeople, formModifier, renderSegments, renderText, type Segment } 
 import { areaOf } from "./discipline";
 import { afterNinety, type MatchResult, type Score, type Season } from "./competitions";
 import type { Selection } from "./match";
-import { clubIn, divisionId } from "./world";
+import { clubIn, leagueIdOf } from "./world";
 
 /**
  * Playing a match one decision at a time. The match has the score it would have had
@@ -1313,8 +1313,8 @@ function settleClub(
 
 /** Whether a match counts for the division's table, and so for its top scorer. */
 export function isLeagueMatch(save: Save, fixtureId: string): boolean {
-  const { country, division } = clubIn(save.clubStates, save.clubId);
-  return fixtureId.startsWith(`${divisionId(country, division)}-r`);
+  const league = leagueIdOf(clubIn(save.clubStates, save.clubId));
+  return fixtureId.startsWith(`${league}-r`);
 }
 
 /**

@@ -57,6 +57,44 @@ export const SERIES = {
   survival: matchdays(24, 37, [26, 29, 32, 35], []),
 } as const;
 
+/**
+ * The fourth is played in four series, with the first two of each in a promotion phase. It has 56
+ * clubs in 2026/27 and 64 from then on, so its series need 26 weekends and later 30.
+ */
+export const FOURTH = {
+  size: 64,
+  first: matchdays(2, 33, [5, 6, 10, 14, 17], [13, 19, 28]),
+  promotion: matchdays(34, 39, [], []),
+} as const;
+
+export const FOURTH_SERIES = ["A", "B", "C", "D"].map((letter) => ({
+  id: `POR-4-${letter.toLowerCase()}`,
+  name: `Series ${letter}`,
+}));
+/** The two promotion groups, each with the first two of two series. */
+export const FOURTH_GROUPS = [
+  { id: "POR-4-up-north", name: "promotion phase, North", from: FOURTH_SERIES.slice(0, 2) },
+  { id: "POR-4-up-south", name: "promotion phase, South", from: FOURTH_SERIES.slice(2) },
+];
+
+/** Where the fifth division is played: district leagues with a cup of their own. */
+export interface District {
+  id: string;
+  name: string;
+}
+export const DISTRICTS: readonly District[] = [
+  { id: "leiria", name: "Leiria" },
+  { id: "lisboa", name: "Lisbon" },
+  { id: "porto", name: "Porto" },
+  { id: "setubal", name: "Setúbal" },
+];
+const DISTRICT_WEEKENDS = matchdays(6, 39, [12, 19, 21, 28], []);
+/** Sixteen clubs play on these weekends. The eighteen of Porto need four midweeks as well. */
+export const districtDays = (clubs: number): readonly Slot[] =>
+  clubs > 16 ? matchdays(6, 39, [12, 19, 21, 28], [8, 16, 25, 33]) : DISTRICT_WEEKENDS;
+export const districtLeague = (district: string): string => `POR-5-${district}`;
+export const districtCup = (district: string): string => `cup-${district}`;
+
 export const COUNTRIES: readonly Country[] = [
   {
     id: "ENG",
@@ -184,6 +222,22 @@ export const COUNTRIES: readonly Country[] = [
         down: 4,
         matchdays: SERIES.first,
       },
+      {
+        tier: 4,
+        name: "Portuguese Fourth Division",
+        clubs: 56,
+        up: 4,
+        down: 12,
+        matchdays: FOURTH.first,
+      },
+      {
+        tier: 5,
+        name: "Portuguese District Leagues",
+        clubs: 66,
+        up: 1,
+        down: 2,
+        matchdays: DISTRICT_WEEKENDS,
+      },
     ],
     cup: "Portuguese Cup",
     leagueCup: "Portuguese League Cup",
@@ -208,8 +262,13 @@ export interface Club {
   division: number;
   /** Overall team quality, roughly 35 to 92. */
   rating: number;
-  /** How far north the club is, in degrees, where a division is split by region. */
+  /**
+   * How far north the club is, in degrees, where a division is split by region. Those of the
+   * islands are where the draw put them.
+   */
   latitude?: number;
+  /** The district a Portuguese club falls back to. */
+  district?: string;
 }
 
 function slug(name: string): string {
@@ -233,17 +292,20 @@ const LISTS: Record<CountryId, readonly string[]> = {
 /** Every club of the four countries, those just below their leagues included. */
 export const CLUBS: readonly Club[] = COUNTRIES.flatMap((country) =>
   LISTS[country.id].flatMap((text, index) =>
-    rows(text).map(([name = "", short = "", rating, home = "", away = "", latitude]): Club => ({
-      id: slug(name),
-      name,
-      short,
-      home: kit(home),
-      away: kit(away),
-      country: country.id,
-      division: index + 1,
-      rating: Number(rating),
-      ...(latitude ? { latitude: Number(latitude) } : {}),
-    })),
+    rows(text).map(
+      ([name = "", short = "", rating, home = "", away = "", latitude, district]): Club => ({
+        id: slug(name),
+        name,
+        short,
+        home: kit(home),
+        away: kit(away),
+        country: country.id,
+        division: index + 1,
+        rating: Number(rating),
+        ...(latitude ? { latitude: Number(latitude) } : {}),
+        ...(district ? { district } : {}),
+      }),
+    ),
   ),
 );
 
@@ -284,6 +346,20 @@ const PARENTS: Record<string, string> = {
   "sporting-lisboeta-b": "sporting-lisboeta",
   "fc-portuense-b": "fc-portuense",
   "vitoria-vimaranense-b": "vitoria-vimaranense",
+  "desportivo-flaviense-b": "desportivo-flaviense",
+  "sporting-bracarense-b": "sporting-bracarense",
+  "alverquense-fc-b": "alverquense-fc",
+  "acoriano-santa-clara-b": "acoriano-santa-clara",
+  "caldense-sc-b": "caldense-sc",
+  "amadora-1-o-dezembrista-b": "amadora-1-o-dezembrista",
+  "amora-azul-b": "amora-azul",
+  "uniao-leiriense-b": "uniao-leiriense",
+  "marinha-grande-ac-b": "marinha-grande-ac",
+  "pombal-uniao-laranja-b": "pombal-uniao-laranja",
+  "casa-ganso-ac-b": "casa-ganso-ac",
+  "amadora-estrela-b": "amadora-estrela",
+  "setubal-sadina-b": "setubal-sadina",
+  "cova-da-piedade-grena-cd-b": "cova-da-piedade-grena-cd",
 };
 export const parentOf = (id: string): string | null => PARENTS[id] ?? null;
 
@@ -317,6 +393,12 @@ export function divisionId(country: Club["country"], division: number): string {
   return `${country}-${division}`;
 }
 
+/** The table a club's league is known by, which in the districts is one of several. */
+export const leagueIdOf = (club: Pick<Club, "id" | "country" | "division">): string =>
+  club.country === "POR" && club.division === 5
+    ? districtLeague(getClub(club.id).district ?? "")
+    : divisionId(club.country, club.division);
+
 /** What changes about a club from season to season. */
 export interface ClubState {
   division: number;
@@ -330,6 +412,29 @@ export function initialClubStates(): ClubStates {
     CLUBS.map((club) => [club.id, { division: club.division, rating: club.rating }]),
   );
 }
+
+/**
+ * The divisions played this season. Careers begun before Portugal had a fourth and a fifth end
+ * the season they are in without them, and find them in the next.
+ */
+export function divisionsIn(country: Country, states: ClubStates): readonly Division[] {
+  return country.id === "POR" && !hasLowerLeagues(states)
+    ? country.divisions.slice(0, 3)
+    : country.divisions;
+}
+
+const newest = CLUBS.filter((club) => club.country === "POR").at(-1)!.id;
+/** Whether a world has the clubs of the lower Portuguese leagues. */
+export const hasLowerLeagues = (states: ClubStates): boolean => newest in states;
+
+/** The district league a club is in, or would be if it fell that far. Null if it is not played. */
+export function playedDistrict(clubId: string): District | null {
+  const { district } = getClub(clubId);
+  return DISTRICTS.find(({ id }) => id === district) ?? null;
+}
+
+/** The tier a Portuguese club is in after falling out of the fourth. */
+export const belowFourth = (clubId: string): number => (playedDistrict(clubId) ? 5 : 6);
 
 /** A club as it is now: its fixed identity with this season's division and rating. */
 export function clubIn(states: ClubStates, id: string): Club {
@@ -345,14 +450,14 @@ export function clubsInDivision(
   states: ClubStates = initialClubStates(),
 ): Club[] {
   return CLUBS.filter(
-    (club) => club.country === country && (states[club.id] ?? club).division === division,
+    (club) => club.country === country && states[club.id]?.division === division,
   ).map((club) => clubIn(states, club.id));
 }
 
 /** Every club that plays in one of the leagues of the game this season. */
 export function leagueClubs(states: ClubStates): Club[] {
   return CLUBS.map((club) => clubIn(states, club.id)).filter(
-    (club) => club.division <= homeCountry(club).divisions.length,
+    (club) => club.id in states && club.division <= divisionsIn(homeCountry(club), states).length,
   );
 }
 
@@ -362,7 +467,13 @@ export function divisionName(country: Club["country"], division: number): string
   return divisions[division - 1]?.name ?? `Below the ${name} leagues`;
 }
 
-const TIERS = ["first", "second", "third", "fourth"];
+/** The league a club plays in, by the name of its district where there is one. */
+export function leagueName(club: Pick<Club, "id" | "country" | "division">): string {
+  const district = club.division === 5 && club.country === "POR" ? playedDistrict(club.id) : null;
+  return district ? `${district.name} District League` : divisionName(club.country, club.division);
+}
+
+const TIERS = ["first", "second", "third", "fourth", "fifth"];
 /** "first division", for running text. */
 export const tierWords = (division: number): string =>
   `${TIERS[division - 1] ?? "non-league"} division`;
@@ -436,6 +547,13 @@ export function initialInvited(): Invited {
     ],
     "super-POR": ["fc-portuense", "torrense-sc"],
     "super-europe": ["paris-saint-g", "birmingham-villans"],
+    // Each district sends two clubs of its league.
+    "cup-POR": DISTRICTS.flatMap(({ id }) =>
+      CLUBS.filter((club) => club.division === 5 && club.district === id && !parentOf(club.id))
+        .sort((a, b) => b.rating - a.rating)
+        .slice(0, 2)
+        .map((club) => club.id),
+    ),
     "league-cup-POR": [
       "fc-portuense",
       "sporting-lisboeta",

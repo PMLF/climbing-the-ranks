@@ -265,7 +265,7 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 
 **Why:** The owner asked for the real formats. The leagues have their real sizes, play-offs and numbers of clubs going up and down. The English second division has the new play-offs for third to eighth, the Italian one skips its play-offs or its survival tie when the gap in points is big, and in Portugal the third from bottom defends its place. The third Portuguese division is played in two series, then in a promotion and a survival phase. Reserve teams cannot reach the first division or their own club's, and do not play in cups. In Europe there are three competitions of 36, with a league phase, a play-off for places 9 to 24, and two-legged ties up to the final.
 
-**Consequences:** What is simpler than in real life: the early rounds of the Spanish and Portuguese cups, before the bigger clubs come in, are shorter; there are no European qualifying rounds, so clubs that would play them start in the league phase; pots go by the clubs' level, not by UEFA's ranking; and clubs from other countries get in by level, because their leagues are not played. The rules of the third Portuguese division are those of 2024/25; the text for 2026/27 was not found.
+**Consequences:** What is simpler than in real life: the early rounds of the Spanish cup, before the bigger clubs come in, are shorter; there are no European qualifying rounds, so clubs that would play them start in the league phase; pots go by the clubs' level, not by UEFA's ranking; and clubs from other countries get in by level, because their leagues are not played. The rules of the third Portuguese division are those of 2024/25; the text for 2026/27 was not found.
 
 Who meets whom by place in the draw comes from two fixed tables, found once by a search and checked by the tests. The clubs are then placed in them by lot, so that none meets one of its own country.
 
@@ -626,3 +626,17 @@ His scenes come up when something calls for them, at most three in a season and 
 **Consequences:** `framing.ts` has two pure functions. `framed` gives the closest place from which a list of points is in the picture, for the shape of the screen. `keptIn` turns a picture no more than it takes to have the ball in it. Crosses use the first for the moment that waits for the player, and the rest use the second until the play is decided; then the camera stays where it is rather than jump back. A high ball is now watched along the cross instead of from behind the goal, which also shows the forward coming.
 
 What it costs is size: with the ball eight metres away in the same picture, everybody is smaller while the player aims. The camera goes closer again as the ball is met. Tests play each kind on two phones and a desktop and follow the ball from the boot to the player.
+
+## 114. Four districts are played, and the rest only send clubs up
+
+**Why:** The owner wants to begin a career at the bottom of Portuguese football, in the four districts he chose. The other districts still have to fill the fourth division, or it would only ever have clubs from those four.
+
+**Consequences:** Each Portuguese club has a district. Tier 5 is the four district leagues side by side, and tier 6 is everybody who waits below. `lower.ts` moves them: twenty clubs come into the fourth division each summer, the four district champions and the sixteen best of the other districts. A club that goes down goes to the league of its own district if that is played, and that league then loses as many more clubs, so that its size never changes. A reserve team never plays in the league of its own club.
+
+The fourth division is played as in 2026/27 and grows from 56 to 64 clubs after that season, as the federation has decided. The series are drawn by latitude, which gives exactly the real series of 2026/27; the clubs of the islands are given the latitude of the series they were drawn in.
+
+Simpler than in real life: all four district leagues are single tables played twice around, and the district cups are single ties for the clubs of that league.
+
+A career from before this has no such clubs in its save. It ends its season by the old rules, and `withLowerLeagues` adds the new divisions in the summer, so nothing already played changes.
+
+A player's first club decides how much ability everybody starts with, down to about 40 overall in a district. Clubs abroad do not look at the fourth division or the districts, and Portuguese clubs only two divisions down (`hearsOf`): without that, simulated players went from a district straight to England at 18.
