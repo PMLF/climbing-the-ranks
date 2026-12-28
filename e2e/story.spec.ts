@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { newGame } from "../src/game/game";
+import { ensurePeer, meetPeer, PEER_KEY } from "../src/game/peer";
 import { choices, startClub } from "../src/game/playthrough";
 import type { Save } from "../src/game/state";
 import { startScene } from "../src/game/feed";
@@ -104,4 +105,29 @@ test("a week that ends with something open is answered in the next one", async (
   await expect(
     page.getByRole("heading", { name: "Somebody has collected your ticket" }),
   ).toBeVisible();
+});
+
+test("the career rival is next to the player, during a career and after it", async ({ page }) => {
+  const save = midSeason();
+  ensurePeer(save);
+  const { name } = (save.people[PEER_KEY] = meetPeer(save));
+  save.peer!.duels = { won: 2, drawn: 0, lost: 1 };
+  await open(page, save, "/play");
+  await page.getByRole("button", { name: "People" }).first().click();
+  const both = page.getByRole("region", { name: "You and your career rival" });
+  await expect(both.getByRole("rowheader", { name: "Overall" })).toBeVisible();
+  await expect(both.getByText("2 won")).toBeVisible();
+  const during = await new AxeBuilder({ page }).analyze();
+  expect(during.violations).toEqual([]);
+  await both.getByRole("button", { name, exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("your career rival, at");
+
+  await page.evaluate(
+    ([key, text]) => localStorage.setItem(key!, text!),
+    [KEY, JSON.stringify({ ...save, phase: "retired" })],
+  );
+  await page.goto("/season");
+  await expect(both.getByRole("rowheader", { name: "Games" })).toBeVisible();
+  const after = await new AxeBuilder({ page }).analyze();
+  expect(after.violations).toEqual([]);
 });

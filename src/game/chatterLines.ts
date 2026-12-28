@@ -6,6 +6,8 @@ export type Mood =
   "won" | "lost" | "drew" | "scored" | "benched" | "injured" | "tired" | "window" | "quiet";
 
 export const CHATTER: Record<Role, Partial<Record<Mood, string[]>>> = {
+  // He is never at the same club, and what he has to say comes in scenes.
+  peer: {},
   coach: {
     won: [
       "The video tomorrow is short. You have earned short.",

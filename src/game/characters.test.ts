@@ -77,8 +77,9 @@ describe("characters", () => {
   });
 
   it("has something to say for everyone in the player's life, whatever the week was like", () => {
-    // The national team's people only speak in their own scenes.
-    for (const person of people.filter((entry) => !NATIONAL_ROLES.includes(entry.role))) {
+    // The national team's people and the career rival only speak in their own scenes.
+    const apart = [...NATIONAL_ROLES, "peer"];
+    for (const person of people.filter((entry) => !apart.includes(entry.role))) {
       expect(chatter([person], [], [], createRng(1))?.person).toBe(person);
     }
     expect(chatter(people, ["won"], [], createRng(1), { speakers: [] })).toBeNull();

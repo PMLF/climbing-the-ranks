@@ -38,6 +38,7 @@ import {
   tooOldFor,
 } from "./world";
 import { CAPTAIN_TAG, hasAnotherCaptain, isCaptain, whoIs } from "./captaincy";
+import { makeRoom, matchesPeer, meetPeer } from "./peer";
 import { loanClubs, mayGoOnLoan } from "./loans";
 import { earnShirt, giveShirt, newShirt, shirtOf } from "./shirts";
 import { FIRST_DATES } from "./dates";
@@ -250,6 +251,7 @@ export function meetsRequirements(save: Save, event: StoryEvent): boolean {
   if (need.window && !isTransferWindow(save.week)) return false;
   if (need.tagsAll?.some((tag) => !save.tags.includes(tag))) return false;
   if (need.tagsNone?.some((tag) => save.tags.includes(tag))) return false;
+  if (need.peer && !matchesPeer(save, need.peer)) return false;
   return (
     matchesPlayer(save, need) &&
     matchesLast(save, need) &&
@@ -335,6 +337,8 @@ export interface Scene {
 
 /** Seasons before the same old face is worth another scene. */
 const REUNION_REST = 3;
+/** Seasons before a reunion is told in the same way again, whoever it is with. */
+const WORDS_REST = 8;
 const REUNION_ROLES: readonly Role[] = ["coach", "captain", "rival", "friend"];
 
 /** Someone from the past in this week's opposition, if they have not met again yet. */
@@ -354,10 +358,14 @@ function reunion(draft: Save): Scene | null {
   );
   if (!old) return null;
   const again = draft.reunions[old.key] !== undefined;
-  draft.reunions[old.key] = draft.season;
   const cold = (draft.relationships[old.key] ?? 0) <= -15;
   const tone = again ? (cold ? "cold-again" : "warm-again") : cold ? "cold" : "warm";
   const words = freshWords(draft, "reunion", tone, reunionWords(tone));
+  const told = REUNION_ROLES.map((role) => draft.lastSeen[`reunion:${tone}:${role}:${words}`]);
+  if (told.some((season) => season !== undefined && draft.season - season < WORDS_REST)) {
+    return null;
+  }
+  draft.reunions[old.key] = draft.season;
   return {
     eventId: `reunion:${tone}:${old.role}:${words}`,
     cast: { [old.role]: old.key },
@@ -398,6 +406,18 @@ export function sceneOf(save: Save, entry: Save["scheduled"][number]): Scene | n
 export const goodbyeTo = (save: Save, reason: DepartureReason, role: Role): StoryEvent =>
   farewellEvent(reason, role, freshWords(save, "farewell", reason, farewellWords(reason)))!;
 
+/** This many scenes in a season are about the career rival. */
+const PEER_SCENES = 3;
+
+/** A scene about the career rival, if what happened between them calls for one. */
+function peerScene(save: Save, eligible: StoryEvent[]): StoryEvent | null {
+  const seen = save.seenEvents.filter((id) => getEvent(id)?.requires?.peer).length;
+  if (seen >= PEER_SCENES) return null;
+  const rng = createRng(hashSeed(save.seed, "peer-scene", save.season, save.week));
+  const ready = eligible.filter(({ requires }) => requires?.peer);
+  return rng.shuffle(ready).find(({ share = 0 }) => rng.chance(share)) ?? null;
+}
+
 /**
  * Chooses this week's scene: a goodbye that is due comes first, then a follow-up, then a
  * reunion, and otherwise there is a chance of a random eligible event. Scenes not seen
@@ -418,7 +438,12 @@ export function pickScene(draft: Save, { invent = true } = {}): Scene | null {
   if (familiar) return familiar;
   // Careers written by a model only take the scenes the game itself has to tell. Getting
   // married is one of them, because the engagement was the player's own decision.
-  const candidates = eligibleEvents(draft).filter(({ id }) => invent || id === "wedding");
+  const eligible = eligibleEvents(draft);
+  const his = peerScene(draft, eligible);
+  if (his) return { eventId: his.id };
+  const candidates = eligible.filter(
+    ({ id, requires }) => !requires?.peer && (invent || id === "wedding"),
+  );
   // The big steps in a life come first, each with a chance of its own.
   const step = candidates.find((event) => event.share && rng.chance(event.share));
   const others = candidates.filter((event) => !event.share);
@@ -481,6 +506,7 @@ export function ensurePeople(draft: Save, roles: readonly Role[]): Partial<Recor
   const cast: Partial<Record<Role, string>> = {};
   for (const role of roles) {
     const key = holderKey(draft, role);
+    if (role === "peer") draft.people[key] ??= meetPeer(draft);
     if (!draft.people[key]) {
       const person = createPerson(role, {
         key,
@@ -657,6 +683,7 @@ export function moveClub(draft: Save, clubId: string, loan = false): void {
   }
   draft.clubId = clubId;
   startAgain(draft);
+  makeRoom(draft, clubId);
   // In the summer the terms are agreed before the move.
   if (draft.week > 1 && !loan && clubId !== own) signFor(draft, clubId);
   draft.loan = loan ? own : null;

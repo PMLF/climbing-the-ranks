@@ -64,6 +64,16 @@ const GOALS: Record<Turn, readonly Line[]> = {
   ],
 };
 
+/** Goals by the player's career rival. Short, so that his name is never cut off on a phone. */
+export const PEER_GOALS: readonly string[] = [
+  "{name} scores.",
+  "Goal, {name}.",
+  "{name}, of course.",
+  "{name} does not miss.",
+  "{name}, into the corner.",
+  "{name}, and it is in.",
+];
+
 const YELLOWS: readonly Line[] = [
   "Yellow card, {team}.",
   "Yellow card, {team}, for a late one.",

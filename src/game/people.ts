@@ -15,6 +15,7 @@ export const ROLES = [
   "partner",
   "selector",
   "skipper",
+  "peer",
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -32,6 +33,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   buddy: "Friend from home",
   selector: "National team manager",
   skipper: "National team captain",
+  peer: "Career rival",
 };
 
 /** People the player only meets when called up by their country. */
@@ -537,6 +539,7 @@ const MEN_ROLES: readonly Role[] = [
   "rival",
   "friend",
   "agent",
+  "peer",
   ...NATIONAL_ROLES,
 ];
 
@@ -598,6 +601,8 @@ export function createPerson(role: Role, context: PersonContext): Person {
     buddy: [17, 19],
     selector: [44, 66],
     skipper: [29, 35],
+    // The same age as the player, who sets it.
+    peer: [17, 17],
   };
   const [minAge, maxAge] = ages[role];
   const twistOptions = TWISTS[role];

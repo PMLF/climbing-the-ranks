@@ -28,8 +28,8 @@ const text = (max: number) =>
     )
     .pipe(z.string().min(1));
 
-/** Everyone but the national team, whose scenes are always written ones. */
-const role = z.enum(ROLES).exclude(["selector", "skipper"]);
+/** Not the national team or the career rival, whose scenes are always written ones. */
+const role = z.enum(ROLES).exclude(["selector", "skipper", "peer"]);
 const risk = z.enum(["safe", "balanced", "risky"]);
 const attribute = z.enum(ATTRIBUTES);
 const change = z.enum(["much-better", "better", "same", "worse", "much-worse"]);

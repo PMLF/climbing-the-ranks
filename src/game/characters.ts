@@ -126,6 +126,14 @@ const BACKSTORIES: Record<Role, string[]> = {
     "Keeps a list of every team-mate he has had for his country.",
     "Gave his first cap to his old school, where it still hangs.",
   ],
+  peer: [
+    "Kept the letter from the first club that turned him down.",
+    "Learned to play against a garage door that his neighbour still complains about.",
+    "Was the smallest boy in every team until the summer he turned sixteen.",
+    "Has had the same pair of lucky socks since his first contract, and washes them himself.",
+    "Has a father who has not missed a match of his in ten years.",
+    "Knows the results of everybody he ever played with, and says that he does not.",
+  ],
 };
 
 /** What someone who has shared a dressing room with the player is to them afterwards. */
@@ -187,6 +195,9 @@ export function describePerson(person: Person, ownClubId: string): string {
       return `${person.status === "retired" ? "former " : ""}manager of ${person.nationality}`;
     case "skipper":
       return `${person.status === "retired" ? "former " : ""}captain of ${person.nationality}`;
+    case "peer":
+      if (person.status === "retired") return "your career rival, now retired";
+      return `your career rival, at ${club}`;
     default:
       return "";
   }

@@ -6,13 +6,14 @@ import { isInternational, lastMinute } from "@/game/matchplay";
 import { kitsFor, type Kit as Outfit } from "@/game/clubs/kits";
 import { getTeam, nationOf } from "@/game/national/nations";
 import { groupPlace } from "@/game/national/view";
+import { facedPeer } from "@/game/peer";
 import { verdictFor } from "@/game/report";
 import { sideOf, tally } from "@/game/shootout";
 import type { MatchReport, MatchState, Save, ShootOut } from "@/game/state";
 import { countryName, getClub } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import type { Live } from "./LiveMatch";
-import { ClubLink, PersonName } from "./Profiles";
+import { Avatar, ClubLink, PersonName } from "./Profiles";
 import { Icon, MatchIcon } from "./Icons";
 import { EnergyBar } from "./ApproachControls";
 import { ordinal } from "./ordinal";
@@ -91,6 +92,11 @@ function Preview({
   update: (next: Save) => void;
 }) {
   const abroad = isInternational(state);
+  const faced = facedPeer(save, {
+    id: state.fixtureId,
+    home: state.homeId,
+    away: state.awayId,
+  });
   const position = (clubId: string) => {
     if (abroad) return groupPlace(save, clubId);
     const standing = clubStanding(save, clubId);
@@ -122,6 +128,14 @@ function Preview({
           : reunions(save, state.playerSide === "home" ? state.awayId : state.homeId).map(
               (line) => <p key={line}>{line}</p>,
             )}
+        {faced ? (
+          <p className={game.faces}>
+            <Avatar name={faced.name} />
+            <span>
+              <PersonName personKey={faced.key} described={false} /> plays for them
+            </span>
+          </p>
+        ) : null}
         {state.involvement === "started" || state.involvement === "substitute" ? (
           <EnergyBar save={save} state={state} minute={0} update={update} />
         ) : null}

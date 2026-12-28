@@ -26,7 +26,8 @@ import { isMine, nextKick, stakes, tally, turnFor, winnerOf } from "./shootout";
 import { afterMatch, chanceOf, SET_PIECES, shootOutStanding, standingIn } from "./takers";
 import { halfTime } from "./dialogue";
 import { nowHeard, wasHeard } from "./heard";
-import { tellCard, tellGoal, type Told } from "./commentary";
+import { facedPeer, isPeerGoal, noteDuel } from "./peer";
+import { PEER_GOALS, tellCard, tellGoal, type Told } from "./commentary";
 import { holderKey } from "./staff";
 import { isCaptain, whoIs } from "./captaincy";
 import { describeAim, FIRST_AIM, riskOf, type Aim, type Chance } from "./pitch/aim";
@@ -390,7 +391,9 @@ function advanceMatch(draft: Save): void {
       const clubId = entry.side === "home" ? match.homeId : match.awayId;
       match.log.push({
         minute: entry.minute,
-        text: tellGoal(getTeam(clubId).name, before, rng, told),
+        text:
+          (entry.side !== match.playerSide && peerScores(draft, match, before.own)) ||
+          tellGoal(getTeam(clubId).name, before, rng, told),
         icon: "goal",
         tone: entry.side === match.playerSide ? "goal" : "concede",
       });
@@ -425,6 +428,31 @@ function advanceMatch(draft: Save): void {
   }
   if (startExtraTime(draft, match)) return advanceMatch(draft);
   shootOutNext(draft);
+}
+
+const fixtureOf = ({ fixtureId, homeId, awayId }: MatchState) => ({
+  id: fixtureId,
+  home: homeId,
+  away: awayId,
+});
+
+/** Added to a goal a goalkeeper lets in, if it is the career rival who scores it. */
+function beatenByPeer(save: Save, match: MatchState): string {
+  if (match.shootOut) return "";
+  const { home, away } = matchScore(match);
+  const person = facedPeer(save, fixtureOf(match));
+  const goal = match.playerSide === "home" ? away : home;
+  return person && isPeerGoal(save, match.fixtureId, person.clubId!, goal)
+    ? ` It is ${person.name} who runs away with his arms out.`
+    : "";
+}
+
+/** How a goal by the career rival is told, or null if it is not his. */
+function peerScores(save: Save, match: MatchState, goal: number): string | null {
+  const person = facedPeer(save, fixtureOf(match));
+  if (!person || !isPeerGoal(save, match.fixtureId, person.clubId!, goal)) return null;
+  const rng = createRng(hashSeed(diceSeed(save), "peer-goal", match.fixtureId, goal));
+  return rng.pick(PEER_GOALS).replace("{name}", person.name);
 }
 
 /** Whether it happens, the way the player is playing. It takes being on the pitch to change it. */
@@ -1241,8 +1269,9 @@ export function playSave(draft: Save, optionId: string, dive: Dive | null): Keep
   const rng = createRng(hashSeed(diceSeed(draft), "save", match.fixtureId, match.cursor));
   const play = decideDive(shot.faced, dive);
   const outcome = saveOutcome(play, choice.option.risk);
+  const his = outcome.result === "concede" ? beatenByPeer(draft, match) : "";
   record(match, entry.minute, outcome, {
-    text: tellSave(play, dive !== null, rng),
+    text: tellSave(play, dive !== null, rng) + his,
     detail: `Facing a shot · ${outcome.note}`,
   });
   advanceMatch(draft);
@@ -1337,6 +1366,10 @@ export function finishMatch(draft: Save): MatchReport | null {
       national.goals += match.goals;
       national.assists += match.assists;
     } else {
+      if (facedPeer(draft, fixtureOf(match))) {
+        const margin = goalsFor - goalsAgainst;
+        noteDuel(draft, margin > 0 ? "won" : margin < 0 ? "lost" : "drawn");
+      }
       afterMatch(draft, match);
       const stats = draft.stats;
       stats.appearances += 1;

@@ -586,6 +586,55 @@ export const saveSchema = z.object({
   relationships: z.record(z.string().max(100), z.number().min(-100).max(100)),
   tags: z.array(z.string().max(60)).max(200),
   seenEvents: z.array(z.string().max(120)).max(200),
+  /** Somebody who began when the player did (see peer.ts), or null until he is thought up. */
+  peer: z
+    .object({
+      position: z.enum(POSITIONS),
+      level: z.number().int().min(1).max(99),
+      /** How good the player was at the start of the season, to tell how far apart they are. */
+      yours: z.number().int().min(1).max(99),
+      /** Where he has played, and from when. The last one is where he is. */
+      spells: z
+        .array(
+          z.object({
+            clubId: z.string().max(80),
+            season: z.number().int().min(0).max(60),
+            week: z.number().int().min(1).max(41),
+          }),
+        )
+        .min(1)
+        .max(40),
+      /** The club the player last heard of him at. */
+      known: z.string().max(80),
+      /** One line for each season he has finished. */
+      years: z
+        .array(
+          z.object({
+            season: z.string().max(10),
+            clubId: z.string().max(80),
+            division: z.number().int().min(1).max(5),
+            position: z.number().int().min(1).max(30),
+            appearances: z.number().int().min(0),
+            goals: z.number().int().min(0),
+          }),
+        )
+        .max(40),
+      /** Matches against him, as they went for the player. */
+      duels: z.object({
+        won: z.number().int().min(0),
+        drawn: z.number().int().min(0),
+        lost: z.number().int().min(0),
+      }),
+      last: z
+        .object({
+          season: z.number().int().min(0).max(60),
+          week: z.number().int().min(1).max(41),
+          result: z.enum(["won", "drawn", "lost"]),
+        })
+        .nullable(),
+    })
+    .nullable()
+    .default(null),
   /** What is still to come. The week counts on past the end of this season. */
   scheduled: z
     .array(

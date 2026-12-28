@@ -80,6 +80,7 @@ import {
   type CreationChoices,
   type TrainingPlan,
 } from "./player";
+import { closePeerSeason, ensurePeer, PEER_KEY, peerNews, peerSummer } from "./peer";
 import { rankSeason, takeSteps, topScorer } from "./ranking";
 import { createRng, hashSeed } from "./rng";
 import { reviewTakers, takerNote } from "./takers";
@@ -209,6 +210,7 @@ export function newGame(
     relationships: {},
     tags: [],
     seenEvents: [],
+    peer: null,
     scheduled: [],
     scene: null,
     training: null,
@@ -333,6 +335,7 @@ export function submitTraining(save: Save, how: Omit<TrainingPlan, "focus">): Sa
   draft.loanBid = null;
   // What is worked on is up to the coach; how hard, and how well, is up to the player.
   draft.training = { ...how, focus: coachPlan(save).focus };
+  ensurePeer(draft);
   const scene = pickScene(draft, { invent: !draft.story });
   const event = scene ? getEvent(scene.eventId) : undefined;
   if (event) {
@@ -1012,6 +1015,7 @@ export function nextWeek(save: Save): Save {
   const broke = payWeek(draft);
   if (broke) pushFeed(draft, { type: "effects", items: [broke] });
   talkAboutContract(draft);
+  tellPeer(draft);
   draft.week += 1;
   draft.training = null;
   if (draft.week > SEASON_WEEKS) {
@@ -1026,6 +1030,12 @@ export function nextWeek(save: Save): Save {
     hearLoans(draft);
   }
   return draft;
+}
+
+/** The player hears where his rival has gone. */
+function tellPeer(draft: Save): void {
+  const to = peerNews(draft);
+  if (to) pushFeed(draft, { type: "transfer", who: PEER_KEY, label: "Your career rival", to });
 }
 
 /** Puts the player's own news in the story and keeps the rest for the news panel. */
@@ -1083,6 +1093,7 @@ function endSeason(draft: Save): void {
     add(`Golden Boot (${summary.divisionName}, ${leagueGoals} goals)`, "individual");
   }
   takeSteps(draft);
+  closePeerSeason(draft);
   // A gala the player missed has a winner all the same.
   nameWinner(draft);
   rankSeason(draft, season);
@@ -1210,6 +1221,7 @@ export function startNextSeason(save: Save, clubId: string): Save {
     rated: 0,
   };
   grownOlder(draft);
+  peerSummer(draft, clubId);
 
   pushFeed(draft, {
     type: "divider",
@@ -1240,6 +1252,7 @@ export function startNextSeason(save: Save, clubId: string): Save {
       ],
     });
   }
+  tellPeer(draft);
   const stayed = clubId === save.clubId;
   if (stayed) reviewShirt(draft);
   const farewellTo = stayed ? null : closestAt(save, save.clubId);

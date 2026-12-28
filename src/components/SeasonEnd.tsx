@@ -21,6 +21,8 @@ import { clubIn, divisionName, getClub } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { ordinal } from "./ordinal";
 import { PlayerCard, SeasonTiles } from "./Sidebar";
+import { ProfileProvider } from "./Profiles";
+import { RivalCard } from "./Rival";
 import { worldPlace } from "./World";
 import { useSave } from "./useSave";
 import styles from "./ui.module.css";
@@ -54,6 +56,7 @@ function CareerOver({ save }: { save: Save }) {
         ) : null}
         <PlayerCard save={save} />
       </section>
+      <RivalCard save={save} career />
       {save.turningPoints.length > 0 ? (
         <section className={styles.card} aria-labelledby="looking-back">
           <h2 id="looking-back">What you will remember</h2>
@@ -166,6 +169,7 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
         </details>
       </section>
 
+      <RivalCard save={save} />
       {finished ? (
         <p>Your body has had enough. This was the last season.</p>
       ) : (
@@ -234,7 +238,12 @@ export function SeasonEnd() {
       </main>
     );
   }
-  if (save?.phase === "retired") return <CareerOver save={save} />;
+  if (save?.phase === "retired")
+    return (
+      <ProfileProvider save={save} update={update}>
+        <CareerOver save={save} />
+      </ProfileProvider>
+    );
   if (save?.phase !== "done") {
     return (
       <main id="main" className={styles.page}>
@@ -245,5 +254,9 @@ export function SeasonEnd() {
       </main>
     );
   }
-  return <Summer save={save} update={update} />;
+  return (
+    <ProfileProvider save={save} update={update}>
+      <Summer save={save} update={update} />
+    </ProfileProvider>
+  );
 }

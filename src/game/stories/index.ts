@@ -18,6 +18,7 @@ import { MATCHDAYS } from "./matchdays";
 import { PRIME } from "./prime";
 import { RENEWALS } from "./renewals";
 import { CAPTAIN } from "./captain";
+import { PEER } from "./peer";
 import { LOANS } from "./loans";
 import { SEASONED } from "./seasoned";
 import { SPOTLIGHT } from "./spotlight";
@@ -56,4 +57,5 @@ export const STORIES: readonly StoryEvent[] = [
   ...FIRST_STEPS,
   ...LONG_ROAD,
   ...CLIFFHANGERS,
+  ...PEER,
 ];

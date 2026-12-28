@@ -236,3 +236,4 @@ Game loop and save system only.
 101. Sound is to be added to the game. What is possible has been looked into first (see SOUND.md).
 102. Moments in 3D are decided more by skill than by luck. Aiming, going past somebody, blocking and tackling each have a right moment that can be seen, and it is shown afterwards whether the player was early or late. Some luck remains, and gets smaller as the player improves during the career.
 103. A week sometimes ends with something left open that makes the player want to see the next one. It is always answered in the next week, and there are few of them, so that they keep their pull.
+104. A rival for the whole career: he starts when the player does, goes up or down, and turns up again in big matches.

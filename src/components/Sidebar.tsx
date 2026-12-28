@@ -34,6 +34,7 @@ import { Bar, Meter, toneFor } from "./Meter";
 import { ordinal } from "./ordinal";
 import { ClubLink, PersonName, PersonRow } from "./Profiles";
 import { WayToTheTop } from "./World";
+import { RivalCard } from "./Rival";
 import styles from "./ui.module.css";
 
 function levelClass(value: number): string {
@@ -302,13 +303,15 @@ export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
 
 /** Everyone the player has met. */
 export function PeopleList({ save }: { save: Save }) {
-  const people = Object.values(save.people);
+  // The career rival has a place of his own, above everybody else.
+  const people = Object.values(save.people).filter(({ role }) => role !== "peer");
   const here = people.filter(
     (person) => person.status !== "retired" && (!person.clubId || person.clubId === save.clubId),
   );
   const past = people.filter((person) => !here.includes(person));
   return (
     <section aria-label="People you know">
+      <RivalCard save={save} />
       {here.length === 0 ? <p className={styles.muted}>You have not met anyone yet.</p> : null}
       {here.map((person) => (
         <PersonRow key={person.key} save={save} personKey={person.key} />

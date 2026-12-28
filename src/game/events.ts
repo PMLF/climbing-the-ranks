@@ -9,6 +9,7 @@ import { ALL_NATIONAL_SCENES } from "./national/scenes";
 import { OPENING_SCENES } from "./openings";
 import { RETURNING } from "./preseason";
 import type { Risk, Tier } from "./dice";
+import type { PeerMoment } from "./peer";
 import type { Attribute } from "./player";
 import { ROLES, type Role } from "./people";
 import type { Club } from "./world";
@@ -126,6 +127,8 @@ export interface Requirements {
   cold?: Role;
   /** Only after this many matches for the country. */
   minCaps?: number;
+  /** Only when things between the player and his career rival are like this. */
+  peer?: PeerMoment;
   /** Only these positions. */
   positions?: string[];
   /** Only for a player who grew up like this (see BACKGROUNDS). */

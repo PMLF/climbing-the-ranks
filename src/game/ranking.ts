@@ -1,4 +1,4 @@
-import { seasonLabel } from "./calendar";
+import { SEASON_WEEKS, seasonLabel } from "./calendar";
 import { EUROPEAN_CUPS, isEuropean, tableIn, type Season } from "./competitions";
 import { GOOD_SEASON, POSITION_GROUP } from "./moments";
 import { NATIONS } from "./national/nations";
@@ -6,6 +6,7 @@ import { nationalSeasonFor } from "./national/save";
 import { FINALS } from "./national/season";
 import { nameFor } from "./people";
 import { overallRating, POSITIONS, type Position } from "./player";
+import { PEER_KEY, peerClub, peerNumbers, peerOf } from "./peer";
 import { createRng, hashSeed } from "./rng";
 import type { Save } from "./state";
 import {
@@ -141,6 +142,14 @@ export function worldRanking(save: Save, season: Season): Ranking {
       points: star.level + luck.next() * 4 + club(star.clubId),
     };
   });
+  // The player's own rival is judged like everybody else.
+  const rival = peerOf(save);
+  if (rival && rival.person.status !== "retired") {
+    const clubId = peerClub(rival.peer);
+    const luck = createRng(hashSeed(save.seed, "star-season", PEER_KEY, save.startYear));
+    const points = rival.peer.level + luck.next() * 4 + club(clubId);
+    others.push({ name: rival.person.name, clubId, isYou: false, points });
+  }
   const average = stats.rated > 0 ? stats.ratingTotal / stats.rated : 0;
   const usual = GOOD_SEASON[POSITION_GROUP[player.position]];
   const showing = Math.max(-8, Math.min(5, (average - usual) * 3));
@@ -164,7 +173,8 @@ export function worldRanking(save: Save, season: Season): Ranking {
 /** The most goals anyone else scores in the player's league. */
 export function topScorer(save: Save, season: Season, leagueId: string): number {
   return Math.max(
-    0,
+    // The career rival has goals of his own to count.
+    peerNumbers(save, SEASON_WEEKS, leagueId).goals,
     ...tableIn(season, leagueId).map((row) => {
       if (row.clubId === save.clubId) return 0;
       const rng = createRng(hashSeed(save.seed, "scorer", save.startYear, row.clubId));

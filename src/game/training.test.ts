@@ -3,6 +3,7 @@ import { newGame, submitTraining } from "./game";
 import { startClub, choices } from "./playthrough";
 import { ATTRIBUTES, POSITIONS } from "./player";
 import { parseSave, type Save } from "./state";
+import { PEER } from "./stories/peer";
 import { coachPlan, drillBoost } from "./training";
 
 const base = newGame(choices("CM"), startClub, 1);
@@ -11,6 +12,8 @@ const at = (week: number, over: Partial<Save["player"]> = {}): Save => ({
   phase: "training",
   preseason: null,
   scene: null,
+  // His first scene would come in every one of these weeks.
+  everSeen: PEER.map(({ id }) => id),
   week,
   player: { ...base.player, energy: 80, ...over },
 });

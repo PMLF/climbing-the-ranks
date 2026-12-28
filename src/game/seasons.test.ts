@@ -41,6 +41,8 @@ describe("seasons", () => {
   it("goes on until the player retires, and tells what is not ordinary only once", () => {
     let save = newGame(choices("CM"), startClub, 6);
     const told = new Map<string, number>();
+    /** The season each way of telling a reunion last came up in. */
+    const reunited = new Map<string, number>();
     let messages = 0;
     const play = () => {
       for (let guard = 0; save.phase !== "done" && guard < 900; guard++) {
@@ -53,6 +55,12 @@ describe("seasons", () => {
         }
         const id = save.scene?.eventId;
         if (id && id !== before?.eventId) told.set(id, (told.get(id) ?? 0) + 1);
+        if (id?.startsWith("reunion:") && id !== before?.eventId) {
+          const [, tone, , words] = id.split(":");
+          const last = reunited.get(`${tone}:${words}`) ?? -8;
+          expect(save.season - last, id).toBeGreaterThanOrEqual(8);
+          reunited.set(`${tone}:${words}`, save.season);
+        }
       }
     };
     play();

@@ -608,3 +608,13 @@ Measured with a simulated player who aims within some 12 cm and is 0.12 s off, a
 **Why:** A hint that is not answered, or is answered by something else, is worse than none: the player stops believing them.
 
 **Consequences:** `cliffhanger.ts` runs when a week is over. It picks next week's scene first, puts it in `scheduled` with its people, and only then shows the hint from `stories/hints.ts`. A chapter already due shows its title instead. Nothing is hinted at before a week in which a goodbye, a break for national teams, the summer or a loan could come first. Only scenes that do not depend on the last match or the next opponent have hints, because those are not known yet. A hint is used once in a career. In careers written by a model only chapters are announced, since new stories are the model's to begin.
+
+## 112. The career rival is worked out from the results that are there
+
+**Why:** He has to feel like somebody with a career of his own. Numbers made up next to the league would sooner or later contradict it: a goal in a match that ended 0–0, or seven in a team that scored five.
+
+**Consequences:** `peer.ts` keeps only his level, position, clubs, finished seasons and the matches between the two. Whether he plays, and which goals of his club are his, is decided by the seed for each match, so commentary, table and Golden Boot agree, also when the player changes the result. In code he is the `peer`, because `rival` was already whoever wants the player's shirt.
+
+His level follows the player's from a distance that changes every summer, so that he is ahead in some years and behind in others and never disappears. When he moves he prefers the player's league, or they would hardly ever meet: in three simulated careers with a new club almost every year there were 10 to 13 matches between them. They are never team-mates: if the player signs for his club, he leaves it. That keeps every goal of the player's own team out of his count.
+
+His scenes come up when something calls for them, at most three in a season and each once in a career. They are also part of careers written by a model, which never writes about him itself.
