@@ -602,3 +602,9 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 A forward who stands up or is slid at pretends to shoot four times in ten. The ring never fills up for it, so it can always be told from the real one, and the camera keeps him in the picture.
 
 Measured with a simulated player who aims within some 12 cm and is 0.12 s off, an average player scores about as often as before or a little more; one who lets go at random clearly less, and one who is accurate clearly more.
+
+## 111. What is left open is decided before it is shown
+
+**Why:** A hint that is not answered, or is answered by something else, is worse than none: the player stops believing them.
+
+**Consequences:** `cliffhanger.ts` runs when a week is over. It picks next week's scene first, puts it in `scheduled` with its people, and only then shows the hint from `stories/hints.ts`. A chapter already due shows its title instead. Nothing is hinted at before a week in which a goodbye, a break for national teams, the summer or a loan could come first. Only scenes that do not depend on the last match or the next opponent have hints, because those are not known yet. A hint is used once in a career. In careers written by a model only chapters are announced, since new stories are the model's to begin.

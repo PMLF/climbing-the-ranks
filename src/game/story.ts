@@ -375,18 +375,23 @@ function nextChapterDue(draft: Save): Scene | null {
     .sort((a, b) => a.week - b.week);
   for (const entry of due) {
     draft.scheduled = draft.scheduled.filter((other) => other !== entry);
-    const event = getEvent(entry.eventId);
-    if (!event || (entry.clubId && entry.clubId !== draft.clubId)) continue;
-    const cast: Partial<Record<Role, string>> = {};
-    let lost = false;
-    for (const [role, key] of Object.entries(entry.cast) as [Role, string][]) {
-      if (holderKey(draft, role) === key) cast[role] = key;
-      // Family, friends and partners cannot be replaced by someone else.
-      else if (!isSeatRole(role) || event.same?.includes(role)) lost = true;
-    }
-    if (!lost) return { eventId: event.id, cast, cause: entry.cause };
+    const scene = sceneOf(draft, entry);
+    if (scene) return scene;
   }
   return null;
+}
+
+/** Something still to come as a scene, or null if it no longer makes sense. */
+export function sceneOf(save: Save, entry: Save["scheduled"][number]): Scene | null {
+  const event = getEvent(entry.eventId);
+  if (!event || (entry.clubId && entry.clubId !== save.clubId)) return null;
+  const cast: Partial<Record<Role, string>> = {};
+  for (const [role, key] of Object.entries(entry.cast) as [Role, string][]) {
+    if (holderKey(save, role) === key) cast[role] = key;
+    // Family, friends and partners cannot be replaced by someone else.
+    else if (!isSeatRole(role) || event.same?.includes(role)) return null;
+  }
+  return { eventId: event.id, cast, cause: entry.cause };
 }
 
 /** A goodbye, told in a way that has not been used for longest. */
@@ -424,7 +429,7 @@ export function pickScene(draft: Save, { invent = true } = {}): Scene | null {
 }
 
 /** The latest choice behind the tags a scene needs. */
-function causeOf(save: Save, eventId: string): Cause | undefined {
+export function causeOf(save: Save, eventId: string): Cause | undefined {
   return getEvent(eventId)
     ?.requires?.tagsAll?.flatMap((tag) => save.causes[tag] ?? [])
     .sort((a, b) => b.season - a.season || b.week - a.week)[0];

@@ -1,6 +1,7 @@
 import type { StoryEvent } from "../events";
 import { BODY } from "./body";
 import { BONDS } from "./bonds";
+import { CLIFFHANGERS } from "./cliffhangers";
 import { CLUB } from "./club";
 import { CONSEQUENCES } from "./consequences";
 import { ECHOES } from "./echoes";
@@ -54,4 +55,5 @@ export const STORIES: readonly StoryEvent[] = [
   ...TURNS,
   ...FIRST_STEPS,
   ...LONG_ROAD,
+  ...CLIFFHANGERS,
 ];

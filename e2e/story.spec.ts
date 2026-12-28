@@ -86,3 +86,22 @@ test("a damaged career is not thrown away without a word", async ({ page }) => {
   await page.getByRole("button", { name: "Export save" }).click();
   expect((await download).suggestedFilename()).toBe("climbing-the-ranks-save.json");
 });
+
+test("a week that ends with something open is answered in the next one", async ({ page }) => {
+  const save = midSeason();
+  save.phase = "result";
+  save.scheduled = [{ eventId: "open-ticket", week: 13, cast: {} }];
+  save.feed = [
+    { type: "open", kind: "note", text: "Somebody has bought one ticket in your name." },
+  ];
+  save.feedTotal = 1;
+  await open(page, save, "/play");
+  await expect(page.getByText("Somebody has bought one ticket in your name.")).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+  await page.getByRole("button", { name: "Next week" }).click();
+  await page.getByRole("button", { name: "Skip the drill" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Somebody has collected your ticket" }),
+  ).toBeVisible();
+});

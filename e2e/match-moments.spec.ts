@@ -269,7 +269,10 @@ test("a header in a match is aimed with the keyboard, and counts", async ({ page
   }
   await expect(aim).toHaveText("Low, left corner");
   await page.keyboard.press("Space");
-  await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
+  // How it goes depends on the moment it was played, so it may come back.
+  const over = dialog.getByRole("button", { name: "Play on" });
+  await playOut(page, dialog, over);
+  await over.click();
   expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
   await noted(page, /Header · Aimed low, left corner/);
 });

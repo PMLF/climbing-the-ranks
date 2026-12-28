@@ -1,3 +1,4 @@
+import { HINT_KINDS } from "./stories/hints";
 import { z } from "zod";
 import { ATTRIBUTES, INTENSITY_IDS, POSITIONS, TRAINING_FOCUS_IDS } from "./player";
 import { ROLES, TRAITS } from "./people";
@@ -231,6 +232,12 @@ const feedSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("title"), text: z.string().max(100) }),
   /** What this scene goes back to. */
   z.object({ type: z.literal("because"), choice: z.string().max(200), when: z.string().max(40) }),
+  /** Something the next week answers. */
+  z.object({
+    type: z.literal("open"),
+    kind: z.enum([...HINT_KINDS, "chapter"]),
+    text: z.string().max(200),
+  }),
   z.object({ type: z.literal("narration"), segments: z.array(segmentSchema).max(20) }),
   z.object({
     type: z.literal("speech"),

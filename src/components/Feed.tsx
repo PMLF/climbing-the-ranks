@@ -94,6 +94,18 @@ function Item({ save, item }: { save: Save; item: FeedItem }) {
           Because you chose “{item.choice}”, {item.when}
         </p>
       );
+    case "open":
+      return (
+        <div className={game.open}>
+          <span className={game.openIcon}>
+            <Icon name={item.kind} size={22} />
+          </span>
+          <p>
+            {item.kind === "chapter" ? <span className={game.openWhen}>Next week </span> : null}
+            {item.text}
+          </p>
+        </div>
+      );
     case "narration":
       return (
         <div className={game.narration}>

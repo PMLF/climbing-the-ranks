@@ -352,8 +352,10 @@ export function Segments({ segments }: { segments: Segment[] }) {
       {segments.map((segment, index) => {
         if (segment.type === "person") {
           const first = segments.findIndex((s) => s.type === "person" && s.key === segment.key);
-          const description = first === index ? describe(segment.key) : "";
           const next = segments[index + 1]?.text ?? "";
+          // Nothing fits between a name and what is his: “Ana, your agent's car” is another car.
+          const owns = /^['’]s\b/.test(next);
+          const description = first === index && !owns ? describe(segment.key) : "";
           // Close the aside with a comma unless punctuation already follows.
           const close = next && !/^\s*[.,;:!?)”’']/.test(next) ? "," : "";
           return (

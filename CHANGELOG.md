@@ -6,6 +6,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- A week can end with something left open: a missed call, a deleted message, a line through your name on the manager's sheet. The next week always answers it. When a story of yours goes on, you see the title of its next chapter. There are 63 such hints, each at most once in a career, and eight new scenes written for them.
 - Moments in 3D are decided by what you do more than by luck. While you hold the ball back, the circle opens and closes, and turns white when it is small enough: let go then and the ball goes nearly where you aimed. A better player has a smaller circle that moves more slowly, and a wilder one if you let go at any old time. The play still waits for as long as you like.
 - Going past a defender is played, not rolled. He leans one way and then the other, and you go while he leans the wrong way. A better dribbler has more time to do it.
 - Forwards sometimes pretend to shoot. The ring fills up, but not all the way: wait for the real one.
@@ -114,6 +115,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- A name followed by something that belongs to them is no longer split by who they are (“Óscar Gil, manager of your club's desk”).
 - There is only ever one ball. While a cross or a pass is on its way, a thin ring shows where you will meet it, where there used to be a second ball.
 - The pitch has all its lines: along both sides, across the middle, the centre circle and the corners, with a flag in each.
 - A key moment that never came to happen no longer counts as told, so its words are not used up.

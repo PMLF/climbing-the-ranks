@@ -346,6 +346,53 @@
   font-size: var(--text-sm);
 }
 
+/* Something the next week answers: unfinished, like its edge. */
+.open {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  max-width: 32rem;
+  padding: var(--space-3) var(--space-4);
+  border: 2px dashed var(--color-gold);
+  border-radius: var(--radius-lg);
+  background: var(--color-gold-bg);
+}
+
+.open p {
+  margin: 0;
+}
+
+.openIcon {
+  display: flex;
+  color: var(--color-gold);
+}
+
+.openWhen {
+  display: block;
+  color: var(--color-gold);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* It nudges, once, when its line arrives. */
+.arrive .openIcon {
+  animation: nudge 600ms var(--motion-ease) 300ms both;
+}
+
+@keyframes nudge {
+  25% {
+    transform: rotate(-14deg);
+  }
+
+  50% {
+    transform: rotate(12deg);
+  }
+
+  75% {
+    transform: rotate(-6deg);
+  }
+}
+
 .narration {
   max-width: 32rem;
 }

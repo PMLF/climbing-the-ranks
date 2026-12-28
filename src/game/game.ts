@@ -1,3 +1,4 @@
+import { leaveOpen, MID_SEASON } from "./cliffhanger";
 import { isTransferWindow, SEASON_WEEKS, seasonLabel, weekDate, WINTER_WINDOW } from "./calendar";
 import type { Fixture } from "./competitions";
 import { dueThread } from "./ai/context";
@@ -830,6 +831,7 @@ function completeWeek(draft: Save): Save {
   draft.match = null;
   draft.scene = null;
   draft.phase = "result";
+  leaveOpen(draft);
   return draft;
 }
 
@@ -1025,9 +1027,6 @@ export function nextWeek(save: Save): Save {
   }
   return draft;
 }
-
-/** The week clubs in trouble change manager. */
-const MID_SEASON = 20;
 
 /** Puts the player's own news in the story and keeps the rest for the news panel. */
 function tell(draft: Save, changes: Changes): void {
