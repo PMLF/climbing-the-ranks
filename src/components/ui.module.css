@@ -139,6 +139,14 @@
   }
 }
 
+/* A picture in front of the words. */
+.withIcon {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+}
+
 .linkButton {
   padding: 0;
   border: 0;

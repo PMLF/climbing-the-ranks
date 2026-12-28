@@ -42,6 +42,8 @@ import { GeneratedReplies } from "./GeneratedReplies";
 import type { Live } from "./LiveMatch";
 import { Icon, Level } from "./Icons";
 import { Bar, Meter, toneFor } from "./Meter";
+import { Tip } from "./Tip";
+import { useTips } from "./useTips";
 import { Avatar, ClubLink, Segments } from "./Profiles";
 import { useCanDraw } from "./useCanDraw";
 import game from "./game.module.css";
@@ -115,6 +117,7 @@ function SceneReplies({ save, update }: { save: Save; update: Update }) {
       <Ask focusKey={scene.event.id} unseen>
         What do you do?
       </Ask>
+      <Tip id="choices" />
       {scene.event.options.map((option) => (
         <Choice
           key={option.id}
@@ -188,6 +191,7 @@ function TrainingPlanner({ save, update }: { save: Save; update: Update }) {
     <>
       <Ask focusKey={`training-${save.week}`}>{`Training: ${entry?.label ?? ""}`}</Ask>
       <ThisWeek save={save} />
+      <Tip id="training" />
       <p className={game.coachSays}>
         {coach ? <Avatar name={coach.name} /> : null}
         <span>
@@ -343,7 +347,12 @@ function MatchControls({
   const entering = state.involvement === "substitute" && live.minute < state.enterMinute;
   const { minute } = live;
   if (isOnPitch(state, minute) && minute < lastMinute(state)) {
-    return <ApproachControls save={save} state={state} minute={minute} update={update} />;
+    return (
+      <>
+        <Tip id="energy" />
+        <ApproachControls save={save} state={state} minute={minute} update={update} />
+      </>
+    );
   }
   // The row stays while the match runs, so nothing shifts when skipping becomes possible.
   return (
@@ -449,7 +458,7 @@ function LoanBid({ save, clubId, update }: { save: Save; clubId: string; update:
 /** The bottom of the chat: whatever the game is asking the player right now. */
 export function Composer({
   save,
-  update,
+  update: change,
   live,
   ready,
   onPlay,
@@ -462,6 +471,14 @@ export function Composer({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const settled = useRef(0);
+  const { learnt } = useTips();
+  // Whoever has done it needs no more telling.
+  const update: Update = (next) => {
+    if (save.phase === "scene") learnt("choices");
+    if (save.phase === "training" && !save.shirtOpen && !save.loanBid) learnt("training");
+    if (save.phase === "match" && live && !live.atDecision && !live.atFullTime) learnt("energy");
+    change(next);
+  };
 
   // While the story arrives the area keeps its old height, so the chat does not jump.
   useLayoutEffect(() => {

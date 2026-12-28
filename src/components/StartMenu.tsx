@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState, type ChangeEvent } from "react";
 import { useSave } from "./useSave";
 import { clearSave, exportSave, importSave, storeSave } from "@/game/storage";
+import { HowToPlay } from "./HowToPlay";
 import { Icon } from "./Icons";
 import { Popup } from "./Popup";
 import styles from "./ui.module.css";
@@ -12,6 +13,7 @@ export function StartMenu() {
   const { save, outdated, damaged } = useSave();
   const [message, setMessage] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [helping, setHelping] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   function download() {
@@ -74,6 +76,13 @@ export function StartMenu() {
         <Link className={save ? styles.buttonSecondary : styles.button} href="/new">
           New career
         </Link>
+        <button
+          type="button"
+          className={`${styles.buttonSecondary} ${styles.withIcon}`}
+          onClick={() => setHelping(true)}
+        >
+          <Icon name="help" /> How to play
+        </button>
         <div className={styles.row}>
           {save || damaged ? (
             <button type="button" className={styles.buttonQuiet} onClick={download}>
@@ -110,6 +119,7 @@ export function StartMenu() {
           {message}
         </p>
       </div>
+      <HowToPlay open={helping} onClose={() => setHelping(false)} />
       <Popup
         open={confirming}
         label="Delete your career"

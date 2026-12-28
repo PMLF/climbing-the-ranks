@@ -231,3 +231,6 @@ Game loop and save system only.
 96. The player chooses a shirt number from three when a career starts. The higher their standing at the club and in football, the better the numbers they can have, up to any in the team.
 97. A beginner without the quality for a big club has no place in its squad. The club tries to arrange loans, and the player accepts or turns down the offers as they come.
 98. The stronger the opponent, the harder the player's own moments, and the weaker the easier, in balance: there is always a way to succeed, and the player's ability counts for more than the opponent's.
+99. New players get help when they need it: short, visual, once, and there to look up again. It never blocks the game.
+100. More scenes for long careers, and more for the first years. The biggest stories are not in every career.
+101. Sound is to be added to the game. What is possible has been looked into first (see SOUND.md).

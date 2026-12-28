@@ -1,0 +1,227 @@
+/* What a new player is shown: the tips in the story, and How to play in the menu. */
+
+.tip {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+
+.tip > :first-child:not(.big) {
+  grid-column: 1 / -1;
+}
+
+.tip:has(.big) {
+  grid-template-columns: auto 1fr auto;
+}
+
+.big {
+  display: grid;
+  color: var(--color-accent-text);
+}
+
+.says {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+
+.stakes,
+.gestures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stakes li {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+}
+
+.swing {
+  width: 1.5rem;
+  height: 2.25rem;
+  overflow: visible;
+}
+
+.swing path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gain {
+  color: var(--color-good);
+}
+
+.loss {
+  color: var(--color-bad);
+}
+
+.load {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.load span {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.parts {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.part {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.part h3 {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.part h3 svg {
+  color: var(--color-accent-text);
+}
+
+.gestures li {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  justify-items: center;
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.gestures li > span {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.gesture {
+  width: 100%;
+  max-width: 6rem;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+
+.trail {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.ball {
+  fill: var(--color-surface);
+  stroke: var(--color-text);
+  stroke-width: 2;
+}
+
+.finger {
+  fill: var(--color-surface);
+  stroke: var(--color-text);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.again {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+/* Held still where the movement ends, for those who ask for less motion. */
+.pulls {
+  transform: translate(-7px, 26px);
+}
+
+.swipes {
+  transform: translate(52px, -16px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pulls {
+    animation: pulls 2.4s var(--motion-ease) infinite;
+  }
+
+  .swipes {
+    animation: swipes 1.8s var(--motion-ease) infinite;
+  }
+
+  .taps {
+    animation: taps 1.8s var(--motion-ease) infinite;
+  }
+
+  .closes {
+    transform-origin: 48px 36px;
+    animation: closes 1.8s linear infinite;
+  }
+}
+
+@keyframes pulls {
+  0%,
+  12% {
+    transform: none;
+  }
+
+  60%,
+  85% {
+    transform: translate(-7px, 26px);
+  }
+}
+
+@keyframes swipes {
+  0%,
+  15% {
+    transform: none;
+  }
+
+  65%,
+  100% {
+    transform: translate(52px, -16px);
+  }
+}
+
+@keyframes taps {
+  0%,
+  60%,
+  100% {
+    transform: translate(4px, 8px);
+  }
+
+  75% {
+    transform: none;
+  }
+}
+
+@keyframes closes {
+  0% {
+    transform: scale(0.1);
+  }
+
+  75%,
+  100% {
+    transform: scale(1.57);
+  }
+}

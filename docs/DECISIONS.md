@@ -574,3 +574,21 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 **Why:** The strength of the other club decided the score and nothing else: a keeper in the third division saved what one in the first did. The owner asked for a good balance.
 
 **Consequences:** `opponent.ts` works it out from the distance between the two teams (30 rating points are as far as it goes) and, less, from the level they play at. It moves things that exist on the pitch, and not the player's own feet: the keeper's reach by 25 cm, how near a pass a defender gets to it, the chance of going past him, how long the good moment for a tackle or a jump lasts, where a forward places a shot, and how many moments there are. Rolls get 2 points more or less to beat. A shot from the edge of the box by a middling player goes in 54% of the time at best against the poorest side, 43% in an even match and 33% against the best, while the same three shots by a very good one are 68, 54 and 42. Everything stays within the limits that plays are checked against when they are made up, so none becomes impossible. The ring and the Safe, Balanced and Risky labels already include it.
+
+## 107. Tips come up where they are needed, and belong to the browser
+
+**Why:** The owner asked for help for new players, and wants little text and pictures first. A tour at the start is read by nobody and comes before any of it means something. The 3D moments already show an animated finger until the player has done it.
+
+**Consequences:** `tips.ts` keeps which of three tips have been learnt (choices, training, energy), outside the career, so a second career has no lessons and an exported one does not carry them. A tip sits above the answers, takes no focus, blocks nothing, and goes when it is read or when the player does the thing. "How to play" in the menu uses the same pictures. What is stored is checked with Zod, and anything odd means that nothing has been learnt.
+
+## 108. Some stories are not in every career
+
+**Why:** Four long careers played by a script all told the same new stories, because a career of twenty years gets through most of what there is. The owner wants each save to be its own.
+
+**Consequences:** `careers` in a scene's requirements is the share of careers it belongs to, decided by the seed and never changing within one. It is for the biggest stories. Old ones have not been given a share.
+
+## 109. After a parent begins to forget, the other one answers
+
+**Why:** Dozens of scenes and messages have the first parent in them, giving advice and ringing after matches. After the story about forgetting they would read as if it had never happened.
+
+**Consequences:** The story sets `parent-forgets`. From then on `buildCast` puts the second parent in those scenes, scenes with both of them no longer come up, and the first one sends no messages between weeks.
