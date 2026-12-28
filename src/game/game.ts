@@ -103,6 +103,7 @@ import {
   type Save,
 } from "./state";
 import {
+  FORGETS_TAG,
   applyEffects,
   changeAgent,
   ensurePeople,
@@ -934,7 +935,11 @@ function addChatter(draft: Save): void {
   // A mix of moods keeps the same person from always saying the same kind of thing.
   const moods = rng.shuffle(moodsOf(draft)).slice(0, 2);
   // Nobody writes every week.
-  const speakers = around.filter((person) => weeksSinceSpoke(draft, person) >= SPOKE_REST.around);
+  const speakers = around.filter(
+    (person) =>
+      weeksSinceSpoke(draft, person) >= SPOKE_REST.around &&
+      !(person.role === "parent" && draft.tags.includes(FORGETS_TAG)),
+  );
   const line = chatter(around, moods, draft.tags, rng, {
     stage: stageOf(draft),
     heard,

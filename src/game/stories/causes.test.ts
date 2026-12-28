@@ -14,6 +14,7 @@ import {
   changeAgent,
   eligibleEvents,
   ensurePeople,
+  FORGETS_TAG,
   howLongAgo,
   isTurningPoint,
   meetsRequirements,
@@ -80,6 +81,8 @@ describe("what a choice leaves behind", () => {
     const read = new Set(EVENTS.flatMap((event) => event.requires?.tagsAll ?? []));
     // This one decides who takes a penalty for the country (see takers.ts).
     read.add("nt-penalties");
+    // And this one who comes to the telephone (see story.ts).
+    read.add(FORGETS_TAG);
     expect([...set].filter((tag) => !read.has(tag))).toEqual([]);
   });
 

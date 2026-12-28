@@ -96,7 +96,7 @@ describe("scenes about leaving and meeting again", () => {
       expect(labels, event.id).not.toContain("{");
       const named = [...text.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]?.split(":")[0]);
       for (const token of named) {
-        if (["player", "club", "opponent"].includes(token!)) continue;
+        if (["player", "club", "opponent", "number"].includes(token!)) continue;
         // The club that has lent the player.
         if (token === "owner" && event.requires?.onLoan) continue;
         expect(event.roles, `${event.id} names {${token}}`).toContain(token as Role);

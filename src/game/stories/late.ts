@@ -13,6 +13,7 @@ import {
   risky,
   safe,
   xp,
+  shirt,
 } from "./build";
 
 /** The last years: other people's children, a house, and the question of what comes next. */
@@ -981,7 +982,11 @@ const MOMENTS: readonly StoryEvent[] = [
           "He sleeps in it. His mother sends you a photograph.",
           "The ground gets up when they see it on his back, and then they turn round and look for you.",
         ],
-        { disaster: [morale(-5)], success: [morale(6), rep(2)], triumph: [morale(10), rep(5)] },
+        {
+          disaster: [morale(-5), shirt("given")],
+          success: [morale(6), rep(2), shirt("given")],
+          triumph: [morale(10), rep(5), shirt("given")],
+        },
       ),
     ],
   ),

@@ -25,6 +25,7 @@ import type { Cause, Save } from "./state";
 import { gainWeeks, ownClub, renew, signFor, yearsLeft } from "./contracts";
 import { isTransferWindow, SEASON_WEEKS, WINTER_WINDOW } from "./calendar";
 import { getTeam, nationOf } from "./national/nations";
+import type { Fixture } from "./competitions";
 import { clubFixtures, seasonFor } from "./seasonData";
 import { standings } from "./season";
 import {
@@ -38,7 +39,7 @@ import {
 } from "./world";
 import { CAPTAIN_TAG, hasAnotherCaptain, isCaptain, whoIs } from "./captaincy";
 import { loanClubs, mayGoOnLoan } from "./loans";
-import { newShirt } from "./shirts";
+import { earnShirt, giveShirt, newShirt, shirtOf } from "./shirts";
 import { FIRST_DATES } from "./dates";
 import { MEETINGS } from "./meetings";
 import { farewellEvent, farewellWords, reunionWords, type DepartureReason } from "./farewell";
@@ -118,12 +119,24 @@ function matchesLast(save: Save, need: Requirements): boolean {
   return need.maxRating === undefined || (report.rating ?? 10) <= need.maxRating;
 }
 
+/** This many rating points between two clubs, and one of them is a giant to the other. */
+const WORLDS_APART = 14;
+
 /** Whether this week's matches are the kind a scene is about. */
 function matchesWeek(save: Save, need: Requirements): boolean {
-  if (!need.match && !need.final && !need.oldClub) return true;
+  if (!need.match && !need.final && !need.oldClub && !need.against) return true;
   const { fixtures } = clubFixtures(save, save.week);
   if (fixtures.length === 0) return false;
   if (need.final && !fixtures.some((fixture) => fixture.roundName === "Final")) return false;
+  if (need.against) {
+    const own = ratingIn(save.clubStates, save.clubId);
+    const worlds = need.against === "giant" ? 1 : -1;
+    const far = ({ home, away }: Fixture) => {
+      const other = ratingIn(save.clubStates, home === save.clubId ? away : home);
+      return (other - own) * worlds >= WORLDS_APART;
+    };
+    if (!fixtures.some(far)) return false;
+  }
   const left = save.clubs.map((spell) => spell.clubId).filter((id) => id !== save.clubId);
   return (
     !need.oldClub || fixtures.some(({ home, away }) => left.includes(home) || left.includes(away))
@@ -175,9 +188,20 @@ const movesOn = (event: StoryEvent): boolean =>
     ),
   );
 
+/** Set once a parent has begun to forget. */
+export const FORGETS_TAG = "parent-forgets";
+/** Whether the scene is written for a parent who is still who he was. */
+const needsParent = (save: Save, event: StoryEvent): boolean =>
+  save.tags.includes(FORGETS_TAG) &&
+  event.roles.includes("parent") &&
+  !event.id.startsWith("forget-");
+
 /** Whether the scene is written for somebody in another place: with a captain, or for sale. */
 const isElsewhere = (save: Save, event: StoryEvent): boolean =>
-  (isCaptain(save) && hasAnotherCaptain(event, getEvent)) || (save.loan !== null && movesOn(event));
+  (isCaptain(save) && hasAnotherCaptain(event, getEvent)) ||
+  (save.loan !== null && movesOn(event)) ||
+  // The other parent steps in, unless they are both in it.
+  (needsParent(save, event) && event.roles.includes("parent2"));
 
 /** Whether a story still to come has the captain in it. */
 export const captainIsNeeded = (save: Save): boolean =>
@@ -213,9 +237,14 @@ function matchesPlayer(save: Save, need: Requirements): boolean {
   return !spoken.some((other) => sharesLanguage(country, other));
 }
 
+/** Whether a story belongs to this career. It never changes its mind. */
+const happensHere = (save: Save, id: string, share: number): boolean =>
+  createRng(hashSeed(save.seed, "career", id)).chance(share);
+
 export function meetsRequirements(save: Save, event: StoryEvent): boolean {
   const need = event.requires;
   if (!need) return true;
+  if (need.careers !== undefined && !happensHere(save, event.id, need.careers)) return false;
   if (need.minWeek !== undefined && save.week < need.minWeek) return false;
   if (need.maxWeek !== undefined && save.week > need.maxWeek) return false;
   if (need.window && !isTransferWindow(save.week)) return false;
@@ -468,7 +497,12 @@ export function ensurePeople(draft: Save, roles: readonly Role[]): Partial<Recor
 }
 
 export function buildCast(draft: Save, event: StoryEvent): Partial<Record<Role, string>> {
-  return ensurePeople(draft, event.roles);
+  if (!needsParent(draft, event)) return ensurePeople(draft, event.roles);
+  const { parent2, ...others } = ensurePeople(
+    draft,
+    event.roles.map((role) => (role === "parent" ? "parent2" : role)),
+  );
+  return { ...others, parent: parent2 };
 }
 
 export type Segment =
@@ -513,6 +547,8 @@ export function renderSegments(
     const [name = "", intent] = match[0].slice(1, -1).split(":");
     if (name === "player") {
       text(save.player.name);
+    } else if (name === "number") {
+      text(String(shirtOf(save)));
     } else if (name === "club") {
       segments.push({ type: "club", id: save.clubId, text: getClub(save.clubId).name });
     } else if (name === "owner") {
@@ -801,6 +837,10 @@ export function applyEffects(
       case "money": {
         const note = gainWeeks(draft, effect.weeks);
         if (note) notes.push(note);
+        break;
+      }
+      case "shirt": {
+        notes.push(effect.how === "earned" ? earnShirt(draft) : giveShirt(draft));
         break;
       }
       case "renew": {

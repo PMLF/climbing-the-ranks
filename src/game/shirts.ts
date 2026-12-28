@@ -106,3 +106,19 @@ export function chooseShirt(save: Save, number: number): Save {
   if (number !== shirtOf(save) && !shirtChoices(save).includes(number)) return save;
   return { ...save, shirt: number, shirtOpen: false };
 }
+
+/** Won a better one than he has. Returns what to tell him. */
+export function earnShirt(draft: Save): string {
+  draft.shirtRank = Math.max(2, draft.shirtRank);
+  draft.shirtOpen = true;
+  return "You may choose another number";
+}
+
+/** Has let somebody else have the one he wore. */
+export function giveShirt(draft: Save): string {
+  const old = shirtOf(draft);
+  draft.shirtOpen = true;
+  draft.shirtRank = Math.max(2, draft.shirtRank);
+  draft.shirt = shirtChoices(draft).find((number) => number !== old)!;
+  return `Number ${old} is not yours any more`;
+}

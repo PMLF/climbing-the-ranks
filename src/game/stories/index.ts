@@ -6,11 +6,13 @@ import { CONSEQUENCES } from "./consequences";
 import { ECHOES } from "./echoes";
 import { EVENING } from "./evening";
 import { EVERYDAY } from "./everyday";
+import { FIRST_STEPS } from "./firststeps";
 import { GOOD_THINGS } from "./goodthings";
 import { HOME } from "./home";
 import { LATE } from "./late";
 import { LEGACY } from "./legacy";
 import { LIFE } from "./life";
+import { LONG_ROAD } from "./longroad";
 import { MATCHDAYS } from "./matchdays";
 import { PRIME } from "./prime";
 import { RENEWALS } from "./renewals";
@@ -50,4 +52,6 @@ export const STORIES: readonly StoryEvent[] = [
   ...LATE,
   ...EVENING,
   ...TURNS,
+  ...FIRST_STEPS,
+  ...LONG_ROAD,
 ];

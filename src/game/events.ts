@@ -42,6 +42,8 @@ export type Effect =
   | { type: "money"; weeks: number }
   /** To a smaller club until the summer, or back from one. */
   | { type: "loan"; to: "away" | "home" }
+  /** Another number to choose: a better one, or because the old one has been given away. */
+  | { type: "shirt"; how: "earned" | "given" }
   /** A new contract at the club, for so much more than usual. */
   | { type: "renew"; factor: number }
   | { type: "partner"; stage: "dating" | "together" | "engaged" | "married" | "over" };
@@ -65,6 +67,8 @@ export interface EventOption {
 }
 
 export interface Requirements {
+  /** Only in this share of careers, so that two long ones do not tell the same big stories. */
+  careers?: number;
   /** The contract ends this summer or the next. */
   contractEnding?: boolean;
   /** Only on loan at another club. */
@@ -114,6 +118,8 @@ export interface Requirements {
   final?: boolean;
   /** Only in the week of a match against a club the player has left. */
   oldClub?: boolean;
+  /** Only in the week of a match against a far better club, or a far poorer one. */
+  against?: "giant" | "minnow";
   /** Only for an attacker who has played this season and not scored. */
   goalless?: boolean;
   /** Only when this person thinks badly of the player. */

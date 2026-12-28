@@ -1,5 +1,5 @@
 import type { StoryEvent } from "../events";
-import { bal, bond, later, moment, money, morale, rep, risky, safe, tag, xp } from "./build";
+import { bal, bond, later, moment, money, morale, rep, risky, safe, tag, xp, shirt } from "./build";
 
 /** Life for a player who is no longer the new boy, up to the last seasons. */
 export const SEASONED: readonly StoryEvent[] = [
@@ -191,6 +191,7 @@ export const SEASONED: readonly StoryEvent[] = [
           "You win by one.",
           "You score all ten. He shakes your hand and says it suits you.",
         ],
+        { success: [shirt("earned")], triumph: [shirt("earned"), morale(5)] },
       ),
       risky(
         "charisma",
@@ -203,7 +204,11 @@ export const SEASONED: readonly StoryEvent[] = [
           "It is hanging in your place when the others arrive.",
           "The whole squad turns up to see who won. Someone has brought coffee.",
         ],
-        { disaster: [bond("captain", -4)] },
+        {
+          disaster: [bond("captain", -4)],
+          success: [shirt("earned")],
+          triumph: [shirt("earned"), morale(5)],
+        },
       ),
     ],
   ),
