@@ -1,6 +1,6 @@
 # Sound: what was found, and what is proposed
 
-Nothing here is in the game yet. It waits for the owner to have listened to the sample.
+Nothing here is in the game yet. A first sample, made entirely by the browser, was turned down by the owner: the crowd sounded like the sea, the post like a small bell, and the whistle was annoying. A second one uses recordings and waits to be heard.
 
 ## What browsers allow
 
@@ -23,7 +23,22 @@ No subscription, purchase or new dependency is needed for either.
 
 ## Proposal
 
-1. Make everything in the browser. If the crowd does not convince, only the crowd becomes a recording (CC0, two or three short files served by the game).
-2. Sound only for what happens on the pitch: kick, frame, net, whistle, and a crowd that rises for a goal and groans for a miss. Nothing for ordinary buttons, and no music.
-3. The size of the crowd follows the club, and training has none.
-4. One switch in the menu, remembered by the browser. Nothing is ever said by sound alone.
+1. Recordings for the crowd, the ball, the post and the whistle, cut short and served by the game. Only what is CC0.
+2. Sound only for what happens on the pitch: kick, frame, whistle, and a crowd that sings, rises for a goal and groans for a miss. Nothing for ordinary buttons, and no music.
+3. The whistle is seldom heard, short and low.
+4. The size of the crowd follows the club, and training has none.
+5. One switch in the menu, remembered by the browser. Nothing is ever said by sound alone.
+
+## Recordings in the second sample
+
+| For               | Freesound              | By                          |
+| ----------------- | ---------------------- | --------------------------- |
+| Crowd             | 206003                 | habbis92                    |
+| Singing           | 829454                 | itmightgetloud              |
+| Goal              | 528799                 | D.jones                     |
+| Miss              | 612131                 | felix.blume                 |
+| Kicks and touches | 813402, 816823, 788268 | Luisa_Sanchez, amsaenz03    |
+| Post, over a kick | Impact Sounds          | Kenney                      |
+| Whistle           | 538422, 218318         | Rosa-Orenes256, SpliceSound |
+
+They were taken from public projects that list them as CC0 1.0. Before any goes into the game, its licence is read on its own page, and the singing is listened to for the name of a real club.
