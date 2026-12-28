@@ -120,7 +120,7 @@ Lagoa Algarvia GD|LAG|37|yellow white stripes yellow|black yellow solid black|37
 Albufeira Eterna DC|ALE|38|red white solid red|white red solid white|37.09|algarve`,
   `Peniche dos Pescadores GD|PNP|35|red black solid black red|white red solid white|39.36|leiria
 Pombal União Laranja|PUL|34|orange white solid white orange|white orange solid orange white|39.92|leiria
-Bombarral Escolar SC|BOE|33|royal white solid white royal|white royal solid white|39.27|leiria
+Bombarral Escolar SC|BOE|33|yellow green solid green yellow|green yellow solid green|39.27|leiria
 Porto de Mós AD|PDM|33|yellow red sleeves yellow red|red yellow sleeves white yellow|39.6|leiria
 Pombal Leonino SC|PLE|33|green white hoops black green|white green solid white|39.91|leiria
 Marinha Grande AC|MGR|33|black white stripes black|sky white solid white|39.75|leiria
@@ -181,7 +181,7 @@ Palmela do Castelo FC|PCA|31|blue white solid white blue|white blue solid white|
 Grândola Morena CR|GRM|31|red black solid black red|white red solid white|38.18|setubal
 Lagameças da Vinha GD|LVN|30|green white solid white green|white green solid white|38.6|setubal
 Santiago do Cacém União SC|SCU|30|yellow black solid black|white black solid white|38.02|setubal
-Charneca do Pinhal|CHP|30|red white solid white red|white red solid white|38.62|setubal
+Charnequense FC|CHQ|30|yellow blue solid blue yellow|navy yellow solid navy|38.62|setubal
 Sines Vascaína AC|SVA|31|yellow black solid black|white black solid black white|37.96|setubal
 Amora Azul B|AMB|30|royal white solid royal|white royal solid white|38.62|setubal`,
   `União Leiriense B|UNB|30|white red solid red white|red white solid red|39.7|leiria
