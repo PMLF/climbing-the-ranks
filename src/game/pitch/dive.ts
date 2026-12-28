@@ -1,3 +1,4 @@
+import type { Timing } from "./steady";
 import type { Rng } from "../rng";
 import {
   CATCH_DEPTH,
@@ -186,6 +187,18 @@ export function isTime(faced: Faced, time: number): boolean {
   if (Math.abs(meets.x) <= CATCH_WIDTH && time < 0) return false;
   const early = arrival - time - SET_OFF > stretchTime(meets.x) + hangTime(meets.x);
   return !early && goFor(faced, { at: time, ...meets }).saved;
+}
+
+/** How well a dive was timed, whichever way it went. Null if no moment would have done. */
+export function diveTiming(faced: Faced, at: number): Timing | null {
+  if (isTime(faced, at)) return { off: 0, good: true };
+  const STEP = 0.01;
+  let nearest: number | null = null;
+  for (let time = faced.arrival - 1.2; time < faced.arrival; time += STEP) {
+    if (!isTime(faced, time)) continue;
+    if (nearest === null || Math.abs(at - time) < Math.abs(at - nearest)) nearest = time;
+  }
+  return nearest === null ? null : { off: at - nearest, good: false };
 }
 
 /** Decides it. `dive` is null if the keeper never moved. */

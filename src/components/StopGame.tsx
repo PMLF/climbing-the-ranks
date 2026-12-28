@@ -20,7 +20,7 @@ const freshRng = () => createRng(crypto.getRandomValues(new Uint32Array(1))[0]!)
 function anyStop(style: StopStyle): Stop {
   const rng = freshRng();
   const out = isBehind(style) ? 20 + rng.next() * 4 : 11 + rng.next() * 3;
-  return stopOf(style, { right: rng.next() * 8 - 4, out }, rng.chance(0.5) ? 1 : -1, 0.24, rng);
+  return stopOf(style, { right: rng.next() * 8 - 4, out }, rng.chance(0.5) ? 1 : -1, 0.17, rng);
 }
 
 const VERBS: Record<StopStyle, string> = {

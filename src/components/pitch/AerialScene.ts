@@ -1,3 +1,4 @@
+import type { Timing } from "@/game/pitch/steady";
 import { slowed } from "@/game/pitch/slowed";
 import { type Fog, Group } from "three";
 import {
@@ -11,6 +12,7 @@ import {
   turnOf,
   type Aerial,
   type HighBall,
+  jumpTiming,
 } from "@/game/pitch/aerial";
 import type { Skeleton } from "@/game/pitch/body";
 import { CROSS_TIME, crossedFrom, headerPose, leapTiming, type Header } from "@/game/pitch/header";
@@ -97,6 +99,10 @@ export class AerialScene extends TimedScene<number, Aerial> {
 
   protected inputAt(): number {
     return this.time;
+  }
+
+  protected timingOf(time: number): Timing | null {
+    return jumpTiming(time, this.on);
   }
 
   protected settledAt(play: Aerial): number {

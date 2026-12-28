@@ -2,8 +2,10 @@ import { Group } from "three";
 import { describeAim, riskOf, type Aim } from "@/game/pitch/aim";
 import {
   drift,
+  facingUp,
   inRange,
   isOffside,
+  leanAt,
   meets,
   nearestTo,
   openBall,
@@ -22,6 +24,8 @@ import { ASIDE_OF } from "@/game/pitch/generate";
 import { keeperPose } from "@/game/pitch/keeper";
 import { WIND_UP } from "@/game/pitch/kick";
 import { placeOf, spotOf, toWorld } from "@/game/pitch/runners";
+import { swingFor } from "@/game/pitch/steady";
+import type { Spot } from "@/game/pitch/spot";
 import { mix, smooth, type Vec } from "@/game/pitch/vec";
 import type { Preview } from "./AimScene";
 import { ReboundScene, type FollowedEvents } from "./ReboundScene";
@@ -46,6 +50,8 @@ export class AttackScene extends ReboundScene<Decision, Attack> {
   private mates = new Map<string, MateMark>();
   /** How the player went past the defender, while there is a shot left to aim. */
   private started: Decision | null = null;
+  /** Which way the defender in front of the player leans, from -1 to 1. */
+  private leans = 0;
   protected readonly from = LEAD_IN;
   protected override readonly across = [50, 50] as const;
   protected override readonly tall = [28, 60] as const;
@@ -120,8 +126,8 @@ export class AttackScene extends ReboundScene<Decision, Attack> {
     return inRange(this.on) ? { target: { goal: aim } } : null;
   }
 
-  protected override sendTo(x: number, z: number): Decision {
-    return { target: { grass: { x, z } } };
+  protected override sendTo(grass: Spot): Decision {
+    return { target: { grass } };
   }
 
   protected preview({ target, then }: Decision): Preview {
@@ -131,24 +137,27 @@ export class AttackScene extends ReboundScene<Decision, Attack> {
       const carry = this.done?.carry;
       const chance = carry ? shotAfter(on, carry, skill) : shotFrom(on, skill);
       this.guide.shot(aim, chance);
-      return { words: `Shot · ${describeAim(aim)}`, risk: riskOf(aim, chance) };
+      return {
+        words: `Shot · ${describeAim(aim)}`,
+        risk: riskOf(aim, chance),
+        swing: swingFor(chance.unsteady),
+      };
     }
     const { grass } = target as Extract<typeof target, { grass: unknown }>;
-    const { what, risk } = prospect(on, target, skill);
+    const { what, risk, swing = swingFor(1.6 * skill.stray) } = prospect(on, target, skill);
     const from = this.ballFrom();
     const far = Math.hypot(grass.x - from[0], grass.z - from[2]);
     const [stray, rise] = what === "carry" ? [0.6, 0] : [drift(on, grass, skill), 0];
     this.guide.ball(from, [grass.x, 0, grass.z], stray, what === "long" ? 0.8 + 0.13 * far : rise);
     return what === "nobody" || what === "offside"
-      ? { words: WORDS[what] }
-      : { words: WORDS[what as "pass"], risk };
+      ? { words: WORDS[what], swing }
+      : { words: WORDS[what as "pass"], risk, swing };
   }
 
   override release(): boolean {
-    const wanted = this.inputAt();
     const made = super.release();
     // Past him, and the shot is still to come.
-    if (made && this.holds() !== null) this.started = wanted!.first;
+    if (made && this.holds() !== null) this.started = this.released!.first;
     return made;
   }
 
@@ -172,12 +181,13 @@ export class AttackScene extends ReboundScene<Decision, Attack> {
 
   protected picture(): CameraShot {
     const { time, done: play } = this;
+    if (this.aiming && !play) this.leans = leanAt(this.swung) * smooth(this.swung, 0, 0.4);
     for (const [name, { figure, place }] of this.figures) {
       const { line, pose } = runnerAt(this.on, name, time, play);
       const { at, turn } = placeOf(line);
       place.position.set(...at);
       place.rotation.y = turn;
-      figure.pose(pose);
+      figure.pose(name === "closer" ? facingUp(this.on, time, this.leans, pose) : pose);
       const mark = this.mates.get(name);
       if (!mark) continue;
       // Whoever is offside cannot be found, and is not pointed out.

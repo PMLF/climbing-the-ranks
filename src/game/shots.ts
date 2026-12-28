@@ -149,9 +149,17 @@ export function withRebound(
 /** A good forward leaves less time, and a poor one more. */
 const quicker = (rival: Rival): number => 1 - 0.18 * rival;
 
+/** Nobody could act on a shorter moment than this, however good the forward. */
+const LEAST_MOMENT = 0.105;
+/** A moment to stop a shot is this much longer than one to jump. */
+const STOPS_LONGER = 1.25;
+
 /** How many seconds of each touch are good enough to win the ball, for a player's modifier. */
 export const tackleWindow = (modifier: number, risk: Risk, rival: Rival = 0): number =>
-  clamp((0.26 + 0.03 * modifier) * quicker(rival), 0.15, 0.42) * MOMENT_LONG[risk];
+  Math.max(
+    LEAST_MOMENT,
+    clamp(0.13 + 0.018 * modifier, 0.12, 0.26) * quicker(rival) * MOMENT_LONG[risk],
+  );
 
 export const TACKLE_OUTCOME: Record<
   TackleResult,
@@ -228,7 +236,10 @@ export const TACKLE_OUTCOME: Record<
 /** The good moment is longer for what is safe, and shorter for what is not. */
 const MOMENT_LONG: Record<Risk, number> = { safe: 1.2, balanced: 1, risky: 0.8 };
 const jumpWindow = (modifier: number, risk: Risk, rival: Rival) =>
-  clamp((0.17 + 0.014 * modifier) * quicker(rival), 0.1, 0.3) * MOMENT_LONG[risk];
+  Math.max(
+    LEAST_MOMENT / STOPS_LONGER,
+    clamp(0.1 + 0.012 * modifier, 0.09, 0.19) * quicker(rival) * MOMENT_LONG[risk],
+  );
 
 const anySide = (rng: Rng): 1 | -1 => (rng.chance(0.5) ? 1 : -1);
 /** Never exactly the same place twice. */
@@ -260,7 +271,7 @@ export function finishAt(
   const side = anySide(rng);
   const spot = { right: side * around(at.right, 0.6, rng), out: around(at.out, 0.8, rng) };
   const unsteady =
-    clamp((at.drops ? 3.4 : 2.7) - PER_POINT * modifier, 1.9, 3.8) * clamp(spot.out / 13, 0.9, 1.1);
+    clamp((at.drops ? 3.8 : 3.2) - PER_POINT * modifier, 2.3, 4.2) * clamp(spot.out / 13, 0.9, 1.1);
   const service = serve(spot, unsteady, {
     side,
     drops: at.drops,
@@ -391,7 +402,7 @@ export function stopAt(
 ): Stop {
   const out = isBehind(style) ? around(22, 2.5, rng) : around(12.5, 1.5, rng);
   const spot = { right: around(0, 5, rng), out };
-  return stopOf(style, spot, anySide(rng), jumpWindow(modifier, risk, rival) * 1.25, rng);
+  return stopOf(style, spot, anySide(rng), jumpWindow(modifier, risk, rival) * STOPS_LONGER, rng);
 }
 
 type StopTold = { result: MomentResult; rating: number; note: string };

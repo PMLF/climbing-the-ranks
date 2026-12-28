@@ -10,6 +10,7 @@ import {
   flagOf,
   isOurs,
   LAST_WORD,
+  isFree,
   meetsCorner,
   takerAt,
   type Corner,
@@ -18,6 +19,7 @@ import {
   type CornerSkill,
   type Delivery,
 } from "@/game/pitch/corner";
+import { swingFor } from "@/game/pitch/steady";
 import type { Flight } from "@/game/pitch/ball";
 import { keeperPose } from "@/game/pitch/keeper";
 import type { Chaser } from "@/game/pitch/rebound";
@@ -123,14 +125,15 @@ export class CornerScene extends ReboundScene<Spot, CornerPlay> {
     return null;
   }
 
-  protected override sendTo(x: number, z: number): Spot {
-    return { x, z };
+  protected override sendTo(spot: Spot): Spot {
+    return spot;
   }
 
   protected preview(spot: Spot): Preview {
     const { to, stray, risk } = cornerProspect(this.on, spot, this.skill);
     this.guide.ball(this.ballFrom(), [spot.x, 0, spot.z], stray, to === "short" ? 0 : 4.5);
-    return to === null ? { words: "Nobody there" } : { words: WORDS[to], risk };
+    const swing = swingFor(this.skill.stray);
+    return to === null ? { words: "Nobody there", swing } : { words: WORDS[to], risk, swing };
   }
 
   protected doneAt({ settled }: CornerPlay): number {
@@ -163,7 +166,12 @@ export class CornerScene extends ReboundScene<Spot, CornerPlay> {
       place.updateWorldMatrix(true, false);
       const seen = (spot: Vec) => place.localToWorld(new Vector3(...spot)).toArray();
       const [x, , z] = seen(pose.pelvis);
-      this.marks[to].show(seen(pose.head), [x, 0, z], meetsCorner(on, to));
+      this.marks[to].show(
+        seen(pose.head),
+        [x, 0, z],
+        meetsCorner(on, to),
+        isFree(on, to, this.skill),
+      );
     }
     const ball = cornerBall(time, on, play);
     rollTo(this.ball, ball);

@@ -31,8 +31,9 @@ const Finger = ({ moves = "" }: { moves?: string }) => (
 function Gestures() {
   return (
     <ul className={styles.gestures}>
-      <Gesture name="Pull back" use="Shoot, pass, cross">
+      <Gesture name="Pull back" use="Let go when the circle is small">
         <path className={styles.trail} d="M48 20L41 44" />
+        <circle className={`${styles.trail} ${styles.closes}`} cx="76" cy="18" r="14" />
         <circle className={styles.ball} cx="48" cy="18" r="8" />
         <g transform="translate(48 18)">
           <Finger moves={styles.pulls} />

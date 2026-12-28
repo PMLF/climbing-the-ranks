@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /** What a shot can come to, once a ball that came back has been dealt with. */
 export const RESULTS =
-  /^(Goal!|Saved|Into the wall|Off the post|Off the bar|Wide|Over the bar|Cleared|Rebound missed|Goal, second time!|He puts it in!)$/;
+  /^(Goal!|Saved|Into the wall|Off the post|Off the bar|Wide|Over the bar|Cleared|Rebound missed|Goal, second time!|He puts it in!) (Early|Late|Spot on)$/;
 
 const waiting = (on: Locator) => on.getByText("Pull the ball back, aim, and let go.");
 

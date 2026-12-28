@@ -1,3 +1,4 @@
+import type { Timing } from "@/game/pitch/steady";
 import { slowed } from "@/game/pitch/slowed";
 import { Group } from "three";
 import {
@@ -10,6 +11,7 @@ import {
   timing,
   type Duel,
   type Tackle,
+  tackleTiming,
 } from "@/game/pitch/tackle";
 import { mirrored, type Skeleton } from "@/game/pitch/body";
 import { BALL_RADIUS } from "@/game/pitch/strike";
@@ -63,6 +65,10 @@ export class TackleScene extends TimedScene<number, Tackle> {
 
   protected inputAt(): number {
     return this.time;
+  }
+
+  protected timingOf(time: number): Timing | null {
+    return tackleTiming(time, this.duel);
   }
 
   protected settledAt({ contact }: Tackle): number {

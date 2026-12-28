@@ -4,10 +4,12 @@ import { fly, type Flight } from "./ball";
 import { buildSkeleton, lean, mirrored, plantedFoot, type Body, type Skeleton } from "./body";
 import { finisherPose, serve, type Service } from "./finish";
 import { blend, runningAlong, SPEED } from "./jog";
-import { placeOf } from "./runners";
+import { mixed, moved } from "./posed";
+import { placeOf, spotOf } from "./runners";
+import type { Timing } from "./steady";
 import { BALL_RADIUS } from "./strike";
 import { easing, OUT_OF_STEP, pokeBody, SLIDE_TIME, slideBody } from "./tackle";
-import { add, clamp, join, mix, smooth, type Vec } from "./vec";
+import { add, clamp, join, mix, smooth, sub, type Vec } from "./vec";
 
 /**
  * A defender stopping a forward near goal: getting in the way of a shot, or going round a
@@ -50,6 +52,8 @@ export interface Stop {
   side: 1 | -1;
   /** How many seconds are good enough. */
   window: number;
+  /** He shapes to shoot, and takes another touch instead. */
+  feints: boolean;
   /** How a forward who shoots runs onto the ball. */
   service: Service;
 }
@@ -65,6 +69,11 @@ export interface Stopped {
 const NEARLY = 0.1;
 /** Nothing can be done any more this long after the best moment to choose. */
 const TOO_LATE = 0.34;
+
+/** How often somebody who can feint does. */
+const FEINTS = 0.4;
+/** How long before the real shot he pretends. */
+const PRETENDS = 0.8;
 
 export const stopOf = (
   style: StopStyle,
@@ -83,17 +92,28 @@ export const stopOf = (
     heading: rng.next() * 16 - 8,
     phase: rng.next(),
   }),
+  feints: (style === "stand" || style === "throw") && rng.chance(FEINTS),
 });
 
 export const bestStop = ({ style }: Pick<Stop, "style">): number =>
   WAYS[style].there - WAYS[style].takes;
 export const lastStop = (stop: Pick<Stop, "style">): number => bestStop(stop) + TOO_LATE;
 
-/** How good going now would be: 1 wins it. */
+/** How good going now looks: 1 wins it. A feint looks like the real thing, but never quite. */
 export function stopTiming(time: number, stop: Stop): number {
-  const off = Math.abs(time - bestStop(stop)) - stop.window / 2;
-  return off <= 0 ? 1 : clamp(1 - off / 0.8, 0, 0.99);
+  const best = bestStop(stop);
+  const off = Math.abs(time - best) - stop.window / 2;
+  if (off <= 0) return 1;
+  if (!stop.feints) return clamp(1 - off / 0.8, 0, 0.99);
+  const early = Math.abs(time - best + PRETENDS);
+  return Math.max(clamp(1 - off / 0.45, 0, 0.99), clamp(0.82 - early / 0.8, 0, 0.82));
 }
+
+/** How well it was timed. */
+export const timingOfStop = (at: number, stop: Stop): Timing => ({
+  off: at - bestStop(stop),
+  good: Math.abs(at - bestStop(stop)) <= stop.window / 2,
+});
 
 /** `at` is when the defender went, or null for never. */
 export function decideStop(at: number | null, stop: Stop, rng: Rng): Stopped {
@@ -145,6 +165,10 @@ const sided = (body: Body, { side }: Stop): Skeleton => {
 const SHOT = 21;
 /** How it comes loose to somebody about to shoot, in metres per second. */
 const LOOSE: Vec = [-2.7, 0, 0.7];
+/** Somebody who feints has the ball this many seconds of running ahead of him. */
+const STEPS_ON = 0.12;
+/** How far into a real shot the leg is furthest back. */
+const DRAWN_BACK = -0.12;
 /** How it is played to a striker's feet. */
 const PLAYED: Vec = [-0.6, 0, -4.2];
 /** How far in front of the ball a shot is blocked. */
@@ -169,8 +193,23 @@ function strikerAt(time: number): Vec {
   return [ASIDE * smooth(time, TURNS, TURNED), 0, -HIPS - speeding * SPEED];
 }
 
+/** Where the ball is when he pretends to shoot: at his feet, on his way. */
+function feintAt(stop: Stop): Vec {
+  const { line } = stop.service;
+  const [x, , z] = own(stop, spotOf(line, -PRETENDS + STEPS_ON));
+  return [x, BALL_RADIUS, z];
+}
+
 function ballBefore(time: number, stop: Stop): Vec {
   const on = isBehind(stop.style);
+  if (stop.feints && time < 0) {
+    // At his feet when he pretends, and pushed on from there to where he hits it.
+    const from = feintAt(stop);
+    if (time > -PRETENDS) return mix([0, BALL_RADIUS, 0], from, (-time / PRETENDS) ** 0.8);
+    const [x, , z] = LOOSE;
+    const since = time + PRETENDS;
+    return [from[0] + x * since, BALL_RADIUS, from[2] + z * since];
+  }
   if (time <= 0) {
     const [x, , z] = on ? PLAYED : LOOSE;
     return [x * time, BALL_RADIUS, z * time];
@@ -355,10 +394,15 @@ export function stoppedPose(
     const flight =
       play?.against ?? fly({ from: stop.spot, target: { x, y: 0.6 }, speed: SHOT, bend: 0 });
     const kick = { at: -1, met: "cleanly" as const, flight };
-    return {
-      ...placeOf(stop.service.line),
-      pose: finisherPose(time, { ...stop.service, chance }, kick),
-    };
+    const shooting = (when: number) => finisherPose(when, { ...stop.service, chance }, kick);
+    const pose = shooting(time);
+    const since = time + PRETENDS;
+    const part = stop.feints ? smooth(since, -0.3, -0.06) * (1 - smooth(since, 0.02, 0.24)) : 0;
+    if (part === 0) return { ...placeOf(stop.service.line), pose };
+    // The leg goes back as for the real one, while he runs on.
+    const drawn = shooting(DRAWN_BACK);
+    const shaped = moved(drawn, sub(pose.pelvis, drawn.pelvis));
+    return { ...placeOf(stop.service.line), pose: mixed(pose, shaped, part) };
   }
   const contact = play && play.result !== "lost" ? contactOf(play, stop) : Infinity;
   const over = Math.max(0, time - contact);

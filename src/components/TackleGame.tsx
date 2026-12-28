@@ -19,7 +19,7 @@ const WORDS: Record<TackleResult, string> = {
   foul: "Foul",
   beaten: "He is past you",
 };
-const PRACTICE_WINDOW = 0.32;
+const PRACTICE_WINDOW = 0.19;
 const anyDuel = () => {
   const rng = createRng(crypto.getRandomValues(new Uint32Array(1))[0]!);
   return duelOf(PRACTICE_WINDOW, rng, rng.pick(["slide", "stand"]));

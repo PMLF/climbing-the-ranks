@@ -15,6 +15,7 @@ import {
 } from "three";
 import { shotAt, spread, upright, type Aim, type Chance } from "@/game/pitch/aim";
 import { fly } from "@/game/pitch/ball";
+import { widened, type Swing } from "@/game/pitch/steady";
 import type { Vec } from "@/game/pitch/vec";
 import { SCENERY } from "./looks";
 import { guideMaterial } from "./scenery";
@@ -31,6 +32,8 @@ export class Guide {
   );
   private readonly ring = new Mesh(new RingGeometry(0.92, 1, 56), guideMaterial(true));
   private readonly centre = new Mesh(new CircleGeometry(0.09, 20), guideMaterial(true));
+  /** The circle when it is neither small nor big, across and up. */
+  private size: readonly [number, number] = [1, 1];
 
   constructor(scene: Scene) {
     this.dots.frustumCulled = false;
@@ -69,6 +72,17 @@ export class Guide {
     this.circle([to[0], 0.03, to[2]], Math.max(0.45, stray), true);
   }
 
+  /** Opens and closes the circle, which changes colour when it is small enough. */
+  breathe(loose: number, { ripe }: Pick<Swing, "ripe">): void {
+    const [across, up] = this.size;
+    const radius = widened(across, loose);
+    const now = loose <= ripe;
+    this.ring.scale.set(radius, radius * up, 1);
+    for (const mark of [this.ring, this.centre]) {
+      (mark.material as MeshBasicMaterial).color.set(now ? SCENERY.now : SCENERY.aim);
+    }
+  }
+
   private along(at: (part: number) => Vec, from: number): void {
     const matrix = new Matrix4();
     for (let i = 0; i < DOTS; i++) {
@@ -86,7 +100,7 @@ export class Guide {
       mark.position.set(...at);
       mark.rotation.x = flat ? -Math.PI / 2 : 0;
     }
-    this.ring.scale.set(radius, radius * tall, 1);
+    this.size = [radius, tall];
     this.centre.scale.setScalar(flat ? 2 : 1);
   }
 }
@@ -146,8 +160,17 @@ export class MateMark {
     this.over.visible = this.way.visible = false;
   }
 
-  /** `head` is over his head, and `to` where he will be when the ball could get there. */
-  show(head: Vec, feet: Vec, to: { x: number; z: number }): void {
+  /**
+   * `head` is over his head, and `to` where he will be when the ball could get there. Somebody
+   * who will not have any room is only hinted at.
+   */
+  show(head: Vec, feet: Vec, to: { x: number; z: number }, free = true): void {
+    for (const [mark, strong] of [
+      [this.over, 1],
+      [this.way, 0.55],
+    ] as const) {
+      Object.assign(mark.material, { opacity: strong * (free ? 1 : 0.3) });
+    }
     this.over.visible = true;
     this.over.position.set(head[0], head[1] + 0.55, head[2]);
     const [dx, dz] = [to.x - feet[0], to.z - feet[2]];

@@ -1,6 +1,7 @@
 import type { Rng } from "../rng";
 import { fly, type Flight } from "./ball";
 import { BEST, crossAt, MEET_HEIGHT } from "./header";
+import type { Timing } from "./steady";
 import { BALL_RADIUS } from "./strike";
 import { add, combine, mix, radians, scale, smooth, type Vec } from "./vec";
 
@@ -63,6 +64,12 @@ export function decideAerial(at: number | null, ball: HighBall, rng: Rng): Aeria
   const shot = { from: ball.spot, target, speed: 13, bend: 0 };
   return { at: jumped, result: "lost", against: fly(shot, conceded ? false : undefined) };
 }
+
+/** How well a jump was timed. */
+export const jumpTiming = (at: number, { window }: HighBall): Timing => ({
+  off: at - BEST,
+  good: Math.abs(at - BEST) <= window / 2,
+});
 
 /** When there is nothing left to find out. */
 export const settledIn = ({ against }: Aerial): number => against?.arrival ?? 0.35;

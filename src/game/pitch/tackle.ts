@@ -1,6 +1,7 @@
 import { buildSkeleton, facing, lean, rightOf, type Body, type Foot, type Skeleton } from "./body";
 import { curve } from "./curve";
 import { blend, CYCLE, runningAlong, runningBody, SPEED } from "./jog";
+import type { Timing } from "./steady";
 import { BALL_RADIUS } from "./strike";
 import type { Rng } from "../rng";
 import { add, clamp, combine, join, normalise, scale, smooth, UP, type Vec } from "./vec";
@@ -120,6 +121,13 @@ export function decideTackle(start: number | null, duel: Duel): Tackle {
 export function timing(time: number, duel: Duel): number {
   const off = outside(time + SLIDE_TIME, duel);
   return off <= 0 ? 1 : clamp(1 - off / CYCLE, 0, 0.99);
+}
+
+/** How well it was timed, by the touch it was meant for. */
+export function tackleTiming(start: number, duel: Duel): Timing {
+  const contact = start + SLIDE_TIME;
+  const { strides, gone } = touchAt(contact, duel);
+  return { off: (gone - 0.5) * strides * CYCLE, good: outside(contact, duel) <= 0 };
 }
 
 /* The ball. */

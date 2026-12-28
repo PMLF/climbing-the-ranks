@@ -8,8 +8,9 @@ import { SPEED } from "./jog";
 import type { Save } from "./keeper";
 import { carried, placeOf, runnerPose, shifted, spotOf, wayOf, type Line } from "./runners";
 import { GOLDEN, strayed, type Spot } from "./spot";
+import { widened } from "./steady";
 import { BALL_RADIUS, strikePose } from "./strike";
-import { mateShot } from "./mate";
+import { mateShot, suited } from "./mate";
 import { hipsOf, type Place } from "./posed";
 import { follow, RUNS, type Chaser, type Followed, type Tried } from "./rebound";
 import { add, clamp, distance, mix, smooth, type Vec } from "./vec";
@@ -192,7 +193,8 @@ export function readCorner(corner: Corner, spot: Spot): Delivery | null {
 
 /** One along the grass to somebody near does not go far wrong. */
 const strayOf = (to: Delivery | null, { stray }: CornerSkill) => (to === "short" ? 0.5 : stray);
-const isFree = (corner: Corner, to: "short" | "near" | "far", { room }: CornerSkill) =>
+/** Whether he will have room to head it when it gets there. */
+export const isFree = (corner: Corner, to: "short" | "near" | "far", { room }: CornerSkill) =>
   roomOf(corner, to, arrivalOf(corner, to)) >= room;
 
 const SAMPLES = 40;
@@ -263,7 +265,8 @@ export function decideCorner(
 ): CornerPlay {
   const meant = readCorner(corner, target);
   const direct = meant === "direct";
-  const stray = strayOf(meant, skill);
+  const { loose } = target;
+  const stray = widened(strayOf(meant, skill), loose);
   const lands = direct ? target : strayed(target, stray, rng.next(), rng.next());
   const read = direct ? meant : readCorner(corner, lands);
   // It drifts under the bar now and then, but only a goal when it was meant as one.
@@ -279,7 +282,7 @@ export function decideCorner(
   const settled = arrives + 0.3;
   if (to === "direct") {
     const saved = rng.chance(0.6);
-    const goal = rng.chance(skill.direct);
+    const goal = rng.chance(skill.direct * (loose === undefined ? 1 : 2 * (1 - loose)));
     const ending = goal ? "goal" : saved ? "saved" : "wide";
     return { to, lands, ending, flight: null, away: null, settled };
   }
@@ -291,7 +294,7 @@ export function decideCorner(
   // A ball he has to go out of his way for is harder to head.
   const { x, z } = meetsCorner(corner, to);
   const off = Math.hypot(x - lands.x, z - lands.z) / BENDS[to];
-  const scores = rng.chance(skill.finish * (1 - 0.35 * off));
+  const scores = rng.chance(skill.finish * suited(off));
   const flight = mateShot(scores, () => [lands.x, MEET_HEIGHT, lands.z], 13, rng);
   const ending = scores ? "assist" : "mate saved";
   return { to, lands, ending, flight, away: null, settled: arrives + flight.arrival };

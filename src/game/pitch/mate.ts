@@ -60,6 +60,12 @@ export function mateShot(
   return fly(shotTo({ x: scores ? 3.3 : 0.3, y: 0.5 }), !scores);
 }
 
+/**
+ * How likely he is to score next to usual, from how far he has to go for the ball: 0 is right
+ * where he wants it, and 1 as far as he can get.
+ */
+export const suited = (off: number): number => 1.15 - 0.65 * off;
+
 const WIDE = GOAL.halfWidth + GOAL.post;
 
 /** What became of a team-mate's shot that did not go in, in words. */

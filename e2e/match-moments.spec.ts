@@ -160,9 +160,12 @@ test("a tackle in a match is timed with one key, and counts", async ({ page }) =
   await expect(tackle.getByRole("button", { name: "Back" })).toBeHidden();
   await page.keyboard.press("Space");
   expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
-  await expect(tackle.getByRole("status")).toHaveText(/^(Ball won!|Loose ball|Foul)$/, {
-    timeout: 90_000,
-  });
+  await expect(tackle.getByRole("status")).toHaveText(
+    /^(Ball won!|Loose ball|Foul) (Early|Late|Spot on)$/,
+    {
+      timeout: 90_000,
+    },
+  );
   await tackle.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
   await noted(page, /Sliding tackle · (Ball won|Loose ball|Foul)/);
 });
@@ -212,7 +215,9 @@ test("a save in a match counts, and leaving does not give a second look", async 
   // Kept as a goal from the start, until there is a dive.
   expect((await goals(page)).cursor).toBeGreaterThan(before.cursor);
   await page.keyboard.press("Space");
-  await expect(dialog.getByRole("status")).toHaveText(/^(Saved!|Goal)$/, { timeout: 90_000 });
+  await expect(dialog.getByRole("status")).toHaveText(/^(Saved!|Goal) (Early|Late|Spot on)$/, {
+    timeout: 90_000,
+  });
   const words = await dialog.getByRole("status").textContent();
   await dialog.getByRole("button", { name: "Play on" }).click({ timeout: 90_000 });
   await noted(page, words === "Saved!" ? /Facing a shot · Saved/ : /Facing a shot · They scored/);
@@ -237,7 +242,9 @@ test("saves can be practised, and have no accessibility, console or CSP problems
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.7, { steps: 4 });
   await page.mouse.up();
-  await expect(page.getByRole("status")).toHaveText(/^(Saved!|Goal)$/, { timeout: 90_000 });
+  await expect(page.getByRole("status")).toHaveText(/^(Saved!|Goal) (Early|Late|Spot on)$/, {
+    timeout: 90_000,
+  });
   await page.getByRole("button", { name: "Again", exact: true }).click({ timeout: 90_000 });
   await expect(page.getByText(/^[01] saved from 1$/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Start" })).toBeVisible();

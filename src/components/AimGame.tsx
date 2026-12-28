@@ -16,6 +16,7 @@ import type { AimEvents, AimScene, Preview } from "./pitch/AimScene";
 import type { AimedMatch, Result } from "./TimedGame";
 import { DrillContext } from "./DrillContext";
 import { FINGER } from "./Swipe";
+import { TimingSign } from "./TimingSign";
 import styles from "./shot.module.css";
 import ui from "./ui.module.css";
 
@@ -102,7 +103,7 @@ export function AimGame<Input, Play>({
         return play;
       },
       onResult: (play) => {
-        const result = describe(play);
+        const result = { ...describe(play), timing: scene.current?.timing ?? null };
         setKnown(result);
         // Watching it again does not count twice.
         setResults((all) => (match ? all : [...all, result]));
@@ -235,7 +236,7 @@ export function AimGame<Input, Play>({
         {hint && phase === "aiming" ? <Hand {...hint} /> : null}
         <p className={styles.tally}>{caption}</p>
         <p className={`${styles.result} ${known ? styles.resultShown : ""}`} role="status">
-          {known?.words}
+          {known?.words} {known?.timing ? <TimingSign {...known.timing} /> : null}
         </p>
       </div>
       <div className={styles.controls}>
@@ -288,8 +289,8 @@ export function AimGame<Input, Play>({
         ) : null}
         <p id="aim-help" className={ui.visuallyHidden}>
           Pull back from the ball and let go to play it. Pull to the left to aim right, and further
-          to send it further or higher. Or tap where it should go. With a keyboard, the arrow keys
-          aim and Space plays it.
+          to send it further or higher. The circle opens and closes: let go when it is small. Or tap
+          where it should go. With a keyboard, the arrow keys aim and Space plays it.
         </p>
       </div>
     </>

@@ -5,6 +5,7 @@ import type { Way } from "@/game/pitch/meeting";
 import { keeperPose } from "@/game/pitch/keeper";
 import type { Flight } from "@/game/pitch/ball";
 import type { Chaser } from "@/game/pitch/rebound";
+import { swingFor } from "@/game/pitch/steady";
 import { strikePose } from "@/game/pitch/strike";
 import { clamp, mix, smooth, type Vec } from "@/game/pitch/vec";
 import type { Preview } from "./AimScene";
@@ -79,7 +80,7 @@ export class MeetingScene extends ReboundScene<Aim, Header> {
   protected preview(aim: Aim): Preview {
     const { chance } = this.way;
     this.guide.shot(aim, chance);
-    return { words: describeAim(aim), risk: riskOf(aim, chance) };
+    return { words: describeAim(aim), risk: riskOf(aim, chance), swing: swingFor(chance.unsteady) };
   }
 
   protected doneAt({ flight }: Header): number {

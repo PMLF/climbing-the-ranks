@@ -2,8 +2,10 @@ import { Mesh, RingGeometry, Vector3 } from "three";
 import { aimAt, aimFromKey, aimFromPull, FIRST_AIM, type Aim } from "@/game/pitch/aim";
 import type { Risk } from "@/game/dice";
 import type { Spot } from "@/game/pitch/spot";
+import { looseAt, timingAt, type Swing, type Timing } from "@/game/pitch/steady";
 import { clamp, type Vec } from "@/game/pitch/vec";
 import { Guide } from "./Guide";
+import type { CameraShot } from "./PitchView";
 import { guideMaterial } from "./scenery";
 import { TimedScene, type Pointed, type TimedEvents } from "./TimedScene";
 
@@ -17,6 +19,8 @@ export interface Preview {
   words: string;
   /** Left out where it would say nothing. */
   risk?: Risk;
+  /** How the circle opens and closes. */
+  swing: Swing;
 }
 
 /** How far the finger has moved, as a part of the picture: 1 is all of it. */
@@ -54,6 +58,13 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
   private cursor: Pointed | null = null;
   private goalAim: Aim | null = null;
   private wanted: Input | null = null;
+  /** The same again, for when it is known how open the circle was. */
+  private wantedWhen: ((loose: number) => Input | null) | null = null;
+  /** What was played last, for whatever has to be aimed after it. */
+  protected released: Input | null = null;
+  private swing: Swing | null = null;
+  /** For how long the circle has been opening and closing. */
+  protected swung = 0;
 
   /** When it stops for the player, or null if there is nothing left to choose. */
   protected abstract stopsAt(): number | null;
@@ -69,9 +80,8 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
   /** What pointing at the goal means, or null if it is too far away. */
   protected abstract toGoal(aim: Aim): Input | null;
   /** What pointing at the grass means. */
-  protected toGrass(x: number, z: number): Input | null {
-    void x;
-    void z;
+  protected toGrass(spot: Spot): Input | null {
+    void spot;
     return null;
   }
   /** Shows what is aimed at, and says it in words. */
@@ -95,6 +105,21 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
     return this.speed > 0 && !this.replaying && stop !== null && this.time >= stop;
   }
 
+  protected override step(passed: number): CameraShot {
+    if (this.aiming) this.swung += passed;
+    const camera = super.step(passed);
+    if (this.wanted !== null && this.swing) this.guide.breathe(this.openness, this.swing);
+    return camera;
+  }
+
+  private get openness(): number {
+    return this.swing ? looseAt(this.swung, this.swing) : 1;
+  }
+
+  protected timingOf(): Timing | null {
+    return this.swing && timingAt(this.swung, this.swing);
+  }
+
   protected override held(): void {
     const stop = this.stopsAt();
     if (stop === null || this.replaying || this.speed === 0 || this.time < stop) return;
@@ -112,6 +137,7 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
   override reset(): void {
     super.reset();
     this.announcedHold = false;
+    this.swung = 0;
     this.clear();
   }
 
@@ -136,7 +162,7 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
     const metres = ((far / FULL_PULL.down) * reach) / Math.hypot(dx, dz);
     const at = onPitch({ x: x + dx * metres, z: z + dz * metres });
     this.cursor = this.seen([at.x, 0, at.z]);
-    return this.shown(this.toGrass(at.x, at.z));
+    return this.grass(at);
   }
 
   /** Aims at a point of the picture, for those who would rather not drag. */
@@ -160,15 +186,19 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
 
   /** Lets go of the ball without playing it. */
   clear(): void {
-    this.cursor = this.goalAim = this.wanted = null;
+    this.cursor = this.goalAim = this.wanted = this.wantedWhen = null;
     this.guide.hide();
   }
 
   /** Plays it. False if it is not aimed at anything. */
   release(): boolean {
-    if (!this.aiming || !this.wanted) return false;
-    const made = this.events.onDecide(this.wanted);
+    const wanted = this.aiming ? this.wantedWhen?.(this.openness) : null;
+    if (!wanted) return false;
+    this.released = wanted;
+    this.timing = this.timingOf();
+    const made = this.events.onDecide(wanted);
     this.clear();
+    this.swung = 0;
     this.meets.visible = false;
     if (!made) return false;
     this.play = made;
@@ -194,12 +224,21 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
 
   private want(aim: Aim): Preview | null {
     this.goalAim = aim;
-    return this.shown(this.toGoal(aim));
+    return this.shown((loose) => this.toGoal({ ...aim, loose }));
   }
 
-  private shown(wanted: Input | null): Preview | null {
-    this.wanted = wanted;
-    if (wanted !== null) return this.show(wanted);
+  private grass(spot: Spot): Preview | null {
+    return this.shown((loose) => this.toGrass({ ...spot, loose }));
+  }
+
+  private shown(when: (loose?: number) => Input | null): Preview | null {
+    this.wanted = when();
+    this.wantedWhen = when;
+    if (this.wanted !== null) {
+      const preview = this.show(this.wanted);
+      this.swing = preview.swing;
+      return preview;
+    }
     this.guide.hide();
     return null;
   }
@@ -210,11 +249,10 @@ export abstract class AimScene<Input, Play> extends TimedScene<Input, Play> {
     this.cursor = point;
     const goal = this.onGoalLine(point);
     if (goal && goal.y > 0 && Math.abs(goal.x) < 4.6) {
-      const shot = this.toGoal(aimAt(goal));
-      if (shot !== null) return this.shown(shot);
+      const aim = aimAt(goal);
+      if (this.toGoal(aim) !== null) return this.shown((loose) => this.toGoal({ ...aim, loose }));
     }
-    const grass = this.onGrass(point);
-    return this.shown(this.toGrass(grass.x, grass.z));
+    return this.grass(this.onGrass(point));
   }
 
   /** The grass under a point of the picture, and no further than the goal line. */

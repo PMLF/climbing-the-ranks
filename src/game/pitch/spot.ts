@@ -1,5 +1,7 @@
+import type { LetGo } from "./steady";
+
 /** A place on the grass: metres right of the middle of the goal, and out from its line. */
-export interface Spot {
+export interface Spot extends LetGo {
   x: number;
   z: number;
 }

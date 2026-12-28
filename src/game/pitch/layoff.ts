@@ -3,12 +3,13 @@ import type { Flight } from "./ball";
 import { headed, type Placed } from "./corner";
 import type { Header } from "./header";
 import { WIND_UP } from "./kick";
-import { mateShot } from "./mate";
+import { mateShot, suited } from "./mate";
 import { wayOfMeeting, type Meeting, type Way } from "./meeting";
 import { hipsOf } from "./posed";
 import { follow, type Followed, type Tried, type Whereabouts } from "./rebound";
 import { kickAt, placeOf, runnerPose, shifted, speedOf, spotOf, wayOf, type Line } from "./runners";
 import { GOLDEN, strayed, type Spot } from "./spot";
+import { widened } from "./steady";
 import { BALL_RADIUS } from "./strike";
 import { clamp, distance, mix, scale, smooth, sub, type Vec } from "./vec";
 
@@ -162,7 +163,7 @@ export function getsThere(on: LayOff, spot: Spot): number {
 /** What comes of sending it to a spot on the grass. */
 export function decideLayOff(target: Spot, on: LayOff, rng: Rng): LaidOff {
   const { by, way, mate, arrives } = on;
-  const { x, z } = strayed(target, on.stray, rng.next(), rng.next());
+  const { x, z } = strayed(target, widened(on.stray, target.loose), rng.next(), rng.next());
   const lands: Vec = [x, BALL_RADIUS, z];
   const { off, gets } = reached(on, { x, z });
   const at = way.holds;
@@ -171,7 +172,7 @@ export function decideLayOff(target: Spot, on: LayOff, rng: Rng): LaidOff {
     return { at, result: "loose", lands, arrives: Math.max(0.3, far / PACE[by]), flight: null };
   }
   // A ball he has to go out of his way for is harder to finish.
-  const scores = rng.chance(on.finish * (1 - 0.35 * (off / BENDS)));
+  const scores = rng.chance(on.finish * suited(off / BENDS));
   const line = shifted(mate, sub(lands, on.at));
   const from = (right: number) => kickAt(line, arrives, false, [right, 0, 0]).from;
   const flight = mateShot(scores, from, 21, rng);

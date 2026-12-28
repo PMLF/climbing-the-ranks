@@ -592,3 +592,13 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 **Why:** Dozens of scenes and messages have the first parent in them, giving advice and ringing after matches. After the story about forgetting they would read as if it had never happened.
 
 **Consequences:** The story sets `parent-forgets`. From then on `buildCast` puts the second parent in those scenes, scenes with both of them no longer come up, and the first one sends no messages between weeks.
+
+## 110. The circle breathes, and what it shows is what happens
+
+**Why:** The owner felt that some moments in 3D were luck, and some too easy. The ball strayed from where it was aimed by chance, inside a circle the player could do nothing about, and going past a defender was a hidden roll.
+
+**Consequences:** While the player aims, the circle opens and closes (`steady.ts`). How open it is when the ball is let go (`loose`) goes with the aim and decides how far the ball can stray: about half as far as before at best, and about twice at worst. Ability still sets the size and the speed. Going past a defender depends only on the moment, and ability on how long that lasts. The Safe, Balanced and Risky labels do not change with the circle. Without `loose` everything is as it was, for tests and for whatever is worked out ahead. The play waits, so nobody is hurried: the circle comes round again, with keys as well.
+
+A forward who stands up or is slid at pretends to shoot four times in ten. The ring never fills up for it, so it can always be told from the real one, and the camera keeps him in the picture.
+
+Measured with a simulated player who aims within some 12 cm and is 0.12 s off, an average player scores about as often as before or a little more; one who lets go at random clearly less, and one who is accurate clearly more.

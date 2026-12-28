@@ -1,3 +1,4 @@
+import type { Timing } from "@/game/pitch/steady";
 import {
   CircleGeometry,
   DoubleSide,
@@ -15,6 +16,7 @@ import {
   type Dive,
   type Faced,
   type KeeperPlay,
+  diveTiming,
 } from "@/game/pitch/dive";
 import { keeperPose } from "@/game/pitch/keeper";
 import { STRIKE_START, strikePose } from "@/game/pitch/strike";
@@ -115,6 +117,10 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
   override get swipedFrom(): Pointed {
     const { x, y } = new Vector3(HOME[0], HOME[1], this.faced.stands).project(this.camera);
     return { x, y };
+  }
+
+  protected timingOf(time: number): Timing | null {
+    return diveTiming(this.faced, time);
   }
 
   protected settledAt({ flight }: KeeperPlay): number {

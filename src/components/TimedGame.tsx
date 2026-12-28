@@ -12,9 +12,11 @@ import {
   type PointerEvent,
 } from "react";
 import { canDraw } from "./canDraw";
+import type { Timing } from "@/game/pitch/steady";
 import type { Cast } from "./pitch/looks";
 import type { Pointed, TimedEvents, TimedScene } from "./pitch/TimedScene";
 import { DrillContext } from "./DrillContext";
+import { TimingSign } from "./TimingSign";
 import styles from "./shot.module.css";
 import ui from "./ui.module.css";
 
@@ -38,6 +40,8 @@ export interface InMatch<Input, Play> extends AimedMatch<Input | null, Play> {
 export interface Result {
   words: string;
   good: boolean;
+  /** How well it was timed, where that is known. */
+  timing?: Timing | null;
 }
 
 /** Letting go nearer to where the finger went down than this, in pixels, is a tap. */
@@ -100,7 +104,7 @@ export function TimedGame<Input, Play>({
         return play;
       },
       onResult: (play) => {
-        const result = describe(play);
+        const result = { ...describe(play), timing: scene.current?.timing ?? null };
         setKnown(result);
         // Watching it again does not count twice.
         setResults((all) => (match ? all : [...all, result]));
@@ -224,7 +228,7 @@ export function TimedGame<Input, Play>({
         {swipe && phase === "waiting" ? <SwipeHand /> : null}
         <p className={styles.tally}>{caption}</p>
         <p className={`${styles.result} ${known ? styles.resultShown : ""}`} role="status">
-          {known?.words}
+          {known?.words} {known?.timing ? <TimingSign {...known.timing} /> : null}
         </p>
       </div>
       <div className={styles.controls}>

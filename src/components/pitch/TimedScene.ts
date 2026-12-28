@@ -1,3 +1,4 @@
+import type { Timing } from "@/game/pitch/steady";
 import { PitchView, type CameraShot } from "./PitchView";
 
 /** What the screen is asked, and told, while something with a right moment is played. */
@@ -25,6 +26,8 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   /** 0 while waiting to start, and once it is over. */
   protected speed = 0;
   private announced = false;
+  /** How well the player timed what he did last. Null if he did nothing, or nothing would do. */
+  timing: Timing | null = null;
   protected abstract readonly events: TimedEvents<Input, Play>;
   protected abstract readonly from: number;
   /** The last moment to act. */
@@ -32,6 +35,8 @@ export abstract class TimedScene<Input, Play> extends PitchView {
 
   /** `from` is where a swipe that ended at `point` began. */
   protected abstract inputAt(point: Pointed | null, from: Pointed | null): Input | null;
+  /** How well something done at this time was timed. */
+  protected abstract timingOf(time: number): Timing | null;
   /** When it is settled: the boot or the hands have got there, or the ball is in. */
   protected abstract settledAt(play: Play): number;
   protected abstract draw(passed: number): CameraShot;
@@ -60,6 +65,7 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   reset(): void {
     this.time = this.from;
     this.play = null;
+    this.timing = null;
     this.announced = this.replaying = false;
     this.speed = 0;
   }
@@ -69,6 +75,7 @@ export abstract class TimedScene<Input, Play> extends PitchView {
     if (!this.open) return false;
     const input = this.inputAt(point, from);
     if (input === null) return false;
+    this.timing = this.timingOf(this.time);
     this.play = this.events.onDecide(input);
     return this.play !== null;
   }

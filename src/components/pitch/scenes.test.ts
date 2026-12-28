@@ -1,8 +1,10 @@
 import type * as Three from "three";
-import { Box3, Mesh, type Object3D, SphereGeometry } from "three";
+import { Box3, type Camera, Mesh, type Object3D, SphereGeometry, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { kit } from "@/game/clubs/kits";
 import { wayOfMeeting } from "@/game/pitch/meeting";
+import { swingFor } from "@/game/pitch/steady";
+import { bestStop, stopBall, stopOf, stoppedPose } from "@/game/pitch/stop";
 import { BALL_RADIUS } from "@/game/pitch/strike";
 import { createRng } from "@/game/rng";
 import { finishAt, headerAt, layOffAt } from "@/game/shots";
@@ -10,8 +12,9 @@ import { LayOffScene } from "./LayOffScene";
 import { castFor } from "./looks";
 import { MeetingScene } from "./MeetingScene";
 import { buildPitch } from "./scenery";
+import { StopScene } from "./StopScene";
 
-const seen = vi.hoisted(() => ({ scene: null as Object3D | null }));
+const seen = vi.hoisted(() => ({ scene: null as Object3D | null, camera: null as Camera | null }));
 vi.mock("three", async (original) => ({
   ...(await original<typeof Three>()),
   // There is nothing to draw on here, but the scene is all that matters.
@@ -20,8 +23,8 @@ vi.mock("three", async (original) => ({
     setPixelRatio() {}
     setSize() {}
     dispose() {}
-    render(scene: Object3D) {
-      seen.scene = scene;
+    render(scene: Object3D, camera: Camera) {
+      Object.assign(seen, { scene, camera });
     }
   },
 }));
@@ -80,6 +83,77 @@ describe("a ball that is still on its way", () => {
     expect(onHold).toHaveBeenCalled();
     expect(ballsInSight()).toBe(1);
     scene.dispose();
+  });
+});
+
+describe("a forward about to shoot", () => {
+  it.each(["stand", "throw"] as const)("is in sight on a phone from his feint on: %s", (style) => {
+    const canvas = document.createElement("canvas");
+    Object.defineProperties(canvas, {
+      clientWidth: { value: 366 },
+      clientHeight: { value: 600 },
+    });
+    const cast = castFor(kit("red white solid red"), kit("white blue solid white"), 5, 1);
+    for (const side of [1, -1] as const) {
+      for (const right of [-4, 0, 4]) {
+        const on = {
+          ...stopOf(style, { right, out: 13 }, side, 0.17, createRng(right + 9)),
+          feints: true,
+        };
+        let time = -Infinity;
+        const onDecide = vi.fn(() => ((time = Infinity), null));
+        const scene = new StopScene(canvas, { onDecide } as never, on, cast);
+        scene.begin();
+        for (let i = 1; i < 200 && time < 0; i++) {
+          frame(i * 50);
+          time = Reflect.get(scene, "time") as number;
+          if (time < bestStop(on) - 0.8 || time > bestStop(on) + 0.1) continue;
+          const [x, , z] = stoppedPose(time, on, null).at;
+          const hips = new Vector3(...stoppedPose(time, on, null).pose.pelvis);
+          const { turn } = stoppedPose(time, on, null);
+          hips.applyAxisAngle(new Vector3(0, 1, 0), turn).add(new Vector3(x, 0, z));
+          for (const point of [hips, new Vector3(...stopBall(time, on, null))]) {
+            const { x: across, y: up } = point.project(seen.camera!);
+            expect(Math.abs(across)).toBeLessThan(0.98);
+            expect(Math.abs(up)).toBeLessThan(0.9);
+          }
+        }
+        expect(time).toBeGreaterThan(bestStop(on));
+        scene.dispose();
+      }
+    }
+  });
+});
+
+describe("letting go", () => {
+  it("takes how open the circle is at that moment, and says how good it was", () => {
+    const canvas = document.createElement("canvas");
+    const cast = castFor(kit("red white solid red"), kit("white blue solid white"), 9, 1);
+    const way = wayOfMeeting(headerAt({ right: 2, out: 10 }, 2, createRng(4)));
+    /** Holds it for this part of the way from one small circle to the next. */
+    const after = (part: number) => {
+      const onDecide = vi.fn<(input: { first: { loose?: number } }) => null>(() => null);
+      const events = { onHold: () => {}, onDecide } as never;
+      const scene = new MeetingScene(canvas, events, way, cast);
+      let now = 0;
+      const pass = () => frame((now += 50));
+      while (!scene.aiming) pass();
+      expect(scene.pull({ right: 0.2, down: 0.1 })).not.toBeNull();
+      const { period } = swingFor(way.chance.unsteady);
+      for (let i = 0; i < Math.round((part * period) / 0.05); i++) pass();
+      scene.release();
+      const { loose } = onDecide.mock.calls[0]![0].first;
+      const { timing } = scene;
+      scene.dispose();
+      return { loose: loose!, timing: timing! };
+    };
+    const [early, good, late] = [after(0.2), after(0.5), after(0.8)];
+    expect(good.loose).toBeLessThan(0.15);
+    expect(good.timing.good).toBe(true);
+    expect(early.loose).toBeGreaterThan(0.5);
+    expect(early.timing).toMatchObject({ good: false });
+    expect(early.timing.off).toBeLessThan(0);
+    expect(late.timing.off).toBeGreaterThan(0);
   });
 });
 

@@ -2,6 +2,7 @@ import type { Others } from "./rebound";
 import type { Risk } from "../dice";
 import type { Rng } from "../rng";
 import { fly, GOAL, resultOf, type Flight, type Shot, type Wall } from "./ball";
+import { widened, type LetGo } from "./steady";
 import { BALL_RADIUS } from "./strike";
 import { clamp, type Vec } from "./vec";
 
@@ -12,7 +13,7 @@ import { clamp, type Vec } from "./vec";
  */
 
 /** A point on the goal line: metres right of the middle, seen by the shooter, and height. */
-export interface Aim {
+export interface Aim extends LetGo {
   x: number;
   y: number;
 }
@@ -77,8 +78,11 @@ export function aimFromKey(aim: Aim, key: string): Aim | null {
 }
 
 /** How far from the aim the ball can end up: more for the corners, most for the top ones. */
-export const spread = (aim: Aim, { unsteady }: Chance): number =>
-  unsteady * (0.35 + 0.55 * (Math.abs(aim.x) / GOAL.halfWidth) + 0.22 * (aim.y / GOAL.height));
+export const spread = ({ x, y, loose }: Aim, { unsteady }: Chance): number =>
+  widened(
+    unsteady * (0.35 + 0.55 * (Math.abs(x) / GOAL.halfWidth) + 0.22 * (y / GOAL.height)),
+    loose,
+  );
 
 /** A chip with little behind it takes longer to come down, and the keeper gets back to it. */
 const weight = ({ y }: Aim): number => 0.86 + 0.14 * clamp(y / 1.3, 0, 1);
@@ -129,9 +133,12 @@ export function chances(aim: Aim, chance: Chance): { goal: number; miss: number 
   return { goal: goal / SAMPLES, miss: miss / SAMPLES };
 }
 
-/** The game's usual three words, by how likely the ball is to miss the target. */
-export function riskOf(aim: Aim, chance: Chance): Risk {
-  const { miss } = chances(aim, chance);
+/**
+ * The game's usual three words, by how likely the ball is to miss the target. It is about the
+ * place, so when the ball was let go does not matter.
+ */
+export function riskOf({ x, y }: Aim, chance: Chance): Risk {
+  const { miss } = chances({ x, y }, chance);
   if (miss < 0.05) return "safe";
   return miss < 0.3 ? "balanced" : "risky";
 }

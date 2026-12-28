@@ -2,10 +2,10 @@ import type { Risk } from "../dice";
 import type { Rng } from "../rng";
 import { riskOf, takeShot, type Aim, type Chance } from "./aim";
 import type { Flight } from "./ball";
-import type { Skeleton } from "./body";
+import { buildSkeleton, lean, plantedFoot, type Skeleton } from "./body";
 import { WIND_UP, type Kick } from "./kick";
-import { mateShot } from "./mate";
-import { hipsOf } from "./posed";
+import { mateShot, suited } from "./mate";
+import { hipsOf, mixed } from "./posed";
 import { follow, type Followed, type Tried, type Whereabouts } from "./rebound";
 import {
   atFeet,
@@ -18,6 +18,7 @@ import {
   type Line,
 } from "./runners";
 import { GOLDEN, strayed, type Spot } from "./spot";
+import { widened, type Swing } from "./steady";
 import { BALL_RADIUS } from "./strike";
 import { clamp, distance, mix, smooth, type Vec } from "./vec";
 
@@ -289,7 +290,7 @@ export function shotAfter(play: OpenPlay, carry: { aside: number }, shooter: Sho
 /** How far from where it was meant a pass can come down: the further, the more. */
 export function drift(play: OpenPlay, spot: Spot, skill: Skill): number {
   const { lofted, from, at } = kickTo(play, spot, play.holds + WIND_UP).pass;
-  return skill.stray * (distance(from, at) / 10) * (lofted ? 1.15 : 1);
+  return widened(skill.stray * (distance(from, at) / 10) * (lofted ? 1.15 : 1), spot.loose);
 }
 
 /** What pointing at a spot on the grass means. */
@@ -305,9 +306,36 @@ function meant(play: OpenPlay, spot: Spot): Meant {
   return { kind: "pass", to, lofted: pass.lofted };
 }
 
-/** Nobody goes through a defender. */
-const pastChance = (play: OpenPlay, aside: 1 | -1, { past }: Skill): number =>
-  aside === play.pressed ? 0 : past;
+/** He is nearer to the side he comes from, so there is less room to get past him there. */
+const roomPast = (play: OpenPlay, aside: 1 | -1, { past }: Skill): number =>
+  past * (aside === play.pressed ? 0.7 : 1);
+
+/** The defender leans one way and then the other, and is back where he was after this long. */
+const LEANS = 2.2;
+/** How many seconds around the best moment are good enough, for somebody who is never stopped. */
+const CAUGHT = 0.2;
+
+/** Going past him: the circle is small while he leans the other way. */
+export const pastSwing = (play: OpenPlay, aside: 1 | -1, skill: Skill): Swing => ({
+  period: LEANS,
+  ripe: Math.sin((Math.PI * CAUGHT * roomPast(play, aside, skill)) / LEANS),
+  shift: aside === 1 ? 0 : 0.5,
+});
+
+/** Which way he leans, `time` seconds after it stopped: 1 is all the way to the player's right. */
+export const leanAt = (time: number): number => Math.cos((2 * Math.PI * time) / LEANS);
+
+/** Whether the player gets past, going that way when he did. */
+const getsPast = (
+  play: OpenPlay,
+  aside: 1 | -1,
+  skill: Skill,
+  { loose }: Spot,
+  luck: number,
+): boolean =>
+  loose === undefined
+    ? luck < roomPast(play, aside, skill)
+    : loose <= pastSwing(play, aside, skill).ripe;
 
 /** A pass that comes down here: who gets it, and who gets in the way. */
 function passTo(play: OpenPlay, spot: Spot, skill: Skill) {
@@ -327,6 +355,8 @@ const SAMPLES = 40;
 export interface Prospect {
   what: "shot" | "carry" | "pass" | "long" | "nobody" | "offside";
   risk: Risk;
+  /** For going past somebody: when to go. */
+  swing?: Swing;
 }
 
 export const riskFor = (works: number): Risk =>
@@ -336,10 +366,16 @@ export function prospect(play: OpenPlay, target: Target, skill: Skill): Prospect
   if ("goal" in target) {
     return { what: "shot", risk: riskOf(target.goal, shotFrom(play, skill)) };
   }
-  const spot = target.grass;
+  // It is about the place, so when the ball was let go does not matter.
+  const { x, z } = target.grass;
+  const spot = { x, z };
   const intent = meant(play, spot);
   if (intent.kind === "carry") {
-    return { what: "carry", risk: riskFor(pastChance(play, intent.aside, skill)) };
+    return {
+      what: "carry",
+      swing: pastSwing(play, intent.aside, skill),
+      risk: riskFor(roomPast(play, intent.aside, skill)),
+    };
   }
   if (intent.to === null) return { what: "nobody", risk: "risky" };
   if (isOffside(play, intent.to, play.holds + WIND_UP)) return { what: "offside", risk: "risky" };
@@ -389,7 +425,9 @@ export function decideOpen(
 
   const intent = meant(play, target.grass);
   if (intent.kind === "carry") {
-    if (luck >= pastChance(play, intent.aside, skill)) return { ...tackled, choice: risk };
+    if (!getsPast(play, intent.aside, skill, target.grass, luck)) {
+      return { ...tackled, choice: risk };
+    }
     const carry = { from: play.tackled - BEFORE, aside: intent.aside * ASIDE };
     const past = { ...base, carry };
     if (!leadsToGoal(play)) return { ...past, ending: "past", settled: play.tackled + 0.7 };
@@ -413,7 +451,7 @@ export function decideOpen(
   });
   if (!wanted) return { ...made, ending: "kept", settled: pass.arrives + 0.3 };
   // A ball he has to go out of his way for is harder to finish.
-  const scores = luck < skill.finish[wanted] * (1 - 0.35 * (off / BENDS));
+  const scores = luck < skill.finish[wanted] * suited(off / BENDS);
   const line = towards(play, to, pass, 1);
   const shot = finishing(line, to, pass.arrives + SETTLES, scores, rng);
   const settled = shot.struck + shot.flight.arrival;
@@ -462,6 +500,38 @@ export function playOpenOut(
 
 /* What it looks like. */
 
+/**
+ * The defender while the player makes up his mind: low, on his toes, and leaning one way or the
+ * other, -1 to 1 from left to right. Before and after it he runs as he would.
+ */
+export function facingUp(play: OpenPlay, time: number, leans: number, running: Skeleton): Skeleton {
+  const { holds } = play;
+  const part = smooth(time, holds - 0.25, holds) * (1 - smooth(time, holds + 0.05, holds + 0.4));
+  if (part === 0) return running;
+  // He may be coming from anywhere, and left and right are the player's.
+  const turn = placeOf(lineOf(play, "closer")).turn;
+  const over = leans * Math.cos(turn);
+  const [x, , z] = running.pelvis;
+  const low = buildSkeleton({
+    pelvis: [x + 0.42 * over, 0.84 - 0.08 * Math.abs(over), z],
+    pelvisYaw: 0,
+    chestYaw: 0,
+    trunk: lean(18, 24 * over, 0),
+    feet: [plantedFoot([x + 0.3, 0, z + 0.05], -12, 0), plantedFoot([x - 0.3, 0, z - 0.05], 12, 0)],
+    knees: [
+      [0.25, 0, 1],
+      [-0.25, 0, 1],
+    ],
+    hands: [
+      [-0.38, -0.3, 0.16],
+      [0.38, -0.3, 0.16],
+    ],
+    elbowsOut: 0.5,
+    lookAt: [x, 0.4, z + 3],
+  });
+  return mixed(running, low, part);
+}
+
 /** The player's line once past the defender. */
 const besides = (play: OpenPlay, { aside }: { aside: number }): Line =>
   shifted(lineOf(play, "player"), [aside, 0, 0]);
@@ -473,6 +543,8 @@ function towards(play: OpenPlay, name: string, { at, arrives }: Pass, part: numb
   return shifted(line, [(at[0] - x) * part, 0, (at[2] - z) * part]);
 }
 
+/** How far the wrong way the defender goes. */
+const FOOLED = 0.9;
 const swerved = ({ from }: { from: number }, time: number) => smooth(time, from, from + SWERVE);
 
 /** How someone runs now, and how they stand, in their own coordinates. */
@@ -492,7 +564,9 @@ export function runnerAt(
     const line =
       pass?.to === name && !pass.cut
         ? towards(play, name, pass, smooth(time, play.holds, pass.arrives - 0.1))
-        : straight;
+        : name === "closer" && carry
+          ? shifted(straight, [-Math.sign(carry.aside) * FOOLED * swerved(carry, time), 0, 0])
+          : straight;
     return { line, pose: runnerPose(line, time, kick, settled) };
   }
   const line = carry ? shifted(straight, [carry.aside * swerved(carry, time), 0, 0]) : straight;

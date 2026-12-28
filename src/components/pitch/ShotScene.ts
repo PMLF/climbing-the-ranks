@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { describeAim, riskOf, shotAt, SPOT, type Aim, type Chance } from "@/game/pitch/aim";
+import { swingFor } from "@/game/pitch/steady";
 import { resultOf, type Flight } from "@/game/pitch/ball";
 import { keeperPose } from "@/game/pitch/keeper";
 import { STRIKE_START, strikePose } from "@/game/pitch/strike";
@@ -72,7 +73,11 @@ export class ShotScene extends ReboundScene<Aim, Flight> {
   protected preview(aim: Aim): Preview {
     this.guide.shot(aim, this.chance);
     const blocked = resultOf(shotAt(aim, this.chance)) === "blocked";
-    return { words: blocked ? "Into the wall" : describeAim(aim), risk: riskOf(aim, this.chance) };
+    return {
+      words: blocked ? "Into the wall" : describeAim(aim),
+      risk: riskOf(aim, this.chance),
+      swing: swingFor(this.chance.unsteady),
+    };
   }
 
   protected doneAt({ arrival }: Flight): number {

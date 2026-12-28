@@ -15,6 +15,7 @@ import type { Chaser } from "@/game/pitch/rebound";
 import { strikePose } from "@/game/pitch/strike";
 import { mix, smooth, type Vec } from "@/game/pitch/vec";
 import { riskFor } from "@/game/pitch/open";
+import { swingFor } from "@/game/pitch/steady";
 import type { Spot } from "@/game/pitch/spot";
 import type { Preview } from "./AimScene";
 import { ReboundScene, type FollowedEvents } from "./ReboundScene";
@@ -104,8 +105,8 @@ export class LayOffScene extends ReboundScene<Spot, LaidOff> {
     return null;
   }
 
-  protected override sendTo(x: number, z: number): Spot {
-    return { x, z };
+  protected override sendTo(spot: Spot): Spot {
+    return spot;
   }
 
   protected preview(spot: Spot): Preview {
@@ -113,7 +114,10 @@ export class LayOffScene extends ReboundScene<Spot, LaidOff> {
     const from = this.ballFrom();
     this.guide.ball(from, [spot.x, 0, spot.z], on.stray, on.by === "head" ? 0.4 : 0);
     const works = getsThere(on, spot);
-    return works < 0.1 ? { words: "Nobody there" } : { words: "To him", risk: riskFor(works) };
+    const swing = swingFor(1.3 * on.stray);
+    return works < 0.1
+      ? { words: "Nobody there", swing }
+      : { words: "To him", risk: riskFor(works), swing };
   }
 
   protected doneAt(play: LaidOff): number {

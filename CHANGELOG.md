@@ -6,6 +6,10 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Moments in 3D are decided by what you do more than by luck. While you hold the ball back, the circle opens and closes, and turns white when it is small enough: let go then and the ball goes nearly where you aimed. A better player has a smaller circle that moves more slowly, and a wilder one if you let go at any old time. The play still waits for as long as you like.
+- Going past a defender is played, not rolled. He leans one way and then the other, and you go while he leans the wrong way. A better dribbler has more time to do it.
+- Forwards sometimes pretend to shoot. The ring fills up, but not all the way: wait for the real one.
+- After a moment you see whether you were early, late or spot on.
 - Help for new players. The first time you make a choice, plan a training week or play a match, a small tip shows what matters in pictures. Each one goes for good once you have read it or done it. "How to play" in the menu has the whole game at a glance, with the three finger movements, and can bring the tips back.
 - Twenty-six more scenes. For long careers: a parent who begins to forget, the man who sews forged shirts, a knock on the head that nobody can see, and seven on their own, from a statue with the wrong face to the day the internet ends your career. For the first years and loans: the list you are not on, two loan players in one flat, your first autograph and more. Two depend on the draw: a match against a giant, and one against a tiny club.
 - The three new long stories are each only in some careers, so that two long ones are less alike.
@@ -75,6 +79,9 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- Blocks and tackles leave less time, and first-time finishes are a little harder.
+- A forward about to shoot is seen from behind the defender, so that he and the ball stay in the picture on a phone.
+- At a corner, team-mates who will not get free are only hinted at.
 - Every point of an attribute counts in a 3D moment. Before, only every second one did.
 - The number on a player's back is in the middle of it, bigger, and in a colour that can be read on any shirt.
 - The energy drink has a lightning bolt and says +20%, and the energy in a match is a percentage too.

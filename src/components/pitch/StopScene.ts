@@ -1,5 +1,7 @@
+import type { Timing } from "@/game/pitch/steady";
 import { slowed } from "@/game/pitch/slowed";
 import { Group } from "three";
+import { SPEED } from "@/game/pitch/jog";
 import { keeperPose } from "@/game/pitch/keeper";
 import {
   isBehind,
@@ -13,6 +15,7 @@ import {
   stopToPitch,
   type Stop,
   type Stopped,
+  timingOfStop,
 } from "@/game/pitch/stop";
 import { clamp, mix, smooth, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
@@ -73,6 +76,10 @@ export class StopScene extends TimedScene<number, Stopped> {
     return this.time;
   }
 
+  protected timingOf(time: number): Timing | null {
+    return timingOfStop(time, this.on);
+  }
+
   protected settledAt(play: Stopped): number {
     return settledStop(play, this.on);
   }
@@ -102,12 +109,19 @@ export class StopScene extends TimedScene<number, Stopped> {
   private watch(ball: Vec): CameraShot {
     const { time, play, on } = this;
     const near = clamp(8 / Math.min(1, this.aspect * 1.25), 8, 9.8);
-    // The pass and the two of them have to be in the picture together when it is time to go.
+    const behind = isBehind(on.style);
+    // The ball and the two of them have to be in the picture together when it is time to go.
     const before = clamp(-time, 0, 1.15);
-    const reach = isBehind(on.style) ? 2.9 * before + 1.4 : 0;
+    const middle = behind ? 1.45 * before - 0.6 : 1.2 * (before / 1.15 - 1);
+    // They run at each other before a shot, which fits a phone only seen from behind one of them.
+    const angle = behind ? 0.2 : 0.9;
+    const reach = behind ? 2.9 * before + 1.4 : (SPEED * before + 1.2) * Math.cos(angle);
     const back = Math.max(near, reach / (this.aspect < 1 ? 0.28 : 0.39));
-    const middle = isBehind(on.style) ? 1.45 * before - 0.6 : -1.2;
-    const from = stopToPitch(on, [seenFrom(on) * back, 2.1, middle - 1.6]);
+    const from = stopToPitch(on, [
+      seenFrom(on) * back * Math.cos(angle),
+      2.1,
+      middle - back * Math.sin(angle),
+    ]);
     const at = stopToPitch(on, [0, 1, middle]);
     // A ball that gets past is followed to see where it goes.
     const lost = play?.result === "lost" && !this.still && !this.replaying;

@@ -115,6 +115,37 @@
     transform var(--motion-fast) var(--motion-ease);
 }
 
+/* Under the result: too early on the left, just right in the middle, too late on the right. */
+.timing {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.timingBar {
+  width: 6rem;
+  height: 0.875rem;
+}
+
+.track {
+  fill: var(--color-border-strong);
+}
+
+.zone {
+  fill: var(--color-good);
+}
+
+.moment {
+  fill: var(--color-text);
+  stroke: var(--color-surface);
+  stroke-width: 2;
+}
+
 .controls {
   display: grid;
   grid-template-areas:

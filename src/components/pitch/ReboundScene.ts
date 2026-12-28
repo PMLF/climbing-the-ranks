@@ -16,6 +16,8 @@ import {
   type Others,
   type Tried,
 } from "@/game/pitch/rebound";
+import type { Spot } from "@/game/pitch/spot";
+import { swingFor } from "@/game/pitch/steady";
 import { mix, smooth, type Vec } from "@/game/pitch/vec";
 import { AimScene, type AimEvents, type Preview } from "./AimScene";
 import { Figure } from "./Figure";
@@ -60,9 +62,8 @@ export abstract class ReboundScene<Input, Play> extends AimScene<Tried<Input>, F
   protected abstract ballFrom(): Vec;
   protected abstract goalOnly(): boolean;
   protected abstract shootAt(aim: Aim): Input | null;
-  protected sendTo(x: number, z: number): Input | null {
-    void x;
-    void z;
+  protected sendTo(spot: Spot): Input | null {
+    void spot;
     return null;
   }
   protected abstract preview(wanted: Input): Preview;
@@ -128,8 +129,8 @@ export abstract class ReboundScene<Input, Play> extends AimScene<Tried<Input>, F
     return first === null ? null : { first };
   }
 
-  protected override toGrass(x: number, z: number): Tried<Input> | null {
-    const first = this.sendTo(x, z);
+  protected override toGrass(spot: Spot): Tried<Input> | null {
+    const first = this.sendTo(spot);
     return first === null ? null : { first };
   }
 
@@ -137,13 +138,16 @@ export abstract class ReboundScene<Input, Play> extends AimScene<Tried<Input>, F
     if (!again || !this.loose) return this.preview(first);
     const { chance } = this.loose;
     this.guide.shot(again, chance);
-    return { words: describeAim(again), risk: riskOf(again, chance) };
+    return {
+      words: describeAim(again),
+      risk: riskOf(again, chance),
+      swing: swingFor(chance.unsteady),
+    };
   }
 
   override release(): boolean {
-    const wanted = this.inputAt();
     const made = super.release();
-    if (made && wanted) this.tried = wanted.first;
+    if (made) this.tried = this.released!.first;
     return made;
   }
 
