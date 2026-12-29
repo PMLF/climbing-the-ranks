@@ -35,7 +35,7 @@ export class StopScene extends TimedScene<number, Stopped> {
   private readonly player: Figure;
   private readonly forward: Figure;
   private readonly keeper: Figure;
-  private readonly ball = buildBall();
+  protected readonly ball = buildBall();
   private readonly run = new Group();
   private readonly rival = new Group();
   private readonly mark = new MomentMark(this.scene, 0.5, null);
@@ -99,7 +99,7 @@ export class StopScene extends TimedScene<number, Stopped> {
     const ball = stopBall(time, on, play);
     rollTo(this.ball, ball);
     this.keeper.pose(keeperPose(time, time > 0 ? (play?.against ?? null) : null, this.clock));
-    this.cheer(play?.result === "won" ? time - this.settledAt(play) : 0);
+    this.cheer(play?.result === "won" ? time - this.settledAt(play) : 0, false);
 
     if (this.open) this.mark.show(ball, stopTiming(time, on));
     else this.mark.hide();

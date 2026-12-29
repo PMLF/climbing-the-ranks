@@ -30,7 +30,7 @@ const LEAD_IN = -1.6;
 export class TackleScene extends TimedScene<number, Tackle> {
   private readonly defender: Figure;
   private readonly forward: Figure;
-  private readonly ball = buildBall();
+  protected readonly ball = buildBall();
   protected readonly from = LEAD_IN;
   protected lastCall = 0;
   private readonly run = new Group();

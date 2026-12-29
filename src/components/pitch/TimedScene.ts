@@ -1,4 +1,8 @@
+import type { Mesh } from "three";
+import { contactAt } from "@/game/pitch/contact";
 import type { Timing } from "@/game/pitch/steady";
+import type { Vec } from "@/game/pitch/vec";
+import { hear, react } from "../sound";
 import type { CameraShot } from "./framing";
 import { PitchView } from "./PitchView";
 
@@ -13,6 +17,10 @@ export interface TimedEvents<Input, Play> {
 
 const RESULT_DELAY = 0.45;
 const REST = 1.5;
+/** Less time than this between two pictures says nothing about how fast the ball goes. */
+const SHORTEST = 0.001;
+const TOO_FAST = 60;
+const ONE_TOUCH = 0.12;
 const REPLAY_SPEED = 0.35;
 
 /**
@@ -27,6 +35,10 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   /** 0 while waiting to start, and once it is over. */
   protected speed = 0;
   private announced = false;
+  /** How fast the ball was going. */
+  private ballSpeed: Vec | null = null;
+  /** One touch can take two pictures to show, and is heard once. */
+  private heardUntil = -Infinity;
   /** How well the player timed what he did last. Null if he did nothing, or nothing would do. */
   timing: Timing | null = null;
   protected abstract readonly events: TimedEvents<Input, Play>;
@@ -41,6 +53,12 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   /** When it is settled: the boot or the hands have got there, or the ball is in. */
   protected abstract settledAt(play: Play): number;
   protected abstract draw(passed: number): CameraShot;
+  protected abstract readonly ball: Mesh;
+  /** When a chance comes to nothing, which the crowd is sorry about. */
+  protected groansAt(play: Play): number | null {
+    void play;
+    return null;
+  }
   /** How long before that a replay starts. */
   protected readonly lead: number = 0.9;
   protected replayFrom(play: Play): number {
@@ -48,6 +66,25 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   }
   protected pace(): number {
     return 1;
+  }
+
+  /** Hears the ball being struck, or hitting the frame, from how it moves. */
+  private listen(from: Vec, moved: number): void {
+    if (moved < SHORTEST) return;
+    const now = this.ball.position.toArray();
+    const speed: Vec = [
+      (now[0] - from[0]) / moved,
+      (now[1] - from[1]) / moved,
+      (now[2] - from[2]) / moved,
+    ];
+    const before = this.ballSpeed;
+    // Faster than any shot: it was put somewhere else, and did not go there.
+    this.ballSpeed = Math.hypot(...speed) > TOO_FAST ? null : speed;
+    if (!before || !this.ballSpeed || this.time < this.heardUntil) return;
+    const contact = contactAt(now, before, speed);
+    if (!contact) return;
+    hear(contact.sound, contact.loud);
+    this.heardUntil = this.time + ONE_TOUCH;
   }
 
   /** For what stops to wait for the player: holds the time there. */
@@ -69,6 +106,9 @@ export abstract class TimedScene<Input, Play> extends PitchView {
     this.timing = null;
     this.announced = this.replaying = false;
     this.speed = 0;
+    this.quiet = false;
+    this.ballSpeed = null;
+    this.heardUntil = -Infinity;
   }
 
   /** The player acts, pointing at the picture or not. Returns whether it was taken. */
@@ -90,7 +130,9 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   replay(): void {
     if (!this.play) return;
     this.time = this.replayFrom(this.play);
-    this.replaying = true;
+    this.replaying = this.quiet = true;
+    this.ballSpeed = null;
+    this.heardUntil = -Infinity;
     this.speed = REPLAY_SPEED;
   }
 
@@ -111,7 +153,12 @@ export abstract class TimedScene<Input, Play> extends PitchView {
         this.events.onEnd();
       }
     }
-    return this.draw(moved);
+    const from = this.ball.position.toArray();
+    const camera = this.draw(moved);
+    this.listen(from, moved);
+    const groan = this.play && !this.replaying ? this.groansAt(this.play) : null;
+    if (groan !== null && before < groan && this.time >= groan) react("ooh");
+    return camera;
   }
 }
 

@@ -17,6 +17,7 @@ import { Avatar, ClubLink, PersonName } from "./Profiles";
 import { Icon, MatchIcon } from "./Icons";
 import { EnergyBar } from "./ApproachControls";
 import { ordinal } from "./ordinal";
+import { SoundButton } from "./SoundButton";
 import game from "./game.module.css";
 import styles from "./ui.module.css";
 
@@ -100,7 +101,11 @@ function Preview({
   const position = (clubId: string) => {
     if (abroad) return groupPlace(save, clubId);
     const standing = clubStanding(save, clubId);
-    if (!standing) return countryName(getClub(clubId).country);
+    if (!standing) {
+      // From another league: only a club from abroad needs a word.
+      const { country } = getClub(clubId);
+      return country === getClub(save.clubId).country ? "" : countryName(country);
+    }
     return standing.played > 0
       ? `${standing.position}${ordinal(standing.position)}`
       : "First match";
@@ -255,6 +260,7 @@ export function LiveMatchCard({
           {/* Both keep their space, so nothing moves when pausing or at full time. */}
           <span className={`${game.pauseGroup} ${live.atFullTime ? game.unseen : ""}`}>
             <span className={live.paused ? "" : game.unseen}>Paused</span>
+            <SoundButton className={game.pause} />
             <button
               type="button"
               className={game.pause}

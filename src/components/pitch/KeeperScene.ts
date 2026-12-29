@@ -35,7 +35,7 @@ const DIVE_PACE = 0.8;
 export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
   private readonly keeper: Figure;
   private readonly shooter: Figure;
-  private readonly ball = buildBall();
+  protected readonly ball = buildBall();
   private readonly goal = buildGoal();
   private readonly ring: Mesh;
   private readonly mark: MeshBasicMaterial;
@@ -127,6 +127,10 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
     return flight.arrival;
   }
 
+  protected override groansAt(play: KeeperPlay): number | null {
+    return play.saved ? this.settledAt(play) : null;
+  }
+
   protected override pace(): number {
     if (this.time < 0) return 1;
     return this.play ? DIVE_PACE : FLIGHT_PACE;
@@ -143,7 +147,7 @@ export class KeeperScene extends TimedScene<Dive, KeeperPlay> {
     rollTo(this.ball, ball);
     const since = time - (flight?.arrival ?? Infinity);
     this.goal.bulge(ball, flight?.result === "goal" && since > 0 ? netGive(since) : 0);
-    this.cheer(play?.saved ? since : 0);
+    this.cheer(play?.saved ? since : 0, false);
     this.guide();
 
     // The nearest stand is where the camera is, but it is seen when watching again.

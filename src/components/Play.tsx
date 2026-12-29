@@ -17,6 +17,7 @@ import { ProfileProvider } from "./Profiles";
 import { CupRuns, LeagueTable, NationalTeam, News, PeopleList, PlayerCard } from "./Sidebar";
 import { useReveal } from "./useReveal";
 import { useSave } from "./useSave";
+import { useMatchSound } from "./useSound";
 import game from "./game.module.css";
 import styles from "./ui.module.css";
 
@@ -74,6 +75,7 @@ export function Play() {
   const [right, setRight] = useState<(typeof RIGHT)[number]["id"]>("table");
   const [played, setPlayed] = useState<Played | null>(null);
   const live = useLiveMatch(save, played !== null);
+  useMatchSound(save, live, played !== null);
   const { hidden, revealing, revealAll } = useReveal(save);
 
   if (save === undefined)

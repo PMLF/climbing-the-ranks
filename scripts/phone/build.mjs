@@ -19,6 +19,7 @@ const result = await build({
   logLevel: "error",
   resolve: {
     alias: [
+      { find: "./soundFiles", replacement: resolve(here, "soundFiles.ts") },
       { find: "next/link", replacement: resolve(here, "link.tsx") },
       { find: "next/dynamic", replacement: resolve(here, "dynamic.tsx") },
       { find: "next/navigation", replacement: resolve(here, "router.ts") },
@@ -32,8 +33,6 @@ const result = await build({
   },
   define: {
     "process.env.NODE_ENV": '"production"',
-    // The page is for trying things out, so a moment can be tried again.
-    "process.env.NEXT_PUBLIC_RETRY_MOMENTS": '"1"',
   },
 });
 

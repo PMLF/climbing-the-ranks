@@ -156,6 +156,11 @@ export abstract class ReboundScene<Input, Play> extends AimScene<Tried<Input>, F
     return isPending(loose) ? Infinity : this.shotOf(play)!.struck + settledLoose(loose);
   }
 
+  protected override groansAt({ play }: Followed<Play>): number | null {
+    const shot = this.shotOf(play);
+    return shot && shot.flight.result !== "goal" ? shot.struck + shot.flight.arrival : null;
+  }
+
   protected override replayFrom({ play }: Followed<Play>): number {
     return this.doneAt(play) - this.lead;
   }

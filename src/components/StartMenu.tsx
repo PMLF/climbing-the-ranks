@@ -7,6 +7,7 @@ import { clearSave, exportSave, importSave, storeSave } from "@/game/storage";
 import { HowToPlay } from "./HowToPlay";
 import { Icon } from "./Icons";
 import { Popup } from "./Popup";
+import { SoundButton } from "./SoundButton";
 import styles from "./ui.module.css";
 
 export function StartMenu() {
@@ -83,6 +84,7 @@ export function StartMenu() {
         >
           <Icon name="help" /> How to play
         </button>
+        <SoundButton className={`${styles.buttonSecondary} ${styles.withIcon}`} words />
         <div className={styles.row}>
           {save || damaged ? (
             <button type="button" className={styles.buttonQuiet} onClick={download}>

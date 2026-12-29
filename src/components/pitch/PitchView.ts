@@ -15,6 +15,7 @@ import {
 } from "three";
 import type { Aim } from "@/game/pitch/aim";
 import { clamp, type Vec } from "@/game/pitch/vec";
+import { cheerNow } from "../sound";
 import { keptIn, type CameraShot, type Lens } from "./framing";
 import { SCENERY } from "./looks";
 import { buildPitch, buildStand, type Stand } from "./scenery";
@@ -41,6 +42,8 @@ export abstract class PitchView {
   private readonly renderer: WebGLRenderer;
   private readonly resizer: ResizeObserver;
   private frame = 0;
+  /** The crowd has cheered, or this is being watched again. */
+  protected quiet = false;
   private followed: Vec = [0, 0, 0];
   private last = 0;
 
@@ -110,7 +113,11 @@ export abstract class PitchView {
   }
 
   /** `since` is how long ago there was something to cheer; before that it is negative. */
-  protected cheer(since: number): void {
+  protected cheer(since: number, goal = true): void {
+    if (goal && since > 0 && !this.quiet) {
+      this.quiet = true;
+      cheerNow();
+    }
     for (const stand of this.stands) stand.cheer(this.still ? 0 : Math.max(0, since));
   }
 

@@ -34,6 +34,13 @@ vi.mock("three", async (original) => ({
   },
 }));
 
+const heard = vi.hoisted(() => [] as string[]);
+vi.mock("../sound", () => ({
+  hear: (name: string) => heard.push(name),
+  react: (name: string) => heard.push(name),
+  cheerNow: () => heard.push("goal"),
+}));
+
 let frame: FrameRequestCallback = () => {};
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
@@ -262,5 +269,69 @@ describe("the pitch", () => {
     expect(lines.some(({ min, max }) => min.z < 52.5 && max.z > 52.5 && max.x - min.x > 67)).toBe(
       true,
     );
+  });
+});
+
+describe("what is heard", () => {
+  const cast = castFor(kit("red white solid red"), kit("white blue solid white"), 9, 1);
+
+  /** Plays shots until one ends like this, and gives back its sounds and those of the replay. */
+  function listen(result: string): { first: string[]; again: string[] } {
+    for (let seed = 1; seed < 200; seed++) {
+      const rng = createRng(seed);
+      const way = wayOfMeeting(finishAt({ right: 0, out: 12, drops: false }, 4, rng));
+      let done = false;
+      let ends = "";
+      const events = {
+        onHold() {},
+        onEnd: () => (done = true),
+        onResult() {},
+        onDecide: (tried: never) => {
+          const met = meet(way, tried, rng);
+          ends = met?.loose ? "loose" : (met?.play.flight?.result ?? "");
+          return met;
+        },
+      };
+      heard.length = 0;
+      const scene = new MeetingScene(document.createElement("canvas"), events as never, way, cast);
+      scene.begin?.();
+      let now = 0;
+      const run = () => {
+        for (let i = 0; i < 1500 && !done; i++) {
+          frame((now += 16));
+          if (scene.aiming && scene.pull({ right: (seed % 9) / 20 - 0.2, down: 0.12 })) {
+            scene.release();
+          }
+        }
+      };
+      run();
+      const first = [...heard];
+      if (ends === result) {
+        heard.length = 0;
+        done = false;
+        scene.replay();
+        run();
+        scene.dispose();
+        return { first, again: [...heard] };
+      }
+      scene.dispose();
+    }
+    throw new Error(`Never ${result}`);
+  }
+
+  it("is a kick and then the crowd, which does not cheer again when it is watched again", () => {
+    const { first, again } = listen("goal");
+    expect(first).toContain("kick");
+    expect(first.filter((name) => name === "goal")).toHaveLength(1);
+    expect(first).not.toContain("ooh");
+    expect(again).toContain("kick");
+    expect(again).not.toContain("goal");
+  });
+
+  it("is a groan when it goes wide", () => {
+    const { first } = listen("off target");
+    expect(first.filter((name) => name === "ooh")).toHaveLength(1);
+    expect(first).not.toContain("goal");
+    expect(first).not.toContain("post");
   });
 });

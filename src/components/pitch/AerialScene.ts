@@ -40,7 +40,7 @@ export class AerialScene extends TimedScene<number, Aerial> {
   private readonly crosser: Figure;
   /** In goal, when the player is not the keeper. */
   private readonly keeper: Figure | null;
-  private readonly ball = buildBall();
+  protected readonly ball = buildBall();
   private readonly goal = buildGoal();
   private readonly mark = new MomentMark(this.scene, 0.4, this.camera);
   private readonly run = new Group();
@@ -147,7 +147,7 @@ export class AerialScene extends TimedScene<number, Aerial> {
     this.keeper?.pose(keeperPose(time, null, this.clock));
     const since = flight ? time - flight.arrival : 0;
     this.goal.bulge(ball, flight?.result === "goal" && since > 0 ? netGive(since) : 0);
-    this.cheer(play?.result === "won" ? time : 0);
+    this.cheer(play?.result === "won" ? time : 0, false);
 
     if (this.open && time > -CROSS_TIME) this.mark.show(spot, leapTiming(time, on.window));
     else this.mark.hide();
