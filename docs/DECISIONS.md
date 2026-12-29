@@ -676,3 +676,9 @@ On an iPhone there is no button that installs: the menu shows the two steps. The
 **Consequences:** In `layoff.ts` the player is out to one side, with a defender in front of him or at his back and the keeper on his side, and the team-mate is free. Shooting is allowed and is an ordinary shot, with odds clearly below the pass; the tests compare the two. Aiming at the grass in front of goal is a low shot, by the same rule as in open play (`bounce.ts`).
 
 Crosses, lay-offs and rebounds stop at the touch, so the body meets the ball in a neutral way and turns with the aim afterwards. `comingIn` in `framing.ts` keeps the player, the ball and the goal in one picture from the start, and a forward to stop is seen from the ball's side, with the goal behind. `scenes.test.ts` checks that the player is in the picture in every frame, on three sizes of screen.
+
+## 120. Careers already begun go on
+
+**Why:** The game is public, and people have careers in their browsers that exist nowhere else.
+
+**Consequences:** `src/game/released/` holds careers written by released versions, one of them in the middle of a match. `released.test.ts` opens them and plays them on. They are never made again to fit a change: whatever is new in a save gets a default, and a club keeps its id. A new one is added when the save gets a new shape.

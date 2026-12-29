@@ -9,3 +9,4 @@ package-lock.json
 next-env.d.ts
 
 pnpm-lock.yaml
+src/game/released/
