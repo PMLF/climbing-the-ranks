@@ -371,7 +371,7 @@ export function MatchSummary({ save, match }: { save: Save; match: MatchReport }
               </span>
             ) : null}
             {match.goals ? (
-              <strong>
+              <strong className={styles.clubCell}>
                 <Icon name="ball" /> {match.goals}
                 <span className={styles.visuallyHidden}>
                   {match.goals > 1 ? " goals" : " goal"}

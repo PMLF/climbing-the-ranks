@@ -128,6 +128,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- After a match, the goals you scored stand next to the ball again, and not under it.
 - The camera shows you, the ball and the goal from the first moment of a cross, a lay-off, a high ball or a forward to stop. It used to begin far away and only then find the play.
 - In open play, a shot that hits the grass on its way to goal is now a shot. It used to count as a pass to nobody even when it went in, and the keeper did not move.
 - Meeting somebody from an old club again is not told in the same way twice within eight seasons.

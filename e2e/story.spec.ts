@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { newGame } from "../src/game/game";
 import { ensurePeer, meetPeer, PEER_KEY } from "../src/game/peer";
-import { choices, startClub } from "../src/game/playthrough";
+import { choices, startClub, step } from "../src/game/playthrough";
 import type { Save } from "../src/game/state";
 import { startScene } from "../src/game/feed";
 import { getEvent } from "../src/game/events";
@@ -130,4 +130,36 @@ test("the career rival is next to the player, during a career and after it", asy
   await expect(both.getByRole("rowheader", { name: "Games" })).toBeVisible();
   const after = await new AxeBuilder({ page }).analyze();
   expect(after.violations).toEqual([]);
+});
+
+/** A match that is over, in which the player did all there is to do. */
+function wellPlayed(): Save {
+  let save = newGame(choices("ST"), startClub, 1);
+  for (let guard = 0; guard < 300; guard++) {
+    const item = save.feed.findLast(({ type }) => type === "match");
+    if (item?.type === "match" && item.report.rating !== null) {
+      Object.assign(item.report, { goals: 2, assists: 1, rating: 9 });
+      return save;
+    }
+    save = step(save);
+  }
+  throw new Error("Never played");
+}
+
+test("the goals of a match stand next to the ball, on one line", async ({ page }) => {
+  await open(page, wellPlayed(), "/play");
+  const goals = page.locator("strong", { hasText: "2 goals" }).last();
+  await expect(goals).toBeVisible();
+  const [text, icon] = await goals.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNode(
+      [...element.childNodes].find((node) => node.nodeType === 3 && node.textContent!.trim())!,
+    );
+    const middle = ({ top, bottom }: DOMRect) => (top + bottom) / 2;
+    return [
+      middle(range.getBoundingClientRect()),
+      middle(element.querySelector("svg")!.getBoundingClientRect()),
+    ];
+  });
+  expect(Math.abs(text! - icon!)).toBeLessThan(5);
 });
