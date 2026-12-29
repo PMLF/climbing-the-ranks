@@ -33,6 +33,7 @@ export async function askStory<S extends StoryRequest["step"]>(
 }
 
 export async function storyAvailable(): Promise<boolean> {
+  if (process.env.NEXT_PUBLIC_STATIC === "1") return false;
   try {
     const response = await fetch("/api/story");
     const body = (await response.json()) as { available?: unknown };

@@ -18,13 +18,28 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
 ];
 
+/** Without a server, for GitHub Pages: `npm run build:site`. See docs/DECISIONS.md, 115. */
+const site: NextConfig = {
+  output: "export",
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH,
+  trailingSlash: true,
+  // Leaves out what needs a server: the proxy, the API, and the sitemap and robots of a whole site.
+  pageExtensions: ["tsx"],
+};
+
+const server: NextConfig = {
+  // The practice pages are only there for the browser tests, which play every 3D moment on them.
+  pageExtensions: process.env.PRACTICE_PAGES === "1" ? ["practice.tsx", "tsx", "ts"] : undefined,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
+};
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Don't advertise the framework.
   poweredByHeader: false,
-  async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
-  },
+  ...(process.env.NEXT_PUBLIC_STATIC === "1" ? site : server),
 };
 
 export default nextConfig;

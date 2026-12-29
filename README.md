@@ -2,7 +2,7 @@
 
 A story-driven football career RPG where your decisions and dice rolls shape your life, on and off the pitch.
 
-**Status:** first playable version: create a 17-year-old, pick a club, and play a season of weekly training, story decisions with dice rolls, and matches in a four-country world with leagues, cups and continental competitions. Careers run season after season with promotion, relegation, European competitions and a life off the pitch. 18 story events so far (40 planned). See [`docs/BRIEF.md`](docs/BRIEF.md).
+**Status:** ready for a first release. Create a 17-year-old, pick a club, and play a whole career: weekly training, story decisions with dice rolls, and matches with the big moments in 3D, in leagues and cups with promotion, relegation, European competitions, a national team and a life off the pitch. See [`docs/BRIEF.md`](docs/BRIEF.md).
 
 ## Quick start
 
@@ -24,12 +24,17 @@ A career can be told with the written scenes, or with scenes a language model wr
 
 The model receives your career (including the name you gave your player) and what you type. Free services may keep it or use it, so do not type anything personal. This is meant for your own use: do not put a server with your key on a public address.
 
+## The site
+
+`npm run build:site` makes the game as plain files in `out/`, with no server and no generated stories. Set `NEXT_PUBLIC_BASE_PATH` to the folder it will be served from. The `Pages` workflow does it for `pedrofonseca.dev/climbing-the-ranks`, only when it is started by hand.
+
 ## Commands
 
 | Command                   | What it does                                                  |
 | ------------------------- | ------------------------------------------------------------- |
 | `npm run dev`             | Start the development server                                  |
 | `npm run check`           | Lint, type-check, formatting, unit tests with coverage, build |
+| `npm run build:site`      | Build the game without a server, into `out/`                  |
 | `npm run test`            | Unit tests                                                    |
 | `npm run test:e2e`        | Build, then run browser and accessibility tests               |
 | `npm run lint:fix`        | Fix lint problems automatically                               |
@@ -43,9 +48,9 @@ CI tests each change in two browsers, and in all of them once a week. To run the
 
 To judge a movement frame by frame: `node scripts/contact-sheet/sheet.mjs OUT_DIR "kick|from=-0.3&to=0.3&view=side"`.
 
-## Prototypes
+## For development
 
-- `/shot`, `/free-kick`, `/attack`, `/finish`, `/header`, `/aerial`, `/tackle` and `/save`: practice for the 3D moments that come up in matches. Not linked from the game.
+- `/shot`, `/free-kick`, `/attack`, `/finish`, `/header`, `/aerial`, `/stop`, `/lay-off`, `/corner`, `/tackle` and `/save`: the 3D moments one at a time, for the browser tests. They only exist in a build with `PRACTICE_PAGES=1`.
 - `scripts/story-model`: a story model that runs on the owner's Mac. See [`docs/STORY_MODEL.md`](docs/STORY_MODEL.md).
 
 ## Structure

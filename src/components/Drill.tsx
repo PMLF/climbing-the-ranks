@@ -1,8 +1,6 @@
 "use client";
 
-import { useState } from "react";
 import { DRILL_NAMES, type DrillId } from "@/game/training";
-import { CAN_RETRY } from "./canRetry";
 import { DrillContext } from "./DrillContext";
 import { Overlay } from "./Overlay";
 import { PAGES } from "./Practice";
@@ -22,14 +20,11 @@ export function Drill({
   onClose: () => void;
 }) {
   const { Game } = PAGES[what];
-  /** Counts the goes at it, while trying things out. */
-  const [go, setGo] = useState(0);
   return (
     <Overlay
       title={DRILL_NAMES[what]}
       back={onClose}
       onClosed={onClose}
-      again={go}
       instead={
         <>
           <p>The 3D picture could not be shown.</p>
@@ -43,7 +38,6 @@ export function Drill({
         value={{
           number,
           onDone: (good) => onDone(good ? 1 : 0),
-          onRetry: CAN_RETRY ? () => setGo(go + 1) : undefined,
         }}
       >
         <Game />

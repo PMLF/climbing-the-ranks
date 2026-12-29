@@ -26,5 +26,6 @@ The player's career, which is kept only in their own browser; the owner's model 
 ## Accepted risks
 
 - Players can edit their own saves, or what a 3D moment comes to. It is a single-player game with no leaderboard, so it only affects them. Revisit if scores are ever shared.
-- The practice pages (`/shot`, `/free-kick`, `/attack`, `/finish`, `/header`, `/aerial`, `/stop`, `/lay-off`, `/corner`, `/tackle`, `/save`) can be opened by anyone with the address. They hold no data and change nothing. Revisit before a public release.
+- The site on GitHub Pages cannot send headers. Each page carries its own policy instead, which allows only the scripts it was built with, by hash, and connections to the same address. What a page cannot say about itself is missing: `frame-ancestors` (another site can put the game in a frame), `nosniff`, `Permissions-Policy` and `Cross-Origin-Opener-Policy`. There is nothing to log in to, buy or send, so a frame has nothing to steal. Revisit if the game ever gets accounts or a server.
+- On `pedrofonseca.dev` the game shares its address, and so its browser storage, with the portfolio and the other games there. A script on any of them could read or change a career. They all belong to the owner, and a career is not a secret.
 - For one published flaw in the local model program no confirmed fix has been found; the sandbox limits what it could reach. Settle it before the model is connected to the game. See `docs/STORY_MODEL.md`.

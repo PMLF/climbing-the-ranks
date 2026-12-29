@@ -20,7 +20,8 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Opts every page into per-request rendering so the nonce-based CSP in
   // `src/proxy.ts` can be applied. See docs/DECISIONS.md before changing this.
-  await connection();
+  // Files have a hash-based one instead (`scripts/site/csp.mjs`).
+  if (!env.NEXT_PUBLIC_STATIC) await connection();
 
   return (
     <html lang="en">

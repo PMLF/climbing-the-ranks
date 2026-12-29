@@ -27,8 +27,6 @@ export interface AimedMatch<Input, Play> {
   /** Decides it and keeps the result. */
   take: (input: Input) => Play | null;
   onDone: () => void;
-  /** Set while trying things out: goes back to before it. */
-  onRetry?: () => void;
 }
 
 /** The same for what does not wait: the input is null if the player never acted. */
@@ -143,7 +141,6 @@ export function TimedGame<Input, Play>({
   }
 
   const won = results.filter(({ good }) => good).length;
-  const onRetry = match?.onRetry ?? drill?.onRetry;
   const onwards = match ? "Play on" : drill ? "Continue" : "Again";
 
   function replay() {
@@ -258,11 +255,6 @@ export function TimedGame<Input, Play>({
             {label}
           </button>
         </div>
-        {shown && onRetry ? (
-          <button type="button" className={`${ui.linkButton} ${styles.retry}`} onClick={onRetry}>
-            Try again
-          </button>
-        ) : null}
       </div>
     </>
   );

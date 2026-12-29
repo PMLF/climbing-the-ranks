@@ -146,7 +146,6 @@ export function AimGame<Input, Play>({
   }
 
   const won = results.filter(({ good }) => good).length;
-  const onRetry = match?.onRetry ?? drill?.onRetry;
   const onwards = match ? "Play on" : drill ? "Continue" : "Again";
 
   function replay() {
@@ -282,11 +281,6 @@ export function AimGame<Input, Play>({
             </button>
           )}
         </div>
-        {shown && onRetry ? (
-          <button type="button" className={`${ui.linkButton} ${styles.retry}`} onClick={onRetry}>
-            Try again
-          </button>
-        ) : null}
         <p id="aim-help" className={ui.visuallyHidden}>
           Pull back from the ball and let go to play it. Pull to the left to aim right, and further
           to send it further or higher. The circle opens and closes: let go when it is small. Or tap

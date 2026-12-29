@@ -640,3 +640,23 @@ Simpler than in real life: all four district leagues are single tables played tw
 A career from before this has no such clubs in its save. It ends its season by the old rules, and `withLowerLeagues` adds the new divisions in the summer, so nothing already played changes.
 
 A player's first club decides how much ability everybody starts with, down to about 40 overall in a district. Clubs abroad do not look at the fourth division or the districts, and Portuguese clubs only two divisions down (`hearsOf`): without that, simulated players went from a district straight to England at 18.
+
+## 115. The public game is plain files, without a server
+
+**Why:** The owner wants it at `pedrofonseca.dev/climbing-the-ranks`, where GitHub Pages serves files and runs nothing. The whole game already runs in the browser. A server would only add generated stories, which must not be public anyway (see THREAT_MODEL.md).
+
+**Consequences:** `npm run build:site` leaves out the API, the proxy and generated stories. The policy that `src/proxy.ts` sends with a nonce is written into every page with hashes by `scripts/site/csp.mjs`, just as strict on scripts. Headers are lost, which is an accepted risk in the threat model. The version with a server stays as it was, for development and tests. The workflow only starts by hand, so merging never publishes.
+
+The practice pages only exist in a build with `PRACTICE_PAGES=1`, and "Try again" is gone from the drills. This replaces what was decided before about both.
+
+## 116. Sound is short recordings, and the ball is heard from how it moves
+
+**Why:** A crowd and a post made by the browser were turned down by the owner. Recordings that are CC0 need no fee and no credit. Naming a moment for every kick in nine kinds of play would be easy to get wrong.
+
+**Consequences:** `contact.ts` compares the speed of the ball from one picture to the next: a sudden change is a kick, or the frame if it is there. New kinds of play are heard without more work. The crowd cheers when the ball is in the net in 3D, and the match, which tells the goal afterwards, then stays quiet (`sound.ts`). Watching it again has only the ball. All the files together are about 250 KB and are read at the first match. If one is missing, it is silent.
+
+## 117. A career with a club that is gone does not open
+
+**Why:** Clubs were still renamed and replaced before the first release, and such a career crashed the page.
+
+**Consequences:** `storage.ts` looks for every club in a career before opening it, and says that it is from an older version. After the release, a club may change its name but never its id, so that careers go on.

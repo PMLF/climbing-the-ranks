@@ -50,7 +50,6 @@ import {
 } from "./games";
 import { nationalShirt, shirtOf } from "@/game/shirts";
 import { Overlay } from "./Overlay";
-import { CAN_RETRY } from "./canRetry";
 import { castFor } from "./pitch/looks";
 import ui from "./ui.module.css";
 
@@ -71,8 +70,6 @@ export function MatchMoment({
   update: (next: Save) => void;
   onClose: () => void;
 }) {
-  /** Counts the goes at it, while trying things out. */
-  const [go, setGo] = useState(0);
   /** Started: there is no going back. Kept: the result is in the career. */
   const [state, setState] = useState<"open" | "started" | "kept">("open");
   const match = save.match;
@@ -184,12 +181,7 @@ export function MatchMoment({
     onClose();
   }
 
-  function retry() {
-    update(save);
-    setState("open");
-    setGo(go + 1);
-  }
-  const common = { cast, caption, onDone: onClose, onRetry: CAN_RETRY ? retry : undefined };
+  const common = { cast, caption, onDone: onClose };
   const onStart = () => setState("started");
 
   return (
@@ -197,7 +189,6 @@ export function MatchMoment({
       title={title}
       back={state === "open" ? onClose : null}
       onClosed={closed}
-      again={go}
       instead={
         <>
           <p>The 3D picture could not be shown.</p>

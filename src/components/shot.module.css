@@ -177,20 +177,13 @@
 
 .actions > * {
   flex: 1;
+  padding-inline: var(--space-3);
+  white-space: nowrap;
 }
 
 .actions button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
-}
-
-/* Only there while trying things out, so it keeps out of the way. */
-.retry {
-  justify-self: end;
-  padding: var(--space-1) 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 400;
 }
 
 /* One short line, in the place where the aim is told. */

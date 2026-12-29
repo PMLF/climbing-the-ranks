@@ -21,7 +21,6 @@ export function Overlay({
   back,
   onClosed,
   instead,
-  again = 0,
   children,
 }: {
   title: string;
@@ -31,8 +30,6 @@ export function Overlay({
   onClosed: () => void;
   /** Shown when there is no picture. */
   instead: ReactNode;
-  /** A new number starts the picture afresh. */
-  again?: number;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -62,9 +59,7 @@ export function Overlay({
             </button>
           </span>
         </header>
-        <Fallback key={again} instead={<div className={styles.notice}>{instead}</div>}>
-          {children}
-        </Fallback>
+        <Fallback instead={<div className={styles.notice}>{instead}</div>}>{children}</Fallback>
       </div>
     </dialog>
   );

@@ -239,3 +239,4 @@ Game loop and save system only.
 104. A rival for the whole career: he starts when the player does, goes up or down, and turns up again in big matches.
 105. The ball is always seen coming, on a phone too.
 106. The Portuguese leagues go down to the fourth division and, under it, the top district leagues of Leiria, Lisbon, Porto and Setúbal only, each in its real format and with its district cup. The other districts only have the clubs that are needed to come up. Names are altered, kits are as real as they can be found.
+107. The first release is played at `pedrofonseca.dev/climbing-the-ranks`, next to the owner's other projects. Nothing made for testing is in it.

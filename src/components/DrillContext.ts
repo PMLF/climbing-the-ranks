@@ -7,8 +7,6 @@ export const DrillContext = createContext<{
   number: number;
   /** Closes it and gets on with the week. */
   onDone: (good: boolean) => void;
-  /** Set while trying things out: plays it afresh. */
-  onRetry?: () => void;
 } | null>(null);
 
 /** Everybody at practice, the player with their own number when there is a career. */

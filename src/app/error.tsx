@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import styles from "./page.module.css";
 
 export default function ErrorPage({
@@ -20,6 +21,9 @@ export default function ErrorPage({
       <button type="button" onClick={reset}>
         Try again
       </button>
+      <p>
+        <Link href="/">Go to the home page</Link>
+      </p>
     </main>
   );
 }
