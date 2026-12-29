@@ -9,12 +9,20 @@ export const metadata: Metadata = {
   title: { default: "Climbing the Ranks", template: "%s | Climbing the Ranks" },
   description:
     "A story-driven football career RPG where your decisions and dice rolls shape your life.",
+  // The page for a phone's home screen. Its own addresses are relative, so it fits any folder.
+  manifest: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/manifest.webmanifest`,
+  appleWebApp: { capable: true, title: "The Ranks" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   colorScheme: "light dark",
+  // The same as --color-bg: a browser cannot read a token here.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f3f5f4" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1411" },
+  ],
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

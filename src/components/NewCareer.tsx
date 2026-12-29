@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { newGame } from "@/game/game";
@@ -126,6 +127,8 @@ export function NewCareer() {
 
   return (
     <main id="main" className={styles.page}>
+      {/* On a phone's home screen the game has no other way back. */}
+      <Link href="/">Back</Link>
       <h1 className={styles.title}>New career</h1>
       <p className={styles.lead}>You are 17.</p>
       <form onSubmit={submit} className={styles.stack} noValidate>

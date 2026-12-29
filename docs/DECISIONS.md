@@ -660,3 +660,11 @@ The practice pages only exist in a build with `PRACTICE_PAGES=1`, and "Try again
 **Why:** Clubs were still renamed and replaced before the first release, and such a career crashed the page.
 
 **Consequences:** `storage.ts` looks for every club in a career before opening it, and says that it is from an older version. After the release, a club may change its name but never its id, so that careers go on.
+
+## 118. An app from the site, not from a store
+
+**Why:** The owner wants the game on the phone's home screen. A page can be installed on both kinds of phone, needs no new dependency, no yearly fee and no review, and is always the same game as the site.
+
+**Consequences:** `public/manifest.webmanifest` describes the app, with relative addresses so that it fits any folder. `scripts/site/worker.mjs` writes a service worker that keeps the whole game, about 4 MB, so that it opens without a connection. Pages are always asked for first, and a new version takes over only once the game has been closed, so nothing changes in the middle of a match. It answers only for its own folder and deletes only its own caches, because other projects share the address. It is only in the build without a server.
+
+On an iPhone there is no button that installs: the menu shows the two steps. The app there does not share the career with Safari, and the menu says how to take it along.

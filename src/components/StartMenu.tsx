@@ -6,6 +6,7 @@ import { useSave } from "./useSave";
 import { clearSave, exportSave, importSave, storeSave } from "@/game/storage";
 import { HowToPlay } from "./HowToPlay";
 import { Icon } from "./Icons";
+import { Install } from "./Install";
 import { Popup } from "./Popup";
 import { SoundButton } from "./SoundButton";
 import styles from "./ui.module.css";
@@ -98,6 +99,7 @@ export function StartMenu() {
           >
             Import save
           </button>
+          <Install />
           {save ? (
             <button
               type="button"

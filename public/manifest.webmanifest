@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Climbing the Ranks",
+  "short_name": "The Ranks",
+  "description": "A football career where every choice has a risk.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e1411",
+  "theme_color": "#0e1411",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

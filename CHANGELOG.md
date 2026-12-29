@@ -6,6 +6,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- The game can be put on a phone's home screen, on Android and iPhone, where it opens like an app and works without a connection. "Install" in the menu does it, or shows how.
+- A way back from the new career screen.
 - Sound in matches: the ball, the frame of the goal, a short low whistle, and a crowd that murmurs, cheers a goal and groans at a miss. The bigger the club, the bigger the crowd. One button in the menu and in the match turns it off, and the browser remembers it. Nothing is said by sound alone.
 - The game can be built as plain files, for a site without a server.
 - Portuguese football goes two levels deeper. Under the third division there is now the fourth, with its 56 clubs in four series, two promotion groups, ties to stay up and a title final, and it grows to 64 clubs in the second season, as in real life. Under that are the top leagues of the districts of Leiria, Lisbon, Porto and Setúbal, each with its real number of clubs and a district cup. The other districts send clubs up without having a league you can watch.

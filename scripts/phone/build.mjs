@@ -33,6 +33,8 @@ const result = await build({
   },
   define: {
     "process.env.NODE_ENV": '"production"',
+    "process.env.NEXT_PUBLIC_STATIC": '"0"',
+    "process.env.NEXT_PUBLIC_BASE_PATH": '""',
   },
 });
 
