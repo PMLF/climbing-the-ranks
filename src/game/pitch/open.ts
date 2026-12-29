@@ -1,7 +1,7 @@
 import type { Risk } from "../dice";
 import type { Rng } from "../rng";
-import { riskOf, takeShot, type Aim, type Chance } from "./aim";
-import type { Flight } from "./ball";
+import { riskOf, shotAt, takeShot, type Aim, type Chance } from "./aim";
+import { fly, GOAL, heightAfterBounce, type Flight } from "./ball";
 import { buildSkeleton, lean, plantedFoot, type Skeleton } from "./body";
 import { WIND_UP, type Kick } from "./kick";
 import { mateShot, suited } from "./mate";
@@ -266,6 +266,41 @@ export function shotFrom(play: OpenPlay, shooter: Shooter): Chance {
   return chanceFrom(from, shooter, clamp((1.6 - tackled + holds) / 0.6, 0, 1));
 }
 
+/** A ball that comes down at least this much of the way there is meant for the goal. */
+const TOWARDS_GOAL = 0.6;
+/** One that nobody gets to rolls on for this much more of the way it has come. */
+const ROLLS_ON = 0.35;
+/** Any wider than this at the goal line and it was not meant for it. */
+const NEAR_POST = GOAL.halfWidth + 0.9;
+const STRUCK = 25;
+
+/** A ball that comes down in front of goal and goes on towards it, at this speed. */
+function bouncing([fromX, , fromZ]: Vec, { x, z, loose }: Spot, speed: number) {
+  // One that comes down behind the line has crossed it just before.
+  const bounces = Math.min(0.97, (fromZ - z) / fromZ);
+  if (bounces <= 0) return null;
+  const across = fromX + (x - fromX) / bounces;
+  if (Math.abs(across) > NEAR_POST) return null;
+  const whole = Math.hypot(across - fromX, fromZ);
+  const y = heightAfterBounce(whole * bounces, whole * (1 - bounces), speed);
+  const aim: Aim = { x: across, y, loose };
+  return { aim, bounces, speed };
+}
+
+/** The shot of somebody who points at the grass in front of goal, where there is nobody. */
+export function shotOffGrass(
+  play: OpenPlay,
+  spot: Spot,
+  shooter: Shooter,
+): { aim: Aim; chance: Chance } | null {
+  const intent = meant(play, spot);
+  if (!inRange(play) || intent.kind !== "pass" || intent.to !== null) return null;
+  const chance = shotFrom(play, shooter);
+  const low = bouncing(chance.spot, spot, STRUCK);
+  if (!low || low.bounces < TOWARDS_GOAL) return null;
+  return { aim: low.aim, chance: { ...chance, bounces: low.bounces, bend: 0 } };
+}
+
 /** Straight after going past someone there is no time to set oneself. */
 const OFF_BALANCE = 4;
 const STRETCHED = 18;
@@ -369,6 +404,8 @@ export function prospect(play: OpenPlay, target: Target, skill: Skill): Prospect
   // It is about the place, so when the ball was let go does not matter.
   const { x, z } = target.grass;
   const spot = { x, z };
+  const low = shotOffGrass(play, spot, skill);
+  if (low) return { what: "shot", risk: riskOf(low.aim, low.chance) };
   const intent = meant(play, spot);
   if (intent.kind === "carry") {
     return {
@@ -423,6 +460,12 @@ export function decideOpen(
     return { ...base, ...shoot(lineOf(play, "player"), target.goal, struck, chance) };
   }
 
+  const low = shotOffGrass(play, target.grass, skill);
+  if (low) {
+    const struck = play.holds + WIND_UP;
+    return { ...base, ...shoot(lineOf(play, "player"), low.aim, struck, low.chance) };
+  }
+
   const intent = meant(play, target.grass);
   if (intent.kind === "carry") {
     if (!getsPast(play, intent.aside, skill, target.grass, luck)) {
@@ -442,7 +485,19 @@ export function decideOpen(
   const { kick, pass, ending, off } = passTo(play, spot, skill);
   const made = { ...base, kick, pass };
   if (pass.cut) return { ...made, ending, settled: pass.cut.time + 0.2 };
-  if (pass.to === null) return { ...made, ending, settled: pass.arrives + 0.6 };
+  if (pass.to === null) {
+    const { from, leaves: struck } = pass;
+    const on = bouncing(from, spot, distance(from, pass.at) / (pass.arrives - struck));
+    if (!on || on.bounces * (1 + ROLLS_ON) < 1) {
+      return { ...made, ending, settled: pass.arrives + 0.6 };
+    }
+    // Nobody is there, and it goes on to goal, where the keeper has to deal with it.
+    const { keeper } = skill;
+    const flight = fly(shotAt(on.aim, { ...on, spot: from, unsteady: 0, bend: 0, keeper }));
+    const shot = { flight, struck, by: "player", kick };
+    const scored: Ending = flight.result === "goal" ? "goal" : "missed";
+    return { ...base, kick, shot, ending: scored, settled: struck + flight.arrival };
+  }
   if (ending === "offside") return { ...made, ending, settled: pass.arrives };
   const { to } = pass;
   const wanted = RISKS.find((one) => {
@@ -600,7 +655,7 @@ export function openBall(play: OpenPlay, time: number, attack: Attack | null): V
   if (time < pass.arrives) return passed(pass, time);
   if (pass.to === null) {
     // Nobody gets to it, so it rolls on.
-    const on = (1 - Math.exp(-1.2 * (time - pass.arrives))) * 0.35;
+    const on = (1 - Math.exp(-1.2 * (time - pass.arrives))) * ROLLS_ON;
     const [x, , z] = mix(pass.from, pass.at, 1 + on);
     return [x, BALL_RADIUS, z];
   }

@@ -13,6 +13,7 @@ import {
   runnerAt,
   shotAfter,
   shotFrom,
+  shotOffGrass,
   type Attack,
   type Decision,
   type OpenPlay,
@@ -132,10 +133,11 @@ export class AttackScene extends ReboundScene<Decision, Attack> {
 
   protected preview({ target, then }: Decision): Preview {
     const { on, skill } = this;
-    const aim = then ?? ("goal" in target ? target.goal : null);
+    const carry = this.done?.carry;
+    const low = !then && "grass" in target ? shotOffGrass(on, target.grass, skill) : null;
+    const aim = then ?? ("goal" in target ? target.goal : low?.aim);
     if (aim) {
-      const carry = this.done?.carry;
-      const chance = carry ? shotAfter(on, carry, skill) : shotFrom(on, skill);
+      const chance = low?.chance ?? (carry ? shotAfter(on, carry, skill) : shotFrom(on, skill));
       this.guide.shot(aim, chance);
       return {
         words: `Shot · ${describeAim(aim)}`,

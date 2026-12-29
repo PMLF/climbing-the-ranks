@@ -126,6 +126,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- In open play, a shot that hits the grass on its way to goal is now a shot. It used to count as a pass to nobody even when it went in, and the keeper did not move.
 - Meeting somebody from an old club again is not told in the same way twice within eight seasons.
 - A name followed by something that belongs to them is no longer split by who they are (“Óscar Gil, manager of your club's desk”).
 - There is only ever one ball. While a cross or a pass is on its way, a thin ring shows where you will meet it, where there used to be a second ball.

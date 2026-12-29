@@ -35,6 +35,8 @@ export interface Shot {
   down?: { at: number; late: number };
   /** How good the keeper is, from -1 to 1. */
   keeper?: number;
+  /** Set for a ball that hits the grass first: how much of the way it has gone by then, 0 to 1. */
+  bounces?: number;
 }
 
 /** Opponents in the way of a free kick. */
@@ -103,24 +105,53 @@ const crossingOf = (shot: Shot): Vec => [shot.target.x, Math.max(BALL_RADIUS, sh
 const arrivalOf = (shot: Shot): number => distance(shot.from, crossingOf(shot)) / shot.speed;
 
 /** The path to the goal line, before anything stops the ball. */
-function pathOf(shot: Shot): { start: Vec; pull: Vec; at: (time: number) => Vec } {
+function pathOf(shot: Shot): Path {
   const arrival = arrivalOf(shot);
   const pull: Vec = [shot.bend, GRAVITY - (shot.dip ?? 0), 0];
-  const start = sub(scale(sub(crossingOf(shot), shot.from), 1 / arrival), scale(pull, arrival / 2));
+  const crossing = crossingOf(shot);
+  if (shot.bounces === undefined) return thrown(shot.from, crossing, arrival, pull);
+  const lands = shot.bounces * arrival;
+  const [x, , z] = mix(shot.from, crossing, shot.bounces);
+  const ground: Vec = [x, BALL_RADIUS, z];
+  const before = thrown(shot.from, ground, lands, pull);
+  const after = thrown(ground, crossing, arrival - lands, pull);
   return {
-    start,
-    pull,
-    at: (time) => add(shot.from, add(scale(start, time), scale(pull, (time * time) / 2))),
+    at: (time) => (time < lands ? before.at(time) : after.at(time - lands)),
+    velocity: (time) => (time < lands ? before.velocity(time) : after.velocity(time - lands)),
   };
+}
+
+interface Path {
+  at: (time: number) => Vec;
+  velocity: (time: number) => Vec;
+}
+
+/** From one place to another in this long, pulled all the way. */
+function thrown(from: Vec, to: Vec, takes: number, pull: Vec): Path {
+  const start = sub(scale(sub(to, from), 1 / takes), scale(pull, takes / 2));
+  return {
+    at: (time) => add(from, add(scale(start, time), scale(pull, (time * time) / 2))),
+    velocity: (time) => add(start, scale(pull, time)),
+  };
+}
+
+/** How much of its speed downwards a ball keeps when it comes up off the grass. */
+const SPRINGS = 0.5;
+
+/** How high a ball is at the goal line that comes down `far` metres after it was hit. */
+export function heightAfterBounce(far: number, left: number, speed: number): number {
+  const since = left / speed;
+  const up = (SPRINGS * -GRAVITY * far) / speed / 2;
+  return BALL_RADIUS + Math.max(0, up * since + (GRAVITY * since * since) / 2);
 }
 
 /** When the ball hits the wall, or null if it goes past or over it. */
 export function blockedAt(shot: Shot): number | null {
   if (!shot.wall) return null;
-  const { start, at } = pathOf(shot);
+  const { velocity, at } = pathOf(shot);
   for (const [x, , z] of shot.wall.men) {
     // It is level with the man when it is as far from the goal as he is.
-    const time = (z - shot.from[2]) / start[2];
+    const time = (z - shot.from[2]) / velocity(0)[2];
     const [ballX, height] = at(time);
     if (Math.abs(ballX - x) < MAN + BALL_RADIUS && height < WALL_TOP + BALL_RADIUS) return time;
   }
@@ -148,14 +179,14 @@ export const resultOf = (shot: Shot): Result =>
 export function fly(shot: Shot, saved?: boolean): Flight {
   const target = crossingOf(shot);
   const arrival = blockedAt(shot) ?? arrivalOf(shot);
-  const { start, pull, at: along } = pathOf(shot);
+  const { at: along, velocity: speedAt } = pathOf(shot);
   const result = saved === undefined ? resultOf(shot) : saved ? "saved" : "goal";
   const keeper = keeperOf(shot);
   const held = result === "saved" && Math.abs(target[0] - keeper) < CATCH_WIDTH;
 
   const points: Vec[] = [shot.from];
   let at = shot.from;
-  let velocity = start;
+  let velocity = speedAt(0);
   let crossed = false;
   for (let time = STEP; time <= LENGTH_SECONDS; time += STEP) {
     if (held && at[2] <= CATCH_DEPTH + BALL_RADIUS) {
@@ -164,7 +195,7 @@ export function fly(shot: Shot, saved?: boolean): Flight {
     }
     if (!crossed && time <= arrival) {
       at = along(time);
-      velocity = add(start, scale(pull, time));
+      velocity = speedAt(time);
       // A shot hit along the ground stays on it.
       if (at[1] < BALL_RADIUS) at = [at[0], BALL_RADIUS, at[2]];
     } else {

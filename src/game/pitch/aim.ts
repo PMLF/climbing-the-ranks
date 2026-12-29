@@ -38,6 +38,8 @@ export interface Chance {
   down?: Shot["down"];
   /** How good the keeper is, from -1 to 1. */
   keeper?: number;
+  /** Set for a ball hit into the ground (see Shot). */
+  bounces?: number;
 }
 export const PRACTICE: Chance = { spot: SPOT, unsteady: 1 };
 
@@ -89,7 +91,7 @@ const weight = ({ y }: Aim): number => 0.86 + 0.14 * clamp(y / 1.3, 0, 1);
 
 export const shotAt = (
   aim: Aim,
-  { spot, speed, bend, dip, wall, stands, down, keeper }: Chance,
+  { spot, speed, bend, dip, wall, stands, down, keeper, bounces }: Chance,
 ): Shot => ({
   from: spot,
   target: aim,
@@ -100,6 +102,7 @@ export const shotAt = (
   stands,
   down,
   keeper,
+  bounces,
 });
 
 /** How far off it can be in height, next to how far to the side. A chip is easier to judge. */

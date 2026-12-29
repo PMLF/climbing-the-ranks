@@ -194,6 +194,74 @@ describe("open play", () => {
     expect(past).toBeGreaterThan(5);
   });
 
+  describe("a ball hit into the ground in front of goal", () => {
+    /** Plays with a place to point at that is on the way to goal, and where nobody is. */
+    const low = ALL.flatMap((play) => {
+      const { spot: from } = shotFrom(play, GOOD);
+      return [-3, -1.5, 0, 1.5, 3].flatMap((x) => {
+        const grass = { x: from[0] + (x - from[0]) * 0.8, z: from[2] * 0.2 };
+        return prospect(play, { grass }, GOOD).what === "shot" ? [{ play, grass }] : [];
+      });
+    });
+    const shots = low.flatMap(({ play, grass }) =>
+      SEEDS.slice(0, 4).map((seed) => ({
+        play,
+        attack: decideOpen(play, { target: { grass } }, GOOD, createRng(seed)),
+      })),
+    );
+
+    it("is a shot, which goes in or is saved like any other", () => {
+      expect(low.length).toBeGreaterThan(20);
+      const results = shots.map(({ attack }) => attack.shot!.flight.result);
+      expect(new Set(results)).toEqual(new Set(["goal", "saved", "off target", "post"]));
+      for (const { attack } of shots) {
+        const scored = attack.shot!.flight.result === "goal";
+        expect(attack.ending).toBe(scored ? "goal" : "missed");
+      }
+    });
+
+    it("comes down on the grass on its way, and up again", () => {
+      for (const { play, attack } of shots) {
+        const { flight, struck } = attack.shot!;
+        const steps = Array.from({ length: 100 }, (_, i) => (flight.arrival * i) / 100);
+        const heights = steps.map((time) => flight.positionAt(time)[1]);
+        expect(Math.min(...heights.slice(50))).toBeLessThan(0.2);
+        expect(Math.max(...heights.slice(5, 70))).toBeGreaterThan(0.2);
+        for (let i = 1; i < steps.length; i++) {
+          const [a, b] = [steps[i - 1]!, steps[i]!].map((at) =>
+            openBall(play, struck + at, attack),
+          );
+          expect(distance(a!, b!)).toBeLessThan(0.6);
+        }
+      }
+    });
+  });
+
+  it("never counts a ball that goes in after a bad pass as one to nobody", () => {
+    const wild: Skill = { ...GOOD, stray: 3, reach: 0 };
+    let on = 0;
+    for (const play of ALL) {
+      if (!inRange(play)) continue;
+      for (const x of [-2, 0, 2]) {
+        for (const seed of SEEDS.slice(0, 6)) {
+          const attack = decideOpen(
+            play,
+            { target: { grass: { x, z: 5 } } },
+            wild,
+            createRng(seed),
+          );
+          if (attack.ending === "goal" || attack.ending === "missed") on++;
+          if (attack.ending !== "astray") continue;
+          for (let time = attack.pass!.leaves; time < attack.settled + 3; time += 0.02) {
+            const [across, , z] = openBall(play, time, attack);
+            expect(z < 0 && Math.abs(across) < 3.66, `${x} ${seed}`).toBe(false);
+          }
+        }
+      }
+    }
+    expect(on).toBeGreaterThan(20);
+  });
+
   it("is over when nothing is chosen", () => {
     for (const play of ALL) {
       expect(decideOpen(play, null, GOOD, createRng(1)).ending).toBe("tackled");
