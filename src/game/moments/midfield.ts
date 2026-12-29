@@ -119,13 +119,13 @@ export const MIDFIELD: readonly Moment[] = [
         "A crisp pass opens the pitch for the whole team.",
       ]),
       option("switch", "balanced", "vision", "Switch play to the far side", [
-        "The switch goes straight to an {opponent} full-back, who brings it out.",
+        "The switch goes straight to the {opponent} full-back, who brings it out.",
         "Slightly overhit; it runs out of play.",
         "A great diagonal that puts the winger in.",
         "A perfect long pass, and your winger crosses for an easy goal.",
       ]),
       option("killer", "risky", "technique", "Try the killer ball through the lines", [
-        "You pass it straight to an {opponent} midfielder. The crowd lets you know.",
+        "You pass it straight to the nearest {opponent} midfielder. The crowd lets you know.",
         "It is a yard too long and runs out of play.",
         "The pass splits the defence and you set up a goal.",
         "You thread the pass, race on to the return and score.",

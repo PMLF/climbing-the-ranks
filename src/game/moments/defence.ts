@@ -9,7 +9,7 @@ export const DEFENCE: readonly Moment[] = [
     kind: "defend",
     title: "Last man",
     openings: [
-      "A long ball puts an {opponent} forward through. You are the last defender.",
+      "A long ball puts the {opponent} forward through. You are the last defender.",
       "The ball goes over your partner's head, and their forward is on to it. There is you, and then there is the keeper.",
       "A slip in midfield, one pass, and their number nine is running at your goal with half a pitch to himself.",
       "The flag stays down. He is away, and you are the only one level with him.",

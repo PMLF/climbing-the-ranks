@@ -9,7 +9,7 @@ export const KEEPER: readonly Moment[] = [
     kind: "save",
     title: "One on one",
     openings: [
-      "An {opponent} forward is through and bearing down on you.",
+      "The {opponent} forward is through and bearing down on you.",
       "Your defence is standing there with one arm up. The flag is not. He is through, and you are what is left.",
       "One pass takes out four of yours, and their forward is alone with you and the ball.",
       "He takes it past the last man and looks up. You are the first thing he sees.",
@@ -51,7 +51,7 @@ export const KEEPER: readonly Moment[] = [
     kind: "save",
     title: "The long shot",
     openings: [
-      "The ball drops to an {opponent} midfielder twenty-five yards out, and there is nobody near him.",
+      "The ball drops to the {opponent} midfielder twenty-five yards out, and there is nobody near him.",
       "Nobody closes him down. He looks at the ball, then at you, and pulls his leg back.",
       "A corner is cleared to a man outside the box, who has been waiting for exactly that.",
       "He tried it earlier, and it went into the stand. He is going to try it again.",
@@ -100,7 +100,7 @@ export const KEEPER: readonly Moment[] = [
     options: [
       {
         ...option("punch", "safe", "strength", "Punch it clear", [
-          "You punch it straight to an {opponent} player, who scores.",
+          "You punch it straight to the nearest {opponent} player, who scores.",
           "You miss the punch and it scrapes the post.",
           "You punch it clear.",
           "You clear it far upfield.",

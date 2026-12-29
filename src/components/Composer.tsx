@@ -306,7 +306,7 @@ function MatchControls({
         {whole ? (
           <button
             type="button"
-            className={styles.button}
+            className={`${styles.button} ${styles.withIcon}`}
             onClick={() =>
               onPlay({ save, optionId: moment.moment.options[0].id, title: moment.moment.title })
             }

@@ -1,4 +1,5 @@
 import { skipRemovedScene } from "./game";
+import { getTeam } from "./national/nations";
 import { SAVE_VERSION, parseSave, type Save } from "./state";
 
 /**
@@ -40,6 +41,27 @@ export function readRawSave(): string | null {
   }
 }
 
+/** Every team that a part of a career speaks of, by its id. */
+function* teamsIn(part: unknown): Generator<string> {
+  if (typeof part !== "object" || part === null) return;
+  const { type, id, home, away, homeId, awayId, clubId } = part as Record<string, unknown>;
+  // A report has the ids next to the names, and a fixture has nothing but the ids.
+  const ids = homeId === undefined ? [home, away, clubId] : [homeId, awayId, clubId];
+  if (type === "club") ids.push(id);
+  for (const one of ids) if (typeof one === "string") yield one;
+  for (const inside of Object.values(part)) yield* teamsIn(inside);
+}
+
+/** Whether this version of the game has every club that a career speaks of. */
+function hasItsClubs(save: Save): boolean {
+  try {
+    for (const id of new Set([...Object.keys(save.clubStates), ...teamsIn(save)])) getTeam(id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The last text that was read, and what it held: reading a long career takes a moment. */
 let lastRead: { raw: string; save: Save | null } | null = null;
 
@@ -49,7 +71,7 @@ export function parseRawSave(raw: string | null): Save | null {
   let save: Save | null;
   try {
     const parsed = parseSave(JSON.parse(raw));
-    save = parsed && skipRemovedScene(parsed);
+    save = parsed && hasItsClubs(parsed) ? skipRemovedScene(parsed) : null;
   } catch {
     save = null;
   }
@@ -60,7 +82,10 @@ export function parseRawSave(raw: string | null): Save | null {
 /** Whether a career comes from before the game had the clubs it has now. */
 function isOutdated(data: unknown): boolean {
   if (typeof data !== "object" || data === null || !("version" in data)) return false;
-  return typeof data.version === "number" && data.version < SAVE_VERSION;
+  if (typeof data.version !== "number") return false;
+  if (data.version < SAVE_VERSION) return true;
+  const save = parseSave(data);
+  return save !== null && !hasItsClubs(save);
 }
 
 /** The same, for the career this browser holds. */
@@ -131,8 +156,8 @@ export function importSave(text: string): { save: Save } | { error: string } {
   } catch {
     return { error: "That file is not a valid save." };
   }
+  if (isOutdated(data)) return { error: OUTDATED };
   const save = parseSave(data);
-  if (!save && isOutdated(data)) return { error: OUTDATED };
   if (!save) return { error: "That file is not a save from this game, or it is damaged." };
   return { save: skipRemovedScene(save) };
 }

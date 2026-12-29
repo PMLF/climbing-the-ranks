@@ -193,7 +193,7 @@ export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
       <div className={styles.profileHead} style={{ marginTop: 0 }}>
         <Kit club={getClub(save.clubId)} number={shirtOf(save)} size={52} />
         <div className={styles.personText}>
-          <strong style={{ fontSize: "var(--text-lg)" }}>{player.name}</strong>
+          <strong className={styles.ownName}>{player.name}</strong>
           <span className={`${styles.muted} ${styles.small}`}>
             {POSITION_NAMES[player.position]} · {player.age} · {player.nationality}
           </span>
@@ -376,7 +376,7 @@ function Standings({
             >
               <th scope="row">
                 <span className={styles.clubCell}>
-                  <span className={styles.muted}>{index + 1}</span>
+                  <span className={styles.rowNumber}>{index + 1}</span>
                   <ClubLink clubId={row.clubId} />
                   {row.isYou ? <span className={styles.visuallyHidden}> (your team)</span> : null}
                   {row.zone ? (
@@ -533,12 +533,16 @@ export function News({ save }: { save: Save }) {
           </ul>
         </>
       ) : null}
-      <h2 className={styles.sectionTitle}>Your diary</h2>
-      <ul className={styles.list}>
-        {recent.map((entry, index) => (
-          <li key={`${entry.week}-${index}`}>{entry.text}</li>
-        ))}
-      </ul>
+      {recent.length > 0 ? (
+        <>
+          <h2 className={styles.sectionTitle}>Your diary</h2>
+          <ul className={styles.list}>
+            {recent.map((entry, index) => (
+              <li key={`${entry.week}-${index}`}>{entry.text}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </section>
   );
 }

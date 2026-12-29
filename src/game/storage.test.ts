@@ -100,6 +100,24 @@ describe("storage", () => {
     expect(hasDamagedSave("{")).toBe(true);
   });
 
+  it("does not open a career with a club that the game no longer has", () => {
+    const states = { ...save.clubStates, "gone-fc": Object.values(save.clubStates)[0]! };
+    const told = {
+      type: "narration" as const,
+      segments: [{ type: "club" as const, id: "gone-fc", text: "Gone" }],
+    };
+    for (const old of [
+      { ...save, clubId: "gone-fc" },
+      { ...save, clubStates: states },
+      { ...save, feed: [...save.feed, told] },
+    ]) {
+      expect(parseRawSave(JSON.stringify(old))).toBeNull();
+      expect(hasOutdatedSave(JSON.stringify(old))).toBe(true);
+      expect(hasDamagedSave(JSON.stringify(old))).toBe(false);
+      expect(importSave(JSON.stringify(old))).toEqual({ error: OUTDATED });
+    }
+  });
+
   it("keeps the game going for the visit when storage is blocked", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("blocked");

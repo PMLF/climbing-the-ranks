@@ -335,6 +335,29 @@
   margin-block: var(--space-3) var(--space-4);
 }
 
+/* As big as fits in the narrow column of a computer, for the longest names too. */
+.ownName {
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 64rem) {
+  .ownName {
+    font-size: var(--text-base);
+  }
+
+  .profileHead {
+    gap: var(--space-2);
+  }
+}
+
+.rowNumber {
+  flex: none;
+  min-width: 2ch;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* How good the player is, in one number. */
 .overall {
   display: grid;

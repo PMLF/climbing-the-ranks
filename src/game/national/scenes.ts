@@ -420,7 +420,7 @@ const DURING: StoryEvent[] = [
     "A shirt from another time",
     ["selector", "skipper"],
     [
-      "An old man in the hotel lobby is wearing a {nation} shirt made of wool. It has a number on the back and no name. He played once, for eleven minutes, a very long time ago.",
+      "An old man in the hotel lobby is wearing the {nation} shirt of another time, made of wool. It has a number on the back and no name. He played once, for eleven minutes, a very long time ago.",
       ["skipper", "He comes to every camp. Nobody has ever asked him about the eleven minutes."],
     ],
     [
