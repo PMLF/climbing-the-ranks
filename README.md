@@ -66,6 +66,10 @@ scripts/          Small project scripts
 .github/          CI, Dependabot, pull request template
 ```
 
+## A work of fiction
+
+Climbing the Ranks is an unofficial game. The people in it are invented, and any resemblance to real people is a coincidence. Clubs and competitions go by names of the game's own, and their players, staff, results and stories are made up. The game is not connected to, approved by or sponsored by any real club, league or federation, and uses no badges, sponsors or logos of theirs.
+
 ## Licence
 
 All rights reserved. See [`LICENSE`](LICENSE).

@@ -6,6 +6,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- The README says that the game is an unofficial work of fiction.
 - The game can be put on a phone's home screen, on Android and iPhone, where it opens like an app and works without a connection. "Install" in the menu does it, or shows how.
 - A way back from the new career screen.
 - Sound in matches: the ball, the frame of the goal, a short low whistle, and a crowd that murmurs, cheers a goal and groans at a miss. The bigger the club, the bigger the crowd. One button in the menu and in the match turns it off, and the browser remembers it. Nothing is said by sound alone.
@@ -78,7 +79,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 - People say about three times as many different things, and talk differently to a newcomer and to an old hand.
 
 - The way to the top. Every season you are ranked against the best players in the world, all of them invented. Make the best thirty and you are on the shortlist for World Player of the Year; the winner is named at a gala in the autumn, with scenes before and after. Your panel shows the steps from a first contract to the top, and the best place you have had. Saved careers carry on.
-- The real clubs, under names you can recognise: 230 clubs in ten divisions, down to the fourth in England and the third in Portugal, with their colours and an away kit each. National teams have away kits too. Visitors change when the colours are too alike, on the match card and in 3D, where shirts now have stripes, hoops, halves and coloured sleeves.
+- Many more clubs: 230 in ten divisions, down to the fourth in England and the third in Portugal, with their colours and an away kit each. National teams have away kits too. Visitors change when the colours are too alike, on the match card and in 3D, where shirts now have stripes, hoops, halves and coloured sleeves.
 - The real competition formats: full leagues with play-offs, the rounds of each country's cups, the English and Portuguese league cups, four-club super cups in Spain and Italy, and a third European competition, the Conference Cup. All three start with a league phase of 36 clubs.
 - Weeks with two matches, one at the weekend and one in midweek.
 
@@ -139,7 +140,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 - Aiming a free kick at the wall shows the circle on the wall, where the ball would end up, and says so. It used to be drawn on the goal behind it.
 - Lifting the ball over a goalkeeper off the line can be done. A soft one used to go over the goal every time; now it drops short, and the keeper has longer to get back to it.
 
-- The colours of several clubs, checked against their real kits: Viana Minhota is blue and white, Marco red and white, Santarém red and white, among others.
+- The colours of several clubs: Viana Minhota is blue and white, Marco red and white, Santarém red and white, among others.
 - The page no longer scrolls into an empty space far below the game.
 - Messages between weeks come from more people: nobody writes twice within four weeks, and somebody from a past club leaves at least fourteen between one and the next.
 - The commentary does not say the same thing twice in a match, two goals no longer come in the same minute, and nobody has made four fouls after ten minutes.
@@ -165,7 +166,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 - Outstanding players get offers from the biggest clubs, instead of being forgotten at a small one.
 - Reputation and potential are harder to gain near the maximum and to lose near the minimum. Starters have two or three key moments in a match, not always three.
 - The Golden Boot is for the top scorer in the league, not for anyone with fifteen goals.
-- Careers saved before the real clubs cannot go on. The start screen says so.
+- Careers saved before the new clubs cannot go on. The start screen says so.
 - Matches cost less energy, now that there are more of them. National squads are named after weeks 7, 13, 30 and 40.
 - In goal, a one on one gives more time to react, and a long shot less. The 3D moments respect a device set to less motion: no jumping crowd and no sweeping camera.
 - A failed moment no longer gives the other team a goal, rolled or in 3D, unless you are the goalkeeper. It still costs match rating.

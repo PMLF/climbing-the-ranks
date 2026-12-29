@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fails if any scaffold placeholder is still in the project. CI runs this once
- * `docs/START_HERE.md` has been deleted (i.e. the project has been set up).
+ * Fails if any scaffold placeholder is still in the project.
  * Placeholders look like: TODO(start)
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";

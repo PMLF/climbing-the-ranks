@@ -47,9 +47,7 @@ jobs:
       - run: npm run build
       # The public game, which is built without a server.
       - run: npm run build:site
-      # Once docs/START_HERE.md is deleted the project is set up: no placeholders may remain.
-      - name: Check for leftover placeholders
-        run: test -f docs/START_HERE.md || npm run check:leftovers
+      - run: npm run check:leftovers
 
   browsers:
     name: browsers

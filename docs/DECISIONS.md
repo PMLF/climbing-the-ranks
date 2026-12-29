@@ -249,11 +249,11 @@ Short records of choices that shape the project. Add a new entry whenever you ad
 
 **Consequences:** The season of the player's own nation is worked out from the career's seed and the matches the player took part in; nothing else is saved. Groups are smaller than the real ones. The names are generic, as with clubs. A continent with few nations here has eight at its finals, not sixteen. Caps count apart from the club season. National managers and captains change every few seasons.
 
-## 055. Real clubs under altered names
+## 055. Leagues like the real ones, clubs with names of their own
 
-**Why:** The owner wants to recognise the clubs. So the leagues have the real clubs of 2026/27, with names such as "Man UFC" and "Sport Lisbonera", and their colours. There are still no badges, sponsors, makers' marks, real competition names or real people.
+**Why:** Each country should feel like its football: as many divisions and clubs, in the towns where it is played, with colours that belong there. The clubs and competitions go by names of the game's own. There are no badges, sponsors, makers' marks or real people.
 
-**Consequences:** An altered name in the club's own colours is still a risk if the game is published: trademarks also cover what people can confuse with them. For a private, personal game that risk is small. Before publishing, get advice from a lawyer, or go back to fictional clubs by changing the files in `src/game/clubs/`, which hold every name and kit. Careers saved before this cannot go on, because their clubs no longer exist; the start screen says so. The lists come from the leagues' pages and the press in 2026. The clubs below the leagues, who come up when others go down, are a selection.
+**Consequences:** The files in `src/game/clubs/` hold every name and kit, so any of them is changed in one line. The README says that the game is unofficial and not connected to any real club. Careers saved before this cannot go on, because their clubs no longer exist; the start screen says so. The clubs below the leagues, who come up when others go down, are a selection.
 
 ## 056. Home and away kits from short descriptions
 
@@ -565,7 +565,7 @@ Of the 99 scenes with the captain in them, 35 are about somebody else being capt
 
 ## 105. Too far below the team is out of the squad
 
-**Why:** The owner is right that a boy of 17 would not be on the bench of a Benfica. Selection gave anybody who did not start better than an even chance of coming on.
+**Why:** A boy of 17 would not be on the bench of a club at the top. Selection gave anybody who did not start better than an even chance of coming on.
 
 **Consequences:** More than 14 points below the club, a player is left out, and closer than that the chance of coming on falls with the distance. A manager who believes in him bends it, one who doubts him the other way. Eight points or more below, from the first week of a window, `askForLoan` finds a club at his level a week at a time, and none asks twice in a season. Turning them all down is allowed, and costs a season of watching. The scenes and the summer offers from 085 stay.
 

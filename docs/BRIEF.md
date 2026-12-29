@@ -20,8 +20,8 @@ A realistic, text-based football career RPG where your decisions and dice rolls 
 
 - Character creation: name, nationality (any country in the world), position (GK, RB, CB, LB, CDM, CM, CAM, LW, RW, ST), background, attribute points, strengths and one flaw. Position affects attributes, rivals for the shirt, match moments and story events. Age 17.
 - First club: take one of **three offers** shaped by your character, or **choose freely** from any of the clubs. Bigger clubs are harder: playing time depends on how good you are compared with the squad.
-- A world of several countries with leagues of different strength (stronger and weaker leagues, as in real life) and clubs of better and worse quality than yours. England (four divisions), Spain and Italy (two each) and Portugal (five, the last of them the top leagues of four districts), with the real clubs and numbers of clubs of 2026/27: 352 in the leagues. Offers come from the lowest division of the chosen country.
-- Clubs are the real ones under altered names, close enough to tell which is which ("Man UFC", "Sport Lisbonera"). Changed by the owner on 2026-12-25; before that they were fictional.
+- A world of several countries with leagues of different strength (stronger and weaker leagues, as in real life) and clubs of better and worse quality than yours. England (four divisions), Spain and Italy (two each) and Portugal (five, the last of them the top leagues of four districts), 352 clubs in the leagues, with the formats of 2026/27. Offers come from the lowest division of the chosen country.
+- Clubs go by names of the game's own, and fit the towns and the football of their country.
 - Fixed starting world: the same clubs, rivalries and finances in every save. The people at the clubs are others in each one. From there each save evolves its own way.
 - **People are created when you meet them.** Nobody gets a profile until your paths cross. A person is made at the start of the game or later in the story, and the list grows as your career does: teammates, coaches, referees at your matches, family, a partner, best friends, your agent, brand people, journalists, rivals. Each has a personality, strengths, flaws and a way of speaking. Everybody comes from the save's own seed, so the same club has another coach, captain and dressing room in every career.
 - **Relevance follows your life.** Only the people you interact with are developed. Everyone else exists as a name and a rating, enough for match and table simulation.
@@ -72,7 +72,7 @@ Mobile first from 320 px to wide desktop, portrait and landscape. Current and pr
 
 ## 6. Content and assets
 
-All text is written during development by the AI assistant; the owner reviews it and does not write. Every person met in the game has a profile (personality, strengths, flaws, way of speaking), and scenes are assembled from those profiles, so any club can be fully developed without hand-writing each one. Names fit the person's country. No art: type, colour and simple symbols. Countries and cities are real; clubs are the real ones under altered names, in their real colours; people are fictional. No badges, real competition names or likenesses. Content is structured data, validated automatically (no broken branches or unreachable events).
+All text is written during development by the AI assistant; the owner reviews it and does not write. Every person met in the game has a profile (personality, strengths, flaws, way of speaking), and scenes are assembled from those profiles, so any club can be fully developed without hand-writing each one. Names fit the person's country. No art: type, colour and simple symbols. Countries and cities are real; clubs go by names of the game's own; people are invented, and any resemblance to real people is a coincidence. No badges, real competition names or likenesses. Content is structured data, validated automatically (no broken branches or unreachable events).
 
 ## 7. Tech stack
 
@@ -127,9 +127,9 @@ Game loop and save system only.
 
 ## 14. Risks, open questions, requirements
 
-**Risks:** the larger world adds work, so it is built with one league first and then expanded; scenes assembled from profiles can sound alike; fictional city-based club names could resemble real clubs; writing volume and consistency; repetition after several careers; luck feeling unfair; a long career needing much more content than one season. Similar browser games exist. The owner finds [Copero](https://copero.org/) too shallow (skip, skip, pick) and [Debiut](https://halfspace.itch.io/debiut) too complex, almost a manager game, and neither has the story, branching decisions and life outside football we want. Our target sits between them: little to manage, a lot to decide.
+**Risks:** the larger world adds work, so it is built with one league first and then expanded; scenes assembled from profiles can sound alike; writing volume and consistency; repetition after several careers; luck feeling unfair; a long career needing much more content than one season. Similar browser games exist. What sets this one apart is the story, the branching decisions and the life outside football: little to manage, a lot to decide.
 
-**Build order:** first one playable week at one Portuguese club, then the rest of that league, then the other countries. The cup and continental competitions are part of the first season from the start. **Open questions:** none blocking; the name is not checked for trademarks.
+**Build order:** first one playable week at one Portuguese club, then the rest of that league, then the other countries. The cup and continental competitions are part of the first season from the start. **Open questions:** none blocking.
 
 **Requirements list**
 
@@ -206,8 +206,8 @@ Game loop and save system only.
 71. Some generated scenes let you answer in your own words; the dice still decide how it goes.
 72. Key moments of a match can be seen and played in 3D, with movement as realistic as possible and a simple look: rounded players, a night stadium, a plain crowd. No walking around in 3D outside matches. The shot, the pass, the header, the tackle, sliding or standing, and the goalkeeper's save are part of matches; the owner has approved the run and the strike and asked for other movements to follow. Each one is shown to the owner as a short video. The owner also wants moments where the choice between a safe pass, a shot and a riskier pass is made in the play itself.
 73. The national team: only players who stand out or have a name are called up, from good clubs, as in real life. Someone at a second-division club with few wins is never called up. In the end the best players available are called up, by quality or by form, so a country with fewer good players calls up more modest ones. Competitions are similar to the real ones, with generic names.
-74. The real clubs, under names that make clear which club is which. First and second divisions of the countries in the game, the Portuguese leagues down to the third and the English down to the fourth. Competitions have their real formats: leagues, play-offs, cups and European qualification.
-75. Kits as in real life, with away kits.
+74. Leagues that feel like those of each country, with clubs that go by names of the game's own. First and second divisions of the countries in the game, the Portuguese leagues down to the third and the English down to the fourth. Competitions have their real formats: leagues, play-offs, cups and European qualification.
+75. Every club has its own colours, at home and away.
 76. A path to best in the world. Every season the player is ranked against the best players in the world, who are invented. The best thirty are on the shortlist for World Player of the Year, and the winner is named in the autumn. The steps on the way are visible. It is possible, but rare, and depends on decisions, dice, club and matches played.
 77. More scenes, and a clearer link between what the player chooses and what happens later: the story names the choice behind a scene.
 78. The game has to be robust: careers never get stuck, and a saved career is never lost to a mistake without the player knowing.
@@ -238,6 +238,6 @@ Game loop and save system only.
 103. A week sometimes ends with something left open that makes the player want to see the next one. It is always answered in the next week, and there are few of them, so that they keep their pull.
 104. A rival for the whole career: he starts when the player does, goes up or down, and turns up again in big matches.
 105. The ball is always seen coming, on a phone too.
-106. The Portuguese leagues go down to the fourth division and, under it, the top district leagues of Leiria, Lisbon, Porto and Setúbal only, each in its real format and with its district cup. The other districts only have the clubs that are needed to come up. Names are altered, kits are as real as they can be found.
+106. The Portuguese leagues go down to the fourth division and, under it, the top district leagues of Leiria, Lisbon, Porto and Setúbal only, each in its real format and with its district cup. The other districts only have the clubs that are needed to come up. Clubs go by names of the game's own.
 107. The first release is played at `pedrofonseca.dev/climbing-the-ranks`, next to the owner's other projects. Nothing made for testing is in it.
 108. The game can be installed on a phone, iPhone and Android, straight from the site and without an app store.
