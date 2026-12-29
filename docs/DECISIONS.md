@@ -668,3 +668,11 @@ The practice pages only exist in a build with `PRACTICE_PAGES=1`, and "Try again
 **Consequences:** `public/manifest.webmanifest` describes the app, with relative addresses so that it fits any folder. `scripts/site/worker.mjs` writes a service worker that keeps the whole game, about 4 MB, so that it opens without a connection. Pages are always asked for first, and a new version takes over only once the game has been closed, so nothing changes in the middle of a match. It answers only for its own folder and deletes only its own caches, because other projects share the address. It is only in the build without a server.
 
 On an iPhone there is no button that installs: the menu shows the two steps. The app there does not share the career with Safari, and the menu says how to take it along.
+
+## 119. Passing has to look like the better idea
+
+**Why:** With a cross to lay off, the player stood alone near an open goal and could only pass. Shooting looked better, was refused, and counted as a miss. The camera began at the crosser, far from the player, and it all stopped while the ball was still in the air.
+
+**Consequences:** In `layoff.ts` the player is out to one side, with a defender in front of him or at his back and the keeper on his side, and the team-mate is free. Shooting is allowed and is an ordinary shot, with odds clearly below the pass; the tests compare the two. Aiming at the grass in front of goal is a low shot, by the same rule as in open play (`bounce.ts`).
+
+Crosses, lay-offs and rebounds stop at the touch, so the body meets the ball in a neutral way and turns with the aim afterwards. `comingIn` in `framing.ts` keeps the player, the ball and the goal in one picture from the start, and a forward to stop is seen from the ball's side, with the goal behind. `scenes.test.ts` checks that the player is in the picture in every frame, on three sizes of screen.

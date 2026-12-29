@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { createRng } from "../rng";
 import { BONES, type Skeleton } from "./body";
 import {
-  BEST_SWING,
   decideFinish,
   finisherPose,
   serve,
@@ -45,7 +44,6 @@ describe("a ball to hit first time", () => {
   it("puts a boot on the ball whenever it is met, from any run", () => {
     for (const service of SERVICES) {
       const finish = swing(service);
-      expect(finish.at).toBe(BEST_SWING);
       const { ankles } = finisherPose(0, service, finish);
       const near = Math.min(
         ...ankles.map((ankle) => distance(toWorld(service.line, ankle), service.chance.spot)),

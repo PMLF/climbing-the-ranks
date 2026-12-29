@@ -297,10 +297,15 @@ export function layOffAt(
   rng: Rng,
   rival: Rival = 0,
 ): LayOff {
+  // Out to one side, where there is not much of the goal to see.
+  const wide = {
+    ...at,
+    right: Math.sign(at.right || 1) * Math.max(Math.abs(at.right), held ? 0 : 4.6),
+  };
   const meeting =
     by === "head"
-      ? headerAt(at, modifier, rng, rival)
-      : finishAt({ ...at, drops: false }, modifier, rng, rival);
+      ? headerAt(wide, modifier, rng, rival)
+      : finishAt({ ...wide, drops: false }, modifier, rng, rival);
   // From further out, he scores less often.
   const finish = layOffFinish(modifier, rival) * (held ? 0.8 : 1);
   return layOffOf(meeting, { finish, stray: clamp(1.15 - 0.06 * modifier, 0.5, 1.6) }, rng, held);
@@ -322,9 +327,15 @@ const MATE_MISSED: Readonly<Partial<Record<Result, readonly string[]>>> = {
 export const mateTexts = (flight: Flight | null | undefined, usual: readonly string[]) =>
   (flight && MATE_MISSED[flight.result]) || usual;
 
+/** A shot of the player's own, with somebody to pass to and a defender in front of him. */
+export const BLOCKED = [
+  "You go for goal yourself, and it hits the man in front of you. Your team-mate throws his arms up.",
+  "There was a free man beside you. You shoot, and the defender gets his body in the way.",
+] as const;
+
 /** What is told of it. The texts must fit what is seen, with the head or with the foot. */
 export const LAY_OFF_OUTCOME: Record<
-  LaidOff["result"],
+  Exclude<LaidOff["result"], "goal" | "missed">,
   {
     result: MomentResult;
     rating: number;

@@ -91,6 +91,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- The play stops for you to aim when the ball is at your foot or head, not while it is on its way. The same goes for a rebound.
+- When laying off is an option, it looks like one: there is a defender between you and the goal, and your team-mate is free. You can still shoot, and if it goes in it is your goal.
 - Blocks and tackles leave less time, and first-time finishes are a little harder.
 - A forward about to shoot is seen from behind the defender, so that he and the ball stay in the picture on a phone.
 - At a corner, team-mates who will not get free are only hinted at.
@@ -126,6 +128,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- The camera shows you, the ball and the goal from the first moment of a cross, a lay-off, a high ball or a forward to stop. It used to begin far away and only then find the play.
 - In open play, a shot that hits the grass on its way to goal is now a shot. It used to count as a pass to nobody even when it went in, and the keeper did not move.
 - Meeting somebody from an old club again is not told in the same way twice within eight seasons.
 - A name followed by something that belongs to them is no longer split by who they are (“Óscar Gil, manager of your club's desk”).

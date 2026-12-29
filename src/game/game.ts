@@ -43,7 +43,7 @@ import { NATIONAL_ROLES, type Role } from "./people";
 import type { Aim } from "./pitch/aim";
 import type { Flight } from "./pitch/ball";
 import type { Followed, Tried } from "./pitch/rebound";
-import type { Attack, Decision } from "./pitch/open";
+import type { Attack, Decision, Target } from "./pitch/open";
 import type { Aerial } from "./pitch/aerial";
 import type { CornerPlay } from "./pitch/corner";
 import type { Spot } from "./pitch/spot";
@@ -589,7 +589,7 @@ export function submitStop(
 export function submitLayOff(
   save: Save,
   optionId: string,
-  to: Tried<Spot>,
+  to: Tried<Target>,
 ): { save: Save; made: Followed<LaidOff> } | null {
   if (save.phase !== "match" || !save.match) return null;
   const draft = copy(save);

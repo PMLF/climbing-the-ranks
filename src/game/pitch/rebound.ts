@@ -106,7 +106,7 @@ export function reboundOf(
   return null;
 }
 
-/** How long before the ball is reached it stops for the player to aim. */
+/** How long before the ball is reached they stretch for it. */
 export const LAST_LOOK = 0.34;
 /** How long the keeper is still getting up. */
 const GETTING_UP = 0.1;
@@ -161,7 +161,8 @@ export function follow(
   rng: Rng,
   runs?: Runs,
 ): Loose | null {
-  const rebound = reboundOf(flight, whereabouts, taken.wall?.keeper, runs);
+  const stood = taken.wall?.keeper ?? taken.down?.at;
+  const rebound = reboundOf(flight, whereabouts, stood, runs);
   if (!rebound) return null;
   const { who, at, keeper } = rebound;
   const chance = secondChance(rebound, taken);

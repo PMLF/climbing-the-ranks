@@ -241,3 +241,4 @@ Game loop and save system only.
 106. The Portuguese leagues go down to the fourth division and, under it, the top district leagues of Leiria, Lisbon, Porto and Setúbal only, each in its real format and with its district cup. The other districts only have the clubs that are needed to come up. Clubs go by names of the game's own.
 107. The first release is played at `pedrofonseca.dev/climbing-the-ranks`, next to the owner's other projects. Nothing made for testing is in it.
 108. The game can be installed on a phone, iPhone and Android, straight from the site and without an app store.
+109. In every play the player, the ball and whatever matters are in the picture from the first moment. The play stops for aiming when the ball touches the player, not before. When passing is the safer choice, it has to look like it: the player's own way to goal is closed and the team-mate's is open. A goal always counts.

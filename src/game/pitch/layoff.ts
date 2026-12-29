@@ -1,10 +1,13 @@
 import type { Rng } from "../rng";
+import { takeShot, type Aim, type Chance } from "./aim";
 import type { Flight } from "./ball";
+import { bouncing, TOWARDS_GOAL } from "./bounce";
 import { headed, type Placed } from "./corner";
-import type { Header } from "./header";
+import { CLEAN } from "./header";
 import { WIND_UP } from "./kick";
 import { mateShot, suited } from "./mate";
 import { wayOfMeeting, type Meeting, type Way } from "./meeting";
+import type { Target } from "./open";
 import { hipsOf } from "./posed";
 import { follow, type Followed, type Tried, type Whereabouts } from "./rebound";
 import { kickAt, placeOf, runnerPose, shifted, speedOf, spotOf, wayOf, type Line } from "./runners";
@@ -15,11 +18,13 @@ import { clamp, distance, mix, scale, smooth, sub, type Vec } from "./vec";
 
 /**
  * A ball that comes in from the side and is sent on to a team-mate, who shoots without
- * stopping it. Time 0 is when the player can meet it, as in `meeting.ts`.
+ * stopping it. Time 0 is when the player meets it, as in `meeting.ts`. The player can shoot as
+ * well, but it is there to be seen that he should not: he is out to one side with a defender in
+ * front of him and the keeper on his post, and the team-mate has the rest of the goal.
  */
 export interface LayOff {
   by: Meeting["by"];
-  /** The ball on its way in, and when to choose. */
+  /** The ball on its way in. */
   way: Way;
   /** Which way the player runs onto it. */
   run: Line;
@@ -31,6 +36,10 @@ export interface LayOff {
   marker: Line;
   /** The defender against the player's back, when the ball is played in from midfield. */
   holder: Line | null;
+  /** The one between the player and the goal, when nobody is at his back. */
+  blocker: Vec | null;
+  /** What the player's own shot is like: the defender and the keeper are in its way. */
+  shot: Chance;
   /** How often the team-mate scores. */
   finish: number;
   /** How far from where it was meant the ball can come down, in metres. */
@@ -38,15 +47,17 @@ export interface LayOff {
 }
 
 export interface LaidOff {
-  /** When the player acted. */
-  at: number;
-  result: "assist" | "mate saved" | "loose";
-  /** Where the ball comes down, and when. */
+  /** The last two are for the player's own shot. */
+  result: "assist" | "mate saved" | "loose" | "goal" | "missed";
+  /** Where the ball comes down, and when. For the player's own shot, where it is struck. */
   lands: Vec;
   arrives: number;
-  /** The team-mate's shot. Null when it never gets to him. */
+  /** The shot, whoever takes it. Null when it never gets to the team-mate. */
   flight: Flight | null;
 }
+
+/** Whether the player shot instead of sending it on. */
+export const isOwnShot = ({ result }: LaidOff): boolean => result === "goal" || result === "missed";
 
 /** Metres a second, from a head and along the grass. */
 const PACE = { head: 8.5, foot: 11 };
@@ -59,7 +70,7 @@ const bearing = (from: Vec, to: Vec): number =>
 
 /** How far to the side of the player the team-mate is, and how far behind: least, and up to how much more. */
 const HEADED = [4.8, 1.4, 0.2, 1.3] as const;
-const ROLLED = [5, 2, 1, 2] as const;
+const ROLLED = [5, 2, 0.4, 1.4] as const;
 const HELD = [2.6, 1.6, 4.8, 1.4] as const;
 
 /** Played in to the player's feet from further out, along the grass. */
@@ -90,6 +101,33 @@ function atHisBack(run: Line, side: number): Line {
   return {
     ...shifted(run, [-0.9 * x - 0.9 * way * z, 0, -0.9 * z + 0.9 * way * x]),
     phase: run.phase + 0.3,
+  };
+}
+
+/** How near the player the one in front of him stands. */
+const IN_FRONT = 1.9;
+/** He covers the far side of the goal, and the keeper stands on the near one. */
+const COVERS = -1.6;
+const KEEPS = 0.9;
+/** Shooting past somebody so near is this much harder, and more with him at one's back. */
+const CRAMPED = { inFront: 2.6, behind: 4.5 };
+
+/** The way to goal, closed as well as two of them can. */
+function closed(chance: Chance, holder: Vec | null): Pick<LayOff, "blocker" | "shot"> {
+  const { spot } = chance;
+  const side = spot[0] > 0 ? 1 : -1;
+  const [dx, dz] = [side * COVERS - spot[0], -spot[2]];
+  const part = IN_FRONT / Math.hypot(dx, dz);
+  const blocker: Vec = [spot[0] + dx * part, 0, spot[2] + dz * part];
+  const wall = { men: [holder ?? blocker], keeper: holder ? 0 : side * KEEPS };
+  return {
+    blocker: holder ? null : blocker,
+    shot: {
+      ...chance,
+      unsteady: chance.unsteady * CRAMPED[holder ? "behind" : "inFront"],
+      bend: 0,
+      wall,
+    },
   };
 }
 
@@ -124,6 +162,7 @@ export function layOffOf(
   const heading = bearing(spot, at) * (held ? 0.88 : 0.55);
   const facing: Line = { x: spot[0], z: spot[2], heading, ...steps() };
   const run = by === "head" ? facing : onto(facing, spot, 0, true, at);
+  const holder = held ? atHisBack(run, -across) : null;
   return {
     by,
     way,
@@ -131,8 +170,10 @@ export function layOffOf(
     mate,
     at,
     arrives,
-    marker: { ...shifted(mate, [across * 1.5, 0, 0.9]), phase: rng.next() },
-    holder: held ? atHisBack(run, -across) : null,
+    // Left on the far side of him, with too far to go.
+    marker: { ...shifted(mate, [across * 3.2, 0, -1.2]), phase: rng.next() },
+    holder,
+    ...closed(way.chance, holder && spotOf(holder, 0)),
     finish,
     stray,
   };
@@ -160,27 +201,53 @@ export function getsThere(on: LayOff, spot: Spot): number {
   return good / SAMPLES;
 }
 
-/** What comes of sending it to a spot on the grass. */
-export function decideLayOff(target: Spot, on: LayOff, rng: Rng): LaidOff {
+/** The player's own shot, if that is what he points at: the goal, or the grass in front of it. */
+export function shotIn(target: Target, on: LayOff): { aim: Aim; chance: Chance } | null {
+  const { shot } = on;
+  if ("goal" in target) return { aim: target.goal, chance: shot };
+  if (getsThere(on, target.grass) > 0) return null;
+  const low = bouncing(shot.spot, target.grass, shot.speed!);
+  if (!low || low.bounces < TOWARDS_GOAL) return null;
+  return { aim: low.aim, chance: { ...shot, bounces: low.bounces } };
+}
+
+/** What comes of a shot of his own, or of sending it to a spot on the grass. */
+export function decideLayOff(target: Target, on: LayOff, rng: Rng): LaidOff {
+  const own = shotIn(target, on);
+  if (own) {
+    const flight = takeShot(own.aim, rng, own.chance);
+    const result = flight.result === "goal" ? "goal" : "missed";
+    return { result, lands: own.chance.spot, arrives: 0, flight };
+  }
+  return sentOn((target as { grass: Spot }).grass, on, rng);
+}
+
+function sentOn(target: Spot, on: LayOff, rng: Rng): LaidOff {
   const { by, way, mate, arrives } = on;
   const { x, z } = strayed(target, widened(on.stray, target.loose), rng.next(), rng.next());
   const lands: Vec = [x, BALL_RADIUS, z];
   const { off, gets } = reached(on, { x, z });
-  const at = way.holds;
   if (!gets) {
     const far = distance(way.chance.spot, lands);
-    return { at, result: "loose", lands, arrives: Math.max(0.3, far / PACE[by]), flight: null };
+    return { result: "loose", lands, arrives: Math.max(0.3, far / PACE[by]), flight: null };
   }
   // A ball he has to go out of his way for is harder to finish.
   const scores = rng.chance(on.finish * suited(off / BENDS));
   const line = shifted(mate, sub(lands, on.at));
   const from = (right: number) => kickAt(line, arrives, false, [right, 0, 0]).from;
-  const flight = mateShot(scores, from, 21, rng);
-  return { at, result: scores ? "assist" : "mate saved", lands, arrives, flight };
+  const down = { at: keeperAt(arrives, on), late: 0 };
+  const flight = mateShot(scores, from, 21, rng, down);
+  return { result: scores ? "assist" : "mate saved", lands, arrives, flight };
 }
 
-/** The whole of it: sent on to him, and what comes back of his shot. */
-export function layItOff({ first, again }: Tried<Spot>, on: LayOff, rng: Rng): Followed<LaidOff> {
+/** Where the keeper is: on the player's side, and on his way across once it has been sent on. */
+export function keeperAt(time: number, { shot, arrives }: LayOff, own = false): number {
+  const { keeper } = shot.wall!;
+  return own ? keeper : keeper * (1 - 0.6 * smooth(time, 0.1, arrives));
+}
+
+/** The whole of it: sent on to him, and what comes back of the shot. */
+export function layItOff({ first, again }: Tried<Target>, on: LayOff, rng: Rng): Followed<LaidOff> {
   const play = decideLayOff(first, on, rng);
   const { flight, arrives } = play;
   if (!flight) return { play, loose: null };
@@ -190,7 +257,9 @@ export function layItOff({ first, again }: Tried<Spot>, on: LayOff, rng: Rng): F
       who === "player" ? layingOff(when, on, play) : layOffMan(who, when, on, play);
     return hipsOf({ at, turn }, pose);
   };
-  return { play, loose: follow(flight, whereabouts, on.way.chance, again, rng) };
+  const down = { at: keeperAt(arrives, on), late: 0 };
+  const taken = isOwnShot(play) ? on.shot : { ...on.way.chance, down };
+  return { play, loose: follow(flight, whereabouts, taken, again, rng) };
 }
 
 /** When there is nothing left to find out. */
@@ -218,15 +287,22 @@ export function layOffBall(time: number, on: LayOff, play: LaidOff | null): Vec 
   return [x, spot[1] + up * time + (GRAVITY * time * time) / 2, z];
 }
 
+/** How long it takes to turn with a ball sent somewhere else than to the team-mate. */
+const TURNS_IN = 0.3;
+
 /** The player, and where their own coordinates start. */
 export function layingOff(time: number, on: LayOff, play: LaidOff | null): Placed {
   const { by, way, run } = on;
   if (by === "head") {
     const [x, , z] = way.chance.spot;
-    const how: Header | null = play && { at: play.at, met: "cleanly", flight: null };
-    return headed([x, 0, z], run.heading, time, how, layOffBall(time, on, play));
+    return headed([x, 0, z], run.heading, time, CLEAN, layOffBall(time, on, play));
   }
-  const kick = play && kickAt(run, 0, true, play.lands).kick;
+  // As if it goes to the team-mate, until it has gone somewhere else.
+  const sent: Vec =
+    play && isOwnShot(play) ? [play.flight!.crossing[0], 0, 0] : (play?.lands ?? on.at);
+  const [met, turned] = [kickAt(run, 0, true, on.at).kick, kickAt(run, 0, true, sent).kick];
+  const yaw = met.yaw + (turned.yaw - met.yaw) * smooth(time, 0, TURNS_IN);
+  const kick = { ...met, yaw };
   return { ...placeOf(run), pose: runnerPose(run, time, kick, play ? 0.2 : undefined) };
 }
 
@@ -236,14 +312,15 @@ export function layOffMan(
   on: LayOff,
   play: LaidOff | null,
 ): Placed {
-  const { marker, arrives, way } = on;
+  const { marker, arrives } = on;
+  const passed = play !== null && !isOwnShot(play);
   // He bends his run towards where the ball comes down.
-  const bent = play?.flight ? smooth(time, way.holds, arrives - 0.1) : 0;
+  const bent = passed && play.flight ? smooth(time, 0, arrives - 0.1) : 0;
   const bends = (line: Line) => (bent ? shifted(line, scale(sub(play!.lands, on.at), bent)) : line);
   const mate = bends(on.mate);
   // Whoever marks him goes with him.
   const line = who === "mate" ? mate : who === "marker" ? bends(marker) : (on.holder ?? marker);
-  const target = play?.flight?.crossing;
+  const target = passed ? play.flight?.crossing : undefined;
   const kick =
     who === "mate" && target ? kickAt(mate, arrives, false, [target[0], 0, 0]).kick : null;
   // Everybody stops once it has gone wrong, or been struck. The marker sees that he is too late
@@ -256,4 +333,4 @@ export function layOffMan(
 
 /** How often a team-mate scores from it, for a player's modifier. */
 export const layOffFinish = (modifier: number, rival = 0): number =>
-  clamp(0.36 + 0.02 * modifier - 0.08 * rival, 0.15, 0.6);
+  clamp(0.5 + 0.02 * modifier - 0.08 * rival, 0.3, 0.72);

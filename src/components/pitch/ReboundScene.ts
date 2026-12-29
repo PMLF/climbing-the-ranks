@@ -112,7 +112,7 @@ export abstract class ReboundScene<Input, Play> extends AimScene<Tried<Input>, F
   }
 
   protected stopsAt(): number | null {
-    return this.pending ? this.struck + this.loose!.rebound.time - LAST_LOOK : this.holds();
+    return this.pending ? this.struck + this.loose!.rebound.time : this.holds();
   }
 
   protected origin(): Vec {
@@ -168,7 +168,6 @@ export abstract class ReboundScene<Input, Play> extends AimScene<Tried<Input>, F
   protected draw(passed: number): CameraShot {
     this.clock += passed;
     const camera = this.picture(passed);
-    if (this.pending) this.showMeeting();
     return this.loose ? this.scramble(this.loose, camera) : camera;
   }
 

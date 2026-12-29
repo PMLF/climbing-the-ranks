@@ -12,6 +12,7 @@ import type { LayOffHow } from "@/game/moments";
 import { createRng, type Rng } from "@/game/rng";
 import { finishAt, headerAt, layOffAt } from "@/game/shots";
 import { AerialScene } from "./AerialScene";
+import type { Figure } from "./Figure";
 import { LayOffScene } from "./LayOffScene";
 import { castFor } from "./looks";
 import { MeetingScene } from "./MeetingScene";
@@ -94,6 +95,8 @@ describe("a ball that is still on its way", () => {
     frame(30_000);
     expect(onHold).toHaveBeenCalled();
     expect(ballsInSight()).toBe(1);
+    // It waits for the player with the ball at the foot or the head, and not on its way.
+    expect(Reflect.get(scene, "time")).toBe(0);
     scene.dispose();
   });
 });
@@ -146,6 +149,47 @@ describe("the ball", () => {
       };
     },
   };
+
+  /** Whoever it is about, in the scene. */
+  const FIGURES = ["player", "forward"];
+  it.each(
+    [...Object.keys(DEAL), "stop"].flatMap((what) =>
+      Object.entries(SCREENS).map(([screen, size]) => ({ what, screen, size })),
+    ),
+  )("comes with the player in the picture from the start: $what on $screen", ({ what, size }) => {
+    const [width, height] = size;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const rng = createRng(seed * 77);
+      const canvas = document.createElement("canvas");
+      Object.defineProperties(canvas, {
+        clientWidth: { value: width },
+        clientHeight: { value: height },
+      });
+      const events = { onHold() {}, onEnd() {}, onDecide: () => null, onResult() {} };
+      const style = (["stand", "throw", "nick", "stay", "round", "front"] as const)[seed - 1]!;
+      const spot = { right: right(rng), out: seed > 3 ? 21 : 12 };
+      const scene: Played =
+        what === "stop"
+          ? new StopScene(canvas, events, stopOf(style, spot, seed % 2 ? 1 : -1, 0.17, rng), cast)
+          : DEAL[what]!(rng).build(canvas, events as never);
+      if (scene.aiming === undefined) scene.begin();
+      const time = () => Reflect.get(scene, "time") as number;
+      for (let i = 1; i < 200 && !scene.aiming && time() < -0.1; i++) {
+        frame(i * 50);
+        seen.scene!.updateMatrixWorld(true);
+        for (const name of what === "stop" ? FIGURES : ["player"]) {
+          const figure =
+            (Reflect.get(scene, name) as Figure | undefined) ??
+            (Reflect.get(scene, "people") as Record<string, Figure>)[name]!;
+          const box = new Box3().setFromObject(figure.group);
+          const { x, y, z } = box.getCenter(new Vector3()).project(seen.camera!);
+          expect(z).toBeLessThan(1);
+          expect(Math.max(Math.abs(x), Math.abs(y)), `${name} at ${time()}`).toBeLessThan(0.95);
+        }
+      }
+      scene.dispose();
+    }
+  });
 
   /** Plays it to the end, and says how near the edge of the picture the ball ever was. */
   function furthest({ events, build }: Dealt, [width, height]: number[]): number {

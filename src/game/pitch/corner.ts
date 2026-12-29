@@ -3,7 +3,7 @@ import type { Risk } from "../dice";
 import { knocked } from "./aerial";
 import { CATCH_DEPTH, type Flight } from "./ball";
 import type { Skeleton } from "./body";
-import { headerPose, MEET_HEIGHT, type Header } from "./header";
+import { CLEAN, headerPose, MEET_HEIGHT, type Header } from "./header";
 import { SPEED } from "./jog";
 import type { Save } from "./keeper";
 import { carried, placeOf, runnerPose, shifted, spotOf, wayOf, type Line } from "./runners";
@@ -443,7 +443,6 @@ export type CornerMan = (typeof CORNER_CAST)[number];
 export const isOurs = (who: CornerMan): boolean =>
   who === "near" || who === "far" || who === "mate";
 
-const CLEAN = { at: -0.58, met: "cleanly", flight: null } satisfies Header;
 const LATE = { at: -0.5, met: "missed", flight: null } satisfies Header;
 /** Not his ball, so he runs a little further and stops. */
 const NOBODY = { at: null, met: "missed", flight: null } satisfies Header;

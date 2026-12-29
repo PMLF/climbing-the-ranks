@@ -17,7 +17,7 @@ import { add, clamp, join, mix, normalise, smooth, type Vec } from "./vec";
 
 /**
  * Heading a cross at goal. Time 0 is when the ball gets to the place where it can be met;
- * the player runs onto it, and chooses where to head it as they are about to jump. The movement is worked
+ * the player runs onto it, and chooses where to head it with the head on it. The movement is worked
  * out running towards +z, with the ball met above the origin.
  */
 
@@ -36,6 +36,9 @@ export interface Header {
   /** Where the ball goes from the head. Null when it was missed. */
   flight: Flight | null;
 }
+
+/** A jump that gets there just as the ball does. */
+export const CLEAN = { at: BEST, met: "cleanly", flight: null } satisfies Header;
 
 export const headerFrom = (right: number, out: number, unsteady: number): Chance => ({
   spot: [right, MEET_HEIGHT, out],

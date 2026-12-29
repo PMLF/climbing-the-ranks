@@ -1,10 +1,11 @@
 "use client";
 
+import { describeResult } from "@/game/pitch/aim";
 import { describeMate } from "@/game/pitch/mate";
 import { useRef, useState } from "react";
 import { layItOff, type LaidOff, type LayOff } from "@/game/pitch/layoff";
 import type { Followed, Tried } from "@/game/pitch/rebound";
-import type { Spot } from "@/game/pitch/spot";
+import type { Target } from "@/game/pitch/open";
 import { createRng } from "@/game/rng";
 import { layOffAt } from "@/game/shots";
 import { AimGame } from "./AimGame";
@@ -26,9 +27,10 @@ function anyLayOff(by: LayOff["by"]): LayOff {
   return layOffAt({ by, right, out }, 4, rng);
 }
 
-const WORDS: Record<Exclude<LaidOff["result"], "mate saved">, string> = {
+const WORDS: Record<Exclude<LaidOff["result"], "mate saved" | "missed">, string> = {
   assist: "He scores!",
   loose: "To nobody",
+  goal: "Goal!",
 };
 
 /** `ball` is the one that comes in a match. */
@@ -36,7 +38,7 @@ export function LayOffGame({
   match,
   ball,
 }: {
-  match?: AimedMatch<Tried<Spot>, Followed<LaidOff>>;
+  match?: AimedMatch<Tried<Target>, Followed<LaidOff>>;
   ball?: LayOff;
 }) {
   const [first] = useState(() => ball ?? anyLayOff(freshRng().pick(["head", "foot"] as const)));
@@ -53,8 +55,15 @@ export function LayOffGame({
       describe={({ play: { result, flight }, loose }) =>
         describeAll(
           {
-            words: result === "mate saved" ? describeMate(flight!) : WORDS[result],
-            good: result === "assist",
+            words:
+              result === "mate saved"
+                ? describeMate(flight!)
+                : result === "missed"
+                  ? flight!.result === "blocked"
+                    ? "Blocked"
+                    : describeResult(flight!)
+                  : WORDS[result],
+            good: result === "assist" || result === "goal",
           },
           loose,
         )

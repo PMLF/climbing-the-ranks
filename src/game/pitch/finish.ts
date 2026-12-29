@@ -2,14 +2,14 @@ import type { Rng } from "../rng";
 import { takeShot, type Aim, type Chance } from "./aim";
 import { buildSkeleton, type Skeleton } from "./body";
 import type { Header } from "./header";
-import { kickerBody, WIND_UP, type Kick } from "./kick";
+import { kickerBody } from "./kick";
 import { kickAt, shifted, type Line } from "./runners";
 import { BALL_RADIUS } from "./strike";
-import { mix, sub, type Vec } from "./vec";
+import { mix, smooth, sub, type Vec } from "./vec";
 
 /**
  * Hitting a ball first time. It rolls across, or drops out of the air, and gets to where it
- * can be met at time 0; the player runs onto it, and chooses where to send it as they are about to swing. World
+ * can be met at time 0; the player runs onto it, and chooses where to send it with the foot on it. World
  * coordinates, like a shot.
  */
 
@@ -25,8 +25,6 @@ export interface Service {
   line: Line;
 }
 
-/** When it stops for the player to choose: a little before the swing begins. */
-export const BEST_SWING = -(WIND_UP + 0.1);
 export const SERVICE_TIME = 1.5;
 /** A ball that is dropping is met with less of a swing than one along the grass. */
 const SPEED = { drops: 18.5, rolls: 24 };
@@ -51,7 +49,7 @@ export function serve(
 }
 
 export const decideFinish = (aim: Aim, { chance }: Service, rng: Rng): Header => ({
-  at: BEST_SWING,
+  at: 0,
   met: "cleanly",
   flight: takeShot(aim, rng, chance),
 });
@@ -86,12 +84,7 @@ export function serviceAt(time: number, service: Service): Vec {
 /** In the player's own coordinates: see `placeOf`. */
 export function finisherPose(time: number, { line }: Service, finish: Header | null): Skeleton {
   const run = (at: number) => line.phase + line.rate * at;
-  let kick: Kick | null = null;
-  if (finish && finish.at !== null) {
-    const { x } = finish.flight?.crossing ? { x: finish.flight.crossing[0] } : { x: 0 };
-    // Met at time 0 however early it was asked for; a swing at nothing comes when it comes.
-    const when = finish.flight ? 0 : finish.at + WIND_UP;
-    kick = kickAt(line, when, false, [x, 0, 0]).kick;
-  }
-  return buildSkeleton(kickerBody(time, run, kick));
+  // Where it goes is only known once the foot is on it.
+  const x = (finish?.flight?.crossing[0] ?? 0) * smooth(time, 0, 0.14);
+  return buildSkeleton(kickerBody(time, run, kickAt(line, 0, false, [x, 0, 0]).kick));
 }

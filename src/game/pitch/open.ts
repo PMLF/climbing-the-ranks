@@ -1,8 +1,9 @@
 import type { Risk } from "../dice";
 import type { Rng } from "../rng";
 import { riskOf, shotAt, takeShot, type Aim, type Chance } from "./aim";
-import { fly, GOAL, heightAfterBounce, type Flight } from "./ball";
+import { fly, type Flight } from "./ball";
 import { buildSkeleton, lean, plantedFoot, type Skeleton } from "./body";
+import { bouncing, TOWARDS_GOAL } from "./bounce";
 import { WIND_UP, type Kick } from "./kick";
 import { mateShot, suited } from "./mate";
 import { hipsOf, mixed } from "./posed";
@@ -266,26 +267,9 @@ export function shotFrom(play: OpenPlay, shooter: Shooter): Chance {
   return chanceFrom(from, shooter, clamp((1.6 - tackled + holds) / 0.6, 0, 1));
 }
 
-/** A ball that comes down at least this much of the way there is meant for the goal. */
-const TOWARDS_GOAL = 0.6;
 /** One that nobody gets to rolls on for this much more of the way it has come. */
 const ROLLS_ON = 0.35;
-/** Any wider than this at the goal line and it was not meant for it. */
-const NEAR_POST = GOAL.halfWidth + 0.9;
 const STRUCK = 25;
-
-/** A ball that comes down in front of goal and goes on towards it, at this speed. */
-function bouncing([fromX, , fromZ]: Vec, { x, z, loose }: Spot, speed: number) {
-  // One that comes down behind the line has crossed it just before.
-  const bounces = Math.min(0.97, (fromZ - z) / fromZ);
-  if (bounces <= 0) return null;
-  const across = fromX + (x - fromX) / bounces;
-  if (Math.abs(across) > NEAR_POST) return null;
-  const whole = Math.hypot(across - fromX, fromZ);
-  const y = heightAfterBounce(whole * bounces, whole * (1 - bounces), speed);
-  const aim: Aim = { x: across, y, loose };
-  return { aim, bounces, speed };
-}
 
 /** The shot of somebody who points at the grass in front of goal, where there is nobody. */
 export function shotOffGrass(

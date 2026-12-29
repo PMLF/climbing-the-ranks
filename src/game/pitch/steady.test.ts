@@ -91,7 +91,9 @@ describe("letting go at the right moment", () => {
       share((seed) => {
         const rng = createRng(seed);
         const on = layOffAt({ right: 2, out: 12, by: "foot" }, 0, rng);
-        return decideLayOff({ x: on.at[0], z: on.at[2], loose }, on, rng).result === "assist";
+        return (
+          decideLayOff({ grass: { x: on.at[0], z: on.at[2], loose } }, on, rng).result === "assist"
+        );
       });
     expect(laidOff(0.05)).toBeGreaterThan(laidOff(1) + 0.08);
   });

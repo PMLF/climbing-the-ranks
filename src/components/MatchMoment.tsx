@@ -28,7 +28,7 @@ import {
 } from "@/game/matchplay";
 import { tally } from "@/game/shootout";
 import type { Dive } from "@/game/pitch/dive";
-import type { Decision } from "@/game/pitch/open";
+import type { Decision, Target } from "@/game/pitch/open";
 import type { Tried } from "@/game/pitch/rebound";
 import type { Aim } from "@/game/pitch/aim";
 import type { Spot } from "@/game/pitch/spot";
@@ -146,7 +146,7 @@ export function MatchMoment({
     return made?.play ?? null;
   }
 
-  function layItOff(tried: Tried<Spot>) {
+  function layItOff(tried: Tried<Target>) {
     const made = submitLayOff(save, optionId, tried);
     if (made) keep(made.save);
     return made?.made ?? null;

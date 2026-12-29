@@ -4,6 +4,7 @@ import {
   shotFrom,
   type Attack,
   type Decision,
+  type Target,
   type OpenPlay,
   type Skill,
 } from "./pitch/open";
@@ -46,7 +47,7 @@ import {
 } from "./pitch/corner";
 import { decideStop, type Stop, type Stopped } from "./pitch/stop";
 import { meet, wayOfMeeting, type Meeting } from "./pitch/meeting";
-import { layItOff, type LaidOff, type LayOff } from "./pitch/layoff";
+import { layItOff, shotIn, type LaidOff, type LayOff } from "./pitch/layoff";
 import { takeChance, type Followed, type Tried } from "./pitch/rebound";
 import type { Spot } from "./pitch/spot";
 import { decideDive, faceShot, type Dive, type Faced, type KeeperPlay } from "./pitch/dive";
@@ -68,6 +69,7 @@ import {
   headerAt,
   KEEPER_OUTCOME,
   staked,
+  BLOCKED,
   LAY_OFF_OUTCOME,
   layOffAt,
   mateTexts,
@@ -1052,7 +1054,7 @@ export function layOffFor(save: Save, optionId: string): LayOff | null {
 export function playLayOff(
   draft: Save,
   optionId: string,
-  to: Tried<Spot>,
+  to: Tried<Target>,
 ): Followed<LaidOff> | null {
   const choice = currentChoice(draft, optionId);
   const on = layOffFor(draft, optionId);
@@ -1060,13 +1062,26 @@ export function playLayOff(
   const { match, entry } = choice;
   const rng = drawn(draft, match, "laid off");
   const made = layItOff(to, on, rng);
-  const { result, rating, note, texts } = LAY_OFF_OUTCOME[made.play.result];
-  const first = {
-    result,
-    rating,
-    text: rng.pick(mateTexts(made.play.flight, texts[on.by])),
-    detail: `For a team-mate · ${note}`,
-  };
+  const { result, flight } = made.play;
+  let first: Outcome;
+  if (result === "goal" || result === "missed") {
+    const { aim, chance } = shotIn(to.first, on)!;
+    first = {
+      ...shotOutcome(flight!, riskOf(aim, chance)),
+      text:
+        flight!.result === "blocked"
+          ? rng.pick(BLOCKED)
+          : (on.by === "head" ? tellHeader : tellFinish)(flight!, rng),
+      detail: `Shot · Aimed ${describeAim(aim).toLowerCase()}`,
+    };
+  } else {
+    const { note, texts, ...told } = LAY_OFF_OUTCOME[result];
+    first = {
+      ...told,
+      text: rng.pick(mateTexts(flight, texts[on.by])),
+      detail: `For a team-mate · ${note}`,
+    };
+  }
   recordAll(match, entry.minute, withRebound(first, made.loose, rng));
   advanceMatch(draft);
   return made;

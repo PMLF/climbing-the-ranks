@@ -3,6 +3,7 @@ import { slowed } from "@/game/pitch/slowed";
 import { Group } from "three";
 import { SPEED } from "@/game/pitch/jog";
 import { keeperPose } from "@/game/pitch/keeper";
+import { hipsOf } from "@/game/pitch/posed";
 import {
   isBehind,
   lastStop,
@@ -21,11 +22,15 @@ import { clamp, mix, smooth, type Vec } from "@/game/pitch/vec";
 import { Figure } from "./Figure";
 import { MomentMark } from "./Guide";
 import type { Cast } from "./looks";
-import type { CameraShot } from "./framing";
+import { framed, standing, type CameraShot } from "./framing";
 import { buildBall, buildGoal, rollTo } from "./scenery";
 import { TimedScene, type TimedEvents } from "./TimedScene";
 
-const LEAD_IN = -2.1;
+const LEAD_IN = -1.9;
+/** From where the ball comes, or the forward: with the goal behind them. */
+const ANGLE = -0.65;
+/** From here on the ball and the two of them are together, and the camera with them. */
+const TOGETHER = { behind: [-0.95, -0.4], front: [-0.3, 0.15] } as const;
 
 /** From the side the player does not come from, unless the striker would then hide him. */
 const seenFrom = ({ style }: Stop): 1 | -1 => (style === "round" || style === "front" ? 1 : -1);
@@ -113,16 +118,35 @@ export class StopScene extends TimedScene<number, Stopped> {
     // The ball and the two of them have to be in the picture together when it is time to go.
     const before = clamp(-time, 0, 1.15);
     const middle = behind ? 1.45 * before - 0.6 : 1.2 * (before / 1.15 - 1);
-    // They run at each other before a shot, which fits a phone only seen from behind one of them.
-    const angle = behind ? 0.2 : 0.9;
-    const reach = behind ? 2.9 * before + 1.4 : (SPEED * before + 1.2) * Math.cos(angle);
+    const reach = (behind ? 2.9 * before + 1.4 : SPEED * before + 1.2) * Math.cos(ANGLE);
     const back = Math.max(near, reach / (this.aspect < 1 ? 0.28 : 0.39));
     const from = stopToPitch(on, [
-      seenFrom(on) * back * Math.cos(angle),
+      seenFrom(on) * back * Math.cos(ANGLE),
       2.1,
-      middle - back * Math.sin(angle),
+      middle - back * Math.sin(ANGLE),
     ]);
     const at = stopToPitch(on, [0, 1, middle]);
+    const [since, until] = TOGETHER[behind ? "behind" : "front"];
+    const part = this.still ? 1 : smooth(time, since, until);
+    if (part < 1) {
+      // Until then it is as far back as it takes to have all three in the picture.
+      const start = stopToPitch(on, [seenFrom(on) * Math.cos(ANGLE), 0, -Math.sin(ANGLE)]);
+      const look = {
+        turn: Math.atan2(on.spot[0] - start[0], start[2] - on.spot[2]),
+        down: 0.2,
+      };
+      const forward = stoppedPose(time, on, play);
+      const men = [
+        hipsOf(placeOfStop(on), stopperPose(time, on, play)),
+        hipsOf(forward, forward.pose),
+      ];
+      const wide = framed(
+        [stopBall(time, on, null), on.spot, ...men.flatMap(([x, , z]) => standing(x, z))],
+        look,
+        this.lens,
+      );
+      return { from: mix(wide.from, from, part), at: mix(wide.at, at, part) };
+    }
     // A ball that gets past is followed to see where it goes.
     const lost = play?.result === "lost" && !this.still && !this.replaying;
     const away = lost ? smooth(time, isBehind(on.style) ? 0.9 : 0.12, 1.6) * 0.75 : 0;

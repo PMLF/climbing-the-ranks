@@ -286,7 +286,7 @@ describe("a cross sent on to a team-mate", () => {
 
   const toHim = (save: Save, optionId: string) => {
     const [x, , z] = layOffFor(save, optionId)!.at;
-    return { x, z };
+    return { grass: { x, z } };
   };
 
   it("counts what the team-mate does with it, for the team and for the player", () => {
@@ -309,13 +309,35 @@ describe("a cross sent on to a team-mate", () => {
     expect([...seen]).toEqual(expect.arrayContaining(["assist", "mate saved"]));
   });
 
+  it("counts a shot of the player's own as any other, along the ground as well", () => {
+    const seen = { goal: 0, missed: 0 };
+    const along = { grass: { x: 2.4, z: 1.5 } };
+    for (let seed = 1; seed <= 60; seed++) {
+      const save = at(seed, "cut-back", "ST");
+      const first = seed % 3 ? { goal: { x: seed % 2 ? 2.8 : -2.8, y: 1.6 } } : along;
+      const made = submitLayOff(save, "stop-it", { first })!;
+      const { play, loose } = made.made;
+      if (play.result !== "goal" && play.result !== "missed") throw new Error(play.result);
+      seen[play.result]++;
+      expect(play.result === "goal").toBe(play.flight!.result === "goal");
+      const scored = play.result === "goal" || again(loose) ? 1 : 0;
+      const [before, after] = [save.match!, made.save.match!];
+      expect(after.addedFor - before.addedFor).toBe(scored);
+      if (play.result === "goal") expect(after.goals).toBe(before.goals + 1);
+      expect(after.addedAgainst).toBe(before.addedAgainst);
+    }
+    // It can go in, but it is a poor idea.
+    expect(seen.goal).toBeGreaterThan(0);
+    expect(seen.goal / 60).toBeLessThan(0.3);
+  });
+
   it("is worth nothing when it goes to nobody, and never costs a goal", () => {
     const save = at(2, "far-post", "ST");
-    const made = submitLayOff(save, "back-across", { first: { x: 30, z: 30 } })!;
+    const made = submitLayOff(save, "back-across", { first: { grass: { x: 30, z: 30 } } })!;
     expect(made.made.play.result).toBe("loose");
     expect(made.save.match!.ratingDelta).toBeLessThanOrEqual(save.match!.ratingDelta);
     expect(made.save.match!.addedAgainst).toBe(save.match!.addedAgainst);
-    expect(submitLayOff(save, "down", { first: { x: 0, z: 5 } })).toBeNull();
+    expect(submitLayOff(save, "down", { first: { grass: { x: 0, z: 5 } } })).toBeNull();
   });
 });
 

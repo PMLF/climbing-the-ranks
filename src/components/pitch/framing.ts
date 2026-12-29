@@ -1,4 +1,4 @@
-import type { Vec } from "@/game/pitch/vec";
+import { distance, smooth, type Vec } from "@/game/pitch/vec";
 
 export interface CameraShot {
   from: Vec;
@@ -52,6 +52,52 @@ export function framed(points: readonly Vec[], look: Look, lens: Lens): CameraSh
     right[i] * across.middle + up[i] * along.middle + ahead[i] * forward;
   const from: Vec = [spot(0), spot(1), spot(2)];
   return { from, at: [from[0] + ahead[0], from[1] + ahead[1], from[2] + ahead[2]] };
+}
+
+/** A ball on its way to somebody: all of it as it is at some time, which is 0 when it is met. */
+export interface Coming {
+  /** From when it is played in. */
+  travels: number;
+  /** The side it comes from: 1 is the right. */
+  side: 1 | -1;
+  ballAt: (time: number) => Vec;
+  /** Whoever it is about, where they are standing. */
+  peopleAt: (time: number) => readonly Vec[];
+  goal: readonly Vec[];
+  /** Which way the camera looks by the time it is met. */
+  look: Look;
+}
+
+/** The furthest the camera looks towards the wing, and how finely that is tried out. */
+const WINGWARD = 1.35;
+const TURNS = 15;
+
+/**
+ * The people, the ball and the goal in one picture from the start. While the ball is far away
+ * the camera looks across the pitch from the other side, which is how all of it fits from near
+ * by, and it comes round behind them and closer as the ball does.
+ */
+export function comingIn(time: number, coming: Coming, lens: Lens): CameraShot {
+  const { travels, side, ballAt, peopleAt, goal, look } = coming;
+  const near = side * Math.max(...goal.map(([x]) => side * x));
+  const round = smooth(time, -travels, -0.15);
+  // At first only the near post, and then more and more of the goal.
+  const pointsAt = (when: number, open: number): Vec[] => [
+    ballAt(when),
+    ...peopleAt(when),
+    ...goal.map(([x, y, z]): Vec => [near + (x - near) * open, y, z]),
+  ];
+  const start = pointsAt(-travels, 0);
+  const [first] = peopleAt(-travels);
+  let best = { turn: look.turn, far: Infinity };
+  for (let i = 0; i <= TURNS; i++) {
+    const turn = (side * WINGWARD * i) / TURNS;
+    const { from } = framed(start, { ...look, turn }, lens);
+    const far = distance(from, first!);
+    if (far < best.far) best = { turn, far };
+  }
+  const turn = best.turn + (look.turn - best.turn) * round;
+  return framed(pointsAt(time, round), { ...look, turn }, lens);
 }
 
 const beyond = (angle: number, most: number): number =>

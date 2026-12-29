@@ -27,7 +27,7 @@ import { GOAL } from "@/game/pitch/ball";
 import { buildBall, buildGoal, buildStand, netGive, rollTo } from "./scenery";
 import { TimedScene, type TimedEvents } from "./TimedScene";
 
-const LEAD_IN = -2.5;
+const LEAD_IN = -2.1;
 /** The forward comes from the other side of the ball. */
 const BEYOND = 0.5;
 /** The picture looks along the cross, and a little towards the goal. */
@@ -161,12 +161,16 @@ export class AerialScene extends TimedScene<number, Aerial> {
     }
     // From the other side, along the way the ball comes, so that it is seen from the boot on,
     // with the goal it is all about at the edge of the picture.
+    // The player is in it as well, on the way there, and it comes closer as the ball does.
     const { side } = on;
-    const from = crossedFrom({ spot, unsteady: 1 }, side);
+    const before = Math.min(time, 0);
+    const runs = toPitch(on, headerPose(before, jump, incoming).pelvis);
+    const coming = highBallAt(before, on, null, spot);
     const shot = framed(
       [
         ...standing(spot[0], spot[2]),
-        ...standing(from[0], from[2]),
+        ...standing(runs[0], runs[2]),
+        coming,
         [spot[0], 3.4, spot[2] + 1],
         [side * GOAL.halfWidth, GOAL.height, 0],
       ],

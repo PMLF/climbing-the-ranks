@@ -13,11 +13,11 @@ import { ReboundScene, type FollowedEvents } from "./ReboundScene";
 import { Figure } from "./Figure";
 import type { Cast } from "./looks";
 import { hipsOf } from "@/game/pitch/posed";
-import { framed, standing, type CameraShot } from "./framing";
+import { comingIn, standing, type CameraShot } from "./framing";
 import { GOAL_CORNERS, netGive, rollTo } from "./scenery";
 
-/** The first look is at whoever crosses it. */
-const LEAD_IN = -2.5;
+/** A moment before it is crossed. */
+const LEAD_IN = -2.1;
 /** The picture is turned a little towards the wing, which has the ball and the goal closer. */
 const TURNED = 0.05;
 
@@ -66,7 +66,7 @@ export class MeetingScene extends ReboundScene<Aim, Header> {
   }
 
   protected holds(): number | null {
-    return this.done ? null : this.way.holds;
+    return this.done ? null : 0;
   }
 
   protected ballFrom(): Vec {
@@ -106,7 +106,6 @@ export class MeetingScene extends ReboundScene<Aim, Header> {
     const ball = flight && time > 0 ? flight.positionAt(time) : way.ballAt(time);
     rollTo(this.ball, ball);
     this.wait(way.chance.others, ball);
-    this.showMeeting();
     const pose = way.pose(time, play, ball);
     this.player.pose(pose);
     this.crosser.pose(strikePose(time + way.travels));
@@ -124,14 +123,19 @@ export class MeetingScene extends ReboundScene<Aim, Header> {
         at: [spot[0] - way.side * 0.2, spot[1] < 1 ? 1 : 1.5, spot[2] - 0.6],
       };
     }
-    // First the cross being hit, then back to see it come with the goal to aim at, and closer
-    // again as it is met.
-    const [x, , z] = hipsOf(way.place, way.pose(way.holds, null, way.ballAt(way.holds)));
-    const held = framed(
-      [way.ballAt(way.holds), ...GOAL_CORNERS, ...standing(x, z), ...standing(spot[0], spot[2])],
-      { turn: way.side * TURNED, down: 0.17 },
-      this.lens,
-    );
+    // The cross and the player running onto it, and then in behind as it is met.
+    const coming = {
+      travels: way.travels,
+      side: way.side,
+      ballAt: way.ballAt,
+      peopleAt: (when: number) => {
+        const [x, , z] = hipsOf(way.place, way.pose(when, null, way.ballAt(when)));
+        return [...standing(x, z), ...standing(spot[0], spot[2])];
+      },
+      goal: GOAL_CORNERS,
+      look: { turn: way.side * TURNED, down: 0.17 },
+    };
+    const held = comingIn(this.still ? 0 : Math.min(time, 0), coming, this.lens);
     if (this.still) return held;
     const close: CameraShot = {
       from: [
@@ -141,13 +145,10 @@ export class MeetingScene extends ReboundScene<Aim, Header> {
       ],
       at: [spot[0] * 0.25, 1.2, 0],
     };
-    const wide = this.aspect < 1 ? 17 : 8;
-    const wing: Vec = [spot[0] + way.side * wide, 1.2, spot[2] - 2];
-    const turned = smooth(time, -way.travels - 0.25, way.holds);
-    const nearer = smooth(time, way.holds, 0.15);
+    const nearer = smooth(time, 0, 0.5);
     const shot = {
       from: mix(held.from, close.from, nearer),
-      at: mix(mix(wing, held.at, turned), close.at, nearer),
+      at: mix(held.at, close.at, nearer),
     };
     return this.following(shot, ball, time < (flight?.arrival ?? Infinity));
   }
