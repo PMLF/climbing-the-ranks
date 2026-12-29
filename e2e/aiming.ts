@@ -19,6 +19,23 @@ export async function pull(page: Page, on: Locator, right: number, down: number)
   await page.mouse.up();
 }
 
+/** Pulls back and moves about until the screen says that it goes there, and lets go. */
+export async function pullUntil(page: Page, on: Locator, words: string) {
+  const box = (await on.getByRole("application").boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.5];
+  const aim = on.getByRole("status", { name: "Aim" });
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (const down of [-0.03, -0.08, -0.14, 0.02]) {
+    for (const right of [0.12, 0.2, 0.28, -0.12, -0.2, -0.28]) {
+      await page.mouse.move(x + box.width * right, y + box.height * down, { steps: 2 });
+      await page.waitForTimeout(150);
+      if ((await aim.innerText()).includes(words)) return page.mouse.up();
+    }
+  }
+  throw new Error(`Nowhere says ${words}`);
+}
+
 /**
  * Plays on until `over` is there. It can stop again on the way: past a defender, and when the ball
  * comes back to the player.

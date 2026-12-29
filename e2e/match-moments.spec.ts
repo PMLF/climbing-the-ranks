@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { playOut, pull, RESULTS, waits } from "./aiming";
+import { playOut, pull, pullUntil, RESULTS, waits } from "./aiming";
 import {
   currentScene,
   newGame,
@@ -452,24 +452,42 @@ for (const { position, id, choice, stage, verb, told } of [
   });
 }
 
-for (const { position, id, choice, told } of [
-  { position: "CM", id: "burst", choice: /Run beyond the strikers/, told: /First time · Aimed / },
+for (const { position, id, choice, by, told } of [
+  {
+    position: "CM",
+    id: "burst",
+    choice: /Run beyond the strikers/,
+    by: [0.1, 0.12],
+    told: /First time · Aimed /,
+  },
+  // The same chance, sent on to the team-mate and headed at goal instead.
   {
     position: "ST",
     id: "back-across",
     choice: /Head it back across goal/,
+    by: "Pass",
     told: /For a team-mate · /,
   },
-  { position: "CM", id: "whip-it", choice: /Play it/, told: /Corner · / },
+  {
+    position: "ST",
+    id: "back-across",
+    choice: /Head it back across goal/,
+    by: [0.1, 0.12],
+    told: /Shot · Aimed /,
+  },
+  { position: "CM", id: "whip-it", choice: /Play it/, by: [0.1, 0.12], told: /Corner · / },
 ] as const) {
-  test(`a ${position} plays "${id}" in a match by pulling, and it counts`, async ({ page }) => {
+  test(`a ${position} plays "${id}" in a match by pulling (${by}), and it counts`, async ({
+    page,
+  }) => {
     await open(page, atMoment(position, id));
     const before = await goals(page);
     await page.getByRole("button", { name: choice }).click();
     const dialog = page.getByRole("dialog");
     await waits(dialog);
     expect(await goals(page)).toEqual(before);
-    await pull(page, dialog, 0.1, 0.12);
+    if (typeof by === "string") await pullUntil(page, dialog, by);
+    else await pull(page, dialog, by[0], by[1]);
     const over = dialog.getByRole("button", { name: "Play on" });
     await playOut(page, dialog, over);
     await over.click();
