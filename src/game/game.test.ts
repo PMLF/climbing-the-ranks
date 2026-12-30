@@ -121,7 +121,8 @@ describe("playing a season", () => {
 
   it("moves the player to a bigger club when a risky transfer works, and remembers the old people", () => {
     let found = false;
-    for (let seed = 1; seed <= 300 && !found; seed++) {
+    // It is rare, so the search begins where it is known to happen.
+    for (let seed = 48; seed <= 300 && !found; seed++) {
       const save = playSeason(newGame(choices("CM"), startClub, seed), () => "risky");
       const moved = save.clubs.length > 1;
       if (moved && getClub(save.clubId).rating > getClub(startClub).rating) {
