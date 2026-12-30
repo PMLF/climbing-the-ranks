@@ -1,4 +1,4 @@
-export const SOUNDS = ["crowd", "goal", "ooh", "kick", "post", "whistle"] as const;
+export const SOUNDS = ["crowd", "goal", "ooh", "kick", "post", "save", "whistle"] as const;
 export type SoundName = (typeof SOUNDS)[number];
 
 /** The page for a phone has its own version of this, with the files inside it. */

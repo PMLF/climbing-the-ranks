@@ -3,14 +3,15 @@ import goal from "../../public/sounds/goal.mp3?inline";
 import kick from "../../public/sounds/kick.mp3?inline";
 import ooh from "../../public/sounds/ooh.mp3?inline";
 import post from "../../public/sounds/post.mp3?inline";
+import save from "../../public/sounds/save.mp3?inline";
 import whistle from "../../public/sounds/whistle.mp3?inline";
 
-export const SOUNDS = ["crowd", "goal", "ooh", "kick", "post", "whistle"] as const;
+export const SOUNDS = ["crowd", "goal", "ooh", "kick", "post", "save", "whistle"] as const;
 export type SoundName = (typeof SOUNDS)[number];
 
 /** The sounds of `src/components/soundFiles.ts`, inside the page. */
 const FILES = new Map<SoundName, string>(
-  Object.entries({ crowd, goal, ooh, kick, post, whistle }) as [SoundName, string][],
+  Object.entries({ crowd, goal, ooh, kick, post, save, whistle }) as [SoundName, string][],
 );
 
 export async function readSound(name: SoundName): Promise<ArrayBuffer> {

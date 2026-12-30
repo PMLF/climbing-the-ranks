@@ -3,6 +3,7 @@ import { Box3, type Camera, Mesh, type Object3D, SphereGeometry, Vector3 } from 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { kit } from "@/game/clubs/kits";
 import { decideAerial, highBall } from "@/game/pitch/aerial";
+import { BEST } from "@/game/pitch/header";
 import { layItOff } from "@/game/pitch/layoff";
 import { meet, wayOfMeeting, type Meeting } from "@/game/pitch/meeting";
 import { swingFor } from "@/game/pitch/steady";
@@ -377,5 +378,34 @@ describe("what is heard", () => {
     expect(first.filter((name) => name === "ooh")).toHaveLength(1);
     expect(first).not.toContain("goal");
     expect(first).not.toContain("post");
+  });
+
+  it("is a kick and then gloves when the keeper stops it", () => {
+    const { first, again } = listen("saved");
+    expect(first.filter((name) => name === "kick" || name === "save")).toEqual(["kick", "save"]);
+    expect(again).toEqual(["kick", "save"]);
+  });
+
+  it.each([
+    ["catch", "save"],
+    ["punch", "save"],
+    ["head", "kick"],
+  ] as const)("is the right sound for a high ball won: %s", (duty, sound) => {
+    const on = highBall(duty, { right: 0, out: 6 }, 1, 0.2);
+    let end = Infinity;
+    const events = {
+      onDecide: () => decideAerial(BEST, on, createRng(1)),
+      onResult: () => (end = 0),
+      onEnd() {},
+    };
+    heard.length = 0;
+    const scene = new AerialScene(document.createElement("canvas"), events, on, cast);
+    scene.begin();
+    for (let i = 1; i < 900 && end > 0; i++) {
+      frame(i * 16);
+      if ((Reflect.get(scene, "time") as number) >= BEST) scene.act(null);
+    }
+    scene.dispose();
+    expect(heard.filter((name) => name === "kick" || name === "save").at(-1)).toBe(sound);
   });
 });

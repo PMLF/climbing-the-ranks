@@ -653,7 +653,7 @@ The practice pages only exist in a build with `PRACTICE_PAGES=1`, and "Try again
 
 **Why:** A crowd and a post made by the browser were turned down by the owner. Recordings that are CC0 need no fee and no credit. Naming a moment for every kick in nine kinds of play would be easy to get wrong.
 
-**Consequences:** `contact.ts` compares the speed of the ball from one picture to the next: a sudden change is a kick, or the frame if it is there. New kinds of play are heard without more work. The crowd cheers when the ball is in the net in 3D, and the match, which tells the goal afterwards, then stays quiet (`sound.ts`). Watching it again has only the ball. All the files together are about 250 KB and are read at the first match. If one is missing, it is silent.
+**Consequences:** `contact.ts` compares the speed of the ball from one picture to the next: a sudden change is a kick, the frame if it is there, or a goalkeeper's gloves if a shot is stopped on its line. New kinds of play are heard without more work. The crowd cheers when the ball is in the net in 3D, and the match, which tells the goal afterwards, then stays quiet (`sound.ts`). Watching it again has only the ball. All the files together are about 250 KB and are read at the first match. If one is missing, it is silent.
 
 ## 117. A career with a club that is gone does not open
 

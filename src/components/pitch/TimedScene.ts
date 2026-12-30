@@ -59,6 +59,10 @@ export abstract class TimedScene<Input, Play> extends PitchView {
     void play;
     return null;
   }
+  /** Whoever gets to the ball now does it with his hands. */
+  protected get byHand(): boolean {
+    return false;
+  }
   /** How long before that a replay starts. */
   protected readonly lead: number = 0.9;
   protected replayFrom(play: Play): number {
@@ -83,7 +87,8 @@ export abstract class TimedScene<Input, Play> extends PitchView {
     if (!before || !this.ballSpeed || this.time < this.heardUntil) return;
     const contact = contactAt(now, before, speed);
     if (!contact) return;
-    hear(contact.sound, contact.loud);
+    const gloves = contact.sound === "kick" && this.byHand;
+    hear(gloves ? "save" : contact.sound, contact.loud);
     this.heardUntil = this.time + ONE_TOUCH;
   }
 

@@ -13,6 +13,7 @@ const VOLUME: Record<SoundName, number> = {
   ooh: 0.8,
   kick: 0.7,
   post: 0.8,
+  save: 0.75,
   whistle: 0.3,
 };
 /** The beginning of the crowd is repeated at its end, so that going round is not heard. */
@@ -129,7 +130,8 @@ export function setCrowd(size: number): void {
 }
 
 /** The ball and the referee. */
-export const hear = (name: "kick" | "post" | "whistle", loud = 1): void => void start(name, loud);
+export const hear = (name: "kick" | "post" | "save" | "whistle", loud = 1): void =>
+  void start(name, loud);
 
 /** The crowd, if there is one. The bigger it is, the louder. */
 export function react(name: "goal" | "ooh", loud = 1): void {

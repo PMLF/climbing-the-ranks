@@ -91,6 +91,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- A kick has a drier sound, and a save has one of its own.
 - The play stops for you to aim when the ball is at your foot or head, not while it is on its way. The same goes for a rebound.
 - When laying off is an option, it looks like one: there is a defender between you and the goal, and your team-mate is free. You can still shoot, and if it goes in it is your goal.
 - Blocks and tackles leave less time, and first-time finishes are a little harder.

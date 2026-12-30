@@ -108,6 +108,10 @@ export class AerialScene extends TimedScene<number, Aerial> {
     return jumpTiming(time, this.on);
   }
 
+  protected override get byHand(): boolean {
+    return this.on.duty !== "head" && this.play !== null && this.play.result !== "lost";
+  }
+
   protected settledAt(play: Aerial): number {
     return settledIn(play);
   }

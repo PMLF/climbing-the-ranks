@@ -13,8 +13,15 @@ describe("the sound of the ball", () => {
   it("is the frame when it comes back off a post or the bar", () => {
     expect(contactAt([3.66, 1, 0.1], [2, 0, -25], [-3, 0, 9])?.sound).toBe("post");
     expect(contactAt([-1, 2.44, 0.1], [0, 1, -25], [0, -2, 9])?.sound).toBe("post");
-    // The keeper pushes it away in the middle of the goal.
-    expect(contactAt([1, 1, 0.3], [0, 0, -25], [6, 0, 9])?.sound).toBe("kick");
+  });
+
+  it("is a pair of gloves when a keeper pushes a shot away or holds it, and not a tap-in", () => {
+    expect(contactAt([1, 1, 0.3], [0, 0, -25], [6, 0, 9])?.sound).toBe("save");
+    expect(contactAt([0, 1, 0.4], [0, 0, -20], [0, 0, 0])?.sound).toBe("save");
+    // Somebody in the way further out, a loose ball knocked in, and a cross turned in.
+    expect(contactAt([0, 1, 8], [0, 0, -25], [3, 0, 6])?.sound).toBe("kick");
+    expect(contactAt([1, 0.1, 1.2], [1, 0, 4], [0, 0, -15])?.sound).toBe("kick");
+    expect(contactAt([1, 0.1, 1.2], [12, 0, -6], [0, 0, -18])?.sound).toBe("kick");
   });
 
   it("is nothing for a bounce, a slow roll or the net", () => {

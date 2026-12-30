@@ -15,7 +15,7 @@ test("the files of the sounds are served, and may be decoded under the policy", 
   await page.goto("/");
   const seconds = await page.evaluate(async () => {
     const context = new AudioContext();
-    const names = ["crowd", "goal", "ooh", "kick", "post", "whistle"];
+    const names = ["crowd", "goal", "ooh", "kick", "post", "save", "whistle"];
     const read = names.map(async (name) => {
       const data = await (await fetch(`/sounds/${name}.mp3`)).arrayBuffer();
       return (await context.decodeAudioData(data)).duration;

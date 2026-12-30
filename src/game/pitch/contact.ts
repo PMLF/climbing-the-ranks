@@ -8,8 +8,11 @@ const LOUDEST = 26;
 /** How near the frame the ball is, in metres, when it hits it. */
 const NEAR = 0.35;
 
+/** How far off his line a goalkeeper stops a shot, at the most. */
+const SAVED = 1.6;
+
 export interface Contact {
-  sound: "kick" | "post";
+  sound: "kick" | "post" | "save";
   /** From 0 to 1. */
   loud: number;
 }
@@ -26,5 +29,7 @@ export function contactAt([x, y, z]: Vec, before: Vec, after: Vec): Contact | nu
   const byPost = Math.abs(Math.abs(x) - GOAL.halfWidth) < NEAR && y < GOAL.height + NEAR;
   const byBar = Math.abs(y - GOAL.height) < NEAR && Math.abs(x) < GOAL.halfWidth + NEAR;
   if (Math.abs(z) < NEAR && (byPost || byBar)) return { sound: "post", loud: Math.max(loud, 0.7) };
-  return { sound: "kick", loud };
+  // It was on its way in, and somebody in goal had hands on it.
+  const kept = before[2] < -HEARD && after[2] - before[2] > HEARD;
+  return { sound: kept && z < SAVED ? "save" : "kick", loud };
 }
