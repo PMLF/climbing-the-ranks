@@ -1,5 +1,5 @@
 import type * as Three from "three";
-import { Box3, type Camera, Mesh, type Object3D, SphereGeometry, Vector3 } from "three";
+import { Box3, type Camera, Mesh, type Object3D, Raycaster, SphereGeometry, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { kit } from "@/game/clubs/kits";
 import { decideAerial, highBall } from "@/game/pitch/aerial";
@@ -9,7 +9,7 @@ import { meet, wayOfMeeting, type Meeting } from "@/game/pitch/meeting";
 import { swingFor } from "@/game/pitch/steady";
 import { bestStop, stopBall, stopOf, stoppedPose } from "@/game/pitch/stop";
 import { BALL_RADIUS } from "@/game/pitch/strike";
-import type { LayOffHow } from "@/game/moments";
+import { MOMENTS, type LayOffHow } from "@/game/moments";
 import { createRng, type Rng } from "@/game/rng";
 import { finishAt, headerAt, layOffAt } from "@/game/shots";
 import { AerialScene } from "./AerialScene";
@@ -265,6 +265,51 @@ describe("a forward about to shoot", () => {
         expect(time).toBeGreaterThan(bestStop(on));
         scene.dispose();
       }
+    }
+  });
+});
+
+describe("a ball to meet first time", () => {
+  const cast = castFor(kit("red white solid red"), kit("white blue solid white"), 9, 1);
+
+  /** How much of the goal the player stands in front of, from 0 to 1. */
+  function hidden(figure: Figure): number {
+    seen.scene!.updateMatrixWorld(true);
+    const eye = seen.camera!.position;
+    let [behind, all] = [0, 0];
+    for (let x = -3.5; x < 3.6; x += 0.35) {
+      for (let y = 0.15; y < 2.44; y += 0.3) {
+        const ray = new Vector3(x, y, 0).sub(eye);
+        const caster = new Raycaster(eye, ray.clone().normalize(), 0, ray.length());
+        caster.camera = seen.camera!;
+        all += 1;
+        behind += Number(caster.intersectObject(figure.group, true).length > 0);
+      }
+    }
+    return behind / all;
+  }
+
+  const options = MOMENTS.flatMap(({ options }) => options);
+  it.each([
+    ["a phone", 366, 600],
+    ["a small phone", 340, 400],
+    ["a desktop", 1000, 600],
+  ])("is aimed with the goal in sight, and not the player's back: %s", (_name, width, height) => {
+    for (const [i, { header, finish }] of options.entries()) {
+      if (!header && !finish) continue;
+      const rng = createRng(i);
+      const canvas = document.createElement("canvas");
+      Object.defineProperties(canvas, {
+        clientWidth: { value: width },
+        clientHeight: { value: height },
+      });
+      const on = header ? headerAt(header, 2, rng) : finishAt(finish!, 2, rng);
+      const scene = new MeetingScene(canvas, { onHold() {} } as never, wayOfMeeting(on), cast);
+      for (let at = 1; at < 200 && !scene.aiming; at++) frame(at * 50);
+      frame(30_000);
+      expect(scene.aiming).toBe(true);
+      expect(hidden(Reflect.get(scene, "player") as Figure)).toBeLessThan(0.13);
+      scene.dispose();
     }
   });
 });

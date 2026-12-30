@@ -20,6 +20,13 @@ import { GOAL_CORNERS, netGive, rollTo } from "./scenery";
 const LEAD_IN = -2.1;
 /** The picture is turned a little towards the wing, which has the ball and the goal closer. */
 const TURNED = 0.05;
+/** Looking down from high enough to see the goal over the player's head: upright, and otherwise. */
+const DOWN = [0.44, 0.37] as const;
+/**
+ * Room behind the player, in metres, so that he does not fill the picture. The further out he is,
+ * the closer to him the camera would be with only the goal to fit in.
+ */
+const roomAt = (out: number): number => clamp((out - 6) / 2.5, 0.6, 3.5);
 
 /** Sending a cross at goal first time, watched from behind the player. */
 export class MeetingScene extends ReboundScene<Aim, Header> {
@@ -130,17 +137,18 @@ export class MeetingScene extends ReboundScene<Aim, Header> {
       ballAt: way.ballAt,
       peopleAt: (when: number) => {
         const [x, , z] = hipsOf(way.place, way.pose(when, null, way.ballAt(when)));
-        return [...standing(x, z), ...standing(spot[0], spot[2])];
+        const room = roomAt(spot[2]);
+        return [...standing(x, z), ...standing(x, z + room), ...standing(spot[0], spot[2])];
       },
       goal: GOAL_CORNERS,
-      look: { turn: way.side * TURNED, down: 0.17 },
+      look: { turn: way.side * TURNED, down: DOWN[this.aspect < 1 ? 0 : 1] },
     };
     const held = comingIn(this.still ? 0 : Math.min(time, 0), coming, this.lens);
     if (this.still) return held;
     const close: CameraShot = {
       from: [
         spot[0] * 0.5 - way.side * 1.1,
-        2.9,
+        4.6,
         Math.max(way.out(time, pose), spot[2] - 0.5) + 8.6,
       ],
       at: [spot[0] * 0.25, 1.2, 0],
