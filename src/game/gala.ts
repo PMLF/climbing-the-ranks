@@ -1,3 +1,4 @@
+import { honour } from "./honours";
 import { addJournal, pushFeed } from "./feed";
 import { GALA_SCENES } from "./galaScenes";
 import { reveal, SHORTLIST, WORLD_PLAYER } from "./ranking";
@@ -57,6 +58,7 @@ export function nameWinner(draft: Save): void {
     addJournal(draft, `Number ${place} in the world in ${season}.`);
     return;
   }
+  honour(draft, "ball", WORLD_PLAYER, season);
   const { player } = draft;
   player.morale = 100;
   player.reputation = Math.min(100, player.reputation + 10);

@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { newGame } from "../src/game/game";
+import { isFullTime } from "../src/game/matchplay";
+import { ATTRIBUTES } from "../src/game/player";
 import { ensurePeer, meetPeer, PEER_KEY } from "../src/game/peer";
 import { choices, startClub, step } from "../src/game/playthrough";
 import type { Save } from "../src/game/state";
@@ -162,4 +164,44 @@ test("the goals of a match stand next to the ball, on one line", async ({ page }
     ];
   });
   expect(Math.abs(text! - icon!)).toBeLessThan(5);
+});
+
+/** The final whistle of a final that has been won, still to be blown. */
+function aboutToLift(): Save {
+  for (let seed = 1; seed < 30; seed++) {
+    let save = newGame(choices("ST"), startClub, seed);
+    // They begin with the super cup.
+    save.clubId = "fc-portuense";
+    for (const attribute of ATTRIBUTES) save.player.attributes[attribute] = 16;
+    for (let guard = 0; save.phase !== "done" && guard < 900; guard++) {
+      const before = save;
+      save = step(save);
+      if (before.phase !== "match" || !before.match || !isFullTime(before.match)) continue;
+      const fresh = save.feed.slice(-(save.feedTotal - before.feedTotal));
+      if (fresh.some((item) => item.type === "honour" && item.prize === "trophy")) return before;
+    }
+  }
+  throw new Error("Never won anything");
+}
+
+test("a cup is lifted after the final, and can be watched again", async ({ page }) => {
+  await open(page, aboutToLift(), "/play");
+  await page.getByRole("button", { name: "Leave the pitch" }).click();
+  const lifting = page.getByRole("dialog", { name: /winners$/ });
+  await expect(lifting).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+  await lifting.getByRole("button", { name: "Continue" }).click();
+  await expect(lifting).toBeHidden();
+
+  const card = page.getByRole("region", { name: /winners$/ });
+  await card.getByRole("button", { name: /^Watch it again/ }).click();
+  await expect(lifting).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(lifting).toBeHidden();
+
+  // It is not celebrated again whenever the game is opened.
+  await page.reload();
+  await expect(card).toBeVisible();
+  await expect(lifting).toBeHidden();
 });

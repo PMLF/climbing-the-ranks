@@ -6,6 +6,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Trophies are lifted. When the team wins a cup or a league, the captain raises the trophy and hands it to you, or you go first if the armband is yours. Going up a division, the World Player of the Year and the Golden Boot have a celebration each. They can be watched again from the story.
+- Every prize has its own drawing, in the story, in your honours and at the end of a season.
 - The README says that the game is an unofficial work of fiction.
 - The game can be put on a phone's home screen, on Android and iPhone, where it opens like an app and works without a connection. "Install" in the menu does it, or shows how.
 - A way back from the new career screen.

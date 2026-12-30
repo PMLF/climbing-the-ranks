@@ -242,3 +242,5 @@ Game loop and save system only.
 107. The first release is played at `pedrofonseca.dev/climbing-the-ranks`, next to the owner's other projects. Nothing made for testing is in it.
 108. The game can be installed on a phone, iPhone and Android, straight from the site and without an app store.
 109. In every play the player, the ball and whatever matters are in the picture from the first moment. The play stops for aiming when the ball touches the player, not before. When passing is the safer choice, it has to look like it: the player's own way to goal is closed and the team-mate's is open. A goal always counts.
+110. Winning a trophy with the team and going up a division are celebrated in 3D. So are the prize for the best player in the world and the Golden Boot. Other individual prizes get a card of their own that looks like a prize.
+111. The player's body never hides the goal while aiming.

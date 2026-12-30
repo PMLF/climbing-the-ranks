@@ -1,3 +1,4 @@
+import { honour } from "../honours";
 import { seasonLabel } from "../calendar";
 import type { StoryEvent } from "../events";
 import { addJournal, pushFeed, resultLine, startScene } from "../feed";
@@ -179,6 +180,7 @@ export function finishInternational(
     if (final?.week !== national.played) continue;
     const name = `${season.names[id]} winners`;
     draft.trophies.push({ season: seasonLabel(draft.startYear), name, kind: "team" });
+    honour(draft, "trophy", name, undefined, nation.id);
     player.reputation = Math.min(100, player.reputation + 10);
     player.morale = 100;
     say(draft, `${nation.name} win the ${season.names[id]}, and you were part of it.`);

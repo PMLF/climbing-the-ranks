@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Honour } from "@/game/honours";
 import type { FeedItem, Save } from "@/game/state";
 import { getClub } from "@/game/world";
 import { Badge } from "./ClubVisuals";
+import { HonourCard } from "./HonourCard";
 import { Icon } from "./Icons";
 import { RollLine } from "./Dice";
 import { MatchSummary } from "./MatchCard";
@@ -82,7 +84,15 @@ function Change({ text }: { text: string }) {
   );
 }
 
-function Item({ save, item }: { save: Save; item: FeedItem }) {
+function Item({
+  save,
+  item,
+  onWatch,
+}: {
+  save: Save;
+  item: FeedItem;
+  onWatch?: (honour: Honour) => void;
+}) {
   switch (item.type) {
     case "divider":
       return <div className={game.divider}>{item.text}</div>;
@@ -163,6 +173,8 @@ function Item({ save, item }: { save: Save; item: FeedItem }) {
       return <TransferCard save={save} move={item} />;
     case "ranking":
       return <RankingCard item={item} />;
+    case "honour":
+      return <HonourCard honour={item} onWatch={onWatch && (() => onWatch(item))} />;
   }
 }
 
@@ -174,6 +186,7 @@ export function Feed({
   save,
   hidden,
   onRevealAll,
+  onWatch,
   live,
   liveKey,
 }: {
@@ -181,6 +194,8 @@ export function Feed({
   /** How many of the newest entries have not appeared yet. */
   hidden: number;
   onRevealAll: () => void;
+  /** Shows again how something was won. */
+  onWatch?: (honour: Honour) => void;
   live?: ReactNode;
   liveKey: string;
 }) {
@@ -224,7 +239,7 @@ export function Feed({
       <ol className={game.items}>
         {visible.map((item, index) => (
           <li key={first + index} className={first + index >= opened ? game.arrive : undefined}>
-            <Item save={save} item={item} />
+            <Item save={save} item={item} onWatch={onWatch} />
           </li>
         ))}
         {live ? <li className={game.arrive}>{live}</li> : null}

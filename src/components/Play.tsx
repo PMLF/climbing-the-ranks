@@ -6,6 +6,7 @@ import { SEASON_WEEKS } from "@/game/calendar";
 import { weekPreview } from "@/game/game";
 import { getClub } from "@/game/world";
 import { Badge } from "./ClubVisuals";
+import { Celebration, useCelebration } from "./Celebration";
 import { Composer, type Played } from "./Composer";
 import { Feed } from "./Feed";
 import { Icon } from "./Icons";
@@ -77,6 +78,7 @@ export function Play() {
   const live = useLiveMatch(save, played !== null);
   useMatchSound(save, live, played !== null);
   const { hidden, revealing, revealAll } = useReveal(save);
+  const won = useCelebration(save, hidden);
 
   if (save === undefined)
     return (
@@ -173,6 +175,7 @@ export function Play() {
             save={save}
             hidden={hidden}
             onRevealAll={revealAll}
+            onWatch={won.watch}
             live={
               live && !revealing ? (
                 <LiveMatchCard save={save} live={live} update={update} />
@@ -217,6 +220,9 @@ export function Play() {
             </button>
           ))}
         </nav>
+        {won.showing && !played ? (
+          <Celebration key={won.key} save={save} honour={won.showing} onDone={won.done} />
+        ) : null}
         {played ? (
           <MatchMoment {...played} update={update} onClose={() => setPlayed(null)} />
         ) : null}

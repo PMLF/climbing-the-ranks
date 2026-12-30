@@ -63,6 +63,16 @@
   -webkit-user-select: none;
 }
 
+/* Only to look at. */
+.show {
+  position: relative;
+  flex: 1;
+  min-height: min(18rem, 55dvh);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
+}
+
 /* The goal is wide: on a phone held upright, more height would only add grass and sky. */
 .wide {
   composes: stage;

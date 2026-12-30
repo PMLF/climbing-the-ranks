@@ -130,3 +130,23 @@ export const SCENERY = {
   /** The right moment. */
   now: "#ffffff",
 } as const;
+
+/** What is won, and what it is won on. */
+export const PRIZES = {
+  gold: "#f0bd3a",
+  /** So that gold is never as dark as what is behind it. */
+  glow: "#6b4608",
+  dark: "#8f6414",
+  wood: "#2a1d16",
+  steps: "#eef2ef",
+  stand: "#16302a",
+  confetti: ["#f0bd3a", "#f7f8f5"],
+} as const;
+
+/** The rest of a team, who do not all look the same. */
+export const teamOf = (mate: Look, size: number): Look[] =>
+  Array.from({ length: size }, (_, i) => ({
+    ...mate,
+    skin: SCENERY.faces[i % SCENERY.faces.length]!,
+    hair: i % 3 === 1 ? HOME_LOOK.hair : mate.hair,
+  }));

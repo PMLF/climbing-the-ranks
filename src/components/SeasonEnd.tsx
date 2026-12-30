@@ -13,12 +13,14 @@ import {
   termsFrom,
 } from "@/game/contracts";
 import { canRetire, mustRetire, retire, startNextSeason } from "@/game/game";
+import { prizeOf } from "@/game/honours";
 import { overallRating } from "@/game/player";
 import { RANKED } from "@/game/ranking";
 import type { Save } from "@/game/state";
 import { seasonSummary } from "@/game/views";
 import { clubIn, getClub, leagueName } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
+import { PrizeIcon } from "./Prize";
 import { ordinal } from "./ordinal";
 import { PlayerCard, SeasonTiles } from "./Sidebar";
 import { ProfileProvider } from "./Profiles";
@@ -153,11 +155,14 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
           <strong>In the world:</strong> {worldPlace(save)}
         </p>
         {save.trophies.some((trophy) => trophy.season === summary.season) ? (
-          <ul className={styles.list}>
+          <ul className={styles.cabinet}>
             {save.trophies
               .filter((trophy) => trophy.season === summary.season)
               .map((trophy) => (
-                <li key={trophy.name}>🏆 {trophy.name}</li>
+                <li key={trophy.name}>
+                  <PrizeIcon prize={prizeOf(trophy)} size={56} />
+                  {trophy.name}
+                </li>
               ))}
           </ul>
         ) : (

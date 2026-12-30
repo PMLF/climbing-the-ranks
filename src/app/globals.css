@@ -32,6 +32,11 @@
   --color-gold: #6f5200;
   --color-gold-bg: #fdeeb0;
   --color-brick: #9c3d24;
+  /* What is won, the same in both themes. */
+  --color-prize: #dca526;
+  --color-prize-shade: #96690f;
+  --color-prize-base: #5b4636;
+  --color-prize-light: rgb(255 255 255 / 0.55);
 
   /* Typography: system fonts (fast, private, no external requests), tabular numbers */
   --font-sans:

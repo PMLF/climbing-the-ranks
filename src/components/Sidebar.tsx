@@ -5,6 +5,7 @@ import { canHire, contractOf, euros, HELP, HELP_IDS, yearsLeft } from "@/game/co
 import { AREAS, banNote } from "@/game/discipline";
 import { setHelp } from "@/game/game";
 import { ARMBAND_NAMES, armbandOf, missingForArmband } from "@/game/captaincy";
+import { prizeOf, type Prize } from "@/game/honours";
 import { MONTH_AWARD } from "@/game/monthly";
 import { seasonLabel } from "@/game/calendar";
 import { nationalView } from "@/game/national/view";
@@ -29,6 +30,7 @@ import {
 import type { Save } from "@/game/state";
 import { getClub, tierWords } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
+import { PrizeIcon } from "./Prize";
 import { shirtOf } from "@/game/shirts";
 import { Bar, Meter, toneFor } from "./Meter";
 import { ordinal } from "./ordinal";
@@ -142,19 +144,21 @@ function ArmbandFacts({ save }: { save: Save }) {
 }
 
 /** The honours, with a prize won month after month told once. */
-function honours(trophies: Save["trophies"]): { key: string; text: string }[] {
+function honours(trophies: Save["trophies"]): { key: string; prize: Prize; text: string }[] {
   const monthly = trophies.filter(({ name }) => name.startsWith(MONTH_AWARD));
   const rest = trophies.filter((trophy) => !monthly.includes(trophy));
   return [
-    ...rest.map(({ season, name, kind }) => ({
-      key: `${season}-${name}`,
-      text: `${kind === "team" ? "🏆" : "⭐"} ${name}`,
+    ...rest.map((trophy) => ({
+      key: `${trophy.season}-${trophy.name}`,
+      prize: prizeOf(trophy),
+      text: trophy.name,
     })),
     ...(monthly.length > 0
       ? [
           {
             key: MONTH_AWARD,
-            text: `⭐ ${MONTH_AWARD}${monthly.length > 1 ? `, ${monthly.length} times` : ""}`,
+            prize: "star" as const,
+            text: `${MONTH_AWARD}${monthly.length > 1 ? `, ${monthly.length} times` : ""}`,
           },
         ]
       : []),
@@ -290,8 +294,12 @@ export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
             </span>
           </li>
         ))}
-        {honours(save.trophies).map(({ key, text }) => (
-          <li key={key}>{text}</li>
+        {honours(save.trophies).map(({ key, prize, text }) => (
+          <li key={key}>
+            <span className={styles.clubCell}>
+              <PrizeIcon prize={prize} size={24} /> {text}
+            </span>
+          </li>
         ))}
       </ul>
       <p className={`${styles.muted} ${styles.small}`}>

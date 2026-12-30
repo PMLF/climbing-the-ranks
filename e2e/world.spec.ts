@@ -38,6 +38,9 @@ test("the gala names the best player in the world, and the way to the top is com
   const result = story.getByRole("region", { name: /World Player of the Year/ });
   await expect(result.getByRole("listitem").first()).toContainText("(you)");
   await expect(story).toContainText("You are World Player of the Year");
+  const prize = page.getByRole("dialog", { name: "World Player of the Year" });
+  await prize.getByRole("button", { name: "Continue" }).click();
+  await expect(prize).toBeHidden();
   const you = page.getByRole("button", { name: "You", exact: true });
   if (await you.isVisible()) await you.click();
   const me = page.getByRole("region", { name: "Your player" });

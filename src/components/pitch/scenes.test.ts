@@ -12,7 +12,9 @@ import { BALL_RADIUS } from "@/game/pitch/strike";
 import { MOMENTS, type LayOffHow } from "@/game/moments";
 import { createRng, type Rng } from "@/game/rng";
 import { finishAt, headerAt, layOffAt } from "@/game/shots";
+import type { Prize } from "@/game/honours";
 import { AerialScene } from "./AerialScene";
+import { CelebrationScene } from "./CelebrationScene";
 import type { Figure } from "./Figure";
 import { LayOffScene } from "./LayOffScene";
 import { castFor } from "./looks";
@@ -452,5 +454,39 @@ describe("what is heard", () => {
     }
     scene.dispose();
     expect(heard.filter((name) => name === "kick" || name === "save").at(-1)).toBe(sound);
+  });
+});
+
+describe("what is won", () => {
+  const cast = castFor(kit("red white solid red"), kit("red white solid red"), 9, 0);
+  const SCREENS = { "a phone": [366, 560], "a small phone": [340, 340], "a desktop": [1000, 520] };
+  const PRIZES: Prize[] = ["trophy", "promotion", "ball", "boot"];
+  const cases = Object.entries(SCREENS).flatMap(([name, size]) =>
+    PRIZES.flatMap((prize) =>
+      [true, false].map((leads) => [prize, leads, name, size as [number, number]] as const),
+    ),
+  );
+
+  it.each(cases)("is in the picture with the player: %s, leads %s, %s", (prize, leads, _, size) => {
+    const canvas = document.createElement("canvas");
+    Object.defineProperties(canvas, {
+      clientWidth: { value: size[0] },
+      clientHeight: { value: size[1] },
+    });
+    const scene = new CelebrationScene(canvas, prize, leads, cast);
+    const player = (Reflect.get(scene, "player") as Figure).group;
+    const won = Reflect.get(scene, "prize") as Object3D;
+    for (let i = 1; i < 100; i++) {
+      frame(i * 100);
+      for (const thing of [player, won]) {
+        const { min, max } = new Box3().setFromObject(thing);
+        for (const y of [min.y, max.y]) {
+          const at = new Vector3((min.x + max.x) / 2, y, (min.z + max.z) / 2).project(seen.camera!);
+          expect(Math.abs(at.x), `at ${i / 10}`).toBeLessThan(1);
+          expect(Math.abs(at.y), `at ${i / 10}`).toBeLessThan(1.02);
+        }
+      }
+    }
+    scene.dispose();
   });
 });

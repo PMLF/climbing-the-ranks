@@ -66,6 +66,7 @@ import { armbandNote, isCaptain, reviewArmband } from "./captaincy";
 import { askForLoan, loanClubs, mayGoOnLoan } from "./loans";
 import { numbersFor, reviewShirt } from "./shirts";
 import { closeMonth, countForMonth } from "./monthly";
+import { GOLDEN_BOOT, honour, isHonour, liftCup } from "./honours";
 import { MONTH_PRIZE } from "./stories/captain";
 import { afterCards, forgetYellows, isSuspended } from "./discipline";
 import { nowHeard, wasHeard } from "./heard";
@@ -139,6 +140,7 @@ import {
   initialEurope,
   initialInvited,
   ratingIn,
+  leagueName,
 } from "./world";
 
 export const START_YEAR = 2026;
@@ -650,6 +652,7 @@ export function submitFullTime(save: Save): Save {
   draft.weekMatches.push(report);
   draft.match = null;
   pushFeed(draft, { type: "match", report });
+  liftCup(draft, save.match.fixtureId, report);
   if (cards) pushFeed(draft, { type: "effects", items: [cards] });
   if (save.match.sentOff) toldOff(draft);
   addJournal(draft, resultLine(report, draft.clubId));
@@ -984,7 +987,8 @@ const clampTo100 = (value: number): number => Math.max(0, Math.min(100, value));
 function tellMonth(draft: Save): void {
   const news = closeMonth(draft);
   if (!news) return;
-  pushFeed(draft, { type: "narration", segments: [{ type: "text", text: news.text }] });
+  if (news.won) honour(draft, "star", news.title, news.text);
+  else pushFeed(draft, { type: "narration", segments: [{ type: "text", text: news.text }] });
   const { player, scheduled } = draft;
   player.reputation = clampTo100(player.reputation + (news.won ? 3 : 1));
   player.morale = clampTo100(player.morale + (news.won ? 8 : 2));
@@ -1049,6 +1053,8 @@ function tell(draft: Save, changes: Changes): void {
   if (changes.world.length > 0) draft.worldNews = changes.world.slice(0, 8);
 }
 
+const YOUNG_PLAYER = "Young Player of the Season";
+
 /** Records the season, hands out honours and finds who wants the player next. */
 function endSeason(draft: Save): void {
   const summary = seasonSummary(draft);
@@ -1059,17 +1065,27 @@ function endSeason(draft: Save): void {
     draft.trophies.push({ season: summary.season, name, kind });
     lifted ||= kind === "team";
   };
+  const season = seasonFor(draft, SEASON_WEEKS);
+  const next = nextWorld(season, draft.clubStates, setupOf(draft).seed);
+  const up =
+    summary.movement === "Promoted"
+      ? `Promoted to the ${leagueName(clubIn(next.clubs, draft.clubId))}`
+      : undefined;
 
-  if (played && summary.position === 1) add(`${summary.divisionName} champions`, "team");
+  if (played && summary.position === 1) {
+    const title = `${summary.divisionName} champions`;
+    add(title, "team");
+    honour(draft, "trophy", title, up);
+  } else if (up) honour(draft, "promotion", up);
   for (const competition of summary.competitions) {
-    // Staying up in a play-off is a relief, not an honour.
-    const honour = !competition.name.endsWith(" play-off");
-    if (played && honour && competition.result === "Winners") {
+    // The team lifted it at the final: see `liftCup`.
+    if (played && isHonour(competition.name) && competition.result === "Winners") {
       add(`${competition.name} winners`, "team");
     }
   }
   if (draft.player.age <= 21 && draft.stats.appearances >= 10 && average >= 7) {
-    add(`Young Player of the Season (${summary.divisionName})`, "individual");
+    add(`${YOUNG_PLAYER} (${summary.divisionName})`, "individual");
+    honour(draft, "star", YOUNG_PLAYER, summary.divisionName);
   }
 
   draft.history.push({
@@ -1085,12 +1101,13 @@ function endSeason(draft: Save): void {
   });
   if (draft.history.length > 40) draft.history.shift();
 
-  const season = seasonFor(draft, SEASON_WEEKS);
   const club = clubIn(draft.clubStates, draft.clubId);
   const league = leagueIdOf(club);
   const { leagueGoals } = draft.stats;
   if (leagueGoals > 0 && season.tables[league] && leagueGoals >= topScorer(draft, season, league)) {
-    add(`Golden Boot (${summary.divisionName}, ${leagueGoals} goals)`, "individual");
+    const won = `${summary.divisionName}, ${leagueGoals} goals`;
+    add(`${GOLDEN_BOOT} (${won})`, "individual");
+    honour(draft, "boot", GOLDEN_BOOT, won);
   }
   takeSteps(draft);
   closePeerSeason(draft);
@@ -1098,7 +1115,6 @@ function endSeason(draft: Save): void {
   nameWinner(draft);
   rankSeason(draft, season);
 
-  const next = nextWorld(season, draft.clubStates, setupOf(draft).seed);
   draft.offers = transferOffers(
     setupOf(draft).seed,
     ownClub(draft),

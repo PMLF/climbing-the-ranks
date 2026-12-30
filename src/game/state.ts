@@ -271,6 +271,17 @@ const feedSchema = z.discriminatedUnion("type", [
     place: z.number().int().min(1).max(200),
     top: rankedSchema,
   }),
+  /** Something won, by the team or by the player. */
+  z.object({
+    type: z.literal("honour"),
+    prize: z.enum(["trophy", "promotion", "ball", "boot", "star"]),
+    title: z.string().max(140),
+    note: z.string().max(140).optional(),
+    /** The club or the national team it is won with. */
+    teamId: z.string().max(80),
+    /** The player wears the armband, and is the first to lift it. */
+    leads: z.boolean(),
+  }),
 ]);
 
 /** The player and their national team. */

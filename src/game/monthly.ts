@@ -31,11 +31,7 @@ export function countForMonth(draft: Save, report: MatchReport, won: boolean): v
 const score = ({ matches, ratings, goals, assists, wins }: Save["month"]): number =>
   ratings / matches + goals * 0.15 + assists * 0.08 + (wins / matches) * 0.4;
 
-export interface MonthNews {
-  won: boolean;
-  /** What is told about it. */
-  text: string;
-}
+export type MonthNews = { won: true; title: string; text: string } | { won: false; text: string };
 
 /** At the end of the month's last week: who is the player of the month, if ours was in it. */
 export function closeMonth(draft: Save): MonthNews | null {
@@ -55,7 +51,7 @@ export function closeMonth(draft: Save): MonthNews | null {
       name: `${MONTH_AWARD} (${name}, ${league})`,
       kind: "individual",
     });
-    return { won: true, text: `You are the ${MONTH_AWARD} for ${name} in the ${league}.` };
+    return { won: true, title: MONTH_AWARD, text: `${name}, ${league}` };
   }
   const season = seasonFor(draft, week);
   const table = tableIdOf(season, draft.clubStates, draft.clubId);

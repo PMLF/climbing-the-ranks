@@ -682,3 +682,11 @@ Crosses, lay-offs and rebounds stop at the touch, so the body meets the ball in 
 **Why:** The game is public, and people have careers in their browsers that exist nowhere else.
 
 **Consequences:** `src/game/released/` holds careers written by released versions, one of them in the middle of a match. `released.test.ts` opens them and plays them on. They are never made again to fit a change: whatever is new in a save gets a default, and a club keeps its id. A new one is added when the save gets a new shape.
+
+## 121. What is won is part of the story
+
+**Why:** Trophies were a line in a list at the end of a season. The owner wants to see them lifted.
+
+**Consequences:** The story has a new kind of entry, `honour`, and `honours.ts` decides what goes in it. A cup is lifted right after its final, a league or a promotion at the end of the season, and winning the league and going up is one celebration, not two. `Celebration.tsx` shows the big ones over the whole screen as they come up in the story, once: opening a career again does not repeat them, and the card has a button that does. The list of trophies in a save is as before, so careers already begun keep theirs and get the pictures from their names (`prizeOf`).
+
+There is one scene, `CelebrationScene.ts`, for all of them. The movements are in `pitch/celebrate.ts`, worked out from where the prize is, so that hands and prize are always together. The prizes are shapes of the game's own and copy no real one. With less motion it is a still picture, and without 3D there is a drawing.

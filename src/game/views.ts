@@ -92,7 +92,7 @@ export function clubStanding(
 }
 
 /** The ids of the competitions a club plays in this season, apart from its league. */
-function cupIds(save: Save, clubId: string, season: Season): string[] {
+export function cupIds(save: Save, clubId: string, season: Season): string[] {
   const invited = Object.keys(save.invited).filter((id) => save.invited[id]!.includes(clubId));
   const domestic = Object.keys(season.entries).filter((id) => clubId in season.entries[id]!);
   const europe = (Object.keys(EUROPEAN_CUPS) as EuropeanCup[]).filter((id) =>
