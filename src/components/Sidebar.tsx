@@ -5,8 +5,7 @@ import { canHire, contractOf, euros, HELP, HELP_IDS, yearsLeft } from "@/game/co
 import { AREAS, banNote } from "@/game/discipline";
 import { setHelp } from "@/game/game";
 import { ARMBAND_NAMES, armbandOf, missingForArmband } from "@/game/captaincy";
-import { prizeOf, type Prize } from "@/game/honours";
-import { MONTH_AWARD } from "@/game/monthly";
+import { cabinet } from "@/game/honours";
 import { seasonLabel } from "@/game/calendar";
 import { nationalView } from "@/game/national/view";
 import type { Zone } from "@/game/season";
@@ -143,28 +142,6 @@ function ArmbandFacts({ save }: { save: Save }) {
   );
 }
 
-/** The honours, with a prize won month after month told once. */
-function honours(trophies: Save["trophies"]): { key: string; prize: Prize; text: string }[] {
-  const monthly = trophies.filter(({ name }) => name.startsWith(MONTH_AWARD));
-  const rest = trophies.filter((trophy) => !monthly.includes(trophy));
-  return [
-    ...rest.map((trophy) => ({
-      key: `${trophy.season}-${trophy.name}`,
-      prize: prizeOf(trophy),
-      text: trophy.name,
-    })),
-    ...(monthly.length > 0
-      ? [
-          {
-            key: MONTH_AWARD,
-            prize: "star" as const,
-            text: `${MONTH_AWARD}${monthly.length > 1 ? `, ${monthly.length} times` : ""}`,
-          },
-        ]
-      : []),
-  ];
-}
-
 /** The season in four numbers. */
 export function SeasonTiles({ stats }: { stats: Save["stats"] }) {
   const tiles = [
@@ -294,7 +271,7 @@ export function PlayerCard({ save, update }: { save: Save; update?: Update }) {
             </span>
           </li>
         ))}
-        {honours(save.trophies).map(({ key, prize, text }) => (
+        {cabinet(save.trophies).map(({ key, prize, text }) => (
           <li key={key}>
             <span className={styles.clubCell}>
               <PrizeIcon prize={prize} size={24} /> {text}

@@ -13,7 +13,7 @@ import {
   termsFrom,
 } from "@/game/contracts";
 import { canRetire, mustRetire, retire, startNextSeason } from "@/game/game";
-import { prizeOf } from "@/game/honours";
+import { cabinet } from "@/game/honours";
 import { overallRating } from "@/game/player";
 import { RANKED } from "@/game/ranking";
 import type { Save } from "@/game/state";
@@ -86,6 +86,7 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
   const router = useRouter();
   const [choice, setChoice] = useState<string | null>(null);
   const summary = seasonSummary(save);
+  const won = cabinet(save.trophies.filter(({ season }) => season === summary.season));
   const club = getClub(save.clubId);
   const home = ownClub(save);
   const offers = [...save.offers.filter((id) => id !== home), ...save.loanOffers];
@@ -154,16 +155,14 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
         <p>
           <strong>In the world:</strong> {worldPlace(save)}
         </p>
-        {save.trophies.some((trophy) => trophy.season === summary.season) ? (
+        {won.length > 0 ? (
           <ul className={styles.cabinet}>
-            {save.trophies
-              .filter((trophy) => trophy.season === summary.season)
-              .map((trophy) => (
-                <li key={trophy.name}>
-                  <PrizeIcon prize={prizeOf(trophy)} size={56} />
-                  {trophy.name}
-                </li>
-              ))}
+            {won.map(({ key, prize, text }) => (
+              <li key={key}>
+                <PrizeIcon prize={prize} size={56} />
+                {text}
+              </li>
+            ))}
           </ul>
         ) : (
           <p className={styles.muted}>No trophies this season.</p>

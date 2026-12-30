@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { nameWinner } from "./gala";
 import { newGame } from "./game";
-import { isCelebrated, prizeOf, type Honour } from "./honours";
+import { cabinet, isCelebrated, prizeOf, type Honour } from "./honours";
 import { ATTRIBUTES } from "./player";
 import { choices, startClub, step } from "./playthrough";
 import { WORLD_PLAYER } from "./ranking";
@@ -84,6 +84,23 @@ describe("what is won", () => {
     expect(own(WORLD_PLAYER)).toBe("ball");
     expect(own("Golden Boot (Portuguese First Division, 24 goals)")).toBe("boot");
     expect(own("Player of the Month")).toBe("star");
+  });
+
+  it("puts the biggest first and a monthly prize once", () => {
+    const trophy = (name: string, kind: "team" | "individual" = "individual") => ({
+      season: "2026/27",
+      name,
+      kind,
+    });
+    const kept = cabinet([
+      trophy("Player of the Month (August, Portuguese First Division)"),
+      trophy("Player of the Month (May, Portuguese First Division)"),
+      trophy("Golden Boot (Portuguese First Division, 24 goals)"),
+      trophy("Portuguese First Division champions", "team"),
+      trophy(WORLD_PLAYER),
+    ]);
+    expect(kept.map(({ prize }) => prize)).toEqual(["ball", "trophy", "boot", "star"]);
+    expect(kept.at(-1)!.text).toBe("Player of the Month, 2 times");
   });
 
   it("stops the story for the big ones only", () => {

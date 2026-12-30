@@ -1,5 +1,6 @@
 import { isCaptain } from "./captaincy";
 import { pushFeed } from "./feed";
+import { MONTH_AWARD } from "./monthly";
 import { WORLD_PLAYER } from "./ranking";
 import { seasonFor } from "./seasonData";
 import type { FeedItem, MatchReport, Save } from "./state";
@@ -16,6 +17,26 @@ export function prizeOf({ name, kind }: Save["trophies"][number]): Prize {
   if (kind === "team") return "trophy";
   if (name === WORLD_PLAYER) return "ball";
   return name.startsWith(GOLDEN_BOOT) ? "boot" : "star";
+}
+
+/** The biggest first. */
+const ORDER: Prize[] = ["ball", "trophy", "boot", "star"];
+
+/** What the player has won, with a prize won month after month told once. */
+export function cabinet(trophies: Save["trophies"]): { key: string; prize: Prize; text: string }[] {
+  const monthly = trophies.filter(({ name }) => name.startsWith(MONTH_AWARD));
+  const times = monthly.length > 1 ? `, ${monthly.length} times` : "";
+  const rest = trophies
+    .filter((trophy) => !monthly.includes(trophy))
+    .map((trophy) => ({
+      key: `${trophy.season}-${trophy.name}`,
+      prize: prizeOf(trophy),
+      text: trophy.name,
+    }))
+    .sort((a, b) => ORDER.indexOf(a.prize) - ORDER.indexOf(b.prize));
+  return monthly.length > 0
+    ? [...rest, { key: MONTH_AWARD, prize: "star", text: `${MONTH_AWARD}${times}` }]
+    : rest;
 }
 
 /** The ones worth stopping for. The others are only a card. */
