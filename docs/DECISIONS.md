@@ -690,3 +690,9 @@ Crosses, lay-offs and rebounds stop at the touch, so the body meets the ball in 
 **Consequences:** The story has a new kind of entry, `honour`, and `honours.ts` decides what goes in it. A cup is lifted right after its final, a league or a promotion at the end of the season, and winning the league and going up is one celebration, not two. `Celebration.tsx` shows the big ones over the whole screen as they come up in the story, once: opening a career again does not repeat them, and the card has a button that does. The list of trophies in a save is as before, so careers already begun keep theirs and get the pictures from their names (`prizeOf`).
 
 There is one scene, `CelebrationScene.ts`, for all of them. The movements are in `pitch/celebrate.ts`, worked out from where the prize is, so that hands and prize are always together. The prizes are shapes of the game's own and copy no real one. With less motion it is a still picture, and without 3D there is a drawing.
+
+## 122. The video is made while the replay is shown
+
+**Why:** The owner wants moments to be kept and shown to friends. Recording everything as it is played would cost speed on a phone, for videos that hardly anybody asks for.
+
+**Consequences:** The button plays the replay once more and records it with what the browser already has (`Film.ts`), so there is no new dependency. The video is made on the device and nothing is sent anywhere. It is an MP4 where the browser can make one that phones play, and otherwise a WebM. The crowd is heard, unless the sound is off. A browser that cannot record does not show the button.

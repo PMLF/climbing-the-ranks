@@ -14,6 +14,7 @@ class FakeAudio {
     gain: { value: 0, setTargetAtTime: vi.fn() },
     connect: (to: unknown) => to,
   });
+  createMediaStreamDestination = () => ({ stream: { getAudioTracks: () => ["track"] } });
   createBufferSource = () => {
     const source = {
       buffer: "",
@@ -52,6 +53,16 @@ it("says nothing before anything was pressed, and nothing once it is off", async
   await settle();
   expect(started).toEqual(["kick"]);
   expect(sound.soundIsOn()).toBe(false);
+});
+
+it("can be put in a video, but only while it is on", async () => {
+  expect(sound.soundTrack()).toBeNull();
+  sound.wakeSound();
+  await settle();
+  expect(sound.soundTrack()!.track).toBe("track");
+  sound.setSound(false);
+  await settle();
+  expect(sound.soundTrack()).toBeNull();
 });
 
 it("has a crowd only at a match", async () => {

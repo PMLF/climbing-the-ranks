@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { playOut, RESULTS, waits } from "./aiming";
@@ -44,6 +45,27 @@ test.describe("the 3D shot", () => {
     await over(page).click();
     await expect(stage(page)).toBeFocused();
     await expect(page.getByRole("status")).toHaveText("");
+  });
+
+  test("can be kept as a video", async ({ page }) => {
+    await open(page);
+    await waits(all(page));
+    await stage(page).focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Space");
+    await playOut(page, all(page), over(page));
+    const save = page.getByRole("button", { name: "Save the video" });
+    const able = await page.evaluate(() => typeof MediaRecorder !== "undefined");
+    test.skip(!able, "This browser cannot make videos");
+
+    const saving = page.waitForEvent("download", { timeout: 90_000 });
+    await save.click();
+    await expect(page.getByRole("button", { name: "Saving the video" })).toBeVisible();
+    const video = await saving;
+    expect(video.suggestedFilename()).toMatch(/^climbing-the-ranks(-[a-z]+)+\.(mp4|webm)$/);
+    expect((await stat(await video.path())).size).toBeGreaterThan(20_000);
+    await expect(save).toBeEnabled();
+    await expect(page.getByText(/^[01] scored from 1$/)).toBeVisible();
   });
 
   test("is played by pulling back from the ball and letting go", async ({ page }) => {

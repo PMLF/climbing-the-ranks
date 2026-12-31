@@ -45,6 +45,24 @@ vi.mock("../sound", () => ({
   cheerNow: () => heard.push("goal"),
 }));
 
+const films = vi.hoisted(() => [] as { settled: boolean[] }[]);
+vi.mock("./Film", () => ({
+  Film: class {
+    /** Whether the result was shown, each time that changed. */
+    settled: boolean[] = [];
+    private done!: (video: Blob | null) => void;
+    made = new Promise<Blob | null>((done) => (this.done = done));
+    constructor() {
+      films.push(this);
+    }
+    add(settled: boolean) {
+      if (this.settled.at(-1) !== settled) this.settled.push(settled);
+    }
+    finish = () => this.done(new Blob());
+    stop = () => this.done(null);
+  },
+}));
+
 let frame: FrameRequestCallback = () => {};
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
@@ -368,7 +386,11 @@ describe("what is heard", () => {
   const cast = castFor(kit("red white solid red"), kit("white blue solid white"), 9, 1);
 
   /** Plays shots until one ends like this, and gives back its sounds and those of the replay. */
-  function listen(result: string): { first: string[]; again: string[] } {
+  function listen<Made>(
+    result: string,
+    repeat: (scene: MeetingScene) => Made = (scene) => scene.replay() as Made,
+    atTheEnd: (ball: Vector3, camera: Camera) => void = () => {},
+  ): { first: string[]; again: string[]; made: Made } {
     for (let seed = 1; seed < 200; seed++) {
       const rng = createRng(seed);
       const way = wayOfMeeting(finishAt({ right: 0, out: 12, drops: false }, 4, rng));
@@ -401,10 +423,11 @@ describe("what is heard", () => {
       if (ends === result) {
         heard.length = 0;
         done = false;
-        scene.replay();
+        const made = repeat(scene);
         run();
+        atTheEnd((Reflect.get(scene, "ball") as Object3D).position, seen.camera!);
         scene.dispose();
-        return { first, again: [...heard] };
+        return { first, again: [...heard], made };
       }
       scene.dispose();
     }
@@ -418,6 +441,33 @@ describe("what is heard", () => {
     expect(first).not.toContain("ooh");
     expect(again).toContain("kick");
     expect(again).not.toContain("goal");
+  });
+
+  it("has the crowd again when a video is made of it", async () => {
+    const { again, made } = listen("goal", (scene) => scene.film({ caption: "", result: "Goal" }));
+    expect(again.filter((name) => name === "goal")).toHaveLength(1);
+    expect(await made).toBeInstanceOf(Blob);
+    expect(films.at(-1)!.settled).toEqual([false, true]);
+  });
+
+  it("makes no video of what is left half way", async () => {
+    const { made } = listen("goal", (scene) => {
+      const film = scene.film({ caption: "", result: "Goal" });
+      scene.reset();
+      return film;
+    });
+    expect(await made).toBeNull();
+  });
+
+  it("shows in a replay where the ball ends up", () => {
+    listen(
+      "goal",
+      (scene) => scene.replay(),
+      (ball, camera) => {
+        const at = ball.clone().project(camera);
+        expect(Math.max(Math.abs(at.x), Math.abs(at.y))).toBeLessThan(1);
+      },
+    );
   });
 
   it("is a groan when it goes wide", () => {

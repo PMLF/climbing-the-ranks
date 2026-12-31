@@ -6,6 +6,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- What you do in 3D can be kept as a video, with sound, the score and how it ended. The button is next to "Watch again".
 - Trophies are lifted. When the team wins a cup or a league, the captain raises the trophy and hands it to you, or you go first if the armband is yours. Going up a division, the World Player of the Year and the Golden Boot have a celebration each. They can be watched again from the story.
 - Every prize has its own drawing, in the story, in your honours and at the end of a season.
 - The README says that the game is an unofficial work of fiction.
@@ -131,6 +132,7 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Fixed
 
+- Watching a header or a first-time finish again shows where the ball ends up, and not only how it was met.
 - Headers and first-time finishes are seen from higher up and further back, so the player no longer stands in front of the goal while you aim.
 - After a match, the goals you scored stand next to the ball again, and not under it.
 - The camera shows you, the ball and the goal from the first moment of a cross, a lay-off, a high ball or a forward to stop. It used to begin far away and only then find the play.

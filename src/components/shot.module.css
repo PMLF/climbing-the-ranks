@@ -182,6 +182,7 @@
 .actions {
   grid-area: actions;
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -194,6 +195,37 @@
 .actions button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
+}
+
+/* Small, next to watching it again. */
+.actions .film {
+  flex: none;
+  padding-inline: var(--space-4);
+}
+
+.actions .film[data-filming="true"] {
+  color: var(--color-bad);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .film[data-filming="true"] svg {
+    animation: filming 1s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes filming {
+  to {
+    opacity: 0.3;
+  }
+}
+
+.actions .failed {
+  flex: 1 0 100%;
+  order: 1;
+  margin: 0;
+  color: var(--color-bad);
+  font-size: var(--text-sm);
 }
 
 /* One short line, in the place where the aim is told. */

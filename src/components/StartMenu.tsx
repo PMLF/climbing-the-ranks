@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, type ChangeEvent } from "react";
 import { useSave } from "./useSave";
+import { saveFile } from "./saveFile";
 import { clearSave, exportSave, importSave, storeSave } from "@/game/storage";
 import { HowToPlay } from "./HowToPlay";
 import { Icon } from "./Icons";
@@ -21,12 +22,7 @@ export function StartMenu() {
   function download() {
     const text = save ? exportSave(save) : damaged;
     if (!text) return;
-    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "climbing-the-ranks-save.json";
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(new Blob([text], { type: "application/json" }), "climbing-the-ranks-save.json");
   }
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {

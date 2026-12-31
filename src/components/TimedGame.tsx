@@ -16,6 +16,7 @@ import type { Timing } from "@/game/pitch/steady";
 import type { Cast } from "./pitch/looks";
 import type { Pointed, TimedEvents, TimedScene } from "./pitch/TimedScene";
 import { DrillContext } from "./DrillContext";
+import { ReplayButtons } from "./ReplayButtons";
 import { TimingSign } from "./TimingSign";
 import styles from "./shot.module.css";
 import ui from "./ui.module.css";
@@ -143,12 +144,6 @@ export function TimedGame<Input, Play>({
   const won = results.filter(({ good }) => good).length;
   const onwards = match ? "Play on" : drill ? "Continue" : "Again";
 
-  function replay() {
-    if (phase !== "over") return;
-    scene.current?.replay();
-    setPhase("replaying");
-  }
-
   /** The moment a finger or button goes down counts, not when it comes up again. */
   const pressed = (event: PointerEvent) => {
     if (phase === "running" && event.button === 0) act();
@@ -234,14 +229,12 @@ export function TimedGame<Input, Play>({
         </p>
         <div className={styles.actions}>
           {shown ? (
-            <button
-              type="button"
-              className={ui.buttonSecondary}
-              onClick={replay}
-              aria-disabled={phase === "replaying"}
-            >
-              Watch again
-            </button>
+            <ReplayButtons
+              scene={scene}
+              sign={{ caption, result: known?.words ?? "" }}
+              replaying={phase === "replaying"}
+              onReplay={() => setPhase("replaying")}
+            />
           ) : null}
           {/* One button that changes its words, so keyboard focus stays on it. */}
           <button

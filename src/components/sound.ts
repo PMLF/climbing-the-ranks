@@ -24,6 +24,8 @@ let memory: "on" | "off" = "on";
 const listeners = new Set<() => void>();
 
 let context: AudioContext | null = null;
+/** Everything that is heard goes through here. */
+let out: GainNode | null = null;
 const buffers = new Map<SoundName, Promise<AudioBuffer | null>>();
 let bed: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
 /** How many people are there, from 0 for nobody to 1. */
@@ -61,6 +63,8 @@ export function wakeSound(): void {
   if (!soundIsOn() || typeof AudioContext === "undefined") return;
   if (!context) {
     context = new AudioContext();
+    out = context.createGain();
+    out.connect(context.destination);
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) void context?.suspend().catch(() => {});
       else if (soundIsOn()) void context?.resume().catch(() => {});
@@ -95,7 +99,7 @@ async function start(name: SoundName, loud: number): Promise<void> {
   gain.gain.value = VOLUME[name] * loud;
   const source = context.createBufferSource();
   source.buffer = buffer;
-  source.connect(gain).connect(context.destination);
+  source.connect(gain).connect(out!);
   source.start();
 }
 
@@ -113,7 +117,7 @@ async function fillStadium(): Promise<void> {
       source.loopEnd = LOOP.to;
       const gain = context.createGain();
       gain.gain.value = 0;
-      source.connect(gain).connect(context.destination);
+      source.connect(gain).connect(out!);
       source.start(0, LOOP.from);
       bed = { source, gain };
     }
@@ -127,6 +131,15 @@ export function setCrowd(size: number): void {
   // Nothing that was cheered is still to be told: a penalty in a shoot-out never is.
   if (size === 0) cheered = false;
   void fillStadium();
+}
+
+/** What is heard from now on, for a video. Null if the sound is off. */
+export function soundTrack(): { track: MediaStreamTrack; stop: () => void } | null {
+  if (!context || !out || context.state !== "running") return null;
+  const from = out;
+  const to = context.createMediaStreamDestination();
+  from.connect(to);
+  return { track: to.stream.getAudioTracks()[0]!, stop: () => from.disconnect(to) };
 }
 
 /** The ball and the referee. */

@@ -51,7 +51,7 @@ export abstract class PitchView {
    * Throws when the browser cannot draw in 3D. `centre` is how far out the light falls.
    */
   constructor(
-    private readonly canvas: HTMLCanvasElement,
+    protected readonly canvas: HTMLCanvasElement,
     fans: readonly string[],
     centre: number,
   ) {
@@ -95,7 +95,11 @@ export abstract class PitchView {
     this.camera.position.set(...from);
     this.camera.lookAt(...at);
     this.renderer.render(this.scene, this.camera);
+    this.drawn();
   };
+
+  /** Right after every picture, while it can still be copied. */
+  protected drawn(): void {}
 
   /** What the picture has room for, on this screen. */
   protected get lens(): Lens {

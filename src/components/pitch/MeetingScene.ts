@@ -21,6 +21,8 @@ const LEAD_IN = -2.1;
 /** The picture is turned a little towards the wing, which has the ball and the goal closer. */
 const TURNED = 0.05;
 /** Looking down from high enough to see the goal over the player's head: upright, and otherwise. */
+/** When a replay goes from one camera to the other, just after the touch. */
+const CUT = 0.12;
 const DOWN = [0.44, 0.37] as const;
 /**
  * Room behind the player, in metres, so that he does not fill the picture. The further out he is,
@@ -122,8 +124,8 @@ export class MeetingScene extends ReboundScene<Aim, Header> {
     this.goal.bulge(ball, scored ? netGive(since) : 0);
     this.cheer(scored ? since : 0);
 
-    if (this.replaying) {
-      // From the far side, with the player, the ball and the goal in one picture.
+    if (this.replaying && time < CUT) {
+      // From the far side, to see how he meets it. Then from behind, to see where it goes.
       const back = clamp(7 / this.aspect, 7, 9);
       return {
         from: [spot[0] - way.side * back, 1.7, spot[2] + back * 0.42],

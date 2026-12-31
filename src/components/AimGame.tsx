@@ -16,6 +16,7 @@ import type { AimEvents, AimScene, Preview } from "./pitch/AimScene";
 import type { AimedMatch, Result } from "./TimedGame";
 import { DrillContext } from "./DrillContext";
 import { FINGER } from "./Swipe";
+import { ReplayButtons } from "./ReplayButtons";
 import { TimingSign } from "./TimingSign";
 import styles from "./shot.module.css";
 import ui from "./ui.module.css";
@@ -148,12 +149,6 @@ export function AimGame<Input, Play>({
   const won = results.filter(({ good }) => good).length;
   const onwards = match ? "Play on" : drill ? "Continue" : "Again";
 
-  function replay() {
-    if (phase !== "over") return;
-    scene.current?.replay();
-    setPhase("replaying");
-  }
-
   function pressed(event: PointerEvent<HTMLDivElement>) {
     if (phase !== "aiming" || !event.isPrimary || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -258,14 +253,12 @@ export function AimGame<Input, Play>({
         <div className={styles.actions}>
           {shown ? (
             <>
-              <button
-                type="button"
-                className={ui.buttonSecondary}
-                onClick={replay}
-                aria-disabled={phase === "replaying"}
-              >
-                Watch again
-              </button>
+              <ReplayButtons
+                scene={scene}
+                sign={{ caption, result: known?.words ?? "" }}
+                replaying={phase === "replaying"}
+                onReplay={() => setPhase("replaying")}
+              />
               <button type="button" className={ui.button} onClick={carryOn}>
                 {onwards}
               </button>

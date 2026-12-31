@@ -244,3 +244,4 @@ Game loop and save system only.
 109. In every play the player, the ball and whatever matters are in the picture from the first moment. The play stops for aiming when the ball touches the player, not before. When passing is the safer choice, it has to look like it: the player's own way to goal is closed and the team-mate's is open. A goal always counts.
 110. Winning a trophy with the team and going up a division are celebrated in 3D. So are the prize for the best player in the world and the Golden Boot. Other individual prizes get a card of their own that looks like a prize.
 111. The player's body never hides the goal while aiming.
+112. A moment played in 3D can be downloaded as a video, with a small button next to "Watch again".

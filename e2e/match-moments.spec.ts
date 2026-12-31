@@ -644,7 +644,15 @@ test("the coach's drill is played in 3D, and then the week goes on", async ({ pa
   const onwards = drill.getByRole("button", { name: "Continue" });
   await playOut(page, drill, onwards);
   // Nothing suggests going round again: that is only for trying things out.
-  await expect(drill.getByRole("button")).toHaveText(["Back", "Watch again", "Continue"]);
+  await expect(drill.getByRole("button")).toHaveText([
+    "Back",
+    "Watch again",
+    // Where the browser can make one.
+    ...((await page.evaluate(() => typeof MediaRecorder !== "undefined"))
+      ? ["Save the video"]
+      : []),
+    "Continue",
+  ]);
   await onwards.click();
   await expect(drill).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Go to training" })).toHaveCount(0);
