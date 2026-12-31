@@ -189,7 +189,8 @@ test("a boy at a big club is asked for on loan, and picks a number where he goes
   await take.click();
   await expect(take).toHaveCount(0);
   await showPlayer(page, isMobile);
-  await expect(page.getByRole("img", { name: `, number ${number}` })).toBeVisible();
+  const me = page.getByRole("region", { name: "Your player" });
+  await expect(me.getByRole("img", { name: `, number ${number}` })).toBeVisible();
   await expect(page.getByText("On loan from", { exact: true })).toBeVisible();
 });
 

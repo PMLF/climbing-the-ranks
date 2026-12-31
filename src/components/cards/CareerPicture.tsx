@@ -54,7 +54,7 @@ export function CareerPicture({ save }: { save: Save }) {
               tone="muted"
               weight={600}
             >
-              {`${appearances} matches · ${goals} goals`}
+              {`${appearances} ${appearances === 1 ? "match" : "matches"} · ${goals} ${goals === 1 ? "goal" : "goals"}`}
             </Words>
           </g>
         );
