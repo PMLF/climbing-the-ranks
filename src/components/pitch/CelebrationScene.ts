@@ -66,6 +66,9 @@ const HUDDLE: readonly Vec[] = [
   [1.4, 0, -1.35],
 ];
 
+/** By then everything has been seen, though the party goes on. */
+const LASTS = 9;
+
 const PIECES = 240;
 /** Paper falls from this high, this fast. */
 const HIGH = 6.5;
@@ -83,6 +86,7 @@ export class CelebrationScene extends PitchView {
   private readonly place = new Group();
   private readonly floor: number;
   private time = 0;
+  private replaying = false;
   protected override readonly across = [38, 40] as const;
   protected override readonly tall = [24, 62] as const;
 
@@ -93,6 +97,8 @@ export class CelebrationScene extends PitchView {
     /** The player wears the armband. */
     private readonly leads: boolean,
     cast: Cast,
+    /** It has been watched again. */
+    private readonly onEnd: () => void,
   ) {
     super(canvas, cast.fans, OUT);
     const colors = [cast.mate.shirt, cast.mate.trim] as const;
@@ -154,6 +160,21 @@ export class CelebrationScene extends PitchView {
     this.start();
   }
 
+  replay(): void {
+    this.cut();
+    this.time = 0;
+    this.replaying = true;
+    this.quiet = false;
+  }
+
+  protected get settled(): boolean {
+    return this.still || this.time > this.lifts;
+  }
+
+  protected get over(): boolean {
+    return this.time > LASTS;
+  }
+
   /** When there is something to cheer. */
   private get lifts(): number {
     return this.what === "promotion" ? 0.5 : LIFT;
@@ -161,6 +182,10 @@ export class CelebrationScene extends PitchView {
 
   protected step(passed: number): CameraShot {
     this.time += passed;
+    if (this.replaying && this.over) {
+      this.replaying = false;
+      this.onEnd();
+    }
     // For those who ask for less motion it is a picture of the best moment.
     const time = this.still ? LIFTED : this.time;
     const since = time - this.lifts;

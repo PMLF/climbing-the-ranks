@@ -3,7 +3,6 @@ import { contactAt } from "@/game/pitch/contact";
 import type { Timing } from "@/game/pitch/steady";
 import type { Vec } from "@/game/pitch/vec";
 import { hear, react } from "../sound";
-import { Film, type Sign } from "./Film";
 import type { CameraShot } from "./framing";
 import { PitchView } from "./PitchView";
 
@@ -36,8 +35,6 @@ export abstract class TimedScene<Input, Play> extends PitchView {
   /** 0 while waiting to start, and once it is over. */
   protected speed = 0;
   private announced = false;
-  /** The video being made of it. */
-  private filming: Film | null = null;
   /** How fast the ball was going. */
   private ballSpeed: Vec | null = null;
   /** One touch can take two pictures to show, and is heard once. */
@@ -145,34 +142,12 @@ export abstract class TimedScene<Input, Play> extends PitchView {
     this.speed = REPLAY_SPEED;
   }
 
-  /** Shows it again and makes a video of it, with the crowd. Null if that cannot be done. */
-  async film(sign: Sign): Promise<Blob | null> {
-    this.replay();
-    try {
-      this.filming = new Film(this.canvas, sign);
-    } catch {
-      return null;
-    }
-    this.quiet = false;
-    return this.filming.made;
+  protected get settled(): boolean {
+    return this.play !== null && this.time > this.settledAt(this.play) + RESULT_DELAY;
   }
 
-  protected override drawn(): void {
-    if (!this.filming || !this.play) return;
-    this.filming.add(this.time > this.settledAt(this.play) + RESULT_DELAY);
-    if (this.speed > 0) return;
-    this.filming.finish();
-    this.filming = null;
-  }
-
-  private cut(): void {
-    this.filming?.stop();
-    this.filming = null;
-  }
-
-  override dispose(): void {
-    this.cut();
-    super.dispose();
+  protected get over(): boolean {
+    return this.speed === 0;
   }
 
   protected step(passed: number): CameraShot {

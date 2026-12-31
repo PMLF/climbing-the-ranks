@@ -25,6 +25,7 @@ import {
 import { COUNTRIES, getClub, leagueName, type Club, type CountryId } from "@/game/world";
 import { numbersFor } from "@/game/shirts";
 import { Badge, Kit } from "./ClubVisuals";
+import { ChallengeIntro, useChallenge } from "./Challenge";
 import { ShirtPicker } from "./ShirtPicker";
 import { FIRST_OPENING } from "@/game/openings";
 import { loadSave, storeSave } from "@/game/storage";
@@ -59,14 +60,19 @@ export function NewCareer() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [nationality, setNationality] = useState("Portugal");
-  const [position, setPosition] = useState<Position>("CM");
+  const [wanted, setPosition] = useState<Position>("CM");
   const [backgroundId, setBackgroundId] = useState(BACKGROUNDS[0]?.id ?? "");
   const [strengthId, setStrengthId] = useState(STRENGTHS[0]?.id ?? "");
   const [flawId, setFlawId] = useState(FLAWS[0]?.id ?? "");
   const [points, setPoints] = useState<Attributes>(emptyPoints());
   const [country, setCountry] = useState<CountryId | "">("");
-  const [clubId, setClubId] = useState("");
-  const [seed] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1);
+  const [first, setClubId] = useState("");
+  const challenge = useChallenge();
+  const [luck] = useState(() => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1);
+  // A challenge has decided these.
+  const seed = challenge?.seed ?? luck;
+  const position = challenge?.position ?? wanted;
+  const clubId = challenge?.clubId ?? first;
   const [shirt, setShirt] = useState<number | null>(null);
   const [browse, setBrowse] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
@@ -107,15 +113,20 @@ export function NewCareer() {
       points,
     };
     const found = validateCreation(choices);
-    if (!country) found.push("Choose the country you want to start in.");
+    if (!country && !challenge) found.push("Choose the country you want to start in.");
     else if (!clubId) found.push("Choose your first club.");
     else if (!shirt || !numbers.includes(shirt)) found.push("Choose your shirt number.");
     setProblems(found);
     if (found.length > 0) return;
     // Starting again is a different start: nothing in it is from the career before.
     const last = loadSave();
-    const before = last && (last.opening ?? FIRST_OPENING);
-    const save = newGame(choices, clubId, seed, { generated, before, shirt: shirt ?? undefined });
+    const before = challenge ? null : last && (last.opening ?? FIRST_OPENING);
+    const save = newGame(choices, clubId, seed, {
+      generated,
+      before,
+      shirt: shirt ?? undefined,
+      challenge: challenge?.score,
+    });
     if (storeSave(save) !== "stored") {
       setProblems([
         "Your browser would not let the game save. Check that site data is allowed, then try again.",
@@ -131,6 +142,7 @@ export function NewCareer() {
       <Link href="/">Back</Link>
       <h1 className={styles.title}>New career</h1>
       <p className={styles.lead}>You are 17.</p>
+      {challenge ? <ChallengeIntro challenge={challenge} /> : null}
       <form onSubmit={submit} className={styles.stack} noValidate>
         <div className={styles.field}>
           <label htmlFor="first-name">First name</label>
@@ -166,20 +178,22 @@ export function NewCareer() {
             ))}
           </select>
         </div>
-        <div className={styles.field}>
-          <label htmlFor="position">Position</label>
-          <select
-            id="position"
-            value={position}
-            onChange={(e) => setPosition(e.target.value as Position)}
-          >
-            {POSITIONS.map((entry) => (
-              <option key={entry} value={entry}>
-                {entry}: {POSITION_NAMES[entry]}
-              </option>
-            ))}
-          </select>
-        </div>
+        {challenge ? null : (
+          <div className={styles.field}>
+            <label htmlFor="position">Position</label>
+            <select
+              id="position"
+              value={position}
+              onChange={(e) => setPosition(e.target.value as Position)}
+            >
+              {POSITIONS.map((entry) => (
+                <option key={entry} value={entry}>
+                  {entry}: {POSITION_NAMES[entry]}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <fieldset className={styles.fieldset}>
           <legend>Background</legend>
@@ -260,28 +274,30 @@ export function NewCareer() {
           ))}
         </fieldset>
 
-        <fieldset className={styles.fieldset}>
-          <legend>Where do you want to start?</legend>
-          {COUNTRIES.map((entry) => (
-            <label key={entry.id} className={styles.choice}>
-              <input
-                type="radio"
-                name="country"
-                checked={country === entry.id}
-                onChange={() => {
-                  setCountry(entry.id);
-                  setClubId("");
-                }}
-              />
-              <span>
-                {entry.name}{" "}
-                <span className={styles.muted}>({entry.divisions.length} divisions)</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        {challenge ? null : (
+          <fieldset className={styles.fieldset}>
+            <legend>Where do you want to start?</legend>
+            {COUNTRIES.map((entry) => (
+              <label key={entry.id} className={styles.choice}>
+                <input
+                  type="radio"
+                  name="country"
+                  checked={country === entry.id}
+                  onChange={() => {
+                    setCountry(entry.id);
+                    setClubId("");
+                  }}
+                />
+                <span>
+                  {entry.name}{" "}
+                  <span className={styles.muted}>({entry.divisions.length} divisions)</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
 
-        {country ? (
+        {country && !challenge ? (
           <fieldset className={styles.fieldset}>
             <legend>Your first club</legend>
             {!browse ? (

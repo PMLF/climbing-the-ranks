@@ -1,18 +1,19 @@
 import type { ReactNode } from "react";
 import { POSITION_GROUP } from "@/game/moments";
-import { peerClub, peerNumbers, peerOf, seasonsAbove } from "@/game/peer";
-import { overallRating } from "@/game/player";
+import { rivalry } from "@/game/sharing";
 import type { Save } from "@/game/state";
-import { clubStanding, playedThrough } from "@/game/views";
+import { clubStanding } from "@/game/views";
 import { clubIn, getClub, leagueName, tierWords } from "@/game/world";
 import { Badge } from "./ClubVisuals";
+import { RivalPicture } from "./cards/RivalPicture";
+import { ShareButton } from "./ShareButton";
 import { ordinal } from "./ordinal";
 import { Avatar, ClubLink, PersonName } from "./Profiles";
 import game from "./game.module.css";
 import styles from "./ui.module.css";
 
 /** One thing both are measured by. The better side stands out. */
-function Row({
+export function Row({
   label,
   you,
   his,
@@ -64,22 +65,9 @@ function Duels({ won, drawn, lost }: { won: number; drawn: number; lost: number 
 
 /** The player next to his career rival: this season, or the whole of both careers. */
 export function RivalCard({ save, career = false }: { save: Save; career?: boolean }) {
-  const known = peerOf(save);
-  if (!known) return null;
-  const { peer, person } = known;
-  const stopped = person.status === "retired";
-  // Once he has stopped there is no season of his to look at.
-  const whole = career || stopped;
-  const total = (years: { appearances: number; goals: number }[]) => ({
-    appearances: years.reduce((sum, year) => sum + year.appearances, 0),
-    goals: years.reduce((sum, year) => sum + year.goals, 0),
-  });
-  const over = save.phase === "done" || save.phase === "retired";
-  const now = over ? [] : [save.stats];
-  const you = whole ? total([...save.history, ...now]) : save.stats;
-  const hisNow = over || stopped ? [] : [peerNumbers(save, playedThrough(save))];
-  const his = whole ? total([...peer.years, ...hisNow]) : peerNumbers(save, playedThrough(save));
-  const hisClub = peerClub(peer);
+  const both = rivalry(save, career);
+  if (!both) return null;
+  const { whole, person, you, his, hisClub, overall, higherUp } = both;
   const place = (clubId: string) => {
     const club = clubIn(save.clubStates, clubId);
     const standing = clubStanding(save, clubId);
@@ -92,14 +80,17 @@ export function RivalCard({ save, career = false }: { save: Save; career?: boole
       </span>
     );
   };
-  const yours = overallRating(save.player);
   const scorer = !["GK", "DEF"].includes(POSITION_GROUP[save.player.position]);
-  const { above, of } = seasonsAbove(save);
   return (
     <section className={game.rivalCard} aria-labelledby="career-rival">
       <h2 id="career-rival" className={styles.visuallyHidden}>
         You and your career rival
       </h2>
+      <div className={game.rivalShare}>
+        <ShareButton label="Share you and your rival" name="rival">
+          <RivalPicture save={save} career={career} />
+        </ShareButton>
+      </div>
       <div className={game.rivalHead}>
         <span className={game.rivalSide}>
           <Avatar name={save.player.name} large />
@@ -126,7 +117,12 @@ export function RivalCard({ save, career = false }: { save: Save; career?: boole
             <>
               <Row label="Club" you={<Club id={save.clubId} />} his={<Club id={hisClub} />} />
               <Row label="League" you={place(save.clubId)} his={place(hisClub)} />
-              <Row label="Overall" you={yours} his={peer.level} better={yours - peer.level} />
+              <Row
+                label="Overall"
+                you={overall.you}
+                his={overall.his}
+                better={overall.you - overall.his}
+              />
             </>
           )}
           <Row
@@ -138,17 +134,17 @@ export function RivalCard({ save, career = false }: { save: Save; career?: boole
           {scorer ? (
             <Row label="Goals" you={you.goals} his={his.goals} better={you.goals - his.goals} />
           ) : null}
-          {of > 0 ? (
+          {higherUp.you + higherUp.his > 0 ? (
             <Row
               label="Seasons higher up"
-              you={above}
-              his={of - above}
-              better={above - (of - above)}
+              you={higherUp.you}
+              his={higherUp.his}
+              better={higherUp.you - higherUp.his}
             />
           ) : null}
         </tbody>
       </table>
-      <Duels {...peer.duels} />
+      <Duels {...both.duels} />
     </section>
   );
 }

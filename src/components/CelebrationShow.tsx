@@ -13,21 +13,38 @@ import { crowdFor } from "./useSound";
 import styles from "./shot.module.css";
 
 /** The picture of it: whose shirt it was won in, and how many people came. */
-export function CelebrationShow({ save, honour }: { save: Save; honour: Honour }) {
+export function CelebrationShow({
+  save,
+  honour,
+  onScene,
+  onEnd,
+}: {
+  save: Save;
+  honour: Honour;
+  /** Hands it over, for it to be watched again, and null when it is gone. */
+  onScene: (scene: CelebrationScene | null) => void;
+  onEnd: () => void;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const nation = isNation(honour.teamId);
   const crowd = nation ? 1 : crowdFor(ratingIn(save.clubStates, honour.teamId));
+  const ended = useEffectEvent(onEnd);
+  const handOver = useEffectEvent(onScene);
   const build = useEffectEvent((on: HTMLCanvasElement) => {
     const { home } = getTeam(honour.teamId);
     const { position } = save.player;
     const cast = castFor(home, home, nation ? nationalShirt(position) : shirtOf(save), 0);
     const player = position === "GK" ? cast.goalie : cast.player;
-    return new CelebrationScene(on, honour.prize, honour.leads, { ...cast, player });
+    return new CelebrationScene(on, honour.prize, honour.leads, { ...cast, player }, ended);
   });
   useEffect(() => {
     if (!canvas.current) return;
-    const scene = build(canvas.current);
-    return () => scene.dispose();
+    const built = build(canvas.current);
+    handOver(built);
+    return () => {
+      handOver(null);
+      built.dispose();
+    };
   }, []);
   useEffect(() => {
     setCrowd(crowd);

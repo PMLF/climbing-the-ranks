@@ -523,7 +523,7 @@ describe("what is won", () => {
       clientWidth: { value: size[0] },
       clientHeight: { value: size[1] },
     });
-    const scene = new CelebrationScene(canvas, prize, leads, cast);
+    const scene = new CelebrationScene(canvas, prize, leads, cast, () => {});
     const player = (Reflect.get(scene, "player") as Figure).group;
     const won = Reflect.get(scene, "prize") as Object3D;
     for (let i = 1; i < 100; i++) {
@@ -538,5 +538,34 @@ describe("what is won", () => {
       }
     }
     scene.dispose();
+  });
+
+  it("is made into a video from the start, which ends though the party goes on", async () => {
+    const ended = vi.fn();
+    const scene = new CelebrationScene(
+      document.createElement("canvas"),
+      "trophy",
+      true,
+      cast,
+      ended,
+    );
+    let now = 0;
+    const go = (seconds: number) => {
+      for (const until = now + seconds * 1000; now < until;) frame((now += 100));
+    };
+    go(12);
+    expect(ended).not.toHaveBeenCalled();
+    const video = scene.film({ caption: "", result: "" });
+    go(8);
+    expect(ended).not.toHaveBeenCalled();
+    go(2);
+    expect(await video).toBeInstanceOf(Blob);
+    expect(films.at(-1)!.settled).toEqual([false, true]);
+    expect(ended).toHaveBeenCalledOnce();
+
+    const left = scene.film({ caption: "", result: "" });
+    go(1);
+    scene.dispose();
+    expect(await left).toBeNull();
   });
 });

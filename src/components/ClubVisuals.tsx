@@ -3,11 +3,18 @@ import type { Kit as Outfit } from "@/game/clubs/kits";
 import type { Team } from "@/game/national/nations";
 import { readableOn } from "./colors";
 
+/** Where it stands inside another picture. */
+interface Place {
+  x?: number;
+  y?: number;
+}
+
 /** A club's or a country's badge: a shield in its colours with three letters. */
-export function Badge({ club, size = 40 }: { club: Team; size?: number }) {
+export function Badge({ club, size = 40, ...at }: { club: Team; size?: number } & Place) {
   const { primary, secondary } = club.home;
   return (
     <svg
+      {...at}
       role="img"
       aria-label={`${club.name} badge`}
       width={size}
@@ -78,19 +85,21 @@ export function Kit({
   worn = club.home,
   size = 56,
   number,
+  ...at
 }: {
   club: Team;
   worn?: Outfit;
   size?: number;
   /** Shows the back, with this on it. */
   number?: number;
-}) {
+} & Place) {
   const id = useId();
   const { primary, secondary, shorts } = worn;
   // Outlined so that white shows on a light page and black on a dark one.
   const edge = { fill: "none", stroke: "currentColor", strokeOpacity: 0.45, strokeWidth: 2 };
   return (
     <svg
+      {...at}
       role="img"
       aria-label={`${club.name} ${worn === club.home ? "home" : "away"} kit${number ? `, number ${number}` : ""}`}
       width={size}
@@ -108,24 +117,24 @@ export function Kit({
       <g clipPath={`url(#${id}-clip)`}>
         <rect width="100" height="100" fill={primary} />
         <Pattern pattern={worn.pattern} color={secondary} />
+        {number ? (
+          <text
+            x="50"
+            y="72"
+            textAnchor="middle"
+            fontFamily="system-ui, sans-serif"
+            fontWeight="800"
+            fontSize="40"
+            fill={readableOn(primary)}
+            stroke={primary}
+            strokeWidth="6"
+            paintOrder="stroke"
+          >
+            {number}
+          </text>
+        ) : null}
       </g>
       <path d={SHIRT} {...edge} strokeLinejoin="round" />
-      {number ? (
-        <text
-          x="50"
-          y="72"
-          textAnchor="middle"
-          fontFamily="system-ui, sans-serif"
-          fontWeight="800"
-          fontSize="40"
-          fill={readableOn(primary)}
-          stroke={primary}
-          strokeWidth="6"
-          paintOrder="stroke"
-        >
-          {number}
-        </text>
-      ) : null}
       <path
         d={number ? "M34 14 C42 18 58 18 66 14" : "M36 14 C42 24 58 24 64 14"}
         fill="none"

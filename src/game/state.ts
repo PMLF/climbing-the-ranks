@@ -226,6 +226,9 @@ const rankedSchema = z
   .array(z.object({ name: z.string().max(100), clubId: z.string().max(80), isYou: z.boolean() }))
   .max(10);
 
+/** How the player comes to a club: for good, on loan, or back from one. */
+const signingSchema = z.enum(["signs", "loan", "back"]);
+
 /** One entry in the story so far, shown like a chat. */
 const feedSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("divider"), text: z.string().max(100) }),
@@ -270,6 +273,14 @@ const feedSchema = z.discriminatedUnion("type", [
     season: z.string().max(10),
     place: z.number().int().min(1).max(200),
     top: rankedSchema,
+  }),
+  /** A new shirt, with the number on it. */
+  z.object({
+    type: z.literal("signing"),
+    how: signingSchema,
+    from: z.string().max(80),
+    to: z.string().max(80),
+    shirt: z.number().int().min(1).max(99),
   }),
   /** Something won, by the team or by the player. */
   z.object({
@@ -523,6 +534,21 @@ export const saveSchema = z.object({
   shirtRank: z.number().int().min(0).max(3).default(0),
   /** He may choose a number now. */
   shirtOpen: z.boolean().default(false),
+  /** A move to be shown to the world once the number is chosen, or null. */
+  unveiling: z
+    .object({ from: z.string().max(80), how: signingSchema })
+    .nullable()
+    .default(null),
+  /** What a friend has done from the same start, or null. */
+  challenge: z
+    .object({
+      seasons: z.number().int().min(0).max(60),
+      honours: z.number().int().min(0).max(1000),
+      goals: z.number().int().min(0).max(5000),
+      overall: z.number().int().min(0).max(100),
+    })
+    .nullable()
+    .default(null),
   /** League matches of the month, for the player of the month. */
   month: monthSchema.default(newMonth),
   /** Euros put aside. */

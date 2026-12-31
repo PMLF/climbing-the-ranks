@@ -696,3 +696,15 @@ There is one scene, `CelebrationScene.ts`, for all of them. The movements are in
 **Why:** The owner wants moments to be kept and shown to friends. Recording everything as it is played would cost speed on a phone, for videos that hardly anybody asks for.
 
 **Consequences:** The button plays the replay once more and records it with what the browser already has (`Film.ts`), so there is no new dependency. The video is made on the device and nothing is sent anywhere. It is an MP4 where the browser can make one that phones play, and otherwise a WebM. The crowd is heard, unless the sound is off. A browser that cannot record does not show the button.
+
+## 123. A picture to share is a drawing on the page
+
+**Why:** What is shared should be what was seen before sharing it, with the shirts and badges the game already draws.
+
+**Consequences:** Every picture is an SVG made of the same components as the screens (`components/cards/`), in a size that feeds and phone screens like. `pictureOf.ts` makes a PNG of it in the browser, with no new dependency. It is made as soon as the picture is shown, because a phone only opens its share menu right after a press. Nothing is sent by the game: the player chooses where it goes.
+
+## 124. A challenge is only numbers
+
+**Why:** Anybody can write a link. It must not be able to make the game say something, or start a career that cannot exist.
+
+**Consequences:** The link has a seed, a club, a position and four numbers, and no names or text (`challenge.ts`). Each part is checked, and a link that is not exactly right opens the normal page. It goes after the `#` of the address, which browsers do not send to the server. The friend chooses his own name, nationality and attributes. What there is to beat is kept in the save, in a field that older careers do not need.

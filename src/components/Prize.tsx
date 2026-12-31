@@ -33,10 +33,21 @@ const DRAWN: Record<Prize, { gold: string; shade?: string; base?: string }> = {
 };
 
 /** A picture of what was won, decorative: its name is always next to it. */
-export function PrizeIcon({ prize, size = 24 }: { prize: Prize; size?: number }) {
+export function PrizeIcon({
+  prize,
+  size = 24,
+  ...at
+}: {
+  prize: Prize;
+  size?: number;
+  /** Inside another picture. */
+  x?: number;
+  y?: number;
+}) {
   const { gold, shade, base } = DRAWN[prize];
   return (
     <svg
+      {...at}
       className={styles.prize}
       data-prize={prize}
       width={size}

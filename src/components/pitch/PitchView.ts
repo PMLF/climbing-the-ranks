@@ -16,6 +16,7 @@ import {
 import type { Aim } from "@/game/pitch/aim";
 import { clamp, type Vec } from "@/game/pitch/vec";
 import { cheerNow } from "../sound";
+import { Film, type Sign } from "./Film";
 import { keptIn, type CameraShot, type Lens } from "./framing";
 import { SCENERY } from "./looks";
 import { buildPitch, buildStand, type Stand } from "./scenery";
@@ -44,6 +45,8 @@ export abstract class PitchView {
   private frame = 0;
   /** The crowd has cheered, or this is being watched again. */
   protected quiet = false;
+  /** The video being made of it. */
+  protected filming: Film | null = null;
   private followed: Vec = [0, 0, 0];
   private last = 0;
 
@@ -95,11 +98,37 @@ export abstract class PitchView {
     this.camera.position.set(...from);
     this.camera.lookAt(...at);
     this.renderer.render(this.scene, this.camera);
-    this.drawn();
+    // Right after drawing it, while it can still be copied.
+    if (!this.filming) return;
+    this.filming.add(this.settled);
+    if (!this.over) return;
+    this.filming.finish();
+    this.filming = null;
   };
 
-  /** Right after every picture, while it can still be copied. */
-  protected drawn(): void {}
+  /** What came of it can be told. */
+  protected abstract get settled(): boolean;
+  /** There is nothing more to see. */
+  protected abstract get over(): boolean;
+  abstract replay(): void;
+
+  /** Shows it again and makes a video of it, with the crowd. Null if that cannot be done. */
+  async film(sign: Sign): Promise<Blob | null> {
+    this.replay();
+    try {
+      this.filming = new Film(this.canvas, sign);
+    } catch {
+      return null;
+    }
+    this.quiet = false;
+    return this.filming.made;
+  }
+
+  /** Gives up the video. */
+  protected cut(): void {
+    this.filming?.stop();
+    this.filming = null;
+  }
 
   /** What the picture has room for, on this screen. */
   protected get lens(): Lens {
@@ -168,6 +197,7 @@ export abstract class PitchView {
   }
 
   dispose(): void {
+    this.cut();
     cancelAnimationFrame(this.frame);
     this.resizer.disconnect();
     this.scene.traverse(release);

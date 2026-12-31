@@ -1,4 +1,5 @@
 import { isCaptain } from "./captaincy";
+import { pushFeed } from "./feed";
 import { overallRating, type Position } from "./player";
 import { createRng, hashSeed } from "./rng";
 import type { Save } from "./state";
@@ -104,7 +105,12 @@ export function reviewShirt(draft: Save): void {
 export function chooseShirt(save: Save, number: number): Save {
   if (!save.shirtOpen) return save;
   if (number !== shirtOf(save) && !shirtChoices(save).includes(number)) return save;
-  return { ...save, shirt: number, shirtOpen: false };
+  const next: Save = { ...save, shirt: number, shirtOpen: false, unveiling: null };
+  if (save.unveiling) {
+    next.feed = [...save.feed];
+    pushFeed(next, { type: "signing", ...save.unveiling, to: save.clubId, shirt: number });
+  }
+  return next;
 }
 
 /** Won a better one than he has. Returns what to tell him. */

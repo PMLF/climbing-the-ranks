@@ -671,6 +671,10 @@ export function chooseTransferTarget(save: Save, direction: "up" | "down"): stri
  */
 export function moveClub(draft: Save, clubId: string, loan = false): void {
   const own = ownClub(draft);
+  draft.unveiling = {
+    from: draft.clubId,
+    how: loan ? "loan" : clubId === own ? "back" : "signs",
+  };
   const [from, to] = [draft.clubId, clubId].map((id) => clubIn(draft.clubStates, id));
   // Goals in another league do not count for this one's top scorer.
   if (from!.country !== to!.country || from!.division !== to!.division) {

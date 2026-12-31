@@ -15,12 +15,17 @@ import {
 import { canRetire, mustRetire, retire, startNextSeason } from "@/game/game";
 import { cabinet } from "@/game/honours";
 import { overallRating } from "@/game/player";
+import { careerTotals } from "@/game/sharing";
 import { RANKED } from "@/game/ranking";
 import type { Save } from "@/game/state";
 import { seasonSummary } from "@/game/views";
 import { clubIn, getClub, leagueName } from "@/game/world";
 import { Badge, Kit } from "./ClubVisuals";
 import { PrizeIcon } from "./Prize";
+import { ChallengeButton, ChallengeCard } from "./Challenge";
+import { CareerPicture } from "./cards/CareerPicture";
+import { SeasonPicture } from "./cards/SeasonPicture";
+import { ShareButton } from "./ShareButton";
 import { ordinal } from "./ordinal";
 import { PlayerCard, SeasonTiles } from "./Sidebar";
 import { ProfileProvider } from "./Profiles";
@@ -30,20 +35,20 @@ import { useSave } from "./useSave";
 import styles from "./ui.module.css";
 
 function CareerOver({ save }: { save: Save }) {
-  const totals = save.history.reduce(
-    (sum, year) => ({
-      appearances: sum.appearances + year.appearances,
-      goals: sum.goals + year.goals,
-      assists: sum.assists + year.assists,
-    }),
-    { appearances: 0, goals: 0, assists: 0 },
-  );
+  const totals = careerTotals(save);
   return (
     <main id="main" className={styles.page}>
       <h1 className={styles.title}>The end of a career</h1>
       <p className={styles.lead}>
         {save.player.name} retires at {save.player.age}, after {save.history.length} seasons.
       </p>
+      <div className={styles.row}>
+        <ShareButton label="Share your career" words="Share" name="career">
+          <CareerPicture save={save} />
+        </ShareButton>
+        <ChallengeButton save={save} />
+      </div>
+      <ChallengeCard save={save} />
       <section className={styles.card} aria-labelledby="totals">
         <h2 id="totals">In numbers</h2>
         <p>
@@ -111,6 +116,13 @@ function Summer({ save, update }: { save: Save; update: (next: Save) => void }) 
         </span>
         {save.loan ? ` · on loan from ${getClub(home).name}` : null}
       </p>
+      <div className={styles.row}>
+        <ShareButton label="Share the season" words="Share" name="season">
+          <SeasonPicture save={save} summary={summary} />
+        </ShareButton>
+        <ChallengeButton save={save} />
+      </div>
+      <ChallengeCard save={save} />
       <section className={styles.card} aria-labelledby="team">
         <h2 id="team">Your club</h2>
         <dl className={styles.facts}>

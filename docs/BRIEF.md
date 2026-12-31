@@ -245,3 +245,5 @@ Game loop and save system only.
 110. Winning a trophy with the team and going up a division are celebrated in 3D. So are the prize for the best player in the world and the Golden Boot. Other individual prizes get a card of their own that looks like a prize.
 111. The player's body never hides the goal while aiming.
 112. A moment played in 3D can be downloaded as a video, with a small button next to "Watch again".
+113. A match, a season, a career, a transfer and the player next to his rival can each be shared as a picture. Celebrations can be shared as a video. The phone's own share menu opens where there is one, and otherwise the file is downloaded. Pictures and videos carry the address of the game.
+114. A link challenges a friend to start at the same club with the same luck and get further.

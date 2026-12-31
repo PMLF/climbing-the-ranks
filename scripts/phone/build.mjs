@@ -35,6 +35,8 @@ const result = await build({
     "process.env.NODE_ENV": '"production"',
     "process.env.NEXT_PUBLIC_STATIC": '"0"',
     "process.env.NEXT_PUBLIC_BASE_PATH": '""',
+    // What is shared from it leads to the game itself.
+    "process.env.NEXT_PUBLIC_SITE_URL": '"https://pedrofonseca.dev/climbing-the-ranks"',
   },
 });
 

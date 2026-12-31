@@ -1,0 +1,33 @@
+/* The pictures to share. Their sizes are those of the drawing, not of the screen. */
+.picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  /* The outline of a shirt. */
+  color: var(--color-card-text);
+}
+
+.back {
+  fill: var(--color-card);
+}
+
+.stripe {
+  fill: var(--color-card-stripe);
+}
+
+.panel {
+  fill: var(--color-card-panel);
+}
+
+.text {
+  fill: var(--color-card-text);
+}
+
+.muted {
+  fill: var(--color-card-muted);
+}
+
+.gold {
+  fill: var(--color-prize);
+}

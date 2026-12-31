@@ -8,6 +8,7 @@ import { getTeam, nationOf } from "@/game/national/nations";
 import { groupPlace } from "@/game/national/view";
 import { facedPeer } from "@/game/peer";
 import { verdictFor } from "@/game/report";
+import { played } from "@/game/sharing";
 import { sideOf, tally } from "@/game/shootout";
 import type { MatchReport, MatchState, Save, ShootOut } from "@/game/state";
 import { countryName, getClub } from "@/game/world";
@@ -16,6 +17,8 @@ import type { Live } from "./LiveMatch";
 import { Avatar, ClubLink, PersonName } from "./Profiles";
 import { Icon, MatchIcon } from "./Icons";
 import { EnergyBar } from "./ApproachControls";
+import { MatchPicture } from "./cards/MatchPicture";
+import { ShareButton } from "./ShareButton";
 import { ordinal } from "./ordinal";
 import { SoundButton } from "./SoundButton";
 import game from "./game.module.css";
@@ -344,9 +347,16 @@ export function MatchSummary({ save, match }: { save: Save; match: MatchReport }
           <span>
             {match.competition} · {match.round}
           </span>
-          {verdict ? (
-            <strong className={`${game.verdict} ${game[`verdict_${verdict}`]}`}>{verdict}</strong>
-          ) : null}
+          <span className={game.pauseGroup}>
+            {verdict ? (
+              <strong className={`${game.verdict} ${game[`verdict_${verdict}`]}`}>{verdict}</strong>
+            ) : null}
+            {played(match) ? (
+              <ShareButton label={`Share ${match.home} ${match.score} ${match.away}`} name="match">
+                <MatchPicture save={save} match={match} verdict={verdict} />
+              </ShareButton>
+            ) : null}
+          </span>
         </div>
         <Board
           homeId={match.homeId}

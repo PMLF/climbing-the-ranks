@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site";
 import { soundTrack } from "../sound";
 
 /** What is written over the picture, as on the screen. */
@@ -18,7 +19,10 @@ const KINDS = [
 const LONGEST_SIDE = 1280;
 const FRAMES = 30;
 const BITS = 8_000_000;
-const GAME = "Climbing the Ranks";
+/** The game, by where it is. */
+const GAME = SITE_URL.replace(/^https?:\/\//, "");
+/** The most of the width that words can take, with what is around them. */
+const WIDEST = 0.94;
 
 const kind = () => KINDS.find((one) => MediaRecorder.isTypeSupported(one));
 
@@ -105,9 +109,16 @@ export class Film {
     }: { size: number; x: number; y: number; align: "left" | "right" | "center" },
   ): void {
     const { pen, unit, look } = this;
-    pen.font = `700 ${size * unit}px ${look.fontFamily}`;
-    const wide = pen.measureText(words).width;
-    const tall = size * 1.9 * unit;
+    const write = (scale: number) => {
+      pen.font = `700 ${size * unit * scale}px ${look.fontFamily}`;
+      const wide = pen.measureText(words).width;
+      return { wide, tall: size * 1.9 * unit * scale };
+    };
+    const whole = write(1);
+    // Long words are written smaller, rather than cut.
+    const { wide, tall } = write(
+      Math.min(1, (this.canvas.width * WIDEST) / (whole.wide + whole.tall)),
+    );
     const all = wide + tall;
     const left = x * unit - { left: 0, right: all, center: all / 2 }[align];
     pen.lineCap = "round";

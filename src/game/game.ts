@@ -157,7 +157,13 @@ export function newGame(
     generated = false,
     before = null,
     shirt,
-  }: { generated?: boolean; before?: Opening | null; shirt?: number } = {},
+    challenge = null,
+  }: {
+    generated?: boolean;
+    before?: Opening | null;
+    shirt?: number;
+    challenge?: Save["challenge"];
+  } = {},
 ): Save {
   const club = getClub(clubId);
   const numbers = numbersFor(seed, club.id, choices.position, 0);
@@ -192,6 +198,8 @@ export function newGame(
     shirt: number,
     shirtRank: 0,
     shirtOpen: false,
+    unveiling: null,
+    challenge,
     month: newMonth(),
     help: [],
     history: [],

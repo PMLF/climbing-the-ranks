@@ -4,10 +4,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Honour } from "@/game/honours";
 import type { FeedItem, Save } from "@/game/state";
 import { getClub } from "@/game/world";
-import { Badge } from "./ClubVisuals";
+import { Badge, Kit } from "./ClubVisuals";
 import { HonourCard } from "./HonourCard";
 import { Icon } from "./Icons";
 import { RollLine } from "./Dice";
+import { SIGNING_WORDS, SigningPicture, type Signing } from "./cards/SigningPicture";
+import { ShareButton } from "./ShareButton";
 import { MatchSummary } from "./MatchCard";
 import { Avatar, ClubLink, PersonName, Segments } from "./Profiles";
 import { RankingCard } from "./World";
@@ -51,6 +53,25 @@ function TransferCard({
       ) : (
         <span className={`${game.transferEnd} ${styles.muted}`}>Retires</span>
       )}
+    </div>
+  );
+}
+
+/** The player at a new club, with the number he has just taken. */
+function SigningCard({ save, signing }: { save: Save; signing: Signing }) {
+  const to = getClub(signing.to);
+  return (
+    <div className={game.signing}>
+      <Kit club={to} number={signing.shirt} size={64} />
+      <div className={game.transferText}>
+        <span className={`${styles.muted} ${styles.small}`}>{SIGNING_WORDS[signing.how]}</span>
+        <strong>
+          <ClubLink clubId={to.id} badge={false} />
+        </strong>
+      </div>
+      <ShareButton label={`Share the move to ${to.name}`} name="move">
+        <SigningPicture save={save} signing={signing} />
+      </ShareButton>
     </div>
   );
 }
@@ -171,6 +192,8 @@ function Item({
       return <MatchSummary save={save} match={item.report} />;
     case "transfer":
       return <TransferCard save={save} move={item} />;
+    case "signing":
+      return <SigningCard save={save} signing={item} />;
     case "ranking":
       return <RankingCard item={item} />;
     case "honour":

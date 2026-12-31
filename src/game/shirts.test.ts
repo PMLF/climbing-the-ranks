@@ -87,3 +87,38 @@ describe("the player's number", () => {
     expect(shirtOf(parseSave(structuredClone(old))!)).toBe(9);
   });
 });
+
+describe("a new club shows him with his number", () => {
+  const moved = (loan: boolean) => {
+    const save = fresh();
+    save.shirtOpen = false;
+    moveClub(save, "man-ufc", loan);
+    return save;
+  };
+
+  it("once he has chosen it, and only once", () => {
+    const save = moved(false);
+    const number = shirtChoices(save)[1]!;
+    const chosen = chooseShirt(save, number);
+    expect(chosen.feed.at(-1)).toEqual({
+      type: "signing",
+      how: "signs",
+      from: startClub,
+      to: "man-ufc",
+      shirt: number,
+    });
+    expect(chosen.feedTotal).toBe(save.feedTotal + 1);
+    expect(save.feed).toHaveLength(chosen.feed.length - 1);
+    expect(parseSave(JSON.parse(JSON.stringify(chosen)))).toEqual(chosen);
+
+    const again = chooseShirt({ ...chosen, shirtOpen: true }, shirtChoices(chosen)[0]!);
+    expect(again.feed).toEqual(chosen.feed);
+  });
+
+  it("says when it is on loan, or back from one", () => {
+    const loan = moved(true);
+    expect(loan.unveiling).toEqual({ from: startClub, how: "loan" });
+    moveClub(loan, startClub);
+    expect(loan.unveiling).toEqual({ from: "man-ufc", how: "back" });
+  });
+});

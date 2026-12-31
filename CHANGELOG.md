@@ -6,6 +6,10 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Added
 
+- Pictures to share: a match you played in, a season, a whole career, a move to a new club with your number, and you next to your career rival. A small button opens the picture, and from there it goes to whatever your phone shares with, or is saved.
+- Celebrations can be kept as a video too, and a phone can share any video right after it is saved.
+- "Challenge a friend", at the end of a season or a career, makes a link that starts another career at the same club, in the same position and with the same luck. It says what there is to beat, and every season shows who is ahead.
+- A new club shows you in the story with the shirt and number you chose.
 - What you do in 3D can be kept as a video, with sound, the score and how it ended. The button is next to "Watch again".
 - Trophies are lifted. When the team wins a cup or a league, the captain raises the trophy and hands it to you, or you go first if the armband is yours. Going up a division, the World Player of the Year and the Golden Boot have a celebration each. They can be watched again from the story.
 - Every prize has its own drawing, in the story, in your honours and at the end of a season.
