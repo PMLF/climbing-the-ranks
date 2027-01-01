@@ -4,7 +4,8 @@ import type { MatchState } from "./state";
 /**
  * How the player goes about a match: how far forward, and how hard. Both can be changed while
  * it runs. They change how much happens at either end, how often the player is in it, and how
- * long the legs last. In the middle on both, the match is the one that was simulated.
+ * long the legs last. In the middle on both, the match is the one that was simulated, with the
+ * player in place of the part of it that was his (`HIS_PART`).
  */
 
 export const STANCES = ["attack", "balanced", "defend"] as const;
@@ -71,7 +72,9 @@ export function effortSpent(match: Timed, until: number): number {
 }
 
 /** Who gets forward, for whom attacking more means being in more attacks. */
-export type Zone = "front" | "back" | "goal";
+export type Zone = "front" | "middle" | "back" | "goal";
+
+const isForward = (zone: Zone) => zone === "front" || zone === "middle";
 
 interface Change {
   /** Goals of ours that would not have come, and that would have been missed. */
@@ -83,7 +86,7 @@ interface Change {
 function changeFor({ stance, effort }: Approach, legs: number, zone: Zone): Change {
   const more = { ours: 0, theirs: 0, moments: 0 };
   const fewer = { ours: 0, theirs: 0, moments: 0 };
-  const forward = zone === "front";
+  const forward = isForward(zone);
   if (stance === "attack") {
     more.ours += 0.14;
     more.theirs += 0.17;
@@ -110,20 +113,64 @@ function changeFor({ stance, effort }: Approach, legs: number, zone: Zone): Chan
   return { more, fewer };
 }
 
+interface State {
+  lead: number;
+  marked: number;
+}
+
 /** The most that can be taken away: there is always something left to play for. */
-const MOST_FEWER = 0.6;
+const MOST_FEWER = 0.8;
+
+/**
+ * The part of a side's goals that goes through the player while he is on the pitch. The match was
+ * worked out for the whole team, so these do not come by themselves: he scores them or sets them
+ * up, or they are missed. In goal it is the part of what the other side gets that is his to stop.
+ */
+const HIS_PART: Record<Zone, { ours: number; theirs: number }> = {
+  front: { ours: 0.45, theirs: 0 },
+  middle: { ours: 0.35, theirs: 0 },
+  back: { ours: 0.15, theirs: 0 },
+  goal: { ours: 0, theirs: 0.6 },
+};
+
+/** How many fewer moments a forward gets against the best side there is. */
+const FEWER_AGAINST = 0.65;
+/** And when everybody on the other side is watching him. */
+const FEWER_MARKED = 0.6;
+
+/** What being ahead does: the others come out for a goal, and there is less need of one more. */
+const AHEAD = { theirs: 0.12, moments: 0.12, most: 3 };
 
 /**
  * The stronger side has more of the ball. A forward sees less of it against a better team and more
  * against a poor one, and at the back it is the other way round.
  */
-function withRival({ more, fewer }: Change, rival: Rival, zone: Zone): Change {
-  const busier = zone === "front" ? -rival : rival;
+function withRival(
+  { more, fewer }: Change,
+  rival: Rival,
+  zone: Zone,
+  { lead, marked }: State,
+): Change {
+  const busier = isForward(zone) ? -rival : rival;
+  const ahead = Math.min(AHEAD.most, Math.max(0, lead));
+  const spare = isForward(zone) ? Math.max(0, ahead - 1) * AHEAD.moments : 0;
+  const his = HIS_PART[zone];
+  const less = (by: number) => Math.min(MOST_FEWER, by);
   return {
-    more: { ...more, moments: more.moments + Math.max(0, busier) * 0.35 },
+    more: {
+      ...more,
+      theirs: more.theirs + ahead * AHEAD.theirs,
+      moments: more.moments + Math.max(0, busier) * 0.35,
+    },
     fewer: {
-      ...fewer,
-      moments: Math.min(MOST_FEWER, fewer.moments + Math.max(0, -busier) * 0.3),
+      ours: less(fewer.ours + his.ours),
+      theirs: less(fewer.theirs + his.theirs),
+      moments: less(
+        fewer.moments +
+          Math.max(0, -busier) * FEWER_AGAINST +
+          spare +
+          (isForward(zone) ? marked : 0) * FEWER_MARKED,
+      ),
     },
   };
 }
@@ -136,10 +183,12 @@ export function happens(
   zone: Zone,
   own: "home" | "away",
   rival: Rival = 0,
+  /** How many goals his side is ahead by then, and how closely he is marked. */
+  { lead = 0, marked = 0 }: Partial<State> = {},
 ): boolean {
   const { luck, extra = false } = entry;
   if (luck === undefined || (entry.kind !== "goal" && entry.kind !== "moment")) return true;
   const what = entry.kind === "moment" ? "moments" : entry.side === own ? "ours" : "theirs";
-  const { more, fewer } = withRival(changeFor(approach, legs, zone), rival, zone);
+  const { more, fewer } = withRival(changeFor(approach, legs, zone), rival, zone, { lead, marked });
   return extra ? luck < more[what] : luck >= fewer[what];
 }

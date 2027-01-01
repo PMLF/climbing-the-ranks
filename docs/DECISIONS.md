@@ -708,3 +708,11 @@ There is one scene, `CelebrationScene.ts`, for all of them. The movements are in
 **Why:** Anybody can write a link. It must not be able to make the game say something, or start a career that cannot exist.
 
 **Consequences:** The link has a seed, a club, a position and four numbers, and no names or text (`challenge.ts`). Each part is checked, and a link that is not exactly right opens the normal page. It goes after the `#` of the address, which browsers do not send to the server. The friend chooses his own name, nationality and attributes. What there is to beat is kept in the save, in a field that older careers do not need.
+
+## 125. The player is a part of his side's goals, not an extra
+
+**Why:** A match was worked out for the whole team and what the player did was added to it. The owner won a district league in his first season and lost a cup only in the final, with a club rated 30. Simulated seasons at the same club showed the same: a striker who succeeds with two in three of his moments added 1.4 goals a match, and was promoted in 34 of 40 first seasons.
+
+**Consequences:** While he is on the pitch, a part of his side's goals waits for him (`HIS_PART` in `approach.ts`): nearly half for a forward, a third for a midfielder and little for a defender. In goal it is a part of the other side's. Four more things in the same place keep it level. A forward's moments fall by up to 65% with the strength of the other side, where it was 30%, and a starter always keeps one. A side that is behind scores more, and one well ahead needs the player less. `marking` takes moments from a player who has made more than one goal in two matches, this season and the last. None of them comes from a moment that failed.
+
+The same striker now goes up in 13 first seasons of 40. One who succeeds with four in five does in 22, where it was 39, and one with two in five in 3, where it was 26. Against sides about 30 points better he wins one match in 14, where it was one in 7. `balance.test.ts` keeps an eye on it. Matches already played stay as they were, and a career goes on with the next one.

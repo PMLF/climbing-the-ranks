@@ -22,7 +22,7 @@ import {
   type MomentResult,
 } from "./moments";
 import { MATCH_ENERGY, attributeEdge, flawModifier, type Attribute } from "./player";
-import { harderBy, rivalOf } from "./opponent";
+import { harderBy, marking, rivalOf } from "./opponent";
 import { isMine, nextKick, stakes, tally, turnFor, winnerOf } from "./shootout";
 import { afterMatch, chanceOf, SET_PIECES, shootOutStanding, standingIn } from "./takers";
 import { halfTime } from "./dialogue";
@@ -260,11 +260,14 @@ export function prepareMatch(
     );
     const taken = setPiecesFor(draft, fixture, selection, minutes.length);
     const others = pool.values();
+    // Whoever starts has one that comes whatever happens, or it would not be his match.
+    const sure = selection.involvement === "started" ? rng.int(0, minutes.length - 1) : -1;
     minutes.forEach((minute, index) => {
       const moment = taken.get(index) ?? others.next().value;
       if (!moment) return;
       const telling = told[moment.id] ?? 0;
-      timeline.push({ minute, kind: "moment", momentId: moment.id, telling, luck: rng.next() });
+      const luck = index === sure ? 1 : rng.next();
+      timeline.push({ minute, kind: "moment", momentId: moment.id, telling, luck });
       told[moment.id] = telling + 1;
     });
     // What can come on top, for a player who goes looking for it.
@@ -457,19 +460,22 @@ function peerScores(save: Save, match: MatchState, goal: number): string | null 
   return rng.pick(PEER_GOALS).replace("{name}", person.name);
 }
 
+const ZONES = { GK: "goal", DEF: "back", MID: "middle", ATT: "front" } as const;
+
 /** Whether it happens, the way the player is playing. It takes being on the pitch to change it. */
 function comesUp(save: Save, match: MatchState, entry: MatchState["timeline"][number]): boolean {
   if (!isOnPitch(match, entry.minute)) return !entry.extra;
   const legs = legsAt(match, save.player.energy, entry.minute);
   const group = POSITION_GROUP[save.player.position];
-  const zone = group === "GK" ? "goal" : group === "DEF" ? "back" : "front";
+  const { home, away } = matchScore(match);
   return happens(
     entry,
     approachAt(match, entry.minute),
     legs,
-    zone,
+    ZONES[group],
     match.playerSide,
     rivalOf(save),
+    { lead: match.playerSide === "home" ? home - away : away - home, marked: marking(save) },
   );
 }
 

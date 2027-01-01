@@ -98,6 +98,8 @@ All notable changes are recorded here, newest first. Format based on [Keep a Cha
 
 ### Changed
 
+- Winning is harder. What you score and set up is now part of what your team was going to do, and no longer comes on top of it. Against better teams you get far fewer chances, though always at least one if you start. Teams that are behind come out for a goal. Score a lot and the others will mark you closely, this season and the next.
+- A goalkeeper no longer lets in the goals of a whole match and his own as well.
 - A kick has a drier sound, and a save has one of its own.
 - The play stops for you to aim when the ball is at your foot or head, not while it is on its way. The same goes for a rebound.
 - When laying off is an option, it looks like one: there is a defender between you and the goal, and your team-mate is free. You can still shoot, and if it goes in it is your goal.

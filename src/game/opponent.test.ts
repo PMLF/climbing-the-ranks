@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EVEN, happens } from "./approach";
-import { harderBy, rivalFrom, rivalOf } from "./opponent";
+import { harderBy, marking, rivalFrom, rivalOf } from "./opponent";
 import { chances } from "./pitch/aim";
 import { GOAL, keeperReach } from "./pitch/ball";
 import { decideDive, faceShot, reading } from "./pitch/dive";
@@ -56,6 +56,50 @@ describe("how good the other side is", () => {
     expect(at(90, true)).toBe(1);
     expect(at(90, false)).toBe(1);
     expect(at(20, true)).toBeLessThan(-0.5);
+  });
+});
+
+describe("how closely the player is marked", () => {
+  const after = (appearances: number, goals: number, last?: [number, number]) => {
+    const save = newGame(choices("ST"), startClub, 5);
+    Object.assign(save.stats, { appearances, goals, assists: 0 });
+    if (last) {
+      save.history = [{ appearances: last[0], goals: last[1], assists: 0 }] as typeof save.history;
+    }
+    return marking(save);
+  };
+
+  it("goes by what he makes of his matches, once there are enough to go by", () => {
+    expect(after(4, 12)).toBe(0);
+    expect(after(20, 8)).toBe(0);
+    expect(after(20, 18)).toBeCloseTo(0.5);
+    expect(after(20, 30)).toBe(1);
+  });
+
+  it("is remembered from one season to the next", () => {
+    expect(after(0, 0, [30, 45])).toBe(1);
+    expect(after(20, 2, [20, 26])).toBeLessThan(after(5, 1, [20, 26]));
+  });
+
+  it("takes moments from him, and a lead makes the others come out", () => {
+    const rng = createRng(3);
+    const lucks = Array.from({ length: 2000 }, () => rng.next());
+    const count = (kind: "moment" | "goal", state: { lead?: number; marked?: number }) =>
+      lucks.filter((luck) =>
+        happens(
+          { minute: 20, kind, luck, side: "away", extra: kind === "goal" },
+          EVEN,
+          90,
+          "front",
+          "home",
+          0,
+          state,
+        ),
+      ).length;
+    falls([0, 0.5, 1].map((marked) => count("moment", { marked })));
+    falls([1, 2, 3].map((lead) => count("moment", { lead })));
+    falls([3, 2, 1, 0].map((lead) => count("goal", { lead })));
+    expect(count("goal", { lead: -3 })).toBe(0);
   });
 });
 
@@ -129,7 +173,9 @@ describe("a better side", () => {
     falls(RIVALS.map((rival) => count("front", rival)));
     falls(RIVALS.map((rival) => -count("back", rival)));
     expect(count("front", 0)).toBe(2);
-    expect(count("front", 1)).toBeGreaterThan(1.2);
+    // Less than half of what an even match brings.
+    expect(count("front", 1)).toBeLessThan(1);
+    expect(count("front", 1)).toBeGreaterThan(0.5);
   });
 
   it("sets a higher bar for a roll too", () => {

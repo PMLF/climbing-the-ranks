@@ -247,3 +247,4 @@ Game loop and save system only.
 112. A moment played in 3D can be downloaded as a video, with a small button next to "Watch again".
 113. A match, a season, a career, a transfer and the player next to his rival can each be shared as a picture. Celebrations can be shared as a video. The phone's own share menu opens where there is one, and otherwise the file is downloaded. Pictures and videos carry the address of the game.
 114. A link challenges a friend to start at the same club with the same luck and get further.
+115. The player's goals and assists must not unbalance matches: a small club does not win everything because of him, and a much stronger opponent is rarely beaten. He gets fewer chances in harder matches. It should be easy to do well, but not that easy.

@@ -27,5 +27,23 @@ export function rivalOf({ match, clubStates }: Pick<Save, "match" | "clubStates"
   return match.playerSide === "home" ? rivalFrom(home!, away!) : rivalFrom(away!, home!);
 }
 
+/** Goals and assists in a match that nobody would worry about, and that everybody would. */
+const WORRIES = { from: 0.5, to: 1.3 };
+/** After so few matches nobody has noticed yet. */
+const NOTICED = 5;
+
+/**
+ * How closely the player is marked, from 0 to 1, for what he has scored and set up this season
+ * and in the last. Word gets round.
+ */
+export function marking({ stats, history }: Pick<Save, "stats" | "history">): number {
+  const last = history.at(-1);
+  const matches = stats.appearances + (last?.appearances ?? 0);
+  if (matches < NOTICED) return 0;
+  const made = stats.goals + stats.assists + (last ? last.goals + last.assists : 0);
+  const { from, to } = WORRIES;
+  return Math.max(0, Math.min(1, (made / matches - from) / (to - from)));
+}
+
 /** What a roll has to beat goes up or down by this much. */
 export const harderBy = (rival: Rival): number => Math.round(rival * 2) || 0;

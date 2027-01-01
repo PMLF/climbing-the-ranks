@@ -94,14 +94,46 @@ describe("how the player goes about a match", () => {
     expect(average(HOLD, back).moments).toBeGreaterThan(average(EVEN, back).moments);
   });
 
-  it("is the simulated match when nothing is changed", () => {
-    for (const seed of SEEDS.slice(0, 30)) {
-      const { save, ours, theirs } = through(seed, null);
+  it("is the simulated match, with the player in place of his part of it", () => {
+    const mean = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0) / numbers.length;
+    const shares = (["ST", "CM", "CB"] as const).map((position) => {
+      const all = SEEDS.slice(0, 60).map((seed) => through(seed, null, { position }));
+      const own = all.map(({ save, ours }) => {
+        const simulated = save.match!.base[save.match!.playerSide];
+        // What is missing is for him to make up. Nothing comes on top.
+        expect(ours).toBeLessThanOrEqual(simulated);
+        return { ours, simulated };
+      });
+      return mean(own.map(({ ours }) => ours)) / mean(own.map(({ simulated }) => simulated));
+    });
+    expect(shares[0]).toBeGreaterThan(0.4);
+    expect(shares[0]).toBeLessThan(0.7);
+    expect(shares[1]).toBeGreaterThan(shares[0]!);
+    expect(shares[2]).toBeGreaterThan(shares[1]!);
+  });
+
+  it("leaves a goalkeeper part of what the other side gets, and none of his own side's", () => {
+    for (const seed of SEEDS.slice(0, 40)) {
+      const { save, ours, theirs } = through(seed, null, { position: "GK" });
       const { base: simulated, playerSide } = save.match!;
       const [mine, other] =
         playerSide === "home" ? [simulated.home, simulated.away] : [simulated.away, simulated.home];
-      // Those who are taken off early, or are worn out, do not change it either way.
-      expect(Math.abs(ours - mine) + Math.abs(theirs - other)).toBeLessThanOrEqual(1);
+      expect(ours).toBe(mine);
+      // Some can still come when his side is ahead.
+      expect(theirs).toBeLessThanOrEqual(other + 2);
+    }
+  });
+
+  it("always has a moment for whoever starts, however good the other side", () => {
+    for (const seed of SEEDS) {
+      const save = structuredClone({ ...base, seed, week: 3 });
+      const { home, away } = found.fixture;
+      save.clubStates[home === save.clubId ? away : home]!.rating = 94;
+      // And everybody watches him.
+      Object.assign(save.stats, { appearances: 10, goals: 20 });
+      prepareMatch(save, found.fixture, found.season, { involvement: "started", enterMinute: 0 });
+      kickOff(save);
+      expect(matchView(save)?.moment).toBeTruthy();
     }
   });
 });
